@@ -34,6 +34,9 @@ internal static class AgentCaptureDetails
                 Width = context.PrimaryFontWidth,
                 Slant = context.PrimaryFontSlant,
                 FallbackFamilies = context.FallbackFontFamilies,
+                PrimaryTables = context.PrimaryFontTables,
+                FallbackRuns = frame.Fallback?.Runs,
+                FallbackRunsComplete = frame.Fallback?.Complete,
                 SizeDip = context.FontSize,
             },
             Grid = new CaptureGridDetails

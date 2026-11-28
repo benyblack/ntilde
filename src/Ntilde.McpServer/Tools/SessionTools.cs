@@ -64,7 +64,7 @@ public sealed class SessionTools
         [Description("Device pixels per point to render at, 1 to 3. Default 1. Raising it makes text in the image easier to read; the value is yours, not the monitor's, so a capture stays reproducible.")] double scale = 1,
         [Description("'render' (default) for the deterministic offscreen re-render that works on hidden panes, or 'live' to photograph the pane as drawn on screen (visible panes only; includes background image and window opacity).")] string mode = "render",
         [Description("Optional synthetic milliseconds since a visible blink phase, 0 to 60000. Render mode only; never samples or changes the live clock. Omit for fixed visible text/cursor phases.")] long? presentationTimeMs = null,
-        [Description("Include actual render font identity, palette, pixel grid and presentation facts. Render mode only; fallback font names are listed but their bytes/per-glyph use are not attested.")] bool includeRenderDetails = false,
+        [Description("Include render font identity, a bounded list of resolved base-pass fallback text runs, palette, pixel grid and presentation facts. Render mode only.")] bool includeRenderDetails = false,
         CancellationToken cancellationToken = default)
     {
         var (capture, validationError) = CaptureParameters(paneId, inline, maxWidth, scale, mode, presentationTimeMs, includeRenderDetails);

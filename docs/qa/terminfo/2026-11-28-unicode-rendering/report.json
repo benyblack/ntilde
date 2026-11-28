@@ -1,0 +1,565 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "oracleSha256": "568e18980469e06bc2f6cdad26cf19c71d2bfaa7fb296fd03801f6862d76794d",
+  "fonts": {
+    "primary": {
+      "collectionSha256": "f2d400484a6aace67980730ec0a9ef24ce9e535a2604f118e6fdc2510021b85f",
+      "index": 0,
+      "family": "Menlo",
+      "style": "Regular",
+      "version": "22.0d2e1",
+      "postscript": "Menlo-Regular",
+      "tables": {
+        "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+        "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+        "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+        "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+      }
+    },
+    "fallback": {
+      "collectionSha256": "12bc8221a908c5bcf05f0fce940d3c3f6e9d09d8d806ffe31a969b4ac9be8f9e",
+      "index": 0,
+      "family": "Apple Color Emoji",
+      "style": "Regular",
+      "version": "22.0d3e2",
+      "postscript": "AppleColorEmoji",
+      "tables": {
+        "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+        "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+        "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+        "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+      }
+    }
+  },
+  "predecessorVerdicts": {
+    "text.combining": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji-flags": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji-vs16": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji-zwj": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "unicode.east-asian-ambiguous": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "unicode.grapheme-cursor": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "unicode.wrap-boundary": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    }
+  },
+  "runs": {
+    "baseline": {
+      "measurement": {
+        "runId": "7ae87151881311faca0e047bd7dbf2c8",
+        "appRevision": "f7982692e1b850109227d9cdf757331c3fe1816d",
+        "scriptsRevision": "f7982692e1b850109227d9cdf757331c3fe1816d",
+        "platform": "macOS 27.0.1 (26A434), arm64",
+        "sourcePolicy": "readonly-owned-source-graph-unicode-rendering-v1",
+        "receiptSchema": 1,
+        "version": "0.14.0+f7982692e1b850109227d9cdf757331c3fe1816d",
+        "nodeVersion": "v24.22.2",
+        "startedAt": "2026-11-28T19:54:52.025Z",
+        "releasedAt": "2026-11-28T19:54:54.774Z",
+        "geometry": {
+          "rows": 25,
+          "cols": 74
+        },
+        "mode": "render",
+        "scale": 1,
+        "presentationTimeMs": 0,
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "assemblySha256": "23d1d28d8c7e73544333fd3ab761afef92581a2eacecbd685b881a7807535e24",
+        "sourceSnapshotManifestSha256": "4a0f524721e81b89e9a08edb8c30a3dec916053f66cd52ac3823cba61e65a1db",
+        "archiveSha256": "00e636bc0b78ccdc372c37713d05feae2665a321f11f123f27b5c4e7d88a920e"
+      },
+      "grid": {
+        "renderWidthPx": 1188,
+        "renderHeightPx": 775,
+        "cellWidthDip": 16,
+        "cellHeightDip": 30.5,
+        "baselineDip": 24.5,
+        "originXPx": 4,
+        "originYPx": 0,
+        "cellWidthPx": 16,
+        "cellHeightPx": 31,
+        "baselineOffsetPx": 25,
+        "underlineOffsetPx": 27,
+        "strikeOffsetPx": 16
+      },
+      "outcomes": {
+        "text.combining": {
+          "outcome": "unsupported",
+          "controlMatch": {
+            "error": 24.805,
+            "alternative": 36.305,
+            "matches": true
+          },
+          "targetMatch": {
+            "error": 36.305,
+            "alternative": 24.805,
+            "matches": false
+          },
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 16,
+            "height": 31
+          },
+          "changedPixelsOutsideCell": 25
+        },
+        "text.wide.emoji-zwj": {
+          "outcome": "inconclusive",
+          "reason": "render did not attest the pinned fallback for every emoji run"
+        }
+      },
+      "primary": {
+        "family": "Menlo",
+        "streamSha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+        "collectionIndex": 0,
+        "tables": {
+          "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+          "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+          "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+          "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+        }
+      },
+      "fallback": {
+        "joined": [
+          {
+            "row": 4,
+            "column": 3,
+            "columns": 2,
+            "family": "Helvetica",
+            "tables": {
+              "name": "47376b0a403492fd0576972b8de3288742e2cdd0ac52c50392a3229777927560",
+              "cmap": "4bb4f5f5206c81d898ff47e7faa4af9d6651fec08c8855e74db1a30fbafdb82b",
+              "glyf": "1ceef03d12ea268492e27e61a76a8cff4a3819dfba97983509b8675c0df7ca0c",
+              "morx": "9596f6a0ef8771ad5cc31064b9a2eaa83653ea1a67be26e97b810d98623b9ce8"
+            }
+          }
+        ],
+        "unjoined": [
+          {
+            "row": 4,
+            "column": 3,
+            "columns": 2,
+            "family": "Helvetica",
+            "tables": {
+              "name": "47376b0a403492fd0576972b8de3288742e2cdd0ac52c50392a3229777927560",
+              "cmap": "4bb4f5f5206c81d898ff47e7faa4af9d6651fec08c8855e74db1a30fbafdb82b",
+              "glyf": "1ceef03d12ea268492e27e61a76a8cff4a3819dfba97983509b8675c0df7ca0c",
+              "morx": "9596f6a0ef8771ad5cc31064b9a2eaa83653ea1a67be26e97b810d98623b9ce8"
+            }
+          },
+          {
+            "row": 4,
+            "column": 6,
+            "columns": 2,
+            "family": "Helvetica",
+            "tables": {
+              "name": "47376b0a403492fd0576972b8de3288742e2cdd0ac52c50392a3229777927560",
+              "cmap": "4bb4f5f5206c81d898ff47e7faa4af9d6651fec08c8855e74db1a30fbafdb82b",
+              "glyf": "1ceef03d12ea268492e27e61a76a8cff4a3819dfba97983509b8675c0df7ca0c",
+              "morx": "9596f6a0ef8771ad5cc31064b9a2eaa83653ea1a67be26e97b810d98623b9ce8"
+            }
+          },
+          {
+            "row": 4,
+            "column": 9,
+            "columns": 2,
+            "family": "Helvetica",
+            "tables": {
+              "name": "47376b0a403492fd0576972b8de3288742e2cdd0ac52c50392a3229777927560",
+              "cmap": "4bb4f5f5206c81d898ff47e7faa4af9d6651fec08c8855e74db1a30fbafdb82b",
+              "glyf": "1ceef03d12ea268492e27e61a76a8cff4a3819dfba97983509b8675c0df7ca0c",
+              "morx": "9596f6a0ef8771ad5cc31064b9a2eaa83653ea1a67be26e97b810d98623b9ce8"
+            }
+          }
+        ]
+      },
+      "cursors": [
+        {
+          "stage": "blank",
+          "raw": "\u001b[1;1R",
+          "row": 1,
+          "col": 1
+        },
+        {
+          "stage": "control-base",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "controls",
+          "raw": "\u001b[5;12R",
+          "row": 5,
+          "col": 12
+        },
+        {
+          "stage": "target-accent",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "targets",
+          "raw": "\u001b[5;6R",
+          "row": 5,
+          "col": 6
+        },
+        {
+          "stage": "controls-repeat",
+          "raw": "\u001b[5;12R",
+          "row": 5,
+          "col": 12
+        },
+        {
+          "stage": "targets-repeat",
+          "raw": "\u001b[5;6R",
+          "row": 5,
+          "col": 6
+        }
+      ],
+      "captures": [
+        {
+          "stage": "start",
+          "file": "unicode-pixels/frame-000.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        },
+        {
+          "stage": "blank",
+          "file": "unicode-pixels/frame-002.png",
+          "sha256": "4181baf7521a66120ea76cc3fa272f0dd2cf7d6622fd0dbb1b70820a6ebf62b2"
+        },
+        {
+          "stage": "control-base",
+          "file": "unicode-pixels/frame-003.png",
+          "sha256": "4b5ae6ef03f5582bc97e750dbfd5cd3b0a6d2c21e7d1ef2c52d18f7ad1dc8465"
+        },
+        {
+          "stage": "controls",
+          "file": "unicode-pixels/frame-004.png",
+          "sha256": "da037857548e80fa89bfd94803ace6a37387bb9566922bd92e377ee41f9514c7"
+        },
+        {
+          "stage": "target-accent",
+          "file": "unicode-pixels/frame-005.png",
+          "sha256": "29ae8a9bf6bb33bb3b8e8a4c39f6ea79ad05f5f1071691d8000b77014e5b9e0b"
+        },
+        {
+          "stage": "targets",
+          "file": "unicode-pixels/frame-006.png",
+          "sha256": "ad898f339aa94ad9356880648cadb4d32b5a2596ba396a0efeb77399b397ec5b"
+        },
+        {
+          "stage": "controls-repeat",
+          "file": "unicode-pixels/frame-007.png",
+          "sha256": "da037857548e80fa89bfd94803ace6a37387bb9566922bd92e377ee41f9514c7"
+        },
+        {
+          "stage": "targets-repeat",
+          "file": "unicode-pixels/frame-008.png",
+          "sha256": "ad898f339aa94ad9356880648cadb4d32b5a2596ba396a0efeb77399b397ec5b"
+        },
+        {
+          "stage": "finish",
+          "file": "unicode-pixels/frame-009.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        }
+      ]
+    },
+    "fixed": {
+      "measurement": {
+        "runId": "e3b75d497e3f6b3795b8c3f16480bcf8",
+        "appRevision": "ef36eb9060cd7ac209d102655ec5375603c3d665",
+        "scriptsRevision": "ef36eb9060cd7ac209d102655ec5375603c3d665",
+        "platform": "macOS 27.0.1 (26A434), arm64",
+        "sourcePolicy": "readonly-owned-source-graph-unicode-rendering-v1",
+        "receiptSchema": 1,
+        "version": "0.14.0+ef36eb9060cd7ac209d102655ec5375603c3d665",
+        "nodeVersion": "v24.22.2",
+        "startedAt": "2026-11-28T20:10:14.754Z",
+        "releasedAt": "2026-11-28T20:10:19.581Z",
+        "geometry": {
+          "rows": 25,
+          "cols": 74
+        },
+        "mode": "render",
+        "scale": 1,
+        "presentationTimeMs": 0,
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "assemblySha256": "c612e929af807b53a5999b92bd12c6fd9056a10d084b12f1bcd310bc443a5ae3",
+        "sourceSnapshotManifestSha256": "867f447aedd6345d125719526ce40d937cef9f8d01e512f7abc891aac203cf64",
+        "archiveSha256": "00e636bc0b78ccdc372c37713d05feae2665a321f11f123f27b5c4e7d88a920e"
+      },
+      "grid": {
+        "renderWidthPx": 1188,
+        "renderHeightPx": 775,
+        "cellWidthDip": 16,
+        "cellHeightDip": 30.5,
+        "baselineDip": 24.5,
+        "originXPx": 4,
+        "originYPx": 0,
+        "cellWidthPx": 16,
+        "cellHeightPx": 31,
+        "baselineOffsetPx": 25,
+        "underlineOffsetPx": 27,
+        "strikeOffsetPx": 16
+      },
+      "outcomes": {
+        "text.combining": {
+          "outcome": "supported",
+          "controlMatch": {
+            "error": 24.805,
+            "alternative": 36.305,
+            "matches": true
+          },
+          "targetMatch": {
+            "error": 29.286,
+            "alternative": 40.786,
+            "matches": true
+          },
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 16,
+            "height": 31
+          },
+          "changedPixelsOutsideCell": 0
+        },
+        "text.wide.emoji-zwj": {
+          "outcome": "supported",
+          "controlMatches": [
+            {
+              "matches": true,
+              "errorOverInk": 0.013,
+              "alternativeOverInk": 0.292,
+              "box": {
+                "x": 54,
+                "y": 126,
+                "width": 21,
+                "height": 26
+              }
+            },
+            {
+              "matches": true,
+              "errorOverInk": 0.031,
+              "alternativeOverInk": 0.319,
+              "box": {
+                "x": 100,
+                "y": 126,
+                "width": 26,
+                "height": 26
+              }
+            },
+            {
+              "matches": true,
+              "errorOverInk": 0.004,
+              "alternativeOverInk": 0.289,
+              "box": {
+                "x": 148,
+                "y": 127,
+                "width": 25,
+                "height": 24
+              }
+            }
+          ],
+          "targetMatch": {
+            "matches": true,
+            "errorOverInk": 0.009,
+            "alternativeOverInk": 0.487,
+            "box": {
+              "x": 52,
+              "y": 126,
+              "width": 26,
+              "height": 26
+            }
+          },
+          "cell": {
+            "x": 52,
+            "y": 124,
+            "width": 32,
+            "height": 31
+          },
+          "changedPixelsOutsideCells": 0
+        }
+      },
+      "primary": {
+        "family": "Menlo",
+        "streamSha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+        "collectionIndex": 0,
+        "tables": {
+          "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+          "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+          "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+          "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+        }
+      },
+      "fallback": {
+        "joined": [
+          {
+            "row": 4,
+            "column": 3,
+            "columns": 2,
+            "family": "Apple Color Emoji",
+            "tables": {
+              "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+              "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+              "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+              "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+            }
+          }
+        ],
+        "unjoined": [
+          {
+            "row": 4,
+            "column": 3,
+            "columns": 2,
+            "family": "Apple Color Emoji",
+            "tables": {
+              "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+              "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+              "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+              "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+            }
+          },
+          {
+            "row": 4,
+            "column": 6,
+            "columns": 2,
+            "family": "Apple Color Emoji",
+            "tables": {
+              "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+              "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+              "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+              "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+            }
+          },
+          {
+            "row": 4,
+            "column": 9,
+            "columns": 2,
+            "family": "Apple Color Emoji",
+            "tables": {
+              "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+              "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+              "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+              "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+            }
+          }
+        ]
+      },
+      "cursors": [
+        {
+          "stage": "blank",
+          "raw": "\u001b[1;1R",
+          "row": 1,
+          "col": 1
+        },
+        {
+          "stage": "control-base",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "controls",
+          "raw": "\u001b[5;12R",
+          "row": 5,
+          "col": 12
+        },
+        {
+          "stage": "target-accent",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "targets",
+          "raw": "\u001b[5;6R",
+          "row": 5,
+          "col": 6
+        },
+        {
+          "stage": "controls-repeat",
+          "raw": "\u001b[5;12R",
+          "row": 5,
+          "col": 12
+        },
+        {
+          "stage": "targets-repeat",
+          "raw": "\u001b[5;6R",
+          "row": 5,
+          "col": 6
+        }
+      ],
+      "captures": [
+        {
+          "stage": "start",
+          "file": "unicode-pixels/frame-000.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        },
+        {
+          "stage": "blank",
+          "file": "unicode-pixels/frame-002.png",
+          "sha256": "4181baf7521a66120ea76cc3fa272f0dd2cf7d6622fd0dbb1b70820a6ebf62b2"
+        },
+        {
+          "stage": "control-base",
+          "file": "unicode-pixels/frame-003.png",
+          "sha256": "4b5ae6ef03f5582bc97e750dbfd5cd3b0a6d2c21e7d1ef2c52d18f7ad1dc8465"
+        },
+        {
+          "stage": "controls",
+          "file": "unicode-pixels/frame-004.png",
+          "sha256": "7ab9c3621dcc0a34f54a6e607a992e11abde3327e46ede1ecf74961d4bf2c3b4"
+        },
+        {
+          "stage": "target-accent",
+          "file": "unicode-pixels/frame-005.png",
+          "sha256": "4b1d1b80b530593d5fb025ee4027af639212fd6e0a8b83c60348d2a552448697"
+        },
+        {
+          "stage": "targets",
+          "file": "unicode-pixels/frame-006.png",
+          "sha256": "295575d324d33f45f9df7e5ca484096eaa24b83bf39def7dc77208759dc585b1"
+        },
+        {
+          "stage": "controls-repeat",
+          "file": "unicode-pixels/frame-007.png",
+          "sha256": "7ab9c3621dcc0a34f54a6e607a992e11abde3327e46ede1ecf74961d4bf2c3b4"
+        },
+        {
+          "stage": "targets-repeat",
+          "file": "unicode-pixels/frame-008.png",
+          "sha256": "295575d324d33f45f9df7e5ca484096eaa24b83bf39def7dc77208759dc585b1"
+        },
+        {
+          "stage": "finish",
+          "file": "unicode-pixels/frame-009.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        }
+      ]
+    }
+  }
+}

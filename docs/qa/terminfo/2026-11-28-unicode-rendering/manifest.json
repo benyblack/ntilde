@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "oracleSha256": "568e18980469e06bc2f6cdad26cf19c71d2bfaa7fb296fd03801f6862d76794d",
+  "runs": {
+    "baseline": {
+      "runId": "7ae87151881311faca0e047bd7dbf2c8",
+      "appRevision": "f7982692e1b850109227d9cdf757331c3fe1816d",
+      "scriptsRevision": "f7982692e1b850109227d9cdf757331c3fe1816d",
+      "platform": "macOS 27.0.1 (26A434), arm64",
+      "sourcePolicy": "readonly-owned-source-graph-unicode-rendering-v1",
+      "receiptSchema": 1
+    },
+    "fixed": {
+      "runId": "e3b75d497e3f6b3795b8c3f16480bcf8",
+      "appRevision": "ef36eb9060cd7ac209d102655ec5375603c3d665",
+      "scriptsRevision": "ef36eb9060cd7ac209d102655ec5375603c3d665",
+      "platform": "macOS 27.0.1 (26A434), arm64",
+      "sourcePolicy": "readonly-owned-source-graph-unicode-rendering-v1",
+      "receiptSchema": 1
+    }
+  },
+  "archives": {
+    "owned-run.zip": "00e636bc0b78ccdc372c37713d05feae2665a321f11f123f27b5c4e7d88a920e"
+  }
+}

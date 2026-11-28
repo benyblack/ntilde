@@ -49,6 +49,7 @@ namespace Ntilde.Shell
         private readonly bool _preferredCursorBlink;
         private readonly bool _fillBackground;
         private readonly bool _collectRenderDetails;
+        private FallbackRunCapture? _fallbackRunCapture;
         private readonly bool _collectImageDetails;
         private readonly Action? _afterSnapshotForTest;
         internal RenderedFrameInfo? RenderedFrame { get; private set; }
@@ -506,6 +507,7 @@ namespace Ntilde.Shell
                     (!_presentationTimeMs.HasValue || !frame.CursorBlinkEnabled || _textBlinkVisible);
                 if (_collectRenderDetails)
                 {
+                    _fallbackRunCapture = new FallbackRunCapture();
                     RenderedFrame = new RenderedFrameInfo(renderSnapshot.Theme, frame.RenderColors, _pixelGrid,
                         bufferRows, bufferCols, renderSnapshot.CursorRow, renderSnapshot.CursorCol,
                         frame.CursorStyle, frame.CursorVisible, frame.CursorBlinkEnabled,
@@ -848,6 +850,12 @@ namespace Ntilde.Shell
                             dirtyCells += bufferCols;
                         }
                     }
+                }
+
+                if (_fallbackRunCapture is { } fallback && RenderedFrame is { } captured)
+                {
+                    RenderedFrame = captured with { Fallback = fallback.Finish() };
+                    _fallbackRunCapture = null;
                 }
 
                 // Bound first-frame work for live panes; exports still materialize every image.
@@ -1590,6 +1598,7 @@ namespace Ntilde.Shell
                             break;
 
                         string cellText = NormalizeTextElementForRender(next.Text ?? next.Character.ToString());
+                        if (cellText.Length > 1) cellText = ComposeMarkClusterForRender(cellText, primaryTf);
                         bool cellIsAscii = _shapeAsciiLigatures && !next.IsWide && cellText.Length == 1
                             && cellText[0] is >= ' ' and <= '~';
                         if (k == c) runIsAscii = cellIsAscii;
@@ -1704,6 +1713,7 @@ namespace Ntilde.Shell
                         var shaper = shapingResources.Shaper;
                         LogBoxRunDiagnostics(runText, totalRunWidth, shapedFont, shapedFont.MeasureText(runText));
                         canvas.DrawShapedText(shaper, runText, rx, baselineYDip, shapedFont, fgPaint);
+                        _fallbackRunCapture?.Record(rowIndex, c, totalRunWidth, shapedFont.Typeface, primaryTf);
                         IncrementShapedTextRun();
                         IncrementTextDrawCall();
 
@@ -1860,6 +1870,7 @@ namespace Ntilde.Shell
                                     }
                                 }
 
+                                _fallbackRunCapture?.Record(rowIndex, cellX, graphemeWidth, glyphFont.Typeface, primaryTf);
                                 if (ShouldForceDirectTextForGraphGlyph(grapheme))
                                 {
                                     FlushBatches(canvas);
@@ -2370,6 +2381,24 @@ namespace Ntilde.Shell
             return false;
         }
 
+        // Use a canonically equivalent glyph when the primary face has it. This keeps
+        // the stored cluster untouched and preserves the usual per-cell atlas path.
+        private static string ComposeMarkClusterForRender(string text, SKTypeface primary)
+        {
+            var runes = text.EnumerateRunes().GetEnumerator();
+            runes.MoveNext(); // Base rune.
+            while (runes.MoveNext())
+            {
+                if (Rune.GetUnicodeCategory(runes.Current) is not UnicodeCategory.NonSpacingMark)
+                    continue;
+
+                string composed = text.Normalize(NormalizationForm.FormC);
+                return TryGetSingleRuneCodePoint(composed, out int codePoint) && primary.ContainsGlyph(codePoint)
+                    && GetSafeGraphemeWidth(composed) == GetSafeGraphemeWidth(text) ? composed : text;
+            }
+            return text;
+        }
+
         private static bool ContainsRunesRequiringComplexShaping(string text)
         {
             foreach (var rune in text.EnumerateRunes())
@@ -2614,7 +2643,16 @@ namespace Ntilde.Shell
                 if ((codePoint >= 0x1F300 && codePoint <= 0x1FAFF) ||
                     IsRegionalIndicatorRune(codePoint))
                 {
-                    found = SKTypeface.FromFamilyName("Segoe UI Emoji");
+                    // Skia can substitute the system default for an unavailable family.
+                    // Prefer a resolved emoji face that actually covers the requested scalar.
+                    foreach (var candidate in _fallbackChain)
+                    {
+                        if (IsEmojiTypefaceFamily(candidate) && candidate.ContainsGlyph(codePoint))
+                        {
+                            found = candidate;
+                            break;
+                        }
+                    }
                 }
 
                 if (found == null && IsAmbiguousSymbolCodePoint(codePoint))

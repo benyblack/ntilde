@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "sizeDip": 26,
+  "tileSide": 12,
+  "outlineBox": {
+    "width": 16,
+    "height": 28,
+    "yFromBaseline": -23
+  },
+  "tools": {
+    "harfbuzz": "12.3.2",
+    "uharfbuzz": "0.53.3",
+    "fonttools": "4.61.1",
+    "pillow": "12.0.0"
+  },
+  "primary": {
+    "collectionSha256": "f2d400484a6aace67980730ec0a9ef24ce9e535a2604f118e6fdc2510021b85f",
+    "index": 0,
+    "family": "Menlo",
+    "style": "Regular",
+    "version": "22.0d2e1",
+    "postscript": "Menlo-Regular",
+    "tables": {
+      "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+      "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+      "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+      "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+    }
+  },
+  "fallback": {
+    "collectionSha256": "12bc8221a908c5bcf05f0fce940d3c3f6e9d09d8d806ffe31a969b4ac9be8f9e",
+    "index": 0,
+    "family": "Apple Color Emoji",
+    "style": "Regular",
+    "version": "22.0d3e2",
+    "postscript": "AppleColorEmoji",
+    "tables": {
+      "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+      "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+      "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+      "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+    }
+  },
+  "text": [
+    {
+      "text": "e",
+      "glyph": {
+        "id": 72,
+        "cluster": 0,
+        "advance": 1233,
+        "xOffset": 0,
+        "yOffset": 0
+      },
+      "mask": [
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000002222100000",
+        "0000244444430000",
+        "0003443222443000",
+        "0014410000144100",
+        "0044300000024300",
+        "0044100000014400",
+        "0244444444444400",
+        "0244444444444400",
+        "0244000000000000",
+        "0244000000000000",
+        "0044200000000000",
+        "0034300000000000",
+        "0014430000002200",
+        "0001444322444200",
+        "0000134444443100",
+        "0000000222000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ]
+    },
+    {
+      "text": "e\u0301",
+      "glyph": {
+        "id": 171,
+        "cluster": 0,
+        "advance": 1233,
+        "xOffset": 0,
+        "yOffset": 0
+      },
+      "mask": [
+        "0000000000000000",
+        "0000000000000000",
+        "0000000002441000",
+        "0000000014410000",
+        "0000000044100000",
+        "0000000341000000",
+        "0000001430000000",
+        "0000000000000000",
+        "0000002222100000",
+        "0000244444430000",
+        "0003443222443000",
+        "0014410000144100",
+        "0044300000024300",
+        "0044100000014400",
+        "0244444444444400",
+        "0244444444444400",
+        "0244000000000000",
+        "0244000000000000",
+        "0044200000000000",
+        "0034300000000000",
+        "0014430000002200",
+        "0001444322444200",
+        "0000134444443100",
+        "0000000222000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ]
+    }
+  ],
+  "primaryEmoji": [
+    [
+      {
+        "id": 0,
+        "cluster": 0,
+        "advance": 1233,
+        "xOffset": 0,
+        "yOffset": 0
+      }
+    ],
+    [
+      {
+        "id": 0,
+        "cluster": 0,
+        "advance": 1233,
+        "xOffset": 0,
+        "yOffset": 0
+      }
+    ],
+    [
+      {
+        "id": 0,
+        "cluster": 0,
+        "advance": 1233,
+        "xOffset": 0,
+        "yOffset": 0
+      }
+    ]
+  ],
+  "joined": {
+    "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
+    "glyph": {
+      "id": 1544,
+      "cluster": 0,
+      "advance": 800,
+      "xOffset": 0,
+      "yOffset": 0
+    },
+    "bitmap": {
+      "pngSha256": "cea8d4bda49aa082854524ac95509c17c59f5d70a018db60faa052ca5d863837",
+      "bounds": [
+        0,
+        0,
+        26,
+        26
+      ],
+      "tiles": "0506070f3a4957a072889af67c92a6fb7c92a6fb7c92a6fb7c92a6fb7c92a6fb7c92a6fb72889af63a4957a00506070f394957a19eb4c5ffbccfddffb9cbd7ffbbcedbffbccfddffbccfddffbbcedbffb9cbd7ffbccfddff9eb4c5ff394957a1647f94f699b5caffa4bacbfff0f1f1ffe0e3e6ffa1b9cbffa1b9cbffe0e3e6fff0f1f1ffa4bacbff99b5caff647f94f6607c96fb779bbaffdfe5e9ffffffffffffffffffd5dee4ffd5dee4ffffffffffffffffffdfe5e9ff779bbaff607c96fb5e7a92fb7498b6ffd0d9e2ffffffffffffffffffc5d1dcffc5d1dcffffffffffffffffffd0d9e2ff7498b6ff5e7a92fb5c778ffb7394b2ff8ea5bafffffffffff0f1f3ff88a2b7ff88a2b7fff0f1f3ffffffffff8ea5baff7394b2ff5c778ffb5a758dfb93a8bbfff6f7f7fffffffffff2f5f7ffa9b9c7ffa9b9c7fff2f5f7fffffffffff6f7f7ff93a8bbff5a758dfb577289fbbac7d2ffffffffffffffffffaabccaffe1e6e9ffe1e6e9ffaabccaffffffffffffffffffbac7d2ff577289fb567087fbbac7d2ffffffffffffffffffa1b4c4fffcfcfdfffcfcfdffa1b4c4ffffffffffffffffffbac7d2ff567087fb50697ff6b5c3cefff9fafbffe2e8edffa3b4c2fff5f6f7fff5f6f7ffa3b4c2ffe2e8edfff9fafbffb5c3ceff50697ff632424fa16b879fff7692abff728ea8ff94a9bcffa9bbc9ffa9bbc9ff94a9bcff728fa8ff7692abff6b879fff32424fa10506070f354653a059748af65d7991fb5c7990fb5c7890fb5c7890fb5c7990fb5d7991fb59748af6354653a00506070f"
+    }
+  },
+  "unjoined": [
+    {
+      "text": "\ud83d\udc68",
+      "glyph": {
+        "id": 1193,
+        "cluster": 0,
+        "advance": 800,
+        "xOffset": 0,
+        "yOffset": 0
+      },
+      "bitmap": {
+        "pngSha256": "2b4c6bedf3495186f875f50af21bfda85a6371e99980479579a68721aa48b1a3",
+        "bounds": [
+          2,
+          0,
+          23,
+          26
+        ],
+        "tiles": "00000000000000001d16041d71603072c2ad76c3e9d397eaecd69beed0bc85d29986539d362b0e3900000000000000000000000067531c68f6e3a6f7fff1c4ffffecb1ffffe8a4ffffe69fffffe59efffde4a1fff6d88cfcad892db61b14031c392d0c39f4ca55fce1af3efff4cc54ffffd850ffffd74dffffd348ffffd243ffffcf3ffffcca3dfff6c032ffa47c17ada37d17a9e7ac1cffefb41dffeeb51fffd49816ffc68a11ffc88d18ffcb921cffd09519ffca8d12ffae710cffe0a519fc9f7712abe3a719fff7c024ffd9a31effe7b325ffffcf31ffffce2ffff9c62cffd79e1cffedb722ffdba019ffd69b16fc77560c8beeb31cffefb722ffcb9724ffe5b22affffce31ffffcc31fffac82fffcb9924ffe0aa23fffcc323ffbf8713eba87a14c3e8ad1bfff3d272ff433a2aff947640ffffd135ffffcc2cffe0c054ff281d15ffc7a75bfffcc11effcc8f12fc956e11a9e9ad1affffd03dffdcb23bfff6ce50ffffcf35ffffcf36fffed347ffd8ae39fffdcd41fff5b91dffd89d15fa3c2d0845d79d16f1fdc324ffffc928ffffcb2bffdfa826ffddaa2ffff4bd23ffffcb2bfffdc426ffeaad1aff8e6710a4000000004c37075ae9ad19ffe7ad1cffc78e15ff785814ff6c4f12ffa87b15ffd59916ffefb31cff7b590d8f030201030000000003020103583f0869d79f17eefac021fff4ba20fff0b71ffffabf21fff2b71dff7f5c0d9400000000000000000000000000000000000000002319032aa17510b8d69e18ecdba218f0c18e15d75b41096c020101020000000000000000"
+      }
+    },
+    {
+      "text": "\ud83d\udc69",
+      "glyph": {
+        "id": 1366,
+        "cluster": 1,
+        "advance": 800,
+        "xOffset": 0,
+        "yOffset": 0
+      },
+      "bitmap": {
+        "pngSha256": "e0e68a66df3a03c42f0536728b02dbaf9cd087df7b5419166964d4b6d2edea52",
+        "bounds": [
+          0,
+          0,
+          26,
+          26
+        ],
+        "tiles": "000000000000000000000000322d1e3382744f86a89a74aba99b73ac83744b852924172a000000000000000000000000000000000000000027231627cf9f3cfafff3c7fffef4d2fffff7d6fffef6d5fff2dda0f617140d170000000000000000000000000a09070ad5c38ad6a3640bffe8b43afffbd56ffffbde8efffce7a6fffeefbfffc5a85cc9090907090000000000000000a68426adfbcc41ffbd7e0dffbd7f0effb2750fffefb92dfff7c02cfff5be2ffff4c03bffb69030be000000001913041beeb82af6eeb92affd79e24fff5c135ffeab01effc58812ffc99626ffeab936fff8c029fff0b725fc2b22092c533f0e57d99e1affa4670affe4b030fff7c840ffffcd33fffec627ffe8ad1affc78e16ffaf7611ffdfa31bff73591178815f1090824603ffb77b0cff635235ffb08e42ffffcf33ffffcd2fffc5a657ff544120ffb57810ffa76809ffa87f16b38e630db3864903ffc88c11ffc3a14ffff4d984ffffcf3affffcd35ffe9d288ffcca84bffd19315ff945405ffae7d12d0a27210c4ba7b0cffa96b0affffcc2bffffcc2efffbc833fffbcb3dffffcc2dffffcc2cffb6780dffa56608ffad7810ddba8c17c8ebaf1bffd49614ffeeb31effedbb26ff8c5e0fff86580dffe6b324fff6bc21ffca8b10ffdea116ffce9717e9ba8d18c4f0b51dffedb11cffac6d0affdca319ffeab21effe4ad1cffe4a91affb8790dffeaae1bffeeb21dffdfa91cee4d3c0b51a98117aeb98b17c4aa750ed47a4503d8824e06da855006da754002d9a06b0cd4ba8c18c6ae8518b261490d6a"
+      }
+    },
+    {
+      "text": "\ud83d\udc67",
+      "glyph": {
+        "id": 1187,
+        "cluster": 2,
+        "advance": 800,
+        "xOffset": 0,
+        "yOffset": 0
+      },
+      "bitmap": {
+        "pngSha256": "73acf510e6b9a07ac565eaab5d611c60a490a05cedd68038ebbdb0c03dc80fac",
+        "bounds": [
+          0,
+          1,
+          25,
+          25
+        ],
+        "tiles": "000000000000000003030303534b3353a89868a9c0ad77c1977f3f9ac2af7ac3af9e6faf423b27420000000000000000000000000f0e0c0fb29e63b2fde39dfffee49ffffee18dfff0c049fffee395fffce4a4fff9e3a8fc675933670000000001010101a1863da6f9c94bfffecc3effffd03ffff4c63affc38511ffffd442ffffcf3efffacb4effe8bb44f11914061928221228eeb523fdfbc428ffffd443fffad554ffcf9822ffdea519ffd5a434ffffdb58ffffcb30fff3b81fff6f5611745946125df1b61cfffbca30ffd4a12bffc78a13fff4c12affffce30ffe2aa1dffcd9622fff8cb39fff9c124ffae8418b871571375eeb11bffae6f0affb97a0cffe6af21fffece38ffffd13cfff4bf2bffd39716ffae6f0afff0b621ffc3951cce5d4a1460cb8f12ffbb7d0effdda924ffe0b133fffecf3dffffd241fff1c135ffd1a42fffd89d18ffac6f0bffb88e1cbe2e250b2eac6f0afedea216ffb8a57bff433520fff9d25cffffd341ffa2916bff5b4a31ffe4bb57ffb37509ff755a137d0000000072500b8edb9d15fefad251ffeccb61fffbce47fffac93afff8d665fff4cf5bfff8c22cffbc8715df151104162f28112f84723c86ca8e19fbf9c023ffffcd2cffcfa421ffc4971cffecbe2affffca29ffe1a518ffac8b44c44c401c4cbfa044bfffd040ffca9315e5b38412c9f8c224ff977519ff694e12ffe7b926fff1b71ffeb28011cdf2bb2bfff5ce56f52c23092cdcac24e06a4f0d720c09020c785a0e83dca81ce6ecb720f3c29318cd49370a4e100c0212c2961cc76f59156f"
+      }
+    }
+  ]
+}
