@@ -29,7 +29,7 @@ public sealed class ControlledSnapshotTests
     }
 
     private static SKBitmap Capture(TerminalBuffer buffer, long? time, out SnapshotRenderContext context,
-        bool preferredCursorBlink = true)
+        bool preferredCursorBlink = true, GlyphCache? glyphCache = null)
     {
         var bitmap = TerminalSnapshotRenderer.CaptureWithContext(buffer, Metrics, 168, 54,
             new TerminalSnapshotOptions
@@ -37,6 +37,7 @@ public sealed class ControlledSnapshotTests
                 FontResolution = SnapshotFontResolution.LiveParity,
                 TypefaceFamily = BundledFontCatalog.DefaultTerminalFontFamily,
                 FillBackground = true,
+                GlyphCache = glyphCache,
                 RenderScaling = 2,
                 PresentationTimeMs = time,
                 PreferredCursorStyle = CursorStyle.Beam,
@@ -135,6 +136,71 @@ public sealed class ControlledSnapshotTests
         Assert.Null(capture.Context);
         Assert.Equal(168, bitmap.Width);
         Assert.Equal(54, bitmap.Height);
+    }
+
+    [AvaloniaFact]
+    public void Simple_combining_clusters_draw_the_base_and_mark_at_their_own_columns()
+    {
+        using var cache = new GlyphCache();
+        using var plain = Capture(Buffer("\x1b[?25lL ee R"), 0, out var context, glyphCache: cache);
+        using var decomposed = Capture(Buffer("\x1b[?25lL e\u0301e\u0301 R"), 0, out _, glyphCache: cache);
+        using var composed = Capture(Buffer("\x1b[?25lL \u00e9\u00e9 R"), 0, out _, glyphCache: cache);
+        var grid = context.Frame.PixelGrid;
+        int plainError = 0, composedError = 0;
+        for (int y = 0; y < plain.Height; y++)
+        {
+            for (int x = 0; x < plain.Width; x++)
+            {
+                var background = plain.GetPixel(x, y);
+                var actual = decomposed.GetPixel(x, y);
+                if (y < grid.CellHeightPx && x >= grid.XForCol(2) && x < grid.XForCol(4))
+                {
+                    plainError += Math.Abs(actual.Red - background.Red);
+                    composedError += Math.Abs(actual.Red - composed.GetPixel(x, y).Red);
+                }
+                else
+                {
+                    Assert.True(background == actual, $"Guard pixel ({x}, {y}) expected {background} and got {actual}.");
+                }
+            }
+        }
+
+        Assert.True(plainError > 0 && composedError < plainError,
+            $"Expected the composed outline to agree more closely than plain e. Errors: {composedError}, {plainError}.");
+        Assert.Empty(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
+    }
+
+    [AvaloniaFact]
+    public void Family_emoji_resolves_to_the_covering_macos_fallback_and_stays_in_two_cells()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Apple Color Emoji system font.");
+        using var blank = Capture(Buffer("\x1b[?25l"), 0, out _);
+        using var joined = Capture(Buffer("\x1b[?25l  👨‍👩‍👧"), 0, out var context);
+        var faces = Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback);
+        Assert.True(faces.Complete);
+        var fallback = Assert.Single(faces.Runs);
+        Assert.Equal((0, 2, 2, "Apple Color Emoji"), (fallback.Row, fallback.Column, fallback.Columns, fallback.Family));
+        Assert.Matches("^[a-f0-9]{64}$", fallback.Tables["morx"]);
+        int colored = 0;
+        var grid = context.Frame.PixelGrid;
+        for (int y = 0; y < joined.Height; y++)
+        {
+            for (int x = 0; x < joined.Width; x++)
+            {
+                var actual = joined.GetPixel(x, y);
+                if (y < grid.CellHeightPx && x >= grid.XForCol(2) && x < grid.XForCol(4))
+                {
+                    if (actual.Red != actual.Green || actual.Green != actual.Blue)
+                        colored++;
+                }
+                else
+                {
+                    Assert.Equal(blank.GetPixel(x, y), actual);
+                }
+            }
+        }
+
+        Assert.True(colored > 0);
     }
 
     [AvaloniaFact]

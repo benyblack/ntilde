@@ -68,7 +68,7 @@ function gradeCombining(views, oracle, grid, theme) {
     const controlMatch = matchOutline(sampleOutline(base.image, box, theme), baseMask, accentMask);
     if (!controlMatch.matches || changedOutside(base.image, blank.image, [box]) !== 0)
         return { ...inconclusive('plain e drawing did not agree with the independent outline'), controlMatch };
-    const emojiBand = boundsFor(grid, emojiRow, 0, blank.details.grid.renderWidthPx / grid.cellWidthPx);
+    const emojiBand = { x: 0, y: grid.originYPx + emojiRow * grid.cellHeightPx, width: blank.image.width, height: grid.cellHeightPx };
     if (changedOutside(base.image, controls.image, [emojiBand]) || changedOutside(base.image, repeatBase.image, [emojiBand])
         || changedOutside(accent.image, targets.image, [emojiBand]) || changedOutside(accent.image, repeatAccent.image, [emojiBand]))
         return inconclusive('repeated accent or base changed when the other row was written');
