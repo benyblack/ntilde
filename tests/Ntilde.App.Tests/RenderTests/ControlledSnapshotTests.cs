@@ -219,6 +219,38 @@ public sealed class ControlledSnapshotTests
         Assert.Equal(bare.Bytes, text.Bytes);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Explicit_text_presentation_and_adjacent_emoji_use_their_own_faces(bool textFirst)
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Menlo and Apple Color Emoji system fonts.");
+        const string prefix = "\x1b[?25lL ";
+        const string smile = "\u263a";
+        const string textSmile = smile + "\ufe0e";
+        const string party = "🎉";
+        string joined = textFirst ? textSmile + party : party + textSmile;
+        string textOnly = textFirst ? smile + "  " : "  " + smile;
+        string emojiOnly = textFirst ? " " + party : party + " ";
+        using var actual = Capture(Buffer(prefix + joined + " R"), 0, out var context, typefaceFamily: "Menlo");
+        using var text = Capture(Buffer(prefix + textOnly + " R"), 0, out _, typefaceFamily: "Menlo");
+        using var emoji = Capture(Buffer(prefix + emojiOnly + " R"), 0, out _, typefaceFamily: "Menlo");
+
+        var fallback = Assert.Single(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
+        Assert.Equal((0, textFirst ? 3 : 2, 2, "Apple Color Emoji"), (fallback.Row, fallback.Column, fallback.Columns, fallback.Family));
+        int textCol = textFirst ? 2 : 4;
+        var grid = context.Frame.PixelGrid;
+        for (int y = 0; y < actual.Height; y++)
+        {
+            for (int x = 0; x < actual.Width; x++)
+            {
+                bool insideText = y < grid.CellHeightPx && x >= grid.XForCol(textCol) && x < grid.XForCol(textCol + 1);
+                var expected = (insideText ? text : emoji).GetPixel(x, y);
+                Assert.Equal(expected, actual.GetPixel(x, y));
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void NegativeSyntheticTime_IsRefusedBeforeRendering()
         => Assert.Throws<ArgumentOutOfRangeException>(() => Capture(Buffer(""), -1, out _));

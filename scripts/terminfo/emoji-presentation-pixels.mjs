@@ -46,10 +46,11 @@ function outlinesFor(oracle) {
     return refs;
 }
 
-function matchText(image, blank, cell, grid, theme, { box, values, ink }, alignment, other) {
+function matchText({ image }, blank, cell, { box, values, ink }, alignment, other) {
+    const { grid, theme } = blank.details;
     // Menlo defines the grid baseline. Fallback ink is compared from its
     // origin because the grid baseline comes from a different font.
-    const observed = inkBounds(image, blank, cell);
+    const observed = inkBounds(image, blank.image, cell);
     if (observed.width <= 0 || observed.height <= 0 || Math.abs(observed.width - ink.width) > 3
         || Math.abs(observed.height - ink.height) > 3) return { matches: false, reason: 'outline ink dimensions differ' };
     const baseline = grid.baselineOffsetPx + box.yFromBaseline;
@@ -94,7 +95,7 @@ function inspectSpecimen(key, views, oracle, refs) {
     if (face === 'fallback' && index >= 0) {
         match = matchColor(view.image, blank.image, cell, refs.colors, index, oracle.tileSide, refs.background);
     } else if (outline) {
-        match = matchText(view.image, blank.image, cell, grid, theme, outline, face === 'primary' ? 'baseline' : 'ink',
+        match = matchText(view, blank, cell, outline, face === 'primary' ? 'baseline' : 'ink',
             refs.outlines[counterpart[key]]);
     }
     const expectedFace = key === 'vs15' ? 'primary' : 'fallback';

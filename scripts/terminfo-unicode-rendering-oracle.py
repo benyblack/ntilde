@@ -118,6 +118,28 @@ def report():
         }
 
 
+def record_presentation_shapes(specimens, face, font, expected_glyphs):
+    for specimen, expected in zip(specimens.values(), expected_glyphs, strict=True):
+        glyphs = shape(font, specimen["text"])
+        if [glyph["id"] for glyph in glyphs] != expected or any(
+            g["advance"] or g["xOffset"] or g["yOffset"] for g in glyphs[1:] if g["id"] == 3
+        ):
+            raise ValueError(f"Unexpected shaping for {face} {specimen['text']}")
+        specimen[face] = glyphs
+
+
+def record_presentation_reference(specimen, face, font, table):
+    glyph = specimen[face][0]
+    if face == "primary" or specimen["text"] in ("🇺", "🇸"):
+        name = table.getGlyphName(glyph["id"])
+        if "sbix" in table and any(strike.glyphs[name].graphicType for strike in table["sbix"].strikes.values()):
+            raise ValueError(f"Expected an outline for {specimen['text']}")
+        box = BOX if face == "primary" else {**BOX, "width": 32}
+        specimen[face + "Outline"] = {"box": box, "mask": outline(table, glyph, font.face.upem, box)}
+    else:
+        specimen["fallbackBitmap"] = bitmap(table, glyph)
+
+
 def emoji_presentation_report():
     specimens = {
         "us": "🇺🇸", "canada": "🇨🇦", "indicatorU": "🇺", "indicatorS": "🇸",
@@ -127,6 +149,10 @@ def emoji_presentation_report():
         "primary": [[0, 0], [0, 0], [0], [0], [2542], [2542, 3], [2542, 3], [0]],
         "fallback": [[608], [413], [36], [34], [214], [214, 3], [214, 3], [783]],
     }
+    reference_keys = {
+        "primary": ("bare", "vs15", "vs16"),
+        "fallback": ("indicatorU", "indicatorS", "vs16", "us", "canada", "party"),
+    }
     results = {"schemaVersion": 1, "sizeDip": SIZE, "tileSide": TILES,
                "tools": {"harfbuzz": hb.version_string(), "uharfbuzz": hb.__version__,
                          "fonttools": fonttools_version, "pillow": pillow_version},
@@ -135,26 +161,9 @@ def emoji_presentation_report():
         font, table = load(pin)
         with table:
             results[face] = identity(table, pin)
-            for (key, text), expected in zip(specimens.items(), glyph_ids[face], strict=True):
-                glyphs = shape(font, text)
-                if [glyph["id"] for glyph in glyphs] != expected or any(
-                    g["advance"] or g["xOffset"] or g["yOffset"] for g in glyphs[1:] if g["id"] == 3
-                ):
-                    raise ValueError(f"Unexpected shaping for {face} {key}")
-                results["specimens"][key][face] = glyphs
-
-            keys = ("bare", "vs15", "vs16") if face == "primary" else ("indicatorU", "indicatorS", "vs16", "us", "canada", "party")
-            for key in keys:
-                specimen = results["specimens"][key]
-                glyph = specimen[face][0]
-                name = table.getGlyphName(glyph["id"])
-                if face == "primary" or key.startswith("indicator"):
-                    if "sbix" in table and any(strike.glyphs[name].graphicType for strike in table["sbix"].strikes.values()):
-                        raise ValueError(f"Expected an outline for {key}")
-                    box = BOX if face == "primary" else {**BOX, "width": 32}
-                    specimen[face + "Outline"] = {"box": box, "mask": outline(table, glyph, font.face.upem, box)}
-                else:
-                    specimen["fallbackBitmap"] = bitmap(table, glyph)
+            record_presentation_shapes(results["specimens"], face, font, glyph_ids[face])
+            for key in reference_keys[face]:
+                record_presentation_reference(results["specimens"][key], face, font, table)
     return results
 
 

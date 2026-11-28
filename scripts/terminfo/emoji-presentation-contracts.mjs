@@ -1,6 +1,6 @@
 import { charsetsFlagBits, charsetsRow } from './charsets-contracts.mjs';
 import { cases } from './unicode-width-contracts.mjs';
-import { da, requireRendering } from './unicode-rendering-contracts.mjs';
+import { requireRendering } from './unicode-rendering-contracts.mjs';
 
 const flag = cases.find(item => item.id === 'text.wide.emoji-flags');
 const vs16 = cases.find(item => item.id === 'text.wide.emoji-vs16');
@@ -54,5 +54,6 @@ function verifyScene(screen, step) {
     }
 }
 
-export { da, planFor, prefix, scope };
+export { da } from './unicode-rendering-contracts.mjs';
+export { planFor, prefix, scope };
 export const contract = { scope, prefix, nonce, planFor, verifyScene };

@@ -1608,6 +1608,10 @@ namespace Ntilde.Shell
 
                         bool cellHasBoxDrawing = ContainsBoxDrawing(cellText);
                         bool cellNeedsComplexShaping = _enableComplexShaping && ContainsRunesRequiringComplexShaping(cellText);
+                        // VS15 needs its own fallback search. Adjacent shaped glyphs can require a different face.
+                        bool isolateTextPresentation = cellNeedsComplexShaping && cellText.Contains('\uFE0E');
+                        if (isolateTextPresentation && k > c)
+                            break;
 
                         if (k > c)
                         {
@@ -1638,6 +1642,8 @@ namespace Ntilde.Shell
                         int w = GetSafeGraphemeWidth(cellText); // GetGraphemeWidth is thread-safe
                         totalRunWidth += w;
                         k++;
+                        if (isolateTextPresentation)
+                            break;
                     }
 
                     int runStartCol = c;
@@ -2415,7 +2421,7 @@ namespace Ntilde.Shell
                                                          // digit, the selector and the enclosing keycap are rasterized separately and
                                                          // the composed glyph is never produced at all. Flags already reach the shaper
                                                          // via IsRegionalIndicatorRune for exactly this reason (#172).
-                    (cp == 0xFE0F) ||                    // VARIATION SELECTOR-16
+                    (cp is 0xFE0E or 0xFE0F) ||           // Text and emoji presentation selectors
                     (cp == 0x20E3))                      // COMBINING ENCLOSING KEYCAP
                 {
                     return true;
@@ -2491,8 +2497,8 @@ namespace Ntilde.Shell
         {
             foreach (var rune in text.EnumerateRunes())
             {
-                // VS15 requests the base symbol's text presentation. Keep the
-                // selector in the shaped text, but never use it to select a face.
+                // VS15 requests the base symbol's text presentation. Only the
+                // base symbol participates in fallback lookup for this sequence.
                 if (UnicodeWidth.IsVariationSelector15(rune)) continue;
                 int cp = rune.Value;
                 if (cp > 127 && (IsRegionalIndicatorRune(cp) || !primaryTf.ContainsGlyph(cp)))
