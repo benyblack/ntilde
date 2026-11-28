@@ -2491,6 +2491,9 @@ namespace Ntilde.Shell
         {
             foreach (var rune in text.EnumerateRunes())
             {
+                // VS15 requests the base symbol's text presentation. Keep the
+                // selector in the shaped text, but never use it to select a face.
+                if (UnicodeWidth.IsVariationSelector15(rune)) continue;
                 int cp = rune.Value;
                 if (cp > 127 && (IsRegionalIndicatorRune(cp) || !primaryTf.ContainsGlyph(cp)))
                 {

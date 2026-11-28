@@ -29,13 +29,14 @@ public sealed class ControlledSnapshotTests
     }
 
     private static SKBitmap Capture(TerminalBuffer buffer, long? time, out SnapshotRenderContext context,
-        bool preferredCursorBlink = true, GlyphCache? glyphCache = null)
+        bool preferredCursorBlink = true, GlyphCache? glyphCache = null,
+        string typefaceFamily = BundledFontCatalog.DefaultTerminalFontFamily)
     {
         var bitmap = TerminalSnapshotRenderer.CaptureWithContext(buffer, Metrics, 168, 54,
             new TerminalSnapshotOptions
             {
                 FontResolution = SnapshotFontResolution.LiveParity,
-                TypefaceFamily = BundledFontCatalog.DefaultTerminalFontFamily,
+                TypefaceFamily = typefaceFamily,
                 FillBackground = true,
                 GlyphCache = glyphCache,
                 RenderScaling = 2,
@@ -201,6 +202,21 @@ public sealed class ControlledSnapshotTests
         }
 
         Assert.True(colored > 0);
+    }
+
+    [AvaloniaFact]
+    public void Explicit_text_presentation_preserves_a_smiley_covered_by_the_primary_face()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Menlo system font.");
+        const string prefix = "\x1b[?25lL ";
+        using var blank = Capture(Buffer(prefix + "  R"), 0, out _, typefaceFamily: "Menlo");
+        using var bare = Capture(Buffer(prefix + "\u263a R"), 0, out _, typefaceFamily: "Menlo");
+        using var text = Capture(Buffer(prefix + "\u263a\ufe0e R"), 0, out var context, typefaceFamily: "Menlo");
+
+        Assert.Equal("Menlo", context.PrimaryFontFamily);
+        Assert.False(bare.Bytes.AsSpan().SequenceEqual(blank.Bytes));
+        Assert.Empty(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
+        Assert.Equal(bare.Bytes, text.Bytes);
     }
 
     [AvaloniaFact]
