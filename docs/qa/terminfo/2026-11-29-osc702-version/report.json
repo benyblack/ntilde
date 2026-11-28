@@ -5,48 +5,48 @@
   "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
   "probeHash": "16a690f34c0e",
   "measurement": {
-    "runId": "9e077442215899b45b7c9a38195f777b",
+    "runId": "def76ae5d3b7c6bf23796455bbb57b73",
     "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
-    "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+    "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
     "platform": "macOS 27.0.1 (26A434), arm64",
     "sourcePolicy": "readonly-owned-source-graph-osc702-version-v1",
     "receiptSchema": 1,
     "version": "0.14.0+7e19ea5fd6e89e78adec5671db31188d3e66abd0",
     "nodeVersion": "v24.22.2",
-    "startedAt": "2026-11-28T23:46:23.326Z",
-    "releasedAt": "2026-11-28T23:46:28.081Z",
+    "startedAt": "2026-11-28T23:57:18.468Z",
+    "releasedAt": "2026-11-28T23:57:21.153Z",
     "geometry": {
       "rows": 41,
       "cols": 140
     },
     "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
     "assemblySha256": "7164a9d9a07527b89cda0bdaab166fdd90fac5be357e2b2887edea59340fb847",
-    "sourceSnapshotManifestSha256": "be4eac7cc97604f448009449cf6bbe847cf4be9f3d5900628355b338b47bb3cb",
-    "archiveSha256": "2bc0776609e8f6afb146cccd73bd77e2ef3f6cadaa053e47f4825cbcd2d10d2e"
+    "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3",
+    "archiveSha256": "59e7bddc098d9c0b74bce8e07d2c3a1bd8d81ce4a0aebb03afb8b1199c1be1fb"
   },
   "before": {
     "measurement": {
-      "runId": "09f05084033dcf435551e373b66da87d",
+      "runId": "c4d9c179a158115a8c710ba4f6b08b6b",
       "appRevision": "7a33837d22b7b44e9d56ea9c2dbb46ee0262fe60",
-      "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+      "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
       "platform": "macOS 27.0.1 (26A434), arm64",
       "sourcePolicy": "readonly-owned-source-graph-osc702-version-v1",
       "receiptSchema": 1,
       "version": "0.14.0+7a33837d22b7b44e9d56ea9c2dbb46ee0262fe60",
       "nodeVersion": "v24.22.2",
-      "startedAt": "2026-11-28T23:44:49.343Z",
-      "releasedAt": "2026-11-28T23:44:53.305Z",
+      "startedAt": "2026-11-28T23:57:14.780Z",
+      "releasedAt": "2026-11-28T23:57:18.174Z",
       "geometry": {
         "rows": 41,
         "cols": 140
       },
       "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
       "assemblySha256": "de2d6739b104dd2227b2f7067c5da1598c6feb984dc86323b49d41167f7cc561",
-      "sourceSnapshotManifestSha256": "ca398ca7184c57cec77827872645c48e34c62b04eaec121be02cc6d8bd47218a",
-      "archiveSha256": "219b069d1a574e13ff7db63572f9de894125d86a4d63dbdb24259ab377455b7c"
+      "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3",
+      "archiveSha256": "cf6089ade98c34677f8790ca71ec198b3ecc0550a56a506a02bfb5765eb54bb1"
     },
     "owned": {
-      "runId": "09f05084033dcf435551e373b66da87d",
+      "runId": "c4d9c179a158115a8c710ba4f6b08b6b",
       "suite": "ntilde-owned-osc702-version-v1",
       "metadata": {
         "assembly": "Ntilde.VT.dll",
@@ -70,7 +70,7 @@
             "1b503e7c4e74696c646520302e31342e301b5c"
           ],
           "sentinelHex": null,
-          "fenceHex": "1b5b3f34363533333b3024791b5b3f36343032323b302479",
+          "fenceHex": "1b5b3f35363035313b3024791b5b3f34323832353b302479",
           "completed": true,
           "control": "passed"
         },
@@ -86,7 +86,7 @@
           "replyCount": 0,
           "replyFramesHex": [],
           "sentinelHex": null,
-          "fenceHex": "1b5b3f34303830363b3024791b5b3f35343833313b302479",
+          "fenceHex": "1b5b3f36323430363b3024791b5b3f35393933363b302479",
           "completed": true,
           "verdict": "unsupported"
         },
@@ -102,7 +102,7 @@
           "replyCount": 0,
           "replyFramesHex": [],
           "sentinelHex": "1b5b3f36323b343b323263",
-          "fenceHex": "1b5b3f35333537373b3024791b5b3f34353530323b302479",
+          "fenceHex": "1b5b3f35383136343b3024791b5b3f36333737343b302479",
           "completed": true,
           "verdict": "unsupported"
         },
@@ -118,7 +118,7 @@
           "replyCount": 0,
           "replyFramesHex": [],
           "sentinelHex": null,
-          "fenceHex": "1b5b3f34383831323b3024791b5b3f34393631323b302479",
+          "fenceHex": "1b5b3f34373138303b3024791b5b3f33353139313b302479",
           "completed": true,
           "verdict": "unsupported"
         },
@@ -134,7 +134,7 @@
           "replyCount": 0,
           "replyFramesHex": [],
           "sentinelHex": null,
-          "fenceHex": "1b5b3f34303339353b3024791b5b3f36303239353b302479",
+          "fenceHex": "1b5b3f33333834353b3024791b5b3f35313430333b302479",
           "completed": true,
           "control": "passed"
         },
@@ -150,7 +150,7 @@
           "replyCount": 0,
           "replyFramesHex": [],
           "sentinelHex": null,
-          "fenceHex": "1b5b3f36313336353b3024791b5b3f35343834303b302479",
+          "fenceHex": "1b5b3f33333331353b3024791b5b3f34363034373b302479",
           "completed": true,
           "verdict": "unsupported"
         },
@@ -168,20 +168,20 @@
             "1b503e7c4e74696c646520302e31342e301b5c"
           ],
           "sentinelHex": null,
-          "fenceHex": "1b5b3f34313530303b3024791b5b3f34323433333b302479",
+          "fenceHex": "1b5b3f35313637373b3024791b5b3f34363637373b302479",
           "completed": true,
           "control": "passed"
         }
       ],
-      "paneId": "e7c8236c-ba7c-4c4a-8ee6-26a507c2c4a4",
+      "paneId": "ce1341cd-6fb4-4a90-99db-59a7477d0bc0",
       "tty": "/dev/ttys007",
-      "appPid": 53668,
-      "workerPid": 53669,
+      "appPid": 61800,
+      "workerPid": 61801,
       "restored": true
     }
   },
   "after": {
-    "runId": "9e077442215899b45b7c9a38195f777b",
+    "runId": "def76ae5d3b7c6bf23796455bbb57b73",
     "suite": "ntilde-owned-osc702-version-v1",
     "metadata": {
       "assembly": "Ntilde.VT.dll",
@@ -205,7 +205,7 @@
           "1b503e7c4e74696c646520302e31342e301b5c"
         ],
         "sentinelHex": null,
-        "fenceHex": "1b5b3f35333037383b3024791b5b3f35343935313b302479",
+        "fenceHex": "1b5b3f34373232323b3024791b5b3f33383538383b302479",
         "completed": true,
         "control": "passed"
       },
@@ -221,7 +221,7 @@
         "replyCount": 0,
         "replyFramesHex": [],
         "sentinelHex": null,
-        "fenceHex": "1b5b3f33323933303b3024791b5b3f35353335303b302479",
+        "fenceHex": "1b5b3f33363535303b3024791b5b3f34363531333b302479",
         "completed": true,
         "verdict": "unsupported"
       },
@@ -237,7 +237,7 @@
         "replyCount": 0,
         "replyFramesHex": [],
         "sentinelHex": "1b5b3f36323b343b323263",
-        "fenceHex": "1b5b3f35303230373b3024791b5b3f34303836383b302479",
+        "fenceHex": "1b5b3f35393331333b3024791b5b3f33383136373b302479",
         "completed": true,
         "verdict": "unsupported"
       },
@@ -255,7 +255,7 @@
           "1b5d3730323b4e74696c646520302e31342e3007"
         ],
         "sentinelHex": null,
-        "fenceHex": "1b5b3f34333738383b3024791b5b3f33373434383b302479",
+        "fenceHex": "1b5b3f35303831343b3024791b5b3f36333631393b302479",
         "completed": true,
         "verdict": "supported"
       },
@@ -271,7 +271,7 @@
         "replyCount": 0,
         "replyFramesHex": [],
         "sentinelHex": null,
-        "fenceHex": "1b5b3f35373738343b3024791b5b3f34363434353b302479",
+        "fenceHex": "1b5b3f34363039313b3024791b5b3f33363234323b302479",
         "completed": true,
         "control": "passed"
       },
@@ -289,7 +289,7 @@
           "1b5d3730323b4e74696c646520302e31342e301b5c"
         ],
         "sentinelHex": null,
-        "fenceHex": "1b5b3f34303239383b3024791b5b3f33343036323b302479",
+        "fenceHex": "1b5b3f33363130323b3024791b5b3f33373637343b302479",
         "completed": true,
         "verdict": "supported"
       },
@@ -307,16 +307,30 @@
           "1b503e7c4e74696c646520302e31342e301b5c"
         ],
         "sentinelHex": null,
-        "fenceHex": "1b5b3f34313136363b3024791b5b3f35333836333b302479",
+        "fenceHex": "1b5b3f36333331303b3024791b5b3f34393039353b302479",
         "completed": true,
         "control": "passed"
       }
     ],
-    "paneId": "137c22e7-b96d-4c16-90da-ae11fa03d948",
+    "paneId": "8d6e2e89-b31f-47e3-bd6c-297ebab2a188",
     "tty": "/dev/ttys007",
-    "appPid": 56890,
-    "workerPid": 56928,
+    "appPid": 61909,
+    "workerPid": 61911,
     "restored": true
+  },
+  "superseded": {
+    "before": {
+      "runId": "09f05084033dcf435551e373b66da87d",
+      "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+      "archiveSha256": "219b069d1a574e13ff7db63572f9de894125d86a4d63dbdb24259ab377455b7c",
+      "archiveUrl": "https://github.com/benyblack/ntilde/blob/be50d1dd2a29dfaafd6a0aabc610864bc66e01ac/docs/qa/terminfo/2026-11-29-osc702-version/before/owned-run.zip"
+    },
+    "after": {
+      "runId": "9e077442215899b45b7c9a38195f777b",
+      "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+      "archiveSha256": "2bc0776609e8f6afb146cccd73bd77e2ef3f6cadaa053e47f4825cbcd2d10d2e",
+      "archiveUrl": "https://github.com/benyblack/ntilde/blob/be50d1dd2a29dfaafd6a0aabc610864bc66e01ac/docs/qa/terminfo/2026-11-29-osc702-version/owned-run.zip"
+    }
   },
   "cases": [
     {

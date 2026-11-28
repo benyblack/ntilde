@@ -539,28 +539,28 @@
           "explicit-st": "supported"
         },
         "measurement": {
-          "runId": "9e077442215899b45b7c9a38195f777b",
+          "runId": "def76ae5d3b7c6bf23796455bbb57b73",
           "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
-          "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+          "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
           "platform": "macOS 27.0.1 (26A434), arm64",
           "sourcePolicy": "readonly-owned-source-graph-osc702-version-v1",
           "receiptSchema": 1,
           "version": "0.14.0+7e19ea5fd6e89e78adec5671db31188d3e66abd0",
           "nodeVersion": "v24.22.2",
-          "startedAt": "2026-11-28T23:46:23.326Z",
-          "releasedAt": "2026-11-28T23:46:28.081Z",
+          "startedAt": "2026-11-28T23:57:18.468Z",
+          "releasedAt": "2026-11-28T23:57:21.153Z",
           "geometry": {
             "rows": 41,
             "cols": 140
           },
           "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
           "assemblySha256": "7164a9d9a07527b89cda0bdaab166fdd90fac5be357e2b2887edea59340fb847",
-          "sourceSnapshotManifestSha256": "be4eac7cc97604f448009449cf6bbe847cf4be9f3d5900628355b338b47bb3cb",
-          "archiveSha256": "2bc0776609e8f6afb146cccd73bd77e2ef3f6cadaa053e47f4825cbcd2d10d2e"
+          "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3",
+          "archiveSha256": "59e7bddc098d9c0b74bce8e07d2c3a1bd8d81ce4a0aebb03afb8b1199c1be1fb"
         },
         "qualification": {
           "path": "../2026-11-29-osc702-version/report.json",
-          "sha256": "5fc524499cd355d48cd97111b75bbf1cf42bb6c5baa08eefe84095cbb625c125"
+          "sha256": "06ce5ca00a458a9a99be7825bdbf96a0bf4f95901e561bc84d519c7fa71acfff"
         },
         "doc": "../2026-11-29-osc702-version/report.md"
       }
@@ -667,7 +667,7 @@
     }
   ],
   "assessment": {
-    "requirementsSha256": "866235331ad70c45d2b702a786478ed6ac4d370ebdbc1a220fc34f53e95b1287",
+    "requirementsSha256": "7cbbcefed7dca51f59b09c76ac7acbdf9e1265d0499b9716fda0441bc91be90c",
     "previous": {
       "path": "report.json",
       "sha256": "e324bb6551b15e509c93779d4c35b84a6769264c3edb0377c3cea21aaf85af80"

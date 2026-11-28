@@ -17,8 +17,8 @@ export const suiteId = scope.id;
 export const contractsVersion = 1;
 export const caseIds = [caseId];
 const archiveManifests = {
-    before: 'bb4e245d99c7ee31a30ef21d58c19b165ca2c4bf81466275cd6e4151829ae928',
-    after: '26ebfc671e3b308ab33fcafb3406185e2e43e2f527e48eeba0d01acd57ad822a',
+    before: '326d3ac4f43b56bfdba7bef6b1f72bd9817012e8f3ae0468776f0341b6a7320b',
+    after: 'f3e8997f902d9cee3c48c590ec82c516ed25833a94875352eea6f7bbab707d74',
 };
 
 function span(source, start, end) {
@@ -92,7 +92,7 @@ function rebuildRun(kind) {
         assert.match(measurement.scriptsRevision, /^[a-f\d]{40}$/);
         assert.ok(report.metadata.informationalVersion.endsWith('+' + measurement.appRevision));
         assert.ok(Date.parse(measurement.releasedAt) >= Date.parse(readJson(directory, 'ownership-proof.json').sourceSnapshot.removedAt));
-        return { context, report, receipt, measurement };
+        return { context, report, receipt, measurement, superseded: manifest.superseded };
     });
 }
 
@@ -136,6 +136,7 @@ export async function buildPublication() {
         measurement: after.measurement,
         before: { measurement: before.measurement, owned: before.report },
         after: after.report,
+        superseded: { before: before.superseded, after: after.superseded },
         cases: [{
             caseId, pinned: { ...pinned, note: 'The pinned probe sends bare OSC 702 BEL. The catalogue requires the explicit ;? query.' },
             contractResult: { contract: contractsVersion, outcome, spellings: Object.fromEntries(exchanges
@@ -170,6 +171,8 @@ function renderReport(report) {
         '## Reproduce', '',
         'The before App revision was ' + code(before.measurement.appRevision) + ' and the after App revision was ' + code(measurement.appRevision)
             + '. The collector revision for both runs was ' + code(measurement.scriptsRevision) + '. The [before archive](before/owned-run.zip) and [after archive](owned-run.zip) retain the exact requests, replies, order, count, nonce fences, snapshots, source inputs, assembly metadata and cleanup proof. [Machine-readable results](report.json)', '',
+        'An earlier pair used the same App builds and produced the same verdicts. Both runs were repeated after code analysis changes to the collector. '
+            + '[Earlier before archive](' + report.superseded.before.archiveUrl + ') · [Earlier after archive](' + report.superseded.after.archiveUrl + ')', '',
         'From the repository root with Node 24 and Python 3, rederive the retained evidence and the Legacy reports.', '',
         '~~~sh',
         'node scripts/terminfo/osc702-publication.mjs --check',

@@ -19,7 +19,9 @@ The explicit reply was newly implemented and measured. Completed silence for the
 
 ## Reproduce
 
-The before App revision was `7a33837d22b7b44e9d56ea9c2dbb46ee0262fe60` and the after App revision was `7e19ea5fd6e89e78adec5671db31188d3e66abd0`. The collector revision for both runs was `7aee145e4bc943c757f4a9c635b653c83155486d`. The [before archive](before/owned-run.zip) and [after archive](owned-run.zip) retain the exact requests, replies, order, count, nonce fences, snapshots, source inputs, assembly metadata and cleanup proof. [Machine-readable results](report.json)
+The before App revision was `7a33837d22b7b44e9d56ea9c2dbb46ee0262fe60` and the after App revision was `7e19ea5fd6e89e78adec5671db31188d3e66abd0`. The collector revision for both runs was `9b20e1787f5197c6fdb5f0780c6f1633aac5d179`. The [before archive](before/owned-run.zip) and [after archive](owned-run.zip) retain the exact requests, replies, order, count, nonce fences, snapshots, source inputs, assembly metadata and cleanup proof. [Machine-readable results](report.json)
+
+An earlier pair used the same App builds and produced the same verdicts. Both runs were repeated after code analysis changes to the collector. [Earlier before archive](https://github.com/benyblack/ntilde/blob/be50d1dd2a29dfaafd6a0aabc610864bc66e01ac/docs/qa/terminfo/2026-11-29-osc702-version/before/owned-run.zip) · [Earlier after archive](https://github.com/benyblack/ntilde/blob/be50d1dd2a29dfaafd6a0aabc610864bc66e01ac/docs/qa/terminfo/2026-11-29-osc702-version/owned-run.zip)
 
 From the repository root with Node 24 and Python 3, rederive the retained evidence and the Legacy reports.
 

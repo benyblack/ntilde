@@ -1,21 +1,21 @@
 {
-  "ownedRunId": "9e077442215899b45b7c9a38195f777b",
-  "measuredAt": "2026-11-28T23:46:23.326Z",
+  "ownedRunId": "def76ae5d3b7c6bf23796455bbb57b73",
+  "measuredAt": "2026-11-28T23:57:18.468Z",
   "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
-  "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+  "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
   "receipt": {
     "schemaVersion": 1,
     "suite": "ntilde-owned-osc702-version-v1",
-    "runId": "9e077442215899b45b7c9a38195f777b",
+    "runId": "def76ae5d3b7c6bf23796455bbb57b73",
     "fixtureRemoved": true,
     "files": {
-      "osc702-frames.jsonl": "13ffe47505c79240e3efb6468c9b4409acccc56045d3ff20b7a4e9c2301641d7",
+      "osc702-frames.jsonl": "c8383c5a1157336cbb137c2c882de7667059e71b448af20601d27511e1b3a1ee",
       "Ntilde.VT.dll": "6910d0bb8c92113e2a0dbb26f3b7cc3ce0a15d191f9feb8ca78fec62c04e16c1",
       "vt-metadata.json": "a7d5e26378f750660402ce94a1c4a318a10a60e34c861e681a6001c5831d192f",
-      "context.json": "2fcb5aab58bb4057def82288319348fe3a16e1ceed9a03fecdc71795fbfe3ce5",
-      "ownership-proof.json": "ffee0c3a794535e0e4eb9e8b1a5e2149038eca4674b43618dc64f8e73ab3eac3",
-      "source-snapshot.json": "be4eac7cc97604f448009449cf6bbe847cf4be9f3d5900628355b338b47bb3cb",
-      "initial-settings.json": "b3b8fd0084bf446e50c84d55a9af38d8da57c0b6c297df33e8f1bb82f31ce3a7"
+      "context.json": "65739fe7747b34ede71d27003855b88ddcea6a07fa5cedf6a8fa63b7bd517f32",
+      "ownership-proof.json": "d1ac37b9e192d87bd67d7549fa8ffad97517dff74eaa1cfe364cf31084d15919",
+      "source-snapshot.json": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3",
+      "initial-settings.json": "069d1fc6175ba782403059ea648cc560a02a2b50356d830dc57f678847db8644"
     },
     "suiteId": "ntilde-owned-osc702-version-v1"
   },
@@ -25,7 +25,7 @@
     "appVersionSource": "operator supplied; not independently verified",
     "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
     "sourceSnapshotPolicy": "readonly-owned-source-graph-osc702-version-v1",
-    "sourceSnapshotManifestSha256": "be4eac7cc97604f448009449cf6bbe847cf4be9f3d5900628355b338b47bb3cb"
+    "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3"
   },
   "stockCollector": {
     "rerun": false,

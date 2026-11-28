@@ -14,7 +14,7 @@ import { buildPublication as buildOsc702Publication } from './terminfo/osc702-pu
 
 const publication = '2026-11-28-legacy';
 const manifestSha256 = '8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f';
-const manifestV2Sha256 = '866235331ad70c45d2b702a786478ed6ac4d370ebdbc1a220fc34f53e95b1287';
+const manifestV2Sha256 = '7cbbcefed7dca51f59b09c76ac7acbdf9e1265d0499b9716fda0441bc91be90c';
 const osc702Id = 'extensions.osc702-version';
 const checksumId = 'editing.decrqcra';
 const scrollSpeedId = 'modes.decsscls';
