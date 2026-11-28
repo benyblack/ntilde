@@ -43,6 +43,8 @@
     "measuredAt": "2026-11-09T11:45:25.187Z",
     "identity": "unverified",
     "suiteComplete": false,
+    "collectorRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
     "fullRunCounts": {
       "inconclusive": 168,
       "supported": 86,
@@ -230,7 +232,7 @@
     "historicalStock": {
       "supported": 0,
       "unsupported": 0,
-      "inconclusive": 17
+      "inconclusive": 16
     },
     "historicalStockUngraded": 1,
     "pinnedDefault": {
@@ -348,7 +350,12 @@
         "termlessReplay": "inconclusive"
       },
       "ownedDefault": "supported",
-      "queryWitness": null
+      "queryWitness": null,
+      "rectangleExperiment": {
+        "selection": "CSI 2 * x",
+        "pinnedReplay": "supported",
+        "basis": "Labeled experiment after explicit DECSACE selection."
+      }
     },
     {
       "id": "editing.decrara",
@@ -368,7 +375,12 @@
         "termlessReplay": "inconclusive"
       },
       "ownedDefault": "supported",
-      "queryWitness": null
+      "queryWitness": null,
+      "rectangleExperiment": {
+        "selection": "CSI 2 * x",
+        "pinnedReplay": "supported",
+        "basis": "Labeled experiment after explicit DECSACE selection."
+      }
     },
     {
       "id": "editing.decsace",

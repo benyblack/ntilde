@@ -16,6 +16,8 @@ test('both frozen Legacy views rederive from the verified publications', () => {
     const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
     execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' });
     assert.equal(report.totals.denominator, 17);
+    assert.deepEqual(report.totals.historicalStock, { supported: 0, unsupported: 0, inconclusive: 16 });
+    assert.equal(report.totals.historicalStockUngraded, 1);
     assert.deepEqual(report.totals.ownedDefault, { supported: 8, unsupported: 4, inconclusive: 5 });
     assert.deepEqual(report.totals.ownedWithChecksumOptIn, { supported: 9, unsupported: 3, inconclusive: 5 });
     const checksum = report.rows.find(row => row.id === 'editing.decrqcra');
@@ -25,6 +27,11 @@ test('both frozen Legacy views rederive from the verified publications', () => {
     assert.equal(checksum.optIn.pinnedVerdict, 'supported');
     assert.equal(checksum.optIn.ownedEffect, 'supported');
     assert.equal(checksum.optIn.separatelyMeasuredStock, 'supported');
+    for (const id of ['editing.deccara', 'editing.decrara']) {
+        const row = report.rows.find(item => item.id === id);
+        assert.equal(row.pinnedVerdict, 'inconclusive');
+        assert.equal(row.rectangleExperiment.pinnedReplay, 'supported');
+    }
     const scroll = report.rows.find(row => row.id === 'extensions.osc720-scroll-up');
     assert.deepEqual(scroll.pinnedPaths, { terminal: 'inconclusive', termlessReplay: 'unsupported' });
     const speed = report.rows.find(row => row.id === 'modes.decsscls');

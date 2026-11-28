@@ -10,7 +10,7 @@ Every line below has a denominator of 17. The owned column grades the named boun
 - **Owned effects with default feature gates** — 8 supported / 4 unsupported / 5 inconclusive.
 - **Owned effects with checksum opt-in** — 9 supported / 3 unsupported / 5 inconclusive. Only DECRQCRA changes. This combines evidence across runs.
 - **Primary pinned verdicts with default feature gates** — 4 supported / 0 unsupported / 13 inconclusive. The supplemental OSC 720 Termless-shaped replay appears in the row notes.
-- **Historical stock** — 0 supported / 0 unsupported / 17 inconclusive. The inconclusive total includes 1 ungraded row (DECSSCLS). The other 16 retain their original inconclusive grades.
+- **Historical stock** — 0 supported / 0 unsupported / 16 inconclusive / 1 ungraded (DECSSCLS).
 
 | Public row | Exact ID | Historical stock | Primary pinned (default gate) | Owned effect (default gate) | Evidence and limits |
 | --- | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ The bounded results carry the original observer limits. Stored cells establish r
 
 ## Reproduce
 
-Run from the repository root with Node 24 and Python 3. The command verifies the frozen inputs and selected evidence digests, runs the original publication rederivations, and re-creates both views for comparison. It works offline.
+Run from the repository root with Node 24 and Python 3. The command verifies the frozen inputs and selected evidence digests and re-creates both views for comparison. Add `--rederive` to also run the original publication validators over the retained observations. Both modes work offline.
 
 ```sh
 node scripts/terminfo-legacy-baseline.mjs --check
