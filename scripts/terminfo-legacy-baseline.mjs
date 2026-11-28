@@ -223,8 +223,9 @@ export function renderLegacy(report) {
         '| Public row | Exact ID | Historical stock | Primary pinned (default gate) | Owned effect (default gate) | Evidence and limits |',
         '| --- | --- | --- | --- | --- | --- |',
         ...report.rows.map(row => {
-            const evidence = row.ownedSuite ? ` [Qualification](../${report.ownedSources[row.ownedSuite].doc}).`
-                : row.queryWitness ? ' [Exact query witness](../2026-11-05-query-observations.md).' : '';
+            let evidence = '';
+            if (row.ownedSuite) evidence = ` [Qualification](../${report.ownedSources[row.ownedSuite].doc}).`;
+            else if (row.queryWitness) evidence = ' [Exact query witness](../2026-11-05-query-observations.md).';
             return `| [${row.control}](${origin}${row.path}) | \`${row.id}\` | ${row.historicalStock ?? 'ungraded'} | ${row.pinnedVerdict} | ${row.ownedDefault} | ${row.note}${evidence} |`;
         }), '',
         '## Checksum settings and scope', '',
