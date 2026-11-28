@@ -129,8 +129,8 @@ async function recordStep(fence, send, step, da) {
 
 async function collectFencedPlan(runId, request, fence, { planFor, prefix, da, label }) {
     const send = (stage, value) => request(prefix + stage, value);
-    const { cursorVisible } = await send('start');
-    const plan = planFor(runId, cursorVisible), finish = plan.at(-1);
+    const { cursorVisible, cols } = await send('start');
+    const plan = planFor(runId, cursorVisible, cols), finish = plan.at(-1);
     let failure;
     try {
         for (const step of plan.slice(1, -1)) {

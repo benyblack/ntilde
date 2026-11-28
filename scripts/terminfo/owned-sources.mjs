@@ -21,6 +21,7 @@ export const capturedDeviceIdentitySourcePolicy = 'readonly-owned-source-graph-d
 export const capturedXtwinopsPixelsSourcePolicy = 'readonly-owned-source-graph-xtwinops-pixels-v1';
 export const capturedSixelReportsSourcePolicy = 'readonly-owned-source-graph-v85';
 export const capturedUnicodeRenderingSourcePolicy = 'readonly-owned-source-graph-unicode-rendering-v1';
+export const capturedUnicodeWidthRenderingSourcePolicy = 'readonly-owned-source-graph-unicode-width-rendering-v1';
 export const capturedEmojiPresentationSourcePolicy = 'readonly-owned-source-graph-emoji-presentation-v1';
 export const capturedFontLigaturesSourcePolicy = 'readonly-owned-source-graph-font-ligatures-v1';
 export const capturedOsc66SourcePolicy = 'readonly-owned-source-graph-v84';
@@ -39,6 +40,7 @@ const focusedSourcePolicies = [
     ['xtwinopsPixelsOwnedSourceSha256', capturedXtwinopsPixelsSourcePolicy],
     ['mok3OwnedSourceSha256', capturedMok3SourcePolicy],
     ['oscFlashOwnedSourceSha256', capturedFlashSourcePolicy],
+    ['unicodeWidthRenderingOwnedSourceSha256', capturedUnicodeWidthRenderingSourcePolicy],
     ['emojiPresentationOwnedSourceSha256', capturedEmojiPresentationSourcePolicy],
     ['unicodeRenderingOwnedSourceSha256', capturedUnicodeRenderingSourcePolicy],
     ['fontLigaturesOwnedSourceSha256', capturedFontLigaturesSourcePolicy],
@@ -1118,6 +1120,14 @@ export const capturedUnicodeRenderingSourceFiles = Object.freeze({
     unicodeWidthContractsSourceSha256: 'unicode-width-contracts.mjs',
 });
 
+export const capturedUnicodeWidthRenderingSourceFiles = Object.freeze({
+    ...capturedUnicodeRenderingSourceFiles,
+    unicodeBoundaryContractsSourceSha256: 'unicode-boundary-contracts.mjs',
+    unicodeWidthRenderingContractsSourceSha256: 'unicode-width-rendering-contracts.mjs',
+    unicodeWidthRenderingOwnedSourceSha256: 'unicode-width-rendering-owned.mjs',
+    unicodeWidthRenderingWorkerSourceSha256: 'unicode-width-rendering-worker.mjs',
+});
+
 export const capturedEmojiPresentationSourceFiles = Object.freeze({
     ...capturedUnicodeRenderingSourceFiles,
     emojiPresentationContractsSourceSha256: 'emoji-presentation-contracts.mjs',
@@ -1251,6 +1261,7 @@ export function readSourceSnapshot(root) {
         [capturedSixelReportsSourcePolicy]: capturedSixelReportsSourceFiles,
         [capturedOsc66SourcePolicy]: capturedOsc66SourceFiles,
         [capturedMok3SourcePolicy]: capturedMok3SourceFiles,
+        [capturedUnicodeWidthRenderingSourcePolicy]: capturedUnicodeWidthRenderingSourceFiles,
         [capturedEmojiPresentationSourcePolicy]: capturedEmojiPresentationSourceFiles,
         [capturedUnicodeRenderingSourcePolicy]: capturedUnicodeRenderingSourceFiles,
         [capturedFontLigaturesSourcePolicy]: capturedFontLigaturesSourceFiles,
