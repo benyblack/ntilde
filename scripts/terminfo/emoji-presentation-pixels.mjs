@@ -82,7 +82,7 @@ function resolvedFace(view, specimen, oracle) {
 
 function inspectSpecimen(key, views, oracle, refs) {
     const specimen = specimens[key], view = views[key], repeat = views[key + '-repeat'], { blank } = views;
-    const { grid, theme } = blank.details;
+    const { grid } = blank.details;
     const face = resolvedFace(view, specimen, oracle);
     const cell = boundsFor(grid, row, column, specimen.width);
     const observed = { face, fallbackRuns: view.details.font.fallbackRuns, cell };
