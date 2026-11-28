@@ -1,21 +1,21 @@
 import { isDeepStrictEqual as same } from 'node:util';
 import { column, combining, combiningRow, components, componentColumns, emoji, emojiRow, family, sizeDip } from './unicode-rendering-contracts.mjs';
 
-const rgb = argb => [argb >>> 16 & 255, argb >>> 8 & 255, argb & 255];
-const distance = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0);
-const sum = values => values.reduce((total, value) => total + value, 0);
-const round = value => Math.round(1000 * value) / 1000;
+export const rgb = argb => [argb >>> 16 & 255, argb >>> 8 & 255, argb & 255];
+export const distance = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0);
+export const sum = values => values.reduce((total, value) => total + value, 0);
+export const round = value => Math.round(1000 * value) / 1000;
 const inconclusive = reason => ({ outcome: 'inconclusive', reason });
 const within = (box, x, y) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
 
-function boundsFor(grid, row, start, columns) {
+export function boundsFor(grid, row, start, columns) {
     return {
         x: grid.originXPx + start * grid.cellWidthPx, y: grid.originYPx + row * grid.cellHeightPx,
         width: columns * grid.cellWidthPx, height: grid.cellHeightPx,
     };
 }
 
-function changedOutside(a, b, boxes) {
+export function changedOutside(a, b, boxes) {
     let count = 0;
     for (let y = 0; y < a.height; y++) {
         for (let x = 0; x < a.width; x++) {
@@ -26,12 +26,12 @@ function changedOutside(a, b, boxes) {
     return count;
 }
 
-function contextFor({ presentation, font, ...details }) {
+export function contextFor({ presentation, font, ...details }) {
     const { fallbackRuns, fallbackRunsComplete, ...stable } = font;
     return { ...details, font: stable, phase: { timeMs: presentation.timeMs, textBlinkVisible: presentation.textBlinkVisible } };
 }
 
-function sampleOutline(image, box, theme) {
+export function sampleOutline(image, box, theme) {
     const bg = rgb(theme.backgroundArgb), fg = rgb(theme.foregroundArgb);
     const deltas = fg.map((component, i) => component - bg[i]);
     const contrast = sum(deltas.map(delta => delta ** 2));
@@ -80,7 +80,7 @@ function gradeCombining(views, oracle, grid, theme) {
 
 // Derive the ink bounds against the blank control. A 6-level RGB difference excludes
 // tiny fringe samples at the antialias edge, while the guard compares exact pixels.
-function inkBounds(image, blank, box) {
+export function inkBounds(image, blank, box) {
     let left = box.x + box.width, top = box.y + box.height, right = box.x, bottom = box.y;
     for (let y = box.y; y < box.y + box.height; y++) {
         for (let x = box.x; x < box.x + box.width; x++) {
@@ -118,7 +118,7 @@ function sampledColor(image, box, side) {
     return color;
 }
 
-function compositeTiles(bytes, bg) {
+export function compositeTiles(bytes, bg) {
     const result = [];
     for (let offset = 0; offset < bytes.length; offset += 4) {
         const opacity = bytes[offset + 3] / 255;
@@ -135,7 +135,7 @@ function expectedColor(oracle, bg) {
     return glyphs.map(({ bitmap }) => ({ bounds: bitmap.bounds, tiles: compositeTiles(Buffer.from(bitmap.tiles, 'hex'), bg) }));
 }
 
-function matchColor(image, blank, cell, all, index, side, bg) {
+export function matchColor(image, blank, cell, all, index, side, bg) {
     const box = inkBounds(image, blank, cell), { bounds, tiles } = all[index];
     const expectedWidth = bounds[2] - bounds[0], expectedHeight = bounds[3] - bounds[1];
     if (box.width < side || box.height < side || Math.abs(box.width - expectedWidth) > 3 || Math.abs(box.height - expectedHeight) > 3)
@@ -178,13 +178,16 @@ function gradeEmoji(views, oracle, grid, theme) {
         controlMatches, targetMatch, cell, changedPixelsOutsideCells: outside };
 }
 
+export function resolvedPrimary(font, oracle) {
+    return oracle.primary?.family === family && oracle.sizeDip === sizeDip && font.sizeDip === sizeDip
+        && font.configuredFamily === family && font.primaryFamily === family && font.weight === 400 && font.width === 5
+        && font.slant === 'Upright' && same(font.primaryTables, oracle.primary.tables);
+}
+
 export function gradePixels(views, oracle) {
     const { blank } = views, { grid, theme, font } = blank.details;
     const scenes = Object.entries(views).filter(([stage]) => !['start', 'finish'].includes(stage)).map(([, view]) => view);
-    const resolvedPrimary = oracle.primary.family === family && oracle.sizeDip === sizeDip && font.sizeDip === sizeDip
-        && font.configuredFamily === family && font.primaryFamily === family && font.weight === 400 && font.width === 5
-        && font.slant === 'Upright' && same(font.primaryTables, oracle.primary.tables);
-    if (!resolvedPrimary || blank.details.platform !== 'macos' || blank.details.architecture !== 'arm64'
+    if (!resolvedPrimary(font, oracle) || blank.details.platform !== 'macos' || blank.details.architecture !== 'arm64'
         || !blank.details.enableComplexShaping || !scenes.every(view => same(contextFor(view.details), contextFor(blank.details)))) {
         const outcome = inconclusive('resolved primary font or fixed capture context differs');
         return { [combining.id]: outcome, [emoji.id]: outcome };

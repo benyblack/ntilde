@@ -25,10 +25,9 @@ function predecessors() {
     }])));
 }
 
-function verifySources(directory, context) {
+export function verifySources(directory, context, files = capturedUnicodeRenderingSourceFiles, policy = capturedUnicodeRenderingSourcePolicy) {
     const sources = join(directory, 'sources'), manifest = readJson(directory, 'source-snapshot.json');
-    const files = capturedUnicodeRenderingSourceFiles;
-    assert.equal(context.sourceSnapshotPolicy, capturedUnicodeRenderingSourcePolicy);
+    assert.equal(context.sourceSnapshotPolicy, policy);
     assert.equal(manifest.schemaVersion, 1);
     assert.equal(manifest.policy, context.sourceSnapshotPolicy);
     assert.deepEqual(Object.keys(manifest.hashes), Object.keys(files));
