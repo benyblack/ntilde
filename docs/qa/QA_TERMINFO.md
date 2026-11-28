@@ -95,6 +95,11 @@ a separate semantic conclusion and exact evidence blocker per requirement; it is
 not an upstream application score or a percentage comparable with the public
 leaderboard. Reproduce offline with `node scripts/terminfo-modern-results.mjs --check`.
 
+The [17-row Legacy assessment](terminfo/2026-11-28-legacy/report.md) maps the
+frozen catalogue to retained evidence and records the default and opt-in
+checksum outcomes. Reproduce offline with
+`node scripts/terminfo-legacy-baseline.mjs --check`.
+
 The [insert/replace qualification](terminfo/2026-11-12-insert-replace-qualification.md) separately preserves the pinned termless,
 terminal-path, stock and stored-cell effect outcomes for `modes.insert-replace`. Its ASCII transition, edge, attribute and restoration
 controls were collected on a disposable macOS sidecar under source policy v48 and receipt schema 54; this adds no automatic Core score.

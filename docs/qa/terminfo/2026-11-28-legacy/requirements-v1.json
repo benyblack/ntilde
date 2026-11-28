@@ -1,0 +1,256 @@
+{
+  "schemaVersion": 1,
+  "baseline": "legacy",
+  "upstream": {
+    "source": "https://terminfo.dev/baseline/legacy",
+    "retrievedOn": "2026-11-28",
+    "rowCount": 17,
+    "membership": "The Terminal Applications and Headless Backends tables listed the same 17 links in the same order."
+  },
+  "inventory": {
+    "path": "2026-11-09-qualification-inventory.json",
+    "sha256": "0a6899b31b1e58b5cd729ee28a06df32f4bd4aee00b414aa36732fc4ea64ed90",
+    "revision": "2653de739c5d3eb63a1935b5f2ce741901babaac"
+  },
+  "collector": {
+    "package": "terminfo.dev@4.0.0",
+    "bundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+    "probeHash": "16a690f34c0e",
+    "collectorRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "bundlePath": "2026-11-18-kitty-animation-compose/terminfo-dev-4.0.0.bundle.mjs.gz"
+  },
+  "inputs": {
+    "catalogue": {
+      "path": "2026-11-15-modern-results/upstream-snapshot.zip",
+      "sha256": "1eda08a977546832b740b9b7606412e69a062f0e3915011994e18ae01ddfd5a8"
+    },
+    "stock": {
+      "path": "2026-11-09-stock-baseline.json",
+      "sha256": "d4418484f935ac1a534eaf0b0368d2e5bb174974ae92f2c9c9a4ff2f8905a82b"
+    },
+    "queries": {
+      "path": "2026-11-05-query-observations.json",
+      "sha256": "37c023b1b554b23aa7f18b0b1bcf1b0126c3863cfa4b75224f11de01d7cc0d7d"
+    },
+    "queryArchive": {
+      "path": "2026-11-05-query-observations-evidence.zip",
+      "sha256": "38b81ecf9592e5eed3df554f4a5a750eb4711e2a994ea443d9a04e90849ffc5b"
+    }
+  },
+  "suites": {
+    "rect-edit": {
+      "publication": "2026-11-09-rectangle-editing/",
+      "doc": "2026-11-09-rectangle-editing-qualification.md",
+      "evidence": {
+        "files": 59,
+        "bytes": 702805,
+        "sha256": "153391f0bca7f3123c51fc60ea2e0b002db43f41d158a56f2d24d6487f4d0403"
+      }
+    },
+    "selective-erase": {
+      "publication": "2026-11-09-selective-erase/",
+      "doc": "2026-11-09-selective-erase-qualification.md",
+      "evidence": {
+        "files": 49,
+        "bytes": 697520,
+        "sha256": "de1acb1fafc9d14112a40466374d990bc6fd9cc4b63d3d01bfecfb67d6cd7f2f"
+      }
+    },
+    "attr-rect": {
+      "publication": "2026-11-09-attr-rect/",
+      "doc": "2026-11-09-attr-rect-qualification.md",
+      "evidence": {
+        "files": 50,
+        "bytes": 807225,
+        "sha256": "ef5af927a695626c78c7019c861f0e612431de193419f367e8bbeaa5fe5dc742"
+      }
+    },
+    "rect-checksum": {
+      "publication": "2026-11-10-rectangle-checksum/",
+      "doc": "2026-11-10-rectangle-checksum-qualification.md",
+      "evidence": {
+        "files": 38,
+        "bytes": 559328,
+        "sha256": "47b075119f905b9236dd2ac90052a61043c573405a67265cd3f7ef154be35ac5"
+      }
+    },
+    "dcl": {
+      "publication": "2026-11-23-deccolm/",
+      "doc": "2026-11-23-deccolm-qualification.md",
+      "evidence": {
+        "files": 4,
+        "bytes": 17493120,
+        "sha256": "66c1a9d86e80dbdf46bababdbe3ffe84e3484b9e3e9080efaff5155aa68e971b"
+      },
+      "archiveSha256": "3cff30d876c7ad1cbcbf707f7b2d4077a3a4ca0bb55801d7c880c868cc1bf852"
+    },
+    "osc720": {
+      "publication": "2026-11-17-osc720/",
+      "doc": "2026-11-17-osc720-qualification.md",
+      "evidence": {
+        "files": 16,
+        "bytes": 165603625,
+        "sha256": "4ab8f61d94eb6b8dab7e19518eb66cefe9c65bb2343ac3917e8c4345585baacb"
+      },
+      "archiveSha256": "3c4dc50c75e317fa4e6004f63164d0cb0dd17b91c412b45ba446b20ced89d707"
+    },
+    "cell-size": {
+      "publication": "2026-11-17-osc-cell-size-integrated/",
+      "doc": "2026-11-17-osc-cell-size-integrated-qualification.md",
+      "evidence": {
+        "files": 5,
+        "bytes": 16289014,
+        "sha256": "09930f53a7d8ab62a7a2bfac573987f14dbaef85789f035c39f875e4a6ec2d00"
+      },
+      "archiveSha256": "a65e50a9bab7c4243090b69319d19ddd2528241e32d19288e8942a3f5566c359"
+    },
+    "dsl": {
+      "publication": "2026-11-25-decsclm/",
+      "doc": "2026-11-25-decsclm-qualification.md",
+      "evidence": {
+        "files": 4,
+        "bytes": 17593979,
+        "sha256": "18e14e03753e430d597b16c8b659e1a83129d1ded6ca6e8daad4074896d0c6c4"
+      },
+      "archiveSha256": "dfb854dcccf3dc5a55ef0b1a7bf1c69c10ac225b7c789c23aca130b68bc8cc8f"
+    }
+  },
+  "rows": [
+    {
+      "id": "editing.decfra",
+      "control": "DECFRA",
+      "name": "DECFRA — fill rectangular area",
+      "path": "/editing/decfra-fill-rectangle",
+      "ownedSuite": "rect-edit",
+      "note": "Stored cells show the fill and preserve the right flank. The terminal pixel path has no retained grade."
+    },
+    {
+      "id": "editing.decera",
+      "control": "DECERA",
+      "name": "DECERA — erase rectangular area",
+      "path": "/editing/decera-erase-rectangle",
+      "ownedSuite": "rect-edit",
+      "note": "Stored cells show the erase and preserve the right flank. The terminal pixel path has no retained grade."
+    },
+    {
+      "id": "editing.decsera",
+      "control": "DECSERA",
+      "name": "DECSERA — selective erase rectangular area",
+      "path": "/editing/decsera-selective-erase-rectangle",
+      "ownedSuite": "selective-erase",
+      "note": "Protected cells and the right flank survive while unprotected target cells are erased. The terminal pixel path has no retained grade."
+    },
+    {
+      "id": "editing.deccra",
+      "control": "DECCRA",
+      "name": "DECCRA — copy rectangular area",
+      "path": "/editing/deccra-copy-rectangle",
+      "ownedSuite": "rect-edit",
+      "note": "The destination receives the 2×5 source and leaves the source intact. The terminal pixel path has no retained grade."
+    },
+    {
+      "id": "editing.deccara",
+      "control": "DECCARA",
+      "name": "DECCARA — change attrs in rectangle",
+      "path": "/editing/deccara-change-attrs-rectangle",
+      "ownedSuite": "attr-rect",
+      "note": "Default stream extent changes the flank, which makes the pinned check inconclusive. Selecting rectangle extent with CSI 2 * x confines the change to the rectangle."
+    },
+    {
+      "id": "editing.decrara",
+      "control": "DECRARA",
+      "name": "DECRARA — reverse attrs in rectangle",
+      "path": "/editing/decrara-reverse-attrs-rectangle",
+      "ownedSuite": "attr-rect",
+      "note": "Default stream extent changes the flank, which makes the pinned check inconclusive. Selecting rectangle extent with CSI 2 * x confines the reversal to the rectangle."
+    },
+    {
+      "id": "editing.decsace",
+      "control": "DECSACE",
+      "name": "DECSACE — select attribute-change extent",
+      "path": "/editing/decsace-select-attribute-change-extent",
+      "ownedSuite": "attr-rect",
+      "note": "Stored-cell witnesses distinguish default stream extent and explicit rectangle extent. The pinned probe does not observe the extent."
+    },
+    {
+      "id": "editing.decrqcra",
+      "control": "DECRQCRA",
+      "name": "DECRQCRA — checksum rectangular area",
+      "path": "/editing/decrqcra-checksum-rectangle",
+      "ownedSuite": "rect-checksum",
+      "note": "The reply is disabled by default. With AllowRectangleChecksumReport enabled in a direct-local pane, the pinned probe checks framing and request ID. The owned contract also verifies arithmetic over the retained cells."
+    },
+    {
+      "id": "modes.deccolm",
+      "control": "DECCOLM",
+      "name": "DECCOLM 80/132 column switch (?3)",
+      "path": "/modes/deccolm-80-132-column",
+      "ownedSuite": "dcl",
+      "note": "Modes 3 and 40 stayed unrecognized. The App and kernel PTY remained at 40×140 while the same-pane resize control moved both."
+    },
+    {
+      "id": "extensions.osc440-audio",
+      "control": "OSC 440",
+      "name": "Audio sound (OSC 440)",
+      "path": "/extensions/osc-440-audio",
+      "ownedSuite": null,
+      "note": "The pinned callback sends bell.wav and checks cursor responsiveness. The retained policy covers parser routing. An audio playback observation with a working audio control is missing."
+    },
+    {
+      "id": "extensions.osc701-locale",
+      "control": "OSC 701",
+      "name": "Locale query/set (OSC 701)",
+      "path": "/extensions/osc-701-locale",
+      "ownedSuite": null,
+      "note": "The exact locale query was silent inside complete fences. The retained policy covers parser routing. Locale set and readback evidence for the full effect is missing."
+    },
+    {
+      "id": "extensions.osc702-version",
+      "control": "OSC 702",
+      "name": "Version query (OSC 702)",
+      "path": "/extensions/osc-702-version",
+      "ownedSuite": null,
+      "note": "The exact bare query was silent inside complete fences. The pinned criterion requires a version reply. The retained query covers this spelling only, and the catalogue snapshot specifies a ;? request."
+    },
+    {
+      "id": "extensions.osc710-font-normal",
+      "control": "OSC 710",
+      "name": "Set normal font (OSC 710)",
+      "path": "/extensions/osc-710-font-normal",
+      "ownedSuite": null,
+      "note": "The pinned terminal callback has no font operation. The retained audit is source-only. A font selection/readback measurement with a font-change control is missing."
+    },
+    {
+      "id": "extensions.osc720-scroll-up",
+      "control": "OSC 720",
+      "name": "Scroll view up (OSC 720)",
+      "path": "/extensions/osc-720-scroll-up",
+      "ownedSuite": "osc720",
+      "note": "Bare OSC 720 left the viewport unchanged in the Termless-shaped replay. The terminal path checks cursor responsiveness. The owned viewport/history contract had working wheel and ED 3 controls and found no effect for the tested count and erase forms."
+    },
+    {
+      "id": "extensions.osc776-cell-size",
+      "control": "OSC 776",
+      "name": "Cell size report (OSC 776)",
+      "path": "/extensions/osc-776-cell-size",
+      "ownedSuite": "cell-size",
+      "note": "The bare pinned request was silent. The documented OSC 776 ; ? request returned 17;37;29 (physical pixel width, height and ascent) with both tested terminators."
+    },
+    {
+      "id": "modes.decsscls",
+      "control": "DECSSCLS",
+      "name": "DECSSCLS — set scroll speed",
+      "path": "/modes/decsscls-scroll-speed",
+      "ownedSuite": null,
+      "note": "The public row has no pinned collector registration or historical stock grade. A timed observation of presentation at an explicit scroll speed with a jump-scroll control is missing."
+    },
+    {
+      "id": "modes.decsclm",
+      "control": "DECSCLM",
+      "name": "DECSCLM — smooth scroll mode",
+      "path": "/modes/decsclm-smooth-scroll",
+      "ownedSuite": "dsl",
+      "note": "Mode 4 stayed unrecognized. Fenced scroll bursts completed within the jump-scrolling bound with and without mode 4, and the timing control detected a deliberate delay. Presentation frames were outside this receipt."
+    }
+  ]
+}
