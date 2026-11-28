@@ -89,7 +89,7 @@
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
         "assemblySha256": "23d1d28d8c7e73544333fd3ab761afef92581a2eacecbd685b881a7807535e24",
         "sourceSnapshotManifestSha256": "4a0f524721e81b89e9a08edb8c30a3dec916053f66cd52ac3823cba61e65a1db",
-        "archiveSha256": "7ec6d023a5bc3a421e83240636cfe70b08d609087516b136bd3697f34521b290"
+        "archiveSha256": "00e636bc0b78ccdc372c37713d05feae2665a321f11f123f27b5c4e7d88a920e"
       },
       "grid": {
         "renderWidthPx": 1188,
@@ -290,16 +290,16 @@
     },
     "fixed": {
       "measurement": {
-        "runId": "762f71c11c0be776c3a8a22e7e814acf",
-        "appRevision": "ae673b6eeffc5b6dcaae575eef1913751f7ec0a0",
-        "scriptsRevision": "ae673b6eeffc5b6dcaae575eef1913751f7ec0a0",
+        "runId": "e3b75d497e3f6b3795b8c3f16480bcf8",
+        "appRevision": "ef36eb9060cd7ac209d102655ec5375603c3d665",
+        "scriptsRevision": "ef36eb9060cd7ac209d102655ec5375603c3d665",
         "platform": "macOS 27.0.1 (26A434), arm64",
         "sourcePolicy": "readonly-owned-source-graph-unicode-rendering-v1",
         "receiptSchema": 1,
-        "version": "0.14.0+ae673b6eeffc5b6dcaae575eef1913751f7ec0a0",
+        "version": "0.14.0+ef36eb9060cd7ac209d102655ec5375603c3d665",
         "nodeVersion": "v24.22.2",
-        "startedAt": "2026-11-28T19:57:24.035Z",
-        "releasedAt": "2026-11-28T19:57:26.803Z",
+        "startedAt": "2026-11-28T20:10:14.754Z",
+        "releasedAt": "2026-11-28T20:10:19.581Z",
         "geometry": {
           "rows": 25,
           "cols": 74
@@ -308,9 +308,9 @@
         "scale": 1,
         "presentationTimeMs": 0,
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "assemblySha256": "eec6faa4ebfe9cf6835ab42290dbb2c8d64d0a72cb983ca25bb8212ba98bff49",
-        "sourceSnapshotManifestSha256": "c0a3daaf6b1ded7f4997555d3b07632551a0ede8e8343e765919ea2967daabe3",
-        "archiveSha256": "7ec6d023a5bc3a421e83240636cfe70b08d609087516b136bd3697f34521b290"
+        "assemblySha256": "c612e929af807b53a5999b92bd12c6fd9056a10d084b12f1bcd310bc443a5ae3",
+        "sourceSnapshotManifestSha256": "867f447aedd6345d125719526ce40d937cef9f8d01e512f7abc891aac203cf64",
+        "archiveSha256": "00e636bc0b78ccdc372c37713d05feae2665a321f11f123f27b5c4e7d88a920e"
       },
       "grid": {
         "renderWidthPx": 1188,
@@ -335,8 +335,8 @@
             "matches": true
           },
           "targetMatch": {
-            "error": 29.271,
-            "alternative": 40.771,
+            "error": 29.286,
+            "alternative": 40.786,
             "matches": true
           },
           "cell": {
@@ -537,12 +537,12 @@
         {
           "stage": "target-accent",
           "file": "unicode-pixels/frame-005.png",
-          "sha256": "79c5357e24bf7cb4a4a19d3b380af67a138f37842094e64cd4757f5f9e0670c7"
+          "sha256": "4b1d1b80b530593d5fb025ee4027af639212fd6e0a8b83c60348d2a552448697"
         },
         {
           "stage": "targets",
           "file": "unicode-pixels/frame-006.png",
-          "sha256": "7674c88edf3cf97b823b3eb82312586b694deed283bde1f3da2a02d25c5c8804"
+          "sha256": "295575d324d33f45f9df7e5ca484096eaa24b83bf39def7dc77208759dc585b1"
         },
         {
           "stage": "controls-repeat",
@@ -552,7 +552,7 @@
         {
           "stage": "targets-repeat",
           "file": "unicode-pixels/frame-008.png",
-          "sha256": "7674c88edf3cf97b823b3eb82312586b694deed283bde1f3da2a02d25c5c8804"
+          "sha256": "295575d324d33f45f9df7e5ca484096eaa24b83bf39def7dc77208759dc585b1"
         },
         {
           "stage": "finish",

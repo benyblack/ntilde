@@ -11,7 +11,7 @@ import { buildPublication as rederiveWidths } from './unicode-width-publication.
 import { buildPublication as rederiveBoundaries } from './unicode-boundary-publication.mjs';
 
 export const publication = fileURLToPath(new URL('../../docs/qa/terminfo/2026-11-28-unicode-rendering/', import.meta.url));
-const manifestHash = '34147700ee3ce477caf2015aafd7a30453cbbdcc1d12b4ed8674957fb82c2f6b';
+const manifestHash = '81c005abfe24bdc8537fb49036274e1a9a87f1a62a85b4a715c180545a5bb3b0';
 const kinds = ['baseline', 'fixed'];
 
 function predecessors() {
@@ -114,7 +114,7 @@ export function renderReport(report) {
             + 'Apple Color Emoji produced glyph 1544 for the exact family and glyphs 1193, 1366 and 1187 for the unjoined components.',
         '',
         'The initial App painted ' + plain.changedPixelsOutsideCell + ' pixels outside the accent cell and left the base cell closer to plain ' + code('e') + '. '
-            + 'The corrected App shapes each simple mark cluster at its own cell origin. Its crop agreed with the accented outline and the guard pixels stayed identical to the blank control. '
+            + 'The corrected App uses the primary face’s canonically composed glyph when it covers the cluster and its cell width is unchanged. The glyph follows the normal atlas path. Its crop agreed with the accented outline and the guard pixels stayed identical to the blank control. '
             + 'Both writes returned child CPR ' + code('CSI 3;5R') + ' after one logical cell.',
         '',
         'The initial App resolved ' + baseline.fallback.joined[0].family + ' for the emoji while Apple Color Emoji was available. The wrong resolved face makes the initial rendering verdict inconclusive. '
@@ -126,7 +126,7 @@ export function renderReport(report) {
         '## Reproduce', '',
         'Each run used one disposable local pane on ' + fixed.measurement.platform + ' with a ' + fixed.measurement.geometry.rows + ' × '
             + fixed.measurement.geometry.cols + ' grid and ' + accent.cell.width + ' × ' + accent.cell.height + ' pixel cells. '
-            + 'The App rendered offscreen at scale 1 and fixed time 0 ms. The cursor was hidden during specimen captures. Repeated controls and targets matched exactly. '
+            + 'The App rendered offscreen at scale 1 and fixed time 0 ms with complex shaping enabled. The cursor was hidden during specimen captures. Repeated controls and targets matched exactly. '
             + 'The archive binds both App and collector revisions, PTY writes and CPRs, stored cells, PNGs, font-resolution metadata, restored main screen and kernel TTY mode, and lease release. '
             + 'The appearance verdicts cover these two fixtures in this macOS App renderer and these resolved faces at the measured size. [Owned archive](owned-run.zip) · [Machine-readable results](report.json)',
         '',
