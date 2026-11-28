@@ -10,7 +10,7 @@ import { digest, focusedMeasurement, readJson, readManifest, withOwnedArchive, w
 import { buildPublication as rederiveUnicodeRendering, verifySources } from './unicode-rendering-publication.mjs';
 
 const publication = fileURLToPath(new URL('../../docs/qa/terminfo/2026-11-28-emoji-presentation/', import.meta.url));
-const manifestHash = 'da2a601e6faa61a85c1821a2556786d3457e13dee761abcf380883900e009090';
+const manifestHash = '5dd99f75500a759e7f52d1e4d14077321421d7924a89e3b7942412cf9a560898';
 const kinds = ['baseline', 'fixed'];
 
 export function withPresentationArchive(callback) {
@@ -108,7 +108,8 @@ export function renderReport(report) {
             + vs16.match.box.width + ' × ' + vs16.match.box.height + ' pixels of ink. '
             + 'The initial VS15 control selected ' + code(baseline.specimens.vs15.fallbackRuns[0].family)
             + ' and showed a missing-glyph box. That face was outside the reference pins, so the initial VS16 batch verdict is inconclusive despite its matching specimen. '
-            + 'The App now uses the base symbol for fallback lookup when VS15 is present and retains the selector in the text sent to the shaper. The corrected VS15 capture matches the bare Menlo outline.',
+            + 'The App now uses the base symbol for fallback lookup when VS15 is present and shapes that cell in its own run. '
+            + 'The corrected VS15 capture matches the bare Menlo outline. An App regression compares the VS15 smiley next to the party popper in both orders against the separately painted cells.',
         '',
         '## Measurement and reproduction', '',
         'The disposable direct-local pane ran on ' + fixed.measurement.platform + ' with ' + fixed.measurement.geometry.rows + ' rows and '
@@ -126,7 +127,9 @@ export function renderReport(report) {
         '',
         'The measured App revisions were ' + code(baseline.measurement.appRevision) + ' and ' + code(fixed.measurement.appRevision)
             + '. Build each into its own private directory using ' + code('scripts/build.sh publish src/Ntilde.App -c Release -r osx-arm64 --self-contained false -p:PublishAot=false -p:PublishTrimmed=false -p:PublishSingleFile=false -p:SkipCliShim=true -o /absolute/private/sidecar')
-            + '. Use checkout ' + code(baseline.measurement.scriptsRevision) + ' for the first collection and ' + code(fixed.measurement.appRevision) + ' for the second. The collector scripts are identical. Run '
+            + '. Use collector scripts from ' + code(fixed.measurement.scriptsRevision)
+            + '. For the baseline collection, use a disposable collector checkout with ' + code('src/Ntilde.App/Shell/TerminalDrawOperation.cs')
+            + ' restored from the baseline App revision so the captured draw source corresponds to that build. Run '
             + code('node scripts/terminfo-owned.mjs --executable /absolute/private/sidecar/Ntilde --app-version 0.14.0+APP_SHA --scope emoji-presentation')
             + ' with Node 24+ on an awake macOS desktop. The launcher takes and releases the shared desktop lock.', '',
     ].join('\n');

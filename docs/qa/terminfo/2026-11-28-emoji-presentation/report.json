@@ -73,16 +73,16 @@
   "runs": {
     "baseline": {
       "measurement": {
-        "runId": "72a207398376460fc06f661d47b01b87",
+        "runId": "9a8fbcced5ea95c1a1895de92c370173",
         "appRevision": "15cf89c748b5b9e34524306d22a04ca3195daa3c",
-        "scriptsRevision": "7fbc9588eac70bd9c0801da1c3af6999b60dbd2d",
+        "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
         "platform": "macOS 27.0.1 (26A434), arm64",
         "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
         "receiptSchema": 1,
         "version": "0.14.0+15cf89c748b5b9e34524306d22a04ca3195daa3c",
         "nodeVersion": "v24.22.2",
-        "startedAt": "2026-11-28T21:53:01.687Z",
-        "releasedAt": "2026-11-28T21:53:04.272Z",
+        "startedAt": "2026-11-28T22:06:52.728Z",
+        "releasedAt": "2026-11-28T22:06:55.431Z",
         "geometry": {
           "rows": 25,
           "cols": 74
@@ -92,8 +92,8 @@
         "presentationTimeMs": 0,
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
         "assemblySha256": "252e0db903e04772331307a22231cffc6ac9d25f8441c7a99c02667ddaddc917",
-        "sourceSnapshotManifestSha256": "d06ddfcd927f862f978ab62ec131f527c6c2dd7adc2fe226004254d7e9c7b2e0",
-        "archiveSha256": "113b848610c954effcedabf0a801f0c55f489561dbe999cf2c32ec8d2d3be986"
+        "sourceSnapshotManifestSha256": "96027a5ec607dffdd3869332d6e5c670af7e52ac51cc72e4d35affbcfea50992",
+        "archiveSha256": "1c743116fe29c4927a6e84362621aa19afb052edabf10f3172f3d41283743095"
       },
       "grid": {
         "renderWidthPx": 1188,
@@ -620,16 +620,16 @@
     },
     "fixed": {
       "measurement": {
-        "runId": "df61e8a2cc3c3a90fcd186875edaa499",
-        "appRevision": "77a4a258027f3bf6c6c77562347e83dc308d6161",
-        "scriptsRevision": "7fbc9588eac70bd9c0801da1c3af6999b60dbd2d",
+        "runId": "945a1a52bb1545fe94f715d75d08c101",
+        "appRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+        "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
         "platform": "macOS 27.0.1 (26A434), arm64",
         "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
         "receiptSchema": 1,
-        "version": "0.14.0+77a4a258027f3bf6c6c77562347e83dc308d6161",
+        "version": "0.14.0+a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
         "nodeVersion": "v24.22.2",
-        "startedAt": "2026-11-28T21:55:42.608Z",
-        "releasedAt": "2026-11-28T21:55:45.463Z",
+        "startedAt": "2026-11-28T22:07:28.974Z",
+        "releasedAt": "2026-11-28T22:07:31.828Z",
         "geometry": {
           "rows": 25,
           "cols": 74
@@ -638,9 +638,9 @@
         "scale": 1,
         "presentationTimeMs": 0,
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "assemblySha256": "78fd300b9ea6d63e06a6bcea6540fd35c7e16104b098ff787eb68c76198ec275",
-        "sourceSnapshotManifestSha256": "f3e00eef7962291c34879ca258b1e25d8cac519b9a442519fd5366e1b3aa693f",
-        "archiveSha256": "113b848610c954effcedabf0a801f0c55f489561dbe999cf2c32ec8d2d3be986"
+        "assemblySha256": "62dd5098107608951c0fe24e34d0154eb9eeef9bbfb7e32fd274f0ff4a1e6c37",
+        "sourceSnapshotManifestSha256": "07753f079ce4e6758b6659a0c504371b19c76ed28480cc18712865d1654d19c1",
+        "archiveSha256": "1c743116fe29c4927a6e84362621aa19afb052edabf10f3172f3d41283743095"
       },
       "grid": {
         "renderWidthPx": 1188,
@@ -656,7 +656,7 @@
         "underlineOffsetPx": 27,
         "strikeOffsetPx": 16
       },
-      "drawSourceSha256": "0b68334d0b975f633ab56be898c0c0a0b4c1e16bb6cae2a8d3b561d95eac2817",
+      "drawSourceSha256": "077fcbd610ff9ab83e0d05c093613f3197f7235805927d45217a7a6c0a5b82ef",
       "outcomes": {
         "text.wide.emoji-flags": {
           "outcome": "supported"

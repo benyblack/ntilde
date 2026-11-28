@@ -238,15 +238,16 @@ public sealed class ControlledSnapshotTests
 
         var fallback = Assert.Single(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
         Assert.Equal((0, textFirst ? 3 : 2, 2, "Apple Color Emoji"), (fallback.Row, fallback.Column, fallback.Columns, fallback.Family));
-        int textCol = textFirst ? 2 : 4;
         var grid = context.Frame.PixelGrid;
-        for (int y = 0; y < actual.Height; y++)
+        for (int y = 0; y < grid.CellHeightPx; y++)
         {
-            for (int x = 0; x < actual.Width; x++)
+            for (int x = grid.XForCol(2); x < grid.XForCol(5); x++)
             {
-                bool insideText = y < grid.CellHeightPx && x >= grid.XForCol(textCol) && x < grid.XForCol(textCol + 1);
-                var expected = (insideText ? text : emoji).GetPixel(x, y);
-                Assert.Equal(expected, actual.GetPixel(x, y));
+                var textPixel = text.GetPixel(x, y);
+                var emojiPixel = emoji.GetPixel(x, y);
+                Assert.True(textPixel == SKColors.Black || emojiPixel == SKColors.Black, $"Isolated glyphs overlap at ({x}, {y}).");
+                var expected = textPixel == SKColors.Black ? emojiPixel : textPixel;
+                Assert.True(actual.GetPixel(x, y) == expected, $"Glyph pixel differs at ({x}, {y}).");
             }
         }
     }
