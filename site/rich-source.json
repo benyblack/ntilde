@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "publication": "docs/qa/terminfo/2026-11-26-rich-tui",
+  "evidenceRef": "8d3bfe4f58b942695a5d9ff79495f9ece1dd3dcf",
+  "sha256": {
+    "published-evidence.json": "1e8df82d4fdfc6c602a8a56f5489a186f5ff333bc895555b1f215e58f09aed2d",
+    "report.md": "2aa87bc53968a770a3a3ddca59d26ec4707090ae5ade5b9714a771660fc19ec2"
+  }
+}
