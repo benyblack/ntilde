@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "measurement": {
+    "runId": "9e077442215899b45b7c9a38195f777b",
+    "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+    "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+    "platform": "macOS 27.0.1 (26A434), arm64",
+    "sourcePolicy": "readonly-owned-source-graph-osc702-version-v1",
+    "receiptSchema": 1
+  },
+  "archives": {
+    "owned-run.zip": "2bc0776609e8f6afb146cccd73bd77e2ef3f6cadaa053e47f4825cbcd2d10d2e"
+  }
+}

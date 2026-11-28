@@ -100,6 +100,12 @@ frozen catalogue to retained evidence and records the default and opt-in
 checksum outcomes. Reproduce offline with
 `node scripts/terminfo-legacy-baseline.mjs --check`.
 
+The [Legacy v2 assessment](terminfo/2026-11-28-legacy/report-v2.md) incorporates
+the [OSC 702 qualification](terminfo/2026-11-29-osc702-version/report.md).
+It grades the explicit `;?` reply and the bare probe’s fenced silence independently.
+Reproduce both evidence sources offline with
+`node scripts/terminfo-legacy-baseline.mjs --check --v2 --rederive`.
+
 The [insert/replace qualification](terminfo/2026-11-12-insert-replace-qualification.md) separately preserves the pinned termless,
 terminal-path, stock and stored-cell effect outcomes for `modes.insert-replace`. Its ASCII transition, edge, attribute and restoration
 controls were collected on a disposable macOS sidecar under source policy v48 and receipt schema 54; this adds no automatic Core score.

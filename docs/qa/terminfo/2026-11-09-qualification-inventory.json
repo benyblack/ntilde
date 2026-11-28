@@ -40,15 +40,15 @@
     ]
   },
   "totals": {
-    "uniqueBenchmarkIds": 162,
-    "suiteClaims": 166,
+    "uniqueBenchmarkIds": 163,
+    "suiteClaims": 167,
     "idsWithMultipleClaims": [
       "extensions.osc-633-vscode",
       "extensions.sixel",
       "sgr.bg.standard",
       "sgr.fg.standard"
     ],
-    "effectSupportedIds": 154,
+    "effectSupportedIds": 155,
     "effectUnsupportedIds": 6,
     "effectOtherIds": 2,
     "pinnedAndEffectSupportedIds": 98,
@@ -84,6 +84,7 @@
       "extensions.osc633-e",
       "extensions.osc633-p",
       "extensions.osc7-cwd",
+      "extensions.osc702-version",
       "extensions.osc776-cell-size",
       "extensions.osc777-notify",
       "extensions.osc9-progress",
@@ -118,7 +119,7 @@
       "modes.deccolm",
       "modes.decsclm"
     ],
-    "effectSupportedOfStockInconclusive": 152,
+    "effectSupportedOfStockInconclusive": 153,
     "effectUnsupportedOfStockInconclusive": 6,
     "pinnedSupportedOfStockInconclusive": 96,
     "reassessedStockUnsupportedIds": [
@@ -136,10 +137,10 @@
       "stockInconclusive": 168
     },
     "remainingAgainstStockInconclusive": {
-      "effectUnqualified": 16,
+      "effectUnqualified": 15,
       "effectMeasuredUnsupported": 6,
       "effectMeasuredOther": 2,
-      "effectNotMeasured": 8,
+      "effectNotMeasured": 7,
       "notPinnedSupported": 72
     }
   },
@@ -5032,6 +5033,59 @@
         "command": "node --test scripts/terminfo/osc-flash-publication.test.mjs",
         "testSha256": "533e11521d115461effeb29acb9f639ee641c68ca4c2671c68a61d27bb3d167a"
       }
+    },
+    {
+      "suite": "osc702-version",
+      "suiteId": "ntilde-owned-osc702-version-v1",
+      "contractsVersion": 1,
+      "liveContractsVersion": 1,
+      "publication": "2026-11-29-osc702-version/",
+      "doc": "2026-11-29-osc702-version/report.md",
+      "caseCount": 1,
+      "caseIds": [
+        "extensions.osc702-version"
+      ],
+      "evidence": {
+        "files": 7,
+        "bytes": 4548684,
+        "sha256": "a4a0102e46f43e194ad19fccc71aef55fa304e9264aebf2c2223ad22edbac747"
+      },
+      "receipt": {
+        "schemaVersion": 1,
+        "runId": "9e077442215899b45b7c9a38195f777b",
+        "cellReceipt": null,
+        "suiteEvidence": null
+      },
+      "run": {
+        "ownedRunId": "9e077442215899b45b7c9a38195f777b",
+        "measuredAt": "2026-11-28T23:46:23.326Z",
+        "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+        "appVersion": "0.14.0+7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+        "appVersionSource": "operator supplied; not independently verified",
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+        "collectorAdapterId": "ntilde-owned-osc702-version-v1",
+        "collectorAdapterBundleSha256": null,
+        "gradingAdapterId": null,
+        "gradingAdapterBundleSha256": null,
+        "sourceSnapshotPolicy": "readonly-owned-source-graph-osc702-version-v1",
+        "sourceSnapshotManifestSha256": "be4eac7cc97604f448009449cf6bbe847cf4be9f3d5900628355b338b47bb3cb"
+      },
+      "stock": {
+        "basis": "carried-forward",
+        "runId": null,
+        "counts": null,
+        "suiteComplete": null,
+        "probeHash": "16a690f34c0e",
+        "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
+        "sourceRevision": null,
+        "note": "Historical stock outcome retained. No fresh stock run for OSC 702."
+      },
+      "rederivation": {
+        "status": "passed",
+        "command": "node --test scripts/terminfo/osc702-publication.test.mjs",
+        "testSha256": "8e911ac90b9252450324690b3e93f1771b47832a85a6f5d1706560b337718c87"
+      }
     }
   ],
   "benchmark": [
@@ -9100,6 +9154,59 @@
             "pane-metadata-and-session-status"
           ],
           "evidenceTag": "owned-pane-metadata-and-session-status"
+        }
+      ]
+    },
+    {
+      "id": "extensions.osc702-version",
+      "kind": "benchmark",
+      "stockOutcome": "inconclusive",
+      "pinned": {
+        "best": "inconclusive",
+        "byClaim": [
+          {
+            "suite": "osc702-version",
+            "verdict": "inconclusive"
+          }
+        ]
+      },
+      "effect": {
+        "verdict": "supported",
+        "byClaim": [
+          {
+            "suite": "osc702-version",
+            "verdict": "supported"
+          }
+        ]
+      },
+      "claims": [
+        {
+          "id": "extensions.osc702-version",
+          "suite": "osc702-version",
+          "status": "qualified",
+          "pinned": {
+            "verdict": "inconclusive",
+            "note": "The pinned probe sends bare OSC 702 BEL. The catalogue requires the explicit ;? query."
+          },
+          "effect": {
+            "verdict": "supported"
+          },
+          "reportedConclusion": {
+            "outcome": "supported",
+            "grading": "owned-effect"
+          },
+          "divergence": {
+            "recordedInReport": true,
+            "kind": "pinned-request-differs-from-documented-query",
+            "pinned": "inconclusive",
+            "effect": "supported",
+            "reason": "The pinned probe sends bare OSC 702 BEL. The catalogue requires the explicit ;? query."
+          },
+          "measuredLayers": [
+            "stored-state",
+            "pane-metadata-and-session-status"
+          ],
+          "evidenceTag": "query-bytes-and-unchanged-state; pane-metadata"
         }
       ]
     },

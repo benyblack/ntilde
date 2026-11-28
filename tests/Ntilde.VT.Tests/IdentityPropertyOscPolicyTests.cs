@@ -142,8 +142,9 @@ public sealed class IdentityPropertyOscPolicyTests
         run.Parser.Process(request[^1..]);
         string reply = Assert.Single(run.Replies);
 
-        without.Parser.Process(Esc + "[>q");
-        string identity = Assert.Single(without.Replies)[4..^2];
+        var xtversion = Start();
+        xtversion.Parser.Process(Esc + "[>q");
+        string identity = Assert.Single(xtversion.Replies)[4..^2];
         Assert.StartsWith("Ntilde ", identity);
         Assert.DoesNotContain('+', identity);
         Assert.Equal(Osc("702;" + identity, terminator), reply);
