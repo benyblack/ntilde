@@ -13,6 +13,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildModernSummary } from './modern-summary.mjs';
+import { buildRichSummary } from './rich-summary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.resolve(here, '..', 'dist');
@@ -110,18 +111,32 @@ for (const href of new Set(hrefs)) {
 // common-harness table keeps its own rows and counts, independently of these.
 const compatibility = readFileSync(path.join(dist, 'compatibility/index.html'), 'utf8');
 const modern = buildModernSummary();
+const rich = buildRichSummary();
+const baselineCard = (baseline) => {
+  const card = new RegExp(String.raw`<article[^>]*data-baseline="${baseline}"[^>]*>([\s\S]*?)</article>`).exec(compatibility)?.[1] ?? '';
+  check(card.length > 0, `compatibility is missing the ${baseline} summary`);
+  return card;
+};
+const displayedOutcome = (card, outcome) =>
+  Number(new RegExp(String.raw`<dd[^>]*data-outcome="${outcome}"[^>]*>\s*(\d+)\s*</dd>`).exec(card)?.[1]);
 for (const [baseline, expected, reportUrl] of [
   ['core', data.totals, data.source.links.report],
   ['modern', modern.totals, modern.reportUrl],
 ]) {
-  const card = new RegExp(String.raw`<article[^>]*data-baseline="${baseline}"[^>]*>([\s\S]*?)</article>`).exec(compatibility)?.[1] ?? '';
-  check(card.length > 0, `compatibility is missing the ${baseline} summary`);
+  const card = baselineCard(baseline);
   for (const outcome of ['pass', 'fail', 'inconclusive']) {
-    const value = new RegExp(String.raw`<dd[^>]*data-outcome="${outcome}"[^>]*>\s*(\d+)\s*</dd>`).exec(card)?.[1];
-    check(Number(value) === expected[outcome], `compatibility ${baseline} ${outcome} differs from the publication`);
+    check(displayedOutcome(card, outcome) === expected[outcome], `compatibility ${baseline} ${outcome} differs from the publication`);
   }
   check(card.includes(reportUrl), `compatibility ${baseline} report link is not the pinned source`);
 }
+const richCard = baselineCard('rich');
+const richCoverage = /<p[^>]*data-evidence-coverage[^>]*>([^<]*)<\/p>/.exec(richCard)?.[1];
+check(richCoverage === `${rich.measured}/${rich.total} measured`, 'compatibility Rich TUI coverage differs from the publication');
+for (const [outcome, count] of Object.entries(rich.outcomes)) {
+  check(displayedOutcome(richCard, outcome) === count, `compatibility Rich TUI ${outcome} differs from the publication`);
+}
+check([rich.reportUrl, rich.jsonUrl].every(url => hrefsIn(richCard).includes(url)), 'compatibility Rich TUI links differ from the pinned sources');
+check(compatibility.includes(rich.reproduction), 'compatibility does not show the Rich TUI reproduction command');
 const comparison = JSON.parse(readFileSync(path.resolve(here, '../src/data/common-core-comparison.json'), 'utf8'));
 check([...compatibility.matchAll(/<tr[^>]*\sdata-feature-row(?:\s|>)/g)].length === comparison.requirementCount, 'compatibility dropped historical comparison rows');
 check(compatibility.includes('Historical comparison:'), 'compatibility does not label the historical comparison');

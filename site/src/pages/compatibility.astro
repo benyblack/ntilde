@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import comparison from '../data/common-core-comparison.json';
 import core from '../data/ntilde-qualification.json';
 import modern from '../data/ntilde-modern-summary.json';
+import rich from '../data/ntilde-rich-summary.json';
 
 const repo = 'https://github.com/benyblack/ntilde';
 const evidence = `${repo}/tree/main/${comparison.evidencePath}`;
@@ -36,11 +37,11 @@ const retestDirectory = (kind?: string) => {
 const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 
-<Base title="Compatibility, measured" description="Ntilde’s Core and Modern qualifications, plus the separate historical comparison with iTerm2 and Ghostty. Every result links to retained evidence.">
+<Base title="Compatibility, measured" description="Ntilde’s Core, Modern, and Rich TUI qualifications, plus the separate historical comparison with iTerm2 and Ghostty. Every result links to retained evidence.">
   <section class="container-prose py-16 sm:py-24">
     <p class="font-mono text-sm uppercase tracking-widest text-ntilde-400">Compatibility</p>
     <h1 class="mt-4 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl">Compatibility backed<br />by retained evidence.</h1>
-    <p class="mt-6 max-w-3xl text-lg leading-relaxed text-ink-300">Ntilde’s own Core and Modern qualifications are below, followed by a separate comparison with iTerm2 and Ghostty. Each result covers its named criteria and recorded configuration.</p>
+    <p class="mt-6 max-w-3xl text-lg leading-relaxed text-ink-300">Ntilde’s own Core, Modern, and Rich TUI qualifications are below, followed by a separate comparison with iTerm2 and Ghostty. Each result covers its named criteria and recorded configuration.</p>
 
     <section class="mt-10" aria-labelledby="baseline-title">
       <h2 id="baseline-title" class="text-2xl font-semibold text-white">Ntilde’s own qualifications</h2>
@@ -60,12 +61,29 @@ const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!)
             <a class="mt-3 block text-sm text-ntilde-300 underline underline-offset-4" href={baseline.detailUrl}>{baseline.detailLabel} →</a>
           </article>
         ))}
+        <article id="rich-tui" data-baseline="rich" class="rounded-xl border border-ntilde-700/50 bg-ntilde-950/30 p-6 md:col-span-2">
+          <h3 class="text-xl font-semibold text-white">Rich TUI</h3>
+          <p data-evidence-coverage class="mt-2 text-sm text-ink-400">{rich.measured}/{rich.total} measured</p>
+          <dl class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="Rich TUI outcomes">
+            {Object.entries(rich.outcomes).map(([outcome, count]) => (
+              <div>
+                <dt class="text-sm capitalize text-ink-300">{outcome}</dt>
+                <dd data-outcome={outcome} class={`mt-1 text-3xl font-semibold ${outcome === 'supported' ? 'text-emerald-300' : 'text-white'}`}>{count}</dd>
+              </div>
+            ))}
+          </dl>
+          <p class="mt-5 text-sm leading-relaxed text-ink-300">Coverage counts every frozen case with published Ntilde evidence. The outcomes combine retained measurements across App builds and configurations. Sixel is mixed because its original raster test failed and the fixed build passed.</p>
+          <div class="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
+            <a class="text-ntilde-300 underline underline-offset-4" href={rich.reportUrl}>Read the Rich TUI report →</a>
+            <a class="text-ntilde-300 underline underline-offset-4" href={rich.jsonUrl}>Inspect all {rich.total} case records →</a>
+          </div>
+        </article>
       </div>
       <p class="mt-4 max-w-4xl text-sm leading-relaxed text-ink-400">Modern combines retained macOS and Linux App measurements. The latest run <code>{modern.runId.slice(0, 8)}</code> verified native clipboard paste on Linux with bracketed paste enabled and disabled.</p>
       <details class="mt-4 text-sm leading-relaxed text-ink-300">
         <summary class="cursor-pointer text-ntilde-300">Reproduce these reports</summary>
         <p class="mt-3">From a repository checkout with Node 24+ and Python 3, these commands rederive the reports from retained evidence; they do not repeat desktop measurements.</p>
-        <pre class="mt-3 overflow-x-auto rounded bg-ink-950 p-4"><code>{core.reproduction.command + '\n' + modern.reproduction}</code></pre>
+        <pre class="mt-3 overflow-x-auto rounded bg-ink-950 p-4"><code>{core.reproduction.command + '\n' + modern.reproduction + '\n' + rich.reproduction}</code></pre>
       </details>
     </section>
 
