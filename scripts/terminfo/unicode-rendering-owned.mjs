@@ -103,7 +103,7 @@ export class Collection {
     async observe(request, budget, ownership) {
         const { prefix, planFor } = this.contract;
         const index = this.frames.length, stage = request.kind.slice(prefix.length);
-        const step = this.plan?.[index] ?? planFor(this.run.runId, true)[0];
+        const step = this.plan?.[index] ?? { stage: 'start', bytes: null, capture: true };
         check(!this.busy && !this.restored && stage === step.stage, 'unexpected or concurrent stage');
         this.busy = true;
         try {
@@ -119,11 +119,11 @@ export class Collection {
                     { mode: 0o600, flag: 'wx' });
                 throw error;
             }
-            if (!index) this.plan = planFor(this.run.runId, screen.cursorVisible);
+            if (!index) this.plan = planFor(this.run.runId, screen.cursorVisible, screen.cols);
             appendFileSync(join(this.run.output, journalFile), JSON.stringify(frame) + '\n', { mode: 0o600 });
             this.frames.push(frame);
             this.restored = this.before.restored;
-            return { cursorVisible: screen.cursorVisible };
+            return { cursorVisible: screen.cursorVisible, cols: screen.cols };
         } finally {
             this.busy = false;
         }
@@ -161,7 +161,7 @@ export function deriveRun(output, contract = rendering) {
     const [context, proof, sources, settings] = fields.slice(0, 4).map(file => json(output, file));
     const frames = journal(output, journalFile);
     verifyCleanup(output, context, proof, sources, settings, frames, scope);
-    const first = frames[0], plan = planFor(context.runId, first.screen.cursorVisible), views = {};
+    const first = frames[0], plan = planFor(context.runId, first.screen.cursorVisible, first.screen.cols), views = {};
     check(plan.length === frames.length, 'incomplete frame plan');
     let pixels = 0;
     for (const [i, frame] of frames.entries()) {

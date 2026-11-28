@@ -2431,29 +2431,29 @@ namespace Ntilde.Shell
             float cellW,
             float cellH)
         {
-            if (!IsSingleRuneInRange(grapheme, 0x2500, 0x257F) || cellW <= 0 || cellH <= 0)
+            bool boxDrawing = IsSingleRuneInRange(grapheme, 0x2500, 0x257F);
+            bool clipToCell = cellW > 0 && cellH > 0 &&
+                (boxDrawing || IsSingleRuneInRange(grapheme, 0x25A0, 0x25FF));
+            if (clipToCell)
             {
-                canvas.DrawText(grapheme, x, baselineY, glyphFont, paint);
-                IncrementTextDrawCall();
-                IncrementDirectDrawTextCall();
-                return;
+                // Box and geometric glyphs can put ink in neighboring cells.
+                canvas.Save();
+                canvas.ClipRect(SKRect.Create(cellX, cellY, cellW, cellH));
             }
 
-            // Clip box-drawing glyphs to their exact cell to avoid tiny vertical overlap
-            // artifacts when stacked row-by-row with font rendering.
-            canvas.Save();
-            canvas.ClipRect(SKRect.Create(cellX, cellY, cellW, cellH));
-
-            using var crispFont = new SKFont(glyphFont.Typeface ?? SKTypeface.Default, glyphFont.Size)
-            {
-                Edging = SKFontEdging.Alias,
-                Hinting = SKFontHinting.Full,
-                Embolden = glyphFont.Embolden
-            };
-            canvas.DrawText(grapheme, x, baselineY, crispFont, paint);
+            using var crispFont = boxDrawing && clipToCell
+                ? new SKFont(glyphFont.Typeface ?? SKTypeface.Default, glyphFont.Size)
+                {
+                    Edging = SKFontEdging.Alias,
+                    Hinting = SKFontHinting.Full,
+                    Embolden = glyphFont.Embolden
+                }
+                : null;
+            canvas.DrawText(grapheme, x, baselineY, crispFont ?? glyphFont, paint);
             IncrementTextDrawCall();
             IncrementDirectDrawTextCall();
-            canvas.Restore();
+            if (clipToCell)
+                canvas.Restore();
         }
 
         private static bool IsBoxDrawingCodePoint(int cp)
