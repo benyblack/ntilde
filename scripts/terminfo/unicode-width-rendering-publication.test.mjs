@@ -62,11 +62,15 @@ test('one clipped or misplaced pixel at the margin invalidates the wrap renderin
     });
 });
 
-test('missing ink fails and a missing capture or unknown face is inconclusive', () => {
+test('missing ink fails and a missing capture, unusable reference or unknown face is inconclusive', () => {
     withFixed(({ views, oracle, geometry }) => {
         const blank = { ...views['ambiguous-target'], image: views['ambiguous-before'].image };
         assert.equal(gradePixels({ ...views, 'ambiguous-target': blank }, oracle, geometry)[ambiguousId].outcome, 'unsupported');
         assert.equal(gradePixels({ ...views, 'interior-before': null }, oracle, geometry)[wrapId].outcome, 'inconclusive');
+
+        const unusable = structuredClone(oracle);
+        unusable.specimens.circle.mask = '0'.repeat(unusable.specimens.circle.height);
+        assert.equal(gradePixels(views, unusable, geometry)[ambiguousId].outcome, 'inconclusive');
 
         const stage = 'parser-wrap-target', unknown = structuredClone(views[stage].details);
         unknown.font.fallbackRuns[0].tables.GSUB = '0'.repeat(64);

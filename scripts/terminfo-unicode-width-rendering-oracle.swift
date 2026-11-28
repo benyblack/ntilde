@@ -45,12 +45,12 @@ func tag(_ name: String) -> UInt32 {
     name.utf8.reduce(0) { ($0 << 8) | UInt32($1) }
 }
 
-func load(_ postscript: String, index: Int, at collection: String, sha256: String) throws -> (CTFont, Face) {
-    let url = URL(fileURLWithPath: collection)
+func load(_ postscript: String, index: Int, collection: String, sha256: String) throws -> (CTFont, Face) {
     let font = CTFontCreateWithName(postscript as CFString, CGFloat(size), nil)
-    guard digest(try Data(contentsOf: url, options: .mappedIfSafe)) == sha256,
-          CTFontCopyPostScriptName(font) as String == postscript,
-          (CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL)?.standardizedFileURL == url,
+    guard CTFontCopyPostScriptName(font) as String == postscript,
+          let url = CTFontCopyAttribute(font, kCTFontURLAttribute) as? URL,
+          url.isFileURL, url.lastPathComponent == collection,
+          digest(try Data(contentsOf: url, options: .mappedIfSafe)) == sha256,
           let version = CTFontCopyName(font, kCTFontVersionNameKey) else {
         throw CocoaError(.fileReadCorruptFile)
     }
@@ -63,7 +63,7 @@ func load(_ postscript: String, index: Int, at collection: String, sha256: Strin
     let coordinates = CTFontCopyVariation(font) as? [NSNumber: NSNumber] ?? [:]
     let variations = Dictionary(uniqueKeysWithValues: coordinates.map { ($0.key.stringValue, $0.value.doubleValue) })
     let face = Face(family: CTFontCopyFamilyName(font) as String, postscript: postscript, version: version as String,
-                    collection: collection, collectionSha256: sha256, index: index, tables: tables, variations: variations)
+                    collection: url.path, collectionSha256: sha256, index: index, tables: tables, variations: variations)
     return (font, face)
 }
 
@@ -74,7 +74,10 @@ func outline(_ text: String, expected: CGGlyph, in font: CTFont, face: String) t
           let path = CTFontCreatePathForGlyph(font, glyph, nil) else { throw CocoaError(.fileReadCorruptFile) }
 
     // Sample a fixed logical-pixel grid with 16 independent subpixel points per pixel.
-    let x0 = -4, y0 = -26, width = 36, height = 33
+    let x0 = -4
+    let y0 = -26
+    let width = 36
+    let height = 33
     let bounds = CGRect(x: x0, y: -y0 - height, width: width, height: height)
     guard bounds.contains(path.boundingBoxOfPath) else { throw CocoaError(.fileReadCorruptFile) }
     let offsets: [CGFloat] = [0.125, 0.375, 0.625, 0.875]
@@ -93,10 +96,10 @@ func outline(_ text: String, expected: CGGlyph, in font: CTFont, face: String) t
 }
 
 func report() throws -> Oracle {
-    let (menlo, primary) = try load("Menlo-Regular", index: 0, at: "/System/Library/Fonts/Menlo.ttc",
+    let (menlo, primary) = try load("Menlo-Regular", index: 0, collection: "Menlo.ttc",
                                    sha256: "f2d400484a6aace67980730ec0a9ef24ce9e535a2604f118e6fdc2510021b85f")
     let (pingFang, fallback) = try load("PingFangSC-Regular", index: 20,
-                                       at: "/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved/PingFangUI.ttc",
+                                       collection: "PingFangUI.ttc",
                                        sha256: "39d42acd292ed5c9de5cf185b54a3c460630d610a718ed84c9e4f148e226f890")
     return Oracle(sizeDip: size, primary: primary, fallback: fallback, specimens: [
         "cjk": try outline("中", expected: 183, in: pingFang, face: "fallback"),

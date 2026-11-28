@@ -20,7 +20,7 @@ function references(oracle) {
         const ref = oracle.specimens?.[key];
         if (ref?.text !== text || ref.glyph !== glyph || ref.face !== face
             || ref.originX !== -4 || ref.yFromBaseline !== -26 || ref.width !== 36 || ref.height !== 33
-            || ref.mask?.length !== ref.height || !ref.mask.every(line => /^[0-9a-g]{36}$/.test(line))) return [key, null];
+            || !Array.isArray(ref.mask) || ref.mask.length !== ref.height || !ref.mask.every(line => /^[0-9a-g]{36}$/.test(line))) return [key, null];
         const values = Array.from(ref.mask.join(''), coverage => Number.parseInt(coverage, 17) / 16);
         const ink = sum(values);
         return [key, ink > 10 ? { ...ref, values, ink } : null];
@@ -109,9 +109,9 @@ function gradeWrap(views, oracle, refs, cols) {
         if (!seedValid) outcome = 'inconclusive';
         return [written, { ...observation, outcome, seedValid, previousRowFinalCellChanges, differentFromInterior }];
     }));
-    const outcomes = Object.values(setups).map(setup => setup.outcome);
-    const outcome = outcomes.includes('inconclusive') ? 'inconclusive' : outcomes.includes('unsupported') ? 'unsupported' : 'supported';
-    return { outcome, control, setups };
+    const outcomes = new Set(Object.values(setups).map(setup => setup.outcome));
+    if (outcomes.has('inconclusive')) return { outcome: 'inconclusive', control, setups };
+    return { outcome: outcomes.has('unsupported') ? 'unsupported' : 'supported', control, setups };
 }
 
 function gradeAmbiguous(views, oracle, refs) {
