@@ -1558,6 +1558,7 @@ namespace Ntilde.Shell
                     bool runNeedsComplexShaping = false;
                     bool runHasBoxDrawing = false;
                     bool runHasComplexShapingGlyph = false;
+                    bool runIsStandaloneMarkCluster = false;
                     bool runIsAscii = false;
                     int k = c;
 
@@ -1607,6 +1608,14 @@ namespace Ntilde.Shell
 
                         bool cellHasBoxDrawing = ContainsBoxDrawing(cellText);
                         bool cellNeedsComplexShaping = _enableComplexShaping && ContainsRunesRequiringComplexShaping(cellText);
+                        bool cellIsStandaloneMarkCluster = _enableComplexShaping && !cellNeedsComplexShaping
+                            && !cellHasBoxDrawing && RequiresStandaloneMarkShaping(cellText);
+                        // Position each simple mark cluster at its own grid cell. Natural font
+                        // advances can differ from snapped cell advances, even in a monospace face.
+                        if (k > c && (runIsStandaloneMarkCluster || cellIsStandaloneMarkCluster))
+                            break;
+                        runIsStandaloneMarkCluster = cellIsStandaloneMarkCluster;
+                        cellNeedsComplexShaping |= cellIsStandaloneMarkCluster;
 
                         if (k > c)
                         {
@@ -1700,8 +1709,12 @@ namespace Ntilde.Shell
                             ? ResolveTypefaceForCodePoint(fallbackChar, primaryTf)
                             : primaryTf;
 
-                        bool useLayer = totalRunWidth > 1;
-                        if (useLayer)
+                        if (runIsStandaloneMarkCluster)
+                        {
+                            canvas.Save();
+                            canvas.ClipRect(new SKRect(rx, rowTopYDip, rx2, rowTopYDip + snappedCellHeight));
+                        }
+                        else if (totalRunWidth > 1)
                         {
                             canvas.SaveLayer(new SKRect(rx, rowTopYDip, rx + rw, rowTopYDip + (float)_metrics.CellHeight), null);
                         }
@@ -1716,7 +1729,7 @@ namespace Ntilde.Shell
                         IncrementShapedTextRun();
                         IncrementTextDrawCall();
 
-                        if (useLayer) canvas.Restore();
+                        if (runIsStandaloneMarkCluster || totalRunWidth > 1) canvas.Restore();
                         cellsRendered += totalRunWidth;
                     }
                     else
@@ -2380,6 +2393,19 @@ namespace Ntilde.Shell
             return false;
         }
 
+        private static bool RequiresStandaloneMarkShaping(string text)
+        {
+            if (text.Length < 2) return false;
+            var runes = text.EnumerateRunes().GetEnumerator();
+            runes.MoveNext(); // Base rune.
+            while (runes.MoveNext())
+            {
+                if (Rune.GetUnicodeCategory(runes.Current) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark)
+                    return true;
+            }
+            return false;
+        }
+
         private static bool ContainsRunesRequiringComplexShaping(string text)
         {
             foreach (var rune in text.EnumerateRunes())
@@ -2624,7 +2650,16 @@ namespace Ntilde.Shell
                 if ((codePoint >= 0x1F300 && codePoint <= 0x1FAFF) ||
                     IsRegionalIndicatorRune(codePoint))
                 {
-                    found = SKTypeface.FromFamilyName("Segoe UI Emoji");
+                    // Skia can substitute the system default for an unavailable family.
+                    // Prefer a resolved emoji face that actually covers the requested scalar.
+                    foreach (var candidate in _fallbackChain)
+                    {
+                        if (IsEmojiTypefaceFamily(candidate) && candidate.ContainsGlyph(codePoint))
+                        {
+                            found = candidate;
+                            break;
+                        }
+                    }
                 }
 
                 if (found == null && IsAmbiguousSymbolCodePoint(codePoint))
