@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { validateMembership, validateRows, verifySuite } from '../terminfo-legacy-baseline.mjs';
+import { benchmarkSuites, defaultQaRoot } from './qualification-inventory.mjs';
+
+const publication = join(defaultQaRoot, '2026-11-28-legacy');
+const manifest = JSON.parse(readFileSync(join(publication, 'requirements-v1.json')));
+const report = JSON.parse(readFileSync(join(publication, 'report.json')));
+
+test('both frozen Legacy views rederive from the verified publications', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' });
+    assert.equal(report.totals.denominator, 17);
+    assert.deepEqual(report.totals.historicalStock, { supported: 0, unsupported: 0, inconclusive: 16 });
+    assert.equal(report.totals.historicalStockUngraded, 1);
+    assert.deepEqual(report.totals.ownedDefault, { supported: 8, unsupported: 4, inconclusive: 5 });
+    assert.deepEqual(report.totals.ownedWithChecksumOptIn, { supported: 9, unsupported: 3, inconclusive: 5 });
+    const checksum = report.rows.find(row => row.id === 'editing.decrqcra');
+    assert.equal(checksum.historicalStock, 'inconclusive');
+    assert.equal(checksum.pinnedVerdict, 'inconclusive');
+    assert.equal(checksum.ownedDefault, 'unsupported');
+    assert.equal(checksum.optIn.pinnedVerdict, 'supported');
+    assert.equal(checksum.optIn.ownedEffect, 'supported');
+    assert.equal(checksum.optIn.separatelyMeasuredStock, 'supported');
+    for (const id of ['editing.deccara', 'editing.decrara']) {
+        const row = report.rows.find(item => item.id === id);
+        assert.equal(row.pinnedVerdict, 'inconclusive');
+        assert.equal(row.rectangleExperiment.pinnedReplay, 'supported');
+    }
+    const scroll = report.rows.find(row => row.id === 'extensions.osc720-scroll-up');
+    assert.deepEqual(scroll.pinnedPaths, { terminal: 'inconclusive', termlessReplay: 'unsupported' });
+    const speed = report.rows.find(row => row.id === 'modes.decsscls');
+    assert.deepEqual(speed.pinnedRegistration, { app: false, headless: false });
+    assert.equal(speed.historicalStock, null);
+});
+
+test('the public crosswalk refuses missing, duplicate and swapped mappings', () => {
+    const { rows } = manifest;
+    const catalogue = Object.fromEntries(rows.map(row => [row.id, {
+        name: row.name, slug: row.path.split('/').at(-1), baseline: 'legacy',
+    }]));
+    validateRows(rows, catalogue);
+    assert.throws(() => validateRows(rows.slice(1), catalogue), /expected 17/);
+    assert.throws(() => validateRows([rows[1], ...rows.slice(1)], catalogue), /duplicate/);
+    const swapped = structuredClone(rows);
+    [swapped[0].id, swapped[1].id] = [swapped[1].id, swapped[0].id];
+    assert.throws(() => validateRows(swapped, catalogue), /does not map/);
+});
+
+test('the live membership check verifies both tables and preserves their order', () => {
+    const { rows, upstream } = manifest;
+    const snapshot = JSON.parse(readFileSync(join(publication, upstream.snapshot.path)));
+    validateMembership(rows, upstream, snapshot);
+    const reordered = structuredClone(snapshot);
+    reordered.tables['Headless Backends'].reverse();
+    assert.throws(() => validateMembership(rows, upstream, reordered), /live membership differs for Headless Backends/);
+    snapshot.tables['Terminal Applications'].pop();
+    assert.throws(() => validateMembership(rows, upstream, snapshot), /live membership differs for Terminal Applications/);
+});
+
+test('the derivation refuses modified or missing retained evidence', () => {
+    const suite = benchmarkSuites.find(item => item.suite === 'rect-edit');
+    const pin = manifest.suites[suite.suite];
+    const root = mkdtempSync(join(tmpdir(), 'ntilde-legacy-test-'));
+    try {
+        cpSync(join(defaultQaRoot, suite.dir), join(root, suite.dir), { recursive: true });
+        verifySuite(root, suite, pin);
+        const specimen = join(root, suite.dir, 'case-editing.decfra.json');
+        const original = readFileSync(specimen, 'utf8');
+        const tampered = original.replace('"supported"', '"unsupported"');
+        assert.notEqual(tampered, original);
+        writeFileSync(specimen, tampered);
+        assert.throws(() => verifySuite(root, suite, pin), /evidence digest mismatch/);
+        rmSync(specimen);
+        assert.throws(() => verifySuite(root, suite, pin), /evidence digest mismatch/);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
