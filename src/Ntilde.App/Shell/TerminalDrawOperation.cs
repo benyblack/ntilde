@@ -1558,7 +1558,6 @@ namespace Ntilde.Shell
                     bool runNeedsComplexShaping = false;
                     bool runHasBoxDrawing = false;
                     bool runHasComplexShapingGlyph = false;
-                    bool runIsStandaloneMarkCluster = false;
                     bool runIsAscii = false;
                     int k = c;
 
@@ -1599,6 +1598,7 @@ namespace Ntilde.Shell
                             break;
 
                         string cellText = NormalizeTextElementForRender(next.Text ?? next.Character.ToString());
+                        if (cellText.Length > 1) cellText = ComposeMarkClusterForRender(cellText, primaryTf);
                         bool cellIsAscii = _shapeAsciiLigatures && !next.IsWide && cellText.Length == 1
                             && cellText[0] is >= ' ' and <= '~';
                         if (k == c) runIsAscii = cellIsAscii;
@@ -1608,14 +1608,6 @@ namespace Ntilde.Shell
 
                         bool cellHasBoxDrawing = ContainsBoxDrawing(cellText);
                         bool cellNeedsComplexShaping = _enableComplexShaping && ContainsRunesRequiringComplexShaping(cellText);
-                        bool cellIsStandaloneMarkCluster = _enableComplexShaping && !cellNeedsComplexShaping
-                            && !cellHasBoxDrawing && RequiresStandaloneMarkShaping(cellText);
-                        // Position each simple mark cluster at its own grid cell. Natural font
-                        // advances can differ from snapped cell advances, even in a monospace face.
-                        if (k > c && (runIsStandaloneMarkCluster || cellIsStandaloneMarkCluster))
-                            break;
-                        runIsStandaloneMarkCluster = cellIsStandaloneMarkCluster;
-                        cellNeedsComplexShaping |= cellIsStandaloneMarkCluster;
 
                         if (k > c)
                         {
@@ -1709,12 +1701,8 @@ namespace Ntilde.Shell
                             ? ResolveTypefaceForCodePoint(fallbackChar, primaryTf)
                             : primaryTf;
 
-                        if (runIsStandaloneMarkCluster)
-                        {
-                            canvas.Save();
-                            canvas.ClipRect(new SKRect(rx, rowTopYDip, rx2, rowTopYDip + snappedCellHeight));
-                        }
-                        else if (totalRunWidth > 1)
+                        bool useLayer = totalRunWidth > 1;
+                        if (useLayer)
                         {
                             canvas.SaveLayer(new SKRect(rx, rowTopYDip, rx + rw, rowTopYDip + (float)_metrics.CellHeight), null);
                         }
@@ -1729,7 +1717,7 @@ namespace Ntilde.Shell
                         IncrementShapedTextRun();
                         IncrementTextDrawCall();
 
-                        if (runIsStandaloneMarkCluster || totalRunWidth > 1) canvas.Restore();
+                        if (useLayer) canvas.Restore();
                         cellsRendered += totalRunWidth;
                     }
                     else
@@ -2393,17 +2381,22 @@ namespace Ntilde.Shell
             return false;
         }
 
-        private static bool RequiresStandaloneMarkShaping(string text)
+        // Use a canonically equivalent glyph when the primary face has it. This keeps
+        // the stored cluster untouched and preserves the usual per-cell atlas path.
+        private static string ComposeMarkClusterForRender(string text, SKTypeface primary)
         {
-            if (text.Length < 2) return false;
             var runes = text.EnumerateRunes().GetEnumerator();
             runes.MoveNext(); // Base rune.
             while (runes.MoveNext())
             {
-                if (Rune.GetUnicodeCategory(runes.Current) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark)
-                    return true;
+                if (Rune.GetUnicodeCategory(runes.Current) is not UnicodeCategory.NonSpacingMark)
+                    continue;
+
+                string composed = text.Normalize(NormalizationForm.FormC);
+                return TryGetSingleRuneCodePoint(composed, out int codePoint) && primary.ContainsGlyph(codePoint)
+                    && GetSafeGraphemeWidth(composed) == GetSafeGraphemeWidth(text) ? composed : text;
             }
-            return false;
+            return text;
         }
 
         private static bool ContainsRunesRequiringComplexShaping(string text)
