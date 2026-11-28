@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "source": "https://terminfo.dev/baseline/legacy",
+  "retrievedOn": "2026-11-28",
+  "sourceHtmlSha256": "da5f16d4dbb6f0b58e235f67ecc967434d3b02c4b1b03da1668cb38fdfd9b7d0",
+  "tables": {
+    "Terminal Applications": [
+      {
+        "name": "DECFRA — fill rectangular area",
+        "path": "/editing/decfra-fill-rectangle"
+      },
+      {
+        "name": "DECERA — erase rectangular area",
+        "path": "/editing/decera-erase-rectangle"
+      },
+      {
+        "name": "DECSERA — selective erase rectangular area",
+        "path": "/editing/decsera-selective-erase-rectangle"
+      },
+      {
+        "name": "DECCRA — copy rectangular area",
+        "path": "/editing/deccra-copy-rectangle"
+      },
+      {
+        "name": "DECCARA — change attrs in rectangle",
+        "path": "/editing/deccara-change-attrs-rectangle"
+      },
+      {
+        "name": "DECRARA — reverse attrs in rectangle",
+        "path": "/editing/decrara-reverse-attrs-rectangle"
+      },
+      {
+        "name": "DECSACE — select attribute-change extent",
+        "path": "/editing/decsace-select-attribute-change-extent"
+      },
+      {
+        "name": "DECRQCRA — checksum rectangular area",
+        "path": "/editing/decrqcra-checksum-rectangle"
+      },
+      {
+        "name": "DECCOLM 80/132 column switch (?3)",
+        "path": "/modes/deccolm-80-132-column"
+      },
+      {
+        "name": "Audio sound (OSC 440)",
+        "path": "/extensions/osc-440-audio"
+      },
+      {
+        "name": "Locale query/set (OSC 701)",
+        "path": "/extensions/osc-701-locale"
+      },
+      {
+        "name": "Version query (OSC 702)",
+        "path": "/extensions/osc-702-version"
+      },
+      {
+        "name": "Set normal font (OSC 710)",
+        "path": "/extensions/osc-710-font-normal"
+      },
+      {
+        "name": "Scroll view up (OSC 720)",
+        "path": "/extensions/osc-720-scroll-up"
+      },
+      {
+        "name": "Cell size report (OSC 776)",
+        "path": "/extensions/osc-776-cell-size"
+      },
+      {
+        "name": "DECSSCLS — set scroll speed",
+        "path": "/modes/decsscls-scroll-speed"
+      },
+      {
+        "name": "DECSCLM — smooth scroll mode",
+        "path": "/modes/decsclm-smooth-scroll"
+      }
+    ],
+    "Headless Backends": [
+      {
+        "name": "DECFRA — fill rectangular area",
+        "path": "/editing/decfra-fill-rectangle"
+      },
+      {
+        "name": "DECERA — erase rectangular area",
+        "path": "/editing/decera-erase-rectangle"
+      },
+      {
+        "name": "DECSERA — selective erase rectangular area",
+        "path": "/editing/decsera-selective-erase-rectangle"
+      },
+      {
+        "name": "DECCRA — copy rectangular area",
+        "path": "/editing/deccra-copy-rectangle"
+      },
+      {
+        "name": "DECCARA — change attrs in rectangle",
+        "path": "/editing/deccara-change-attrs-rectangle"
+      },
+      {
+        "name": "DECRARA — reverse attrs in rectangle",
+        "path": "/editing/decrara-reverse-attrs-rectangle"
+      },
+      {
+        "name": "DECSACE — select attribute-change extent",
+        "path": "/editing/decsace-select-attribute-change-extent"
+      },
+      {
+        "name": "DECRQCRA — checksum rectangular area",
+        "path": "/editing/decrqcra-checksum-rectangle"
+      },
+      {
+        "name": "DECCOLM 80/132 column switch (?3)",
+        "path": "/modes/deccolm-80-132-column"
+      },
+      {
+        "name": "Audio sound (OSC 440)",
+        "path": "/extensions/osc-440-audio"
+      },
+      {
+        "name": "Locale query/set (OSC 701)",
+        "path": "/extensions/osc-701-locale"
+      },
+      {
+        "name": "Version query (OSC 702)",
+        "path": "/extensions/osc-702-version"
+      },
+      {
+        "name": "Set normal font (OSC 710)",
+        "path": "/extensions/osc-710-font-normal"
+      },
+      {
+        "name": "Scroll view up (OSC 720)",
+        "path": "/extensions/osc-720-scroll-up"
+      },
+      {
+        "name": "Cell size report (OSC 776)",
+        "path": "/extensions/osc-776-cell-size"
+      },
+      {
+        "name": "DECSSCLS — set scroll speed",
+        "path": "/modes/decsscls-scroll-speed"
+      },
+      {
+        "name": "DECSCLM — smooth scroll mode",
+        "path": "/modes/decsclm-smooth-scroll"
+      }
+    ]
+  }
+}

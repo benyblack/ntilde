@@ -1,6 +1,6 @@
 # Legacy baseline evidence in Ntilde
 
-Both tables on the [Legacy baseline page](https://terminfo.dev/baseline/legacy) listed the same 17 rows on 2026-11-28. The [frozen manifest](requirements-v1.json) crosswalks the live links to the archived catalogue and `terminfo.dev@4.0.0` (probe hash `16a690f34c0e`). DECSSCLS appears in the catalogue and both tables. The pinned collector has no registration for it.
+Both tables on the [Legacy baseline page](https://terminfo.dev/baseline/legacy) listed the same 17 rows on 2026-11-28. The [captured membership](upstream-membership.json) preserves both lists. The [frozen manifest](requirements-v1.json) crosswalks the live links to the archived catalogue and `terminfo.dev@4.0.0` (probe hash `16a690f34c0e`). DECSSCLS appears in the catalogue and both tables. The pinned collector has no registration for it.
 The [qualification inventory](https://github.com/benyblack/ntilde/blob/2653de739c5d3eb63a1935b5f2ce741901babaac/docs/qa/terminfo/2026-11-09-qualification-inventory.json) at `2653de739c5d3eb63a1935b5f2ce741901babaac` supplies the selected suite digests. The [machine-readable report](report.json) records the retained run IDs, App and scripts revisions, receipt versions, and settings digests.
 
 ## Results

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { validateRows, verifySuite } from '../terminfo-legacy-baseline.mjs';
+import { validateMembership, validateRows, verifySuite } from '../terminfo-legacy-baseline.mjs';
 import { benchmarkSuites, defaultQaRoot } from './qualification-inventory.mjs';
 
 const publication = join(defaultQaRoot, '2026-11-28-legacy');
@@ -50,6 +50,17 @@ test('the public crosswalk refuses missing, duplicate and swapped mappings', () 
     const swapped = structuredClone(rows);
     [swapped[0].id, swapped[1].id] = [swapped[1].id, swapped[0].id];
     assert.throws(() => validateRows(swapped, catalogue), /does not map/);
+});
+
+test('the live membership check verifies both tables and preserves their order', () => {
+    const { rows, upstream } = manifest;
+    const snapshot = JSON.parse(readFileSync(join(publication, upstream.snapshot.path)));
+    validateMembership(rows, upstream, snapshot);
+    const reordered = structuredClone(snapshot);
+    reordered.tables['Headless Backends'].reverse();
+    assert.throws(() => validateMembership(rows, upstream, reordered), /live membership differs for Headless Backends/);
+    snapshot.tables['Terminal Applications'].pop();
+    assert.throws(() => validateMembership(rows, upstream, snapshot), /live membership differs for Terminal Applications/);
 });
 
 test('the derivation refuses modified or missing retained evidence', () => {

@@ -12,7 +12,7 @@ import { benchmarkSuites, defaultQaRoot, effectVerdictOf, evidenceDigest, loadPu
 import { extractOwnedArchive } from './terminfo-core-results.mjs';
 
 const publication = '2026-11-28-legacy';
-const manifestSha256 = 'a570ceba84cd3f20c50d25f94249b008761548f6a8b9bc51820ae252f3822fbf';
+const manifestSha256 = '8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f';
 const checksumId = 'editing.decrqcra';
 const scrollSpeedId = 'modes.decsscls';
 const queryRequests = {
@@ -40,6 +40,15 @@ function readArchive(root, pin, read) {
         return read(scratch);
     } finally {
         rmSync(scratch, { recursive: true, force: true });
+    }
+}
+
+export function validateMembership(rows, upstream, snapshot) {
+    requireLegacy(snapshot.schemaVersion === 1 && snapshot.source === upstream.source
+        && snapshot.retrievedOn === upstream.retrievedOn && rows.length === upstream.rowCount, 'live membership source differs');
+    const expected = rows.map(({ name, path }) => ({ name, path }));
+    for (const name of ['Terminal Applications', 'Headless Backends']) {
+        requireLegacy(isDeepStrictEqual(snapshot.tables[name], expected), 'live membership differs for ' + name);
     }
 }
 
@@ -178,6 +187,8 @@ export function buildLegacyReport({ replay = false } = {}) {
     const root = defaultQaRoot;
     const manifest = JSON.parse(pinnedBytes(join(root, publication, 'requirements-v1.json'), manifestSha256));
     const { inputs, collector, upstream, inventory } = manifest;
+    const snapshot = JSON.parse(pinnedBytes(join(root, publication, upstream.snapshot.path), upstream.snapshot.sha256));
+    validateMembership(manifest.rows, upstream, snapshot);
     const catalogue = readArchive(root, inputs.catalogue, scratch => JSON.parse(readFileSync(join(scratch, 'features.json'))));
     validateRows(manifest.rows, catalogue);
     const registrations = loadCollector(root, collector);
@@ -212,7 +223,7 @@ export function renderLegacy(report) {
     const revisionLink = 'https://github.com/benyblack/ntilde/blob/' + ref + '/';
     return [
         '# Legacy baseline evidence in Ntilde', '',
-        `Both tables on the [Legacy baseline page](${report.upstream.source}) listed the same ${report.totals.denominator} rows on ${report.upstream.retrievedOn}. The [frozen manifest](requirements-v1.json) crosswalks the live links to the archived catalogue and \`${report.collector.package}\` (probe hash \`${report.collector.probeHash}\`). DECSSCLS appears in the catalogue and both tables. The pinned collector has no registration for it.`,
+        `Both tables on the [Legacy baseline page](${report.upstream.source}) listed the same ${report.totals.denominator} rows on ${report.upstream.retrievedOn}. The [captured membership](upstream-membership.json) preserves both lists. The [frozen manifest](requirements-v1.json) crosswalks the live links to the archived catalogue and \`${report.collector.package}\` (probe hash \`${report.collector.probeHash}\`). DECSSCLS appears in the catalogue and both tables. The pinned collector has no registration for it.`,
         `The [qualification inventory](${revisionLink}docs/qa/terminfo/${report.inventory.path}) at \`${ref}\` supplies the selected suite digests. The [machine-readable report](report.json) records the retained run IDs, App and scripts revisions, receipt versions, and settings digests.`, '',
         '## Results', '',
         'Every line below has a denominator of 17. The owned column grades the named bounded effects on the retained direct-local macOS App runs. “Default” refers to the feature gate. The runs use their own receipt-bound settings. This publication reuses those runs and adds zero benchmark inventory claims.', '',

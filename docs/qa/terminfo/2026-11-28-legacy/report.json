@@ -5,9 +5,13 @@
     "source": "https://terminfo.dev/baseline/legacy",
     "retrievedOn": "2026-11-28",
     "rowCount": 17,
-    "membership": "The Terminal Applications and Headless Backends tables listed the same 17 links in the same order."
+    "membership": "The Terminal Applications and Headless Backends tables listed the same 17 links in the same order.",
+    "snapshot": {
+      "path": "upstream-membership.json",
+      "sha256": "391b8a8e3dc5a6afb17e891a218685569cdb09da27edc3009e21e401dacb2e6b"
+    }
   },
-  "manifestSha256": "a570ceba84cd3f20c50d25f94249b008761548f6a8b9bc51820ae252f3822fbf",
+  "manifestSha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f",
   "inventory": {
     "path": "2026-11-09-qualification-inventory.json",
     "sha256": "0a6899b31b1e58b5cd729ee28a06df32f4bd4aee00b414aa36732fc4ea64ed90",
