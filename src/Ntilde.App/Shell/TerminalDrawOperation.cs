@@ -1608,6 +1608,10 @@ namespace Ntilde.Shell
 
                         bool cellHasBoxDrawing = ContainsBoxDrawing(cellText);
                         bool cellNeedsComplexShaping = _enableComplexShaping && ContainsRunesRequiringComplexShaping(cellText);
+                        // VS15 needs its own fallback search. Adjacent shaped glyphs can require a different face.
+                        bool isolateTextPresentation = cellNeedsComplexShaping && cellText.Contains('\uFE0E');
+                        if (isolateTextPresentation && k > c)
+                            break;
 
                         if (k > c)
                         {
@@ -1638,6 +1642,8 @@ namespace Ntilde.Shell
                         int w = GetSafeGraphemeWidth(cellText); // GetGraphemeWidth is thread-safe
                         totalRunWidth += w;
                         k++;
+                        if (isolateTextPresentation)
+                            break;
                     }
 
                     int runStartCol = c;
@@ -1696,10 +1702,7 @@ namespace Ntilde.Shell
                     if (runNeedsComplexShaping)
                     {
                         FlushBatches(canvas);
-                        int fallbackChar = FindFirstMissingGlyphCodePoint(runText, primaryTf);
-                        SKTypeface tfToUse = fallbackChar != 0
-                            ? ResolveTypefaceForCodePoint(fallbackChar, primaryTf)
-                            : primaryTf;
+                        SKTypeface tfToUse = ResolveTypefaceForText(runText, primaryTf);
 
                         bool useLayer = totalRunWidth > 1;
                         if (useLayer)
@@ -1707,7 +1710,7 @@ namespace Ntilde.Shell
                             canvas.SaveLayer(new SKRect(rx, rowTopYDip, rx + rw, rowTopYDip + (float)_metrics.CellHeight), null);
                         }
 
-                        var shapingResources = GetOrCreateShapingResources(tfToUse ?? primaryTf);
+                        var shapingResources = GetOrCreateShapingResources(tfToUse);
                         var shapedFont = shapingResources.Font;
                         shapedFont.Embolden = runIsBold;
                         var shaper = shapingResources.Shaper;
@@ -1757,16 +1760,8 @@ namespace Ntilde.Shell
                                 int graphemeWidth = GetSafeGraphemeWidth(grapheme);
                                 float xIdxSnap = FromDevicePx(_pixelGrid.XForCol(cellX));
 
-                                int fallbackChar = FindFirstMissingGlyphCodePoint(grapheme, primaryTf);
-                                SKFont glyphFont = font;
-                                if (fallbackChar != 0)
-                                {
-                                    var glyphTf = ResolveTypefaceForCodePoint(fallbackChar, primaryTf);
-                                    if (glyphTf != primaryTf)
-                                    {
-                                        glyphFont = GetOrCreateFallbackFont(glyphTf);
-                                    }
-                                }
+                                var glyphTf = ResolveTypefaceForText(grapheme, primaryTf);
+                                SKFont glyphFont = glyphTf == primaryTf ? font : GetOrCreateFallbackFont(glyphTf);
 
                                 glyphFont.Embolden = runIsBold;
 
@@ -2415,7 +2410,7 @@ namespace Ntilde.Shell
                                                          // digit, the selector and the enclosing keycap are rasterized separately and
                                                          // the composed glyph is never produced at all. Flags already reach the shaper
                                                          // via IsRegionalIndicatorRune for exactly this reason (#172).
-                    (cp == 0xFE0F) ||                    // VARIATION SELECTOR-16
+                    (cp is 0xFE0E or 0xFE0F) ||           // Text and emoji presentation selectors
                     (cp == 0x20E3))                      // COMBINING ENCLOSING KEYCAP
                 {
                     return true;
@@ -2487,18 +2482,24 @@ namespace Ntilde.Shell
             LogDiagOnce(key, msg);
         }
 
-        private static int FindFirstMissingGlyphCodePoint(string text, SKTypeface primaryTf)
+        private SKTypeface ResolveTypefaceForText(string text, SKTypeface primaryTf)
         {
-            foreach (var rune in text.EnumerateRunes())
+            var runes = text.EnumerateRunes().GetEnumerator();
+            while (runes.MoveNext())
             {
+                var rune = runes.Current;
+                // VS15 requests the base symbol's text presentation. Only the
+                // base symbol participates in fallback lookup for this sequence.
+                if (UnicodeWidth.IsVariationSelector15(rune)) continue;
                 int cp = rune.Value;
                 if (cp > 127 && (IsRegionalIndicatorRune(cp) || !primaryTf.ContainsGlyph(cp)))
                 {
-                    return cp;
+                    bool preferTextPresentation = runes.MoveNext() && UnicodeWidth.IsVariationSelector15(runes.Current);
+                    return ResolveTypefaceForCodePoint(cp, primaryTf, preferTextPresentation);
                 }
             }
 
-            return 0;
+            return primaryTf;
         }
 
         private static int GetSafeGraphemeWidth(string textElement)
@@ -2594,7 +2595,7 @@ namespace Ntilde.Shell
             return sb.ToString();
         }
 
-        private SKTypeface ResolveTypefaceForCodePoint(int codePoint, SKTypeface primaryTf)
+        private SKTypeface ResolveTypefaceForCodePoint(int codePoint, SKTypeface primaryTf, bool preferTextPresentation)
         {
             if (codePoint <= 127)
             {
@@ -2637,11 +2638,12 @@ namespace Ntilde.Shell
             }
 
             string lookupKey = codePoint.ToString(CultureInfo.InvariantCulture);
+            if (preferTextPresentation)
+                lookupKey = "text:" + lookupKey;
             if (!_fallbackCache.TryGetValue(lookupKey, out var tfToUse))
             {
                 SKTypeface? found = null;
-                if ((codePoint >= 0x1F300 && codePoint <= 0x1FAFF) ||
-                    IsRegionalIndicatorRune(codePoint))
+                if (!preferTextPresentation && (codePoint is >= 0x1F300 and <= 0x1FAFF || IsRegionalIndicatorRune(codePoint)))
                 {
                     // Skia can substitute the system default for an unavailable family.
                     // Prefer a resolved emoji face that actually covers the requested scalar.
@@ -2655,7 +2657,7 @@ namespace Ntilde.Shell
                     }
                 }
 
-                if (found == null && IsAmbiguousSymbolCodePoint(codePoint))
+                if (found == null && (preferTextPresentation || IsAmbiguousSymbolCodePoint(codePoint)))
                 {
                     foreach (var tfChain in _fallbackChain)
                     {

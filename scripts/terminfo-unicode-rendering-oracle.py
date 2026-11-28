@@ -58,7 +58,7 @@ def shape(font, text):
             for g, p in zip(buffer.glyph_infos, buffer.glyph_positions)]
 
 
-def outline(table, glyph, upem):
+def outline(table, glyph, upem, box=BOX):
     glyphs = table.getGlyphSet()
     name = table.getGlyphName(glyph["id"])
 
@@ -67,10 +67,10 @@ def outline(table, glyph, upem):
         glyphs[name].draw(pen)
         return pen.getResult()
 
-    top = BOX["yFromBaseline"]
+    top = box["yFromBaseline"]
     return ["".join(str(sum(inside(x + dx, y + dy)
                             for dx in (0.25, 0.75) for dy in (0.25, 0.75)))
-                    for x in range(BOX["width"])) for y in range(top, top + BOX["height"])]
+                    for x in range(box["width"])) for y in range(top, top + box["height"])]
 
 
 def bitmap(table, glyph):
@@ -118,12 +118,62 @@ def report():
         }
 
 
+def record_presentation_shapes(specimens, face, font, expected_glyphs):
+    for specimen, expected in zip(specimens.values(), expected_glyphs, strict=True):
+        glyphs = shape(font, specimen["text"])
+        if [glyph["id"] for glyph in glyphs] != expected or any(
+            g["advance"] or g["xOffset"] or g["yOffset"] for g in glyphs[1:] if g["id"] == 3
+        ):
+            raise ValueError(f"Unexpected shaping for {face} {specimen['text']}")
+        specimen[face] = glyphs
+
+
+def record_presentation_reference(specimen, face, font, table):
+    glyph = specimen[face][0]
+    if face == "primary" or specimen["text"] in ("🇺", "🇸"):
+        name = table.getGlyphName(glyph["id"])
+        if "sbix" in table and any(strike.glyphs[name].graphicType for strike in table["sbix"].strikes.values()):
+            raise ValueError(f"Expected an outline for {specimen['text']}")
+        box = BOX if face == "primary" else {**BOX, "width": 32}
+        specimen[face + "Outline"] = {"box": box, "mask": outline(table, glyph, font.face.upem, box)}
+    else:
+        specimen["fallbackBitmap"] = bitmap(table, glyph)
+
+
+def emoji_presentation_report():
+    specimens = {
+        "us": "🇺🇸", "canada": "🇨🇦", "indicatorU": "🇺", "indicatorS": "🇸",
+        "bare": "☺", "vs15": "☺\ufe0e", "vs16": "☺\ufe0f", "party": "🎉",
+    }
+    glyph_ids = {
+        "primary": [[0, 0], [0, 0], [0], [0], [2542], [2542, 3], [2542, 3], [0]],
+        "fallback": [[608], [413], [36], [34], [214], [214, 3], [214, 3], [783]],
+    }
+    reference_keys = {
+        "primary": ("bare", "vs15", "vs16"),
+        "fallback": ("indicatorU", "indicatorS", "vs16", "us", "canada", "party"),
+    }
+    results = {"schemaVersion": 1, "sizeDip": SIZE, "tileSide": TILES,
+               "tools": {"harfbuzz": hb.version_string(), "uharfbuzz": hb.__version__,
+                         "fonttools": fonttools_version, "pillow": pillow_version},
+               "specimens": {key: {"text": text} for key, text in specimens.items()}}
+    for face, pin in (("primary", PRIMARY), ("fallback", FALLBACK)):
+        font, table = load(pin)
+        with table:
+            results[face] = identity(table, pin)
+            record_presentation_shapes(results["specimens"], face, font, glyph_ids[face])
+            for key in reference_keys[face]:
+                record_presentation_reference(results["specimens"][key], face, font, table)
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--emoji-presentation", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    expected = json.dumps(report(), indent=2) + "\n"
+    expected = json.dumps(emoji_presentation_report() if args.emoji_presentation else report(), indent=2) + "\n"
     if args.check:
         if args.output.read_text(encoding="utf-8") != expected:
             parser.error("Retained font reference differs")

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "oracleSha256": "13b74f49d1669371e9bef02e14a6b6f89f1077609aa5a9fa5c09a0c4b1da210a",
+  "runs": {
+    "baseline": {
+      "runId": "9a8fbcced5ea95c1a1895de92c370173",
+      "appRevision": "15cf89c748b5b9e34524306d22a04ca3195daa3c",
+      "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+      "platform": "macOS 27.0.1 (26A434), arm64",
+      "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
+      "receiptSchema": 1
+    },
+    "fixed": {
+      "runId": "cf4982fc03abf46a01852f89893806ed",
+      "appRevision": "4f96233b144c4f06319c411a95abd97980c07747",
+      "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+      "platform": "macOS 27.0.1 (26A434), arm64",
+      "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
+      "receiptSchema": 1
+    }
+  },
+  "archives": {
+    "owned-run.zip": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff"
+  }
+}

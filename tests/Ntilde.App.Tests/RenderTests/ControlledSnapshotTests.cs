@@ -29,13 +29,14 @@ public sealed class ControlledSnapshotTests
     }
 
     private static SKBitmap Capture(TerminalBuffer buffer, long? time, out SnapshotRenderContext context,
-        bool preferredCursorBlink = true, GlyphCache? glyphCache = null)
+        bool preferredCursorBlink = true, GlyphCache? glyphCache = null,
+        string typefaceFamily = BundledFontCatalog.DefaultTerminalFontFamily)
     {
         var bitmap = TerminalSnapshotRenderer.CaptureWithContext(buffer, Metrics, 168, 54,
             new TerminalSnapshotOptions
             {
                 FontResolution = SnapshotFontResolution.LiveParity,
-                TypefaceFamily = BundledFontCatalog.DefaultTerminalFontFamily,
+                TypefaceFamily = typefaceFamily,
                 FillBackground = true,
                 GlyphCache = glyphCache,
                 RenderScaling = 2,
@@ -201,6 +202,54 @@ public sealed class ControlledSnapshotTests
         }
 
         Assert.True(colored > 0);
+    }
+
+    [AvaloniaFact]
+    public void Explicit_text_presentation_preserves_a_smiley_covered_by_the_primary_face()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Menlo system font.");
+        const string prefix = "\x1b[?25lL ";
+        using var blank = Capture(Buffer(prefix + "  R"), 0, out _, typefaceFamily: "Menlo");
+        using var bare = Capture(Buffer(prefix + "\u263a R"), 0, out _, typefaceFamily: "Menlo");
+        using var text = Capture(Buffer(prefix + "\u263a\ufe0e R"), 0, out var context, typefaceFamily: "Menlo");
+
+        Assert.Equal("Menlo", context.PrimaryFontFamily);
+        Assert.False(bare.Bytes.AsSpan().SequenceEqual(blank.Bytes));
+        Assert.Empty(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
+        Assert.Equal(bare.Bytes, text.Bytes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Explicit_text_presentation_and_adjacent_emoji_use_their_own_faces(bool textFirst)
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Menlo and Apple Color Emoji system fonts.");
+        const string prefix = "\x1b[?25lL ";
+        const string smile = "\u263a";
+        const string textSmile = smile + "\ufe0e";
+        const string party = "🎉";
+        string joined = textFirst ? textSmile + party : party + textSmile;
+        string textOnly = textFirst ? smile + "  " : "  " + smile;
+        string emojiOnly = textFirst ? " " + party : party + " ";
+        using var actual = Capture(Buffer(prefix + joined + " R"), 0, out var context, typefaceFamily: "Menlo");
+        using var text = Capture(Buffer(prefix + textOnly + " R"), 0, out _, typefaceFamily: "Menlo");
+        using var emoji = Capture(Buffer(prefix + emojiOnly + " R"), 0, out _, typefaceFamily: "Menlo");
+
+        var fallback = Assert.Single(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
+        Assert.Equal((0, textFirst ? 3 : 2, 2, "Apple Color Emoji"), (fallback.Row, fallback.Column, fallback.Columns, fallback.Family));
+        var grid = context.Frame.PixelGrid;
+        for (int y = 0; y < grid.CellHeightPx; y++)
+        {
+            for (int x = grid.XForCol(2); x < grid.XForCol(5); x++)
+            {
+                var textPixel = text.GetPixel(x, y);
+                var emojiPixel = emoji.GetPixel(x, y);
+                Assert.True(textPixel == SKColors.Black || emojiPixel == SKColors.Black, $"Isolated glyphs overlap at ({x}, {y}).");
+                var expected = textPixel == SKColors.Black ? emojiPixel : textPixel;
+                Assert.True(actual.GetPixel(x, y) == expected, $"Glyph pixel differs at ({x}, {y}).");
+            }
+        }
     }
 
     [AvaloniaFact]

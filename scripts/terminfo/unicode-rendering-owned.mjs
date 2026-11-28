@@ -49,7 +49,9 @@ function verifyScene(screen, step) {
     }
 }
 
-function verifyFrame(frame, step, first, runId) {
+const rendering = { scope, prefix, nonce, planFor, verifyScene };
+
+function verifyFrame(frame, step, first, runId, contract) {
     const screen = screenSnapshot(frame.screen, false, true, true, true, true);
     const main = ['start', 'finish'].includes(step.stage);
     check(frame.stage === step.stage && frame.paneId === first.paneId && frame.sha256 === snapshotHash(screen)
@@ -63,10 +65,10 @@ function verifyFrame(frame, step, first, runId) {
         && (step.query || frame.reply === null), 'wrong write or fence');
     if (step.stage === 'start') check(pristineImageBaseline(screen), 'initial main screen was not pristine');
     if (step.stage === 'finish') check(frame.sha256 === first.sha256, 'main screen did not restore');
-    if (step.stage === 'bind') check(screen.lines[0] === nonce(runId) && screen.cursorRow === 0
-        && screen.cursorCol === nonce(runId).length, 'nonce mismatch');
+    if (step.stage === 'bind') check(screen.lines[0] === contract.nonce(runId) && screen.cursorRow === 0
+        && screen.cursorCol === contract.nonce(runId).length, 'nonce mismatch');
     if (step.scene) {
-        verifyScene(screen, step);
+        contract.verifyScene(screen, step);
         const { reply } = validateCursorReport(frame);
         check(!screen.cursorVisible && same([screen.cursorRow, screen.cursorCol], step.cursor)
             && reply?.row === screen.cursorRow + 1 && reply.col === screen.cursorCol + 1, 'child CPR or App cursor differs');
@@ -74,9 +76,10 @@ function verifyFrame(frame, step, first, runId) {
 }
 
 export class Collection {
-    constructor(run) {
+    constructor(run, contract = rendering) {
+        this.contract = contract;
         const observer = { ...options, appData: run.appData, ownerPid: run.app.pid, profileName: run.profileName,
-            nonce: nonce(run.runId), prefix: 'urender' };
+            nonce: contract.nonce(run.runId), prefix: contract.prefix.slice(0, -1) };
         this.before = new OwnedCellObserver(observer);
         this.after = new OwnedCellObserver(observer);
         this.run = run;
@@ -98,6 +101,7 @@ export class Collection {
     }
 
     async observe(request, budget, ownership) {
+        const { prefix, planFor } = this.contract;
         const index = this.frames.length, stage = request.kind.slice(prefix.length);
         const step = this.plan?.[index] ?? planFor(this.run.runId, true)[0];
         check(!this.busy && !this.restored && stage === step.stage, 'unexpected or concurrent stage');
@@ -108,7 +112,7 @@ export class Collection {
             const frame = { stage, paneId, screen, sha256: snapshotHash(screen), requestBytes: request.requestBytes ?? null,
                 barrier: request.barrier ?? null, reply: request.reply ?? null, ownership, pixel: null, afterScreen: null, afterSha256: null };
             try {
-                verifyFrame(frame, step, this.frames[0] ?? frame, this.run.runId);
+                verifyFrame(frame, step, this.frames[0] ?? frame, this.run.runId, this.contract);
                 if (step.capture) await this.captureAndBracket(frame, index, budget);
             } catch (error) {
                 writeFileSync(join(this.run.output, 'refused-frame.json'), JSON.stringify({ frame, error: error.message }, null, 2) + '\n',
@@ -134,7 +138,7 @@ export class Collection {
     }
 }
 
-function verifyCleanup(output, context, proof, sources, settings, frames) {
+function verifyCleanup(output, context, proof, sources, settings, frames, scope) {
     const first = frames[0], worker = proof.proofs?.[0], raw = worker?.privateClipboard;
     check(settings.FontFamily === family && settings.FontSize === sizeDip && settings.EnableLigatures === false
         && settings.EnableComplexShaping === true && settings.SessionPersistence === 'Off'
@@ -151,17 +155,18 @@ function verifyCleanup(output, context, proof, sources, settings, frames) {
     'direct owned fixture or its cleanup did not verify');
 }
 
-export function deriveRun(output) {
+export function deriveRun(output, contract = rendering) {
+    const { scope, planFor } = contract;
     const fields = ['context.json', 'ownership-proof.json', 'source-snapshot.json', 'initial-settings.json', journalFile];
     const [context, proof, sources, settings] = fields.slice(0, 4).map(file => json(output, file));
     const frames = journal(output, journalFile);
-    verifyCleanup(output, context, proof, sources, settings, frames);
+    verifyCleanup(output, context, proof, sources, settings, frames, scope);
     const first = frames[0], plan = planFor(context.runId, first.screen.cursorVisible), views = {};
     check(plan.length === frames.length, 'incomplete frame plan');
     let pixels = 0;
     for (const [i, frame] of frames.entries()) {
         const step = plan[i];
-        verifyFrame(frame, step, first, context.runId);
+        verifyFrame(frame, step, first, context.runId, contract);
         if (!step.capture) {
             check(frame.pixel === null && frame.afterScreen === null && frame.afterSha256 === null, 'unexpected capture');
             continue;
@@ -185,9 +190,9 @@ export function deriveRun(output) {
     return { context, frames, views, report, receipt: { schemaVersion: 1, runId: context.runId, suite: scope.id, fixtureRemoved: true, files } };
 }
 
-export function completeReceipt(output, scratch) {
+export function completeReceipt(output, scratch, contract = rendering) {
     check(!existsSync(scratch), 'fixture directory remains');
-    const { report, receipt } = deriveRun(output);
+    const { report, receipt } = deriveRun(output, contract);
     for (const [file, value] of [[reportFile, report], [receiptFile, receipt]]) {
         writeFileSync(join(output, file), JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
     }

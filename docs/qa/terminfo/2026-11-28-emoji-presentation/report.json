@@ -1,0 +1,1170 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "oracleSha256": "13b74f49d1669371e9bef02e14a6b6f89f1077609aa5a9fa5c09a0c4b1da210a",
+  "fonts": {
+    "primary": {
+      "collectionSha256": "f2d400484a6aace67980730ec0a9ef24ce9e535a2604f118e6fdc2510021b85f",
+      "index": 0,
+      "family": "Menlo",
+      "style": "Regular",
+      "version": "22.0d2e1",
+      "postscript": "Menlo-Regular",
+      "tables": {
+        "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+        "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+        "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+        "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+      }
+    },
+    "fallback": {
+      "collectionSha256": "12bc8221a908c5bcf05f0fce940d3c3f6e9d09d8d806ffe31a969b4ac9be8f9e",
+      "index": 0,
+      "family": "Apple Color Emoji",
+      "style": "Regular",
+      "version": "22.0d3e2",
+      "postscript": "AppleColorEmoji",
+      "tables": {
+        "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+        "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+        "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+        "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+      }
+    }
+  },
+  "predecessorVerdicts": {
+    "text.combining": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji-flags": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji-vs16": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "text.wide.emoji-zwj": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "unicode.east-asian-ambiguous": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "unicode.grapheme-cursor": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    },
+    "unicode.wrap-boundary": {
+      "pinnedPty": "supported",
+      "storedCellEffect": "supported"
+    }
+  },
+  "predecessorPixelVerdicts": {
+    "text.combining": "supported",
+    "text.wide.emoji-zwj": "supported"
+  },
+  "runs": {
+    "baseline": {
+      "measurement": {
+        "runId": "9a8fbcced5ea95c1a1895de92c370173",
+        "appRevision": "15cf89c748b5b9e34524306d22a04ca3195daa3c",
+        "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+        "platform": "macOS 27.0.1 (26A434), arm64",
+        "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
+        "receiptSchema": 1,
+        "version": "0.14.0+15cf89c748b5b9e34524306d22a04ca3195daa3c",
+        "nodeVersion": "v24.22.2",
+        "startedAt": "2026-11-28T22:06:52.728Z",
+        "releasedAt": "2026-11-28T22:06:55.431Z",
+        "geometry": {
+          "rows": 25,
+          "cols": 74
+        },
+        "mode": "render",
+        "scale": 1,
+        "presentationTimeMs": 0,
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "assemblySha256": "252e0db903e04772331307a22231cffc6ac9d25f8441c7a99c02667ddaddc917",
+        "sourceSnapshotManifestSha256": "96027a5ec607dffdd3869332d6e5c670af7e52ac51cc72e4d35affbcfea50992",
+        "archiveSha256": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff"
+      },
+      "grid": {
+        "renderWidthPx": 1188,
+        "renderHeightPx": 775,
+        "cellWidthDip": 16,
+        "cellHeightDip": 30.5,
+        "baselineDip": 24.5,
+        "originXPx": 4,
+        "originYPx": 0,
+        "cellWidthPx": 16,
+        "cellHeightPx": 31,
+        "baselineOffsetPx": 25,
+        "underlineOffsetPx": 27,
+        "strikeOffsetPx": 16
+      },
+      "drawSourceSha256": "30dc7b34b7b58506fb877801f6ea4ea09fa735089994b18911babb5e425a9bc0",
+      "outcomes": {
+        "text.wide.emoji-flags": {
+          "outcome": "supported"
+        },
+        "text.wide.emoji-vs16": {
+          "outcome": "inconclusive",
+          "reason": "required controls did not match their references"
+        }
+      },
+      "specimens": {
+        "us": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.003,
+            "alternativeOverInk": 0.539,
+            "box": {
+              "x": 53,
+              "y": 69,
+              "width": 23,
+              "height": 17
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "canada": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.002,
+            "alternativeOverInk": 0.541,
+            "box": {
+              "x": 53,
+              "y": 69,
+              "width": 23,
+              "height": 17
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "indicatorU": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.308,
+            "alternativeOverInk": 0.666,
+            "box": {
+              "x": 54,
+              "y": 68,
+              "width": 22,
+              "height": 22
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              3
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "indicatorS": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.337,
+            "alternativeOverInk": 0.646,
+            "box": {
+              "x": 54,
+              "y": 68,
+              "width": 22,
+              "height": 22
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              3
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "bare": {
+          "face": "primary",
+          "fallbackRuns": [],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 16,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.443,
+            "alternativeOverInk": null,
+            "box": {
+              "x": 52,
+              "y": 69,
+              "width": 16,
+              "height": 16
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              0
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "vs15": {
+          "face": null,
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 1,
+              "family": ".Lucida Grande UI",
+              "tables": {
+                "name": "c36c2a1486a35b41c3a3621e600389e91c9035dce0260dc8c851c18cd991ebe1",
+                "cmap": "674f138ad1be1abecc66ab9dc0a79eded282e56d259a07e325c417c32150b72c",
+                "glyf": "341f112075f8e625374aa5cd55ced389a667b053e41812091d7d03229f81b729",
+                "GSUB": "db40218e56c29eac86a5130fe0abcb62caa3d8bba870ca1d05c9060ad63dd29f",
+                "morx": "b74f9abba0e943a2d1410b8fc4978f7d859a55c7986fa452a0c3718216313a00"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 16,
+            "height": 31
+          },
+          "outcome": "inconclusive",
+          "reason": "resolved face is unverified"
+        },
+        "vs16": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.003,
+            "alternativeOverInk": 0.546,
+            "box": {
+              "x": 53,
+              "y": 65,
+              "width": 24,
+              "height": 25
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "party": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.057,
+            "alternativeOverInk": 1.155,
+            "box": {
+              "x": 52,
+              "y": 64,
+              "width": 26,
+              "height": 26
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        }
+      },
+      "primary": {
+        "family": "Menlo",
+        "streamSha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+        "collectionIndex": 0,
+        "tables": {
+          "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+          "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+          "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+          "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+        }
+      },
+      "cursors": [
+        {
+          "stage": "blank",
+          "raw": "\u001b[3;4R",
+          "row": 3,
+          "col": 4
+        },
+        {
+          "stage": "us",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "canada",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "indicatorU",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "indicatorS",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "bare",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "vs15",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "vs16",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "party",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "party-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "vs16-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "vs15-repeat",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "bare-repeat",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "indicatorS-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "indicatorU-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "canada-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "us-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        }
+      ],
+      "captures": [
+        {
+          "stage": "start",
+          "file": "unicode-pixels/frame-000.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        },
+        {
+          "stage": "blank",
+          "file": "unicode-pixels/frame-002.png",
+          "sha256": "5f2c7a1fc1ae58b9e1cda82b24d3de51929550215bbcf5f08c7c531a650469f2"
+        },
+        {
+          "stage": "us",
+          "file": "unicode-pixels/frame-003.png",
+          "sha256": "f4cb423ec6d13ccdc0d7e08280a9f8e032f8763050690f0bbf372277527ff74f"
+        },
+        {
+          "stage": "canada",
+          "file": "unicode-pixels/frame-004.png",
+          "sha256": "3b21386271fa97d486be2353c01e679bf1a8889ea9b528f606010276b7383633"
+        },
+        {
+          "stage": "indicatorU",
+          "file": "unicode-pixels/frame-005.png",
+          "sha256": "229c53811d60b2596d5ddc7a34e96dde317d026de8b9282187f71b47a89d68fa"
+        },
+        {
+          "stage": "indicatorS",
+          "file": "unicode-pixels/frame-006.png",
+          "sha256": "a04cf1eb58c20b432c1cf4737f0816499bd1a267542eb5d6fd0362478054929b"
+        },
+        {
+          "stage": "bare",
+          "file": "unicode-pixels/frame-007.png",
+          "sha256": "1e47838702daeaaccc1156e92cf8f0b8428925c56f0ea3af9a8c686f985fd8e3"
+        },
+        {
+          "stage": "vs15",
+          "file": "unicode-pixels/frame-008.png",
+          "sha256": "3675f4e72f9feb68f0f18ab1882fe3710efe10d0ba0379124fac495d8b725688"
+        },
+        {
+          "stage": "vs16",
+          "file": "unicode-pixels/frame-009.png",
+          "sha256": "86886bbbd7f6a53d1414bc4ae92cfa843ecfb87226137a44edd8cda8b59870dc"
+        },
+        {
+          "stage": "party",
+          "file": "unicode-pixels/frame-010.png",
+          "sha256": "ad122669d13f439aa3c55a33d3319ec94b1fccf04bc748eddebfcd32414face0"
+        },
+        {
+          "stage": "party-repeat",
+          "file": "unicode-pixels/frame-011.png",
+          "sha256": "ad122669d13f439aa3c55a33d3319ec94b1fccf04bc748eddebfcd32414face0"
+        },
+        {
+          "stage": "vs16-repeat",
+          "file": "unicode-pixels/frame-012.png",
+          "sha256": "86886bbbd7f6a53d1414bc4ae92cfa843ecfb87226137a44edd8cda8b59870dc"
+        },
+        {
+          "stage": "vs15-repeat",
+          "file": "unicode-pixels/frame-013.png",
+          "sha256": "3675f4e72f9feb68f0f18ab1882fe3710efe10d0ba0379124fac495d8b725688"
+        },
+        {
+          "stage": "bare-repeat",
+          "file": "unicode-pixels/frame-014.png",
+          "sha256": "1e47838702daeaaccc1156e92cf8f0b8428925c56f0ea3af9a8c686f985fd8e3"
+        },
+        {
+          "stage": "indicatorS-repeat",
+          "file": "unicode-pixels/frame-015.png",
+          "sha256": "a04cf1eb58c20b432c1cf4737f0816499bd1a267542eb5d6fd0362478054929b"
+        },
+        {
+          "stage": "indicatorU-repeat",
+          "file": "unicode-pixels/frame-016.png",
+          "sha256": "229c53811d60b2596d5ddc7a34e96dde317d026de8b9282187f71b47a89d68fa"
+        },
+        {
+          "stage": "canada-repeat",
+          "file": "unicode-pixels/frame-017.png",
+          "sha256": "3b21386271fa97d486be2353c01e679bf1a8889ea9b528f606010276b7383633"
+        },
+        {
+          "stage": "us-repeat",
+          "file": "unicode-pixels/frame-018.png",
+          "sha256": "f4cb423ec6d13ccdc0d7e08280a9f8e032f8763050690f0bbf372277527ff74f"
+        },
+        {
+          "stage": "finish",
+          "file": "unicode-pixels/frame-019.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        }
+      ]
+    },
+    "fixed": {
+      "measurement": {
+        "runId": "cf4982fc03abf46a01852f89893806ed",
+        "appRevision": "4f96233b144c4f06319c411a95abd97980c07747",
+        "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+        "platform": "macOS 27.0.1 (26A434), arm64",
+        "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
+        "receiptSchema": 1,
+        "version": "0.14.0+4f96233b144c4f06319c411a95abd97980c07747",
+        "nodeVersion": "v24.22.2",
+        "startedAt": "2026-11-28T22:19:16.510Z",
+        "releasedAt": "2026-11-28T22:19:20.331Z",
+        "geometry": {
+          "rows": 25,
+          "cols": 74
+        },
+        "mode": "render",
+        "scale": 1,
+        "presentationTimeMs": 0,
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "assemblySha256": "e44e2404df0413137ea7c08c2f634f6c1bad114b7872e360e969ae3a5824739c",
+        "sourceSnapshotManifestSha256": "2bc0d26c1622da1944952fcaf1d229bd9dee4640ad6a43f0f0b6cb22383f392a",
+        "archiveSha256": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff"
+      },
+      "grid": {
+        "renderWidthPx": 1188,
+        "renderHeightPx": 775,
+        "cellWidthDip": 16,
+        "cellHeightDip": 30.5,
+        "baselineDip": 24.5,
+        "originXPx": 4,
+        "originYPx": 0,
+        "cellWidthPx": 16,
+        "cellHeightPx": 31,
+        "baselineOffsetPx": 25,
+        "underlineOffsetPx": 27,
+        "strikeOffsetPx": 16
+      },
+      "drawSourceSha256": "2d95c09dd215f567cbcf2053b6b3589c56329707563c434e9279d8d50268ac44",
+      "outcomes": {
+        "text.wide.emoji-flags": {
+          "outcome": "supported"
+        },
+        "text.wide.emoji-vs16": {
+          "outcome": "supported"
+        }
+      },
+      "specimens": {
+        "us": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.003,
+            "alternativeOverInk": 0.539,
+            "box": {
+              "x": 53,
+              "y": 69,
+              "width": 23,
+              "height": 17
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "canada": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.002,
+            "alternativeOverInk": 0.541,
+            "box": {
+              "x": 53,
+              "y": 69,
+              "width": 23,
+              "height": 17
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "indicatorU": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.308,
+            "alternativeOverInk": 0.666,
+            "box": {
+              "x": 54,
+              "y": 68,
+              "width": 22,
+              "height": 22
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              3
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "indicatorS": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.337,
+            "alternativeOverInk": 0.646,
+            "box": {
+              "x": 54,
+              "y": 68,
+              "width": 22,
+              "height": 22
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              3
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "bare": {
+          "face": "primary",
+          "fallbackRuns": [],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 16,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.443,
+            "alternativeOverInk": null,
+            "box": {
+              "x": 52,
+              "y": 69,
+              "width": 16,
+              "height": 16
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              0
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "vs15": {
+          "face": "primary",
+          "fallbackRuns": [],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 16,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "text",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.443,
+            "alternativeOverInk": null,
+            "box": {
+              "x": 52,
+              "y": 69,
+              "width": 16,
+              "height": 16
+            },
+            "offsetFromDesignOrigin": [
+              0,
+              0
+            ]
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "vs16": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.003,
+            "alternativeOverInk": 0.546,
+            "box": {
+              "x": 53,
+              "y": 65,
+              "width": 24,
+              "height": 25
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        },
+        "party": {
+          "face": "fallback",
+          "fallbackRuns": [
+            {
+              "row": 2,
+              "column": 3,
+              "columns": 2,
+              "family": "Apple Color Emoji",
+              "tables": {
+                "name": "f4780d388f2c115325183b180b069a25074706857f1ef65d1f393ce97b9fa38c",
+                "cmap": "07afb4c210dff4d57ed3b2a2be397c9c7fa7e5ea9077ccaed4c9ba89b26d16d0",
+                "glyf": "b2b963f390b8f765a9fe9da4b0e90fee562326966d3078ae5505a99d4b04fbc9",
+                "morx": "32ab85139c0f54357a9d159096760389656f310dc64d45c738805ab45ab38043"
+              }
+            }
+          ],
+          "cell": {
+            "x": 52,
+            "y": 62,
+            "width": 32,
+            "height": 31
+          },
+          "outcome": "supported",
+          "presentation": "emoji",
+          "match": {
+            "matches": true,
+            "errorOverInk": 0.057,
+            "alternativeOverInk": 1.155,
+            "box": {
+              "x": 52,
+              "y": 64,
+              "width": 26,
+              "height": 26
+            }
+          },
+          "changedPixelsOutsideCells": 0
+        }
+      },
+      "primary": {
+        "family": "Menlo",
+        "streamSha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+        "collectionIndex": 0,
+        "tables": {
+          "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+          "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+          "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+          "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+        }
+      },
+      "cursors": [
+        {
+          "stage": "blank",
+          "raw": "\u001b[3;4R",
+          "row": 3,
+          "col": 4
+        },
+        {
+          "stage": "us",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "canada",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "indicatorU",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "indicatorS",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "bare",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "vs15",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "vs16",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "party",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "party-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "vs16-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "vs15-repeat",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "bare-repeat",
+          "raw": "\u001b[3;5R",
+          "row": 3,
+          "col": 5
+        },
+        {
+          "stage": "indicatorS-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "indicatorU-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "canada-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        },
+        {
+          "stage": "us-repeat",
+          "raw": "\u001b[3;6R",
+          "row": 3,
+          "col": 6
+        }
+      ],
+      "captures": [
+        {
+          "stage": "start",
+          "file": "unicode-pixels/frame-000.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        },
+        {
+          "stage": "blank",
+          "file": "unicode-pixels/frame-002.png",
+          "sha256": "5f2c7a1fc1ae58b9e1cda82b24d3de51929550215bbcf5f08c7c531a650469f2"
+        },
+        {
+          "stage": "us",
+          "file": "unicode-pixels/frame-003.png",
+          "sha256": "f4cb423ec6d13ccdc0d7e08280a9f8e032f8763050690f0bbf372277527ff74f"
+        },
+        {
+          "stage": "canada",
+          "file": "unicode-pixels/frame-004.png",
+          "sha256": "3b21386271fa97d486be2353c01e679bf1a8889ea9b528f606010276b7383633"
+        },
+        {
+          "stage": "indicatorU",
+          "file": "unicode-pixels/frame-005.png",
+          "sha256": "229c53811d60b2596d5ddc7a34e96dde317d026de8b9282187f71b47a89d68fa"
+        },
+        {
+          "stage": "indicatorS",
+          "file": "unicode-pixels/frame-006.png",
+          "sha256": "a04cf1eb58c20b432c1cf4737f0816499bd1a267542eb5d6fd0362478054929b"
+        },
+        {
+          "stage": "bare",
+          "file": "unicode-pixels/frame-007.png",
+          "sha256": "1e47838702daeaaccc1156e92cf8f0b8428925c56f0ea3af9a8c686f985fd8e3"
+        },
+        {
+          "stage": "vs15",
+          "file": "unicode-pixels/frame-008.png",
+          "sha256": "1e47838702daeaaccc1156e92cf8f0b8428925c56f0ea3af9a8c686f985fd8e3"
+        },
+        {
+          "stage": "vs16",
+          "file": "unicode-pixels/frame-009.png",
+          "sha256": "86886bbbd7f6a53d1414bc4ae92cfa843ecfb87226137a44edd8cda8b59870dc"
+        },
+        {
+          "stage": "party",
+          "file": "unicode-pixels/frame-010.png",
+          "sha256": "ad122669d13f439aa3c55a33d3319ec94b1fccf04bc748eddebfcd32414face0"
+        },
+        {
+          "stage": "party-repeat",
+          "file": "unicode-pixels/frame-011.png",
+          "sha256": "ad122669d13f439aa3c55a33d3319ec94b1fccf04bc748eddebfcd32414face0"
+        },
+        {
+          "stage": "vs16-repeat",
+          "file": "unicode-pixels/frame-012.png",
+          "sha256": "86886bbbd7f6a53d1414bc4ae92cfa843ecfb87226137a44edd8cda8b59870dc"
+        },
+        {
+          "stage": "vs15-repeat",
+          "file": "unicode-pixels/frame-013.png",
+          "sha256": "1e47838702daeaaccc1156e92cf8f0b8428925c56f0ea3af9a8c686f985fd8e3"
+        },
+        {
+          "stage": "bare-repeat",
+          "file": "unicode-pixels/frame-014.png",
+          "sha256": "1e47838702daeaaccc1156e92cf8f0b8428925c56f0ea3af9a8c686f985fd8e3"
+        },
+        {
+          "stage": "indicatorS-repeat",
+          "file": "unicode-pixels/frame-015.png",
+          "sha256": "a04cf1eb58c20b432c1cf4737f0816499bd1a267542eb5d6fd0362478054929b"
+        },
+        {
+          "stage": "indicatorU-repeat",
+          "file": "unicode-pixels/frame-016.png",
+          "sha256": "229c53811d60b2596d5ddc7a34e96dde317d026de8b9282187f71b47a89d68fa"
+        },
+        {
+          "stage": "canada-repeat",
+          "file": "unicode-pixels/frame-017.png",
+          "sha256": "3b21386271fa97d486be2353c01e679bf1a8889ea9b528f606010276b7383633"
+        },
+        {
+          "stage": "us-repeat",
+          "file": "unicode-pixels/frame-018.png",
+          "sha256": "f4cb423ec6d13ccdc0d7e08280a9f8e032f8763050690f0bbf372277527ff74f"
+        },
+        {
+          "stage": "finish",
+          "file": "unicode-pixels/frame-019.png",
+          "sha256": "1af3d81386935522693cde151ff95be20838712bb09a3e82860be3989d09d62b"
+        }
+      ]
+    }
+  }
+}

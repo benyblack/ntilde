@@ -58,8 +58,7 @@ public sealed partial class TerminalDrawOperation
             float height = rowHeight * heightScale;
             float blockTop = rowTop - piece.RowOffset * rowHeight;
             float y = blockTop + AlignedSizingOffset(block.Height * rowHeight - height, block.Options.VerticalAlignment);
-            int missing = FindFirstMissingGlyphCodePoint(block.Text, primary);
-            var resources = GetOrCreateShapingResources(missing == 0 ? primary : ResolveTypefaceForCodePoint(missing, primary));
+            var resources = GetOrCreateShapingResources(ResolveTypefaceForText(block.Text, primary));
             resources.Font.Embolden = cell.IsBold;
             float naturalWidth = resources.Shaper.Shape(block.Text, resources.Font).Width;
             if (!(naturalWidth > 0)) return block.Width;
