@@ -49,6 +49,7 @@ namespace Ntilde.Shell
         private readonly bool _preferredCursorBlink;
         private readonly bool _fillBackground;
         private readonly bool _collectRenderDetails;
+        private FallbackRunCapture? _fallbackRunCapture;
         private readonly bool _collectImageDetails;
         private readonly Action? _afterSnapshotForTest;
         internal RenderedFrameInfo? RenderedFrame { get; private set; }
@@ -506,6 +507,7 @@ namespace Ntilde.Shell
                     (!_presentationTimeMs.HasValue || !frame.CursorBlinkEnabled || _textBlinkVisible);
                 if (_collectRenderDetails)
                 {
+                    _fallbackRunCapture = new FallbackRunCapture();
                     RenderedFrame = new RenderedFrameInfo(renderSnapshot.Theme, frame.RenderColors, _pixelGrid,
                         bufferRows, bufferCols, renderSnapshot.CursorRow, renderSnapshot.CursorCol,
                         frame.CursorStyle, frame.CursorVisible, frame.CursorBlinkEnabled,
@@ -848,6 +850,12 @@ namespace Ntilde.Shell
                             dirtyCells += bufferCols;
                         }
                     }
+                }
+
+                if (_fallbackRunCapture is { } fallback && RenderedFrame is { } captured)
+                {
+                    RenderedFrame = captured with { Fallback = fallback.Finish() };
+                    _fallbackRunCapture = null;
                 }
 
                 // Bound first-frame work for live panes; exports still materialize every image.
@@ -1704,6 +1712,7 @@ namespace Ntilde.Shell
                         var shaper = shapingResources.Shaper;
                         LogBoxRunDiagnostics(runText, totalRunWidth, shapedFont, shapedFont.MeasureText(runText));
                         canvas.DrawShapedText(shaper, runText, rx, baselineYDip, shapedFont, fgPaint);
+                        _fallbackRunCapture?.Record(rowIndex, c, totalRunWidth, shapedFont.Typeface, primaryTf);
                         IncrementShapedTextRun();
                         IncrementTextDrawCall();
 
@@ -1860,6 +1869,7 @@ namespace Ntilde.Shell
                                     }
                                 }
 
+                                _fallbackRunCapture?.Record(rowIndex, cellX, graphemeWidth, glyphFont.Typeface, primaryTf);
                                 if (ShouldForceDirectTextForGraphGlyph(grapheme))
                                 {
                                     FlushBatches(canvas);

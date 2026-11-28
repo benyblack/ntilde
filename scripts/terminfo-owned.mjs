@@ -207,6 +207,12 @@ const kittyGraphicsSources = {
     kittyGraphicsOwnedSourceSha256: 'kitty-graphics-owned.mjs',
     kittyGraphicsWorkerSourceSha256: 'kitty-graphics-worker.mjs',
 };
+const unicodeRenderingSources = {
+    unicodeRenderingContractsSourceSha256: 'unicode-rendering-contracts.mjs',
+    unicodeRenderingOwnedSourceSha256: 'unicode-rendering-owned.mjs',
+    unicodeRenderingWorkerSourceSha256: 'unicode-rendering-worker.mjs',
+    unicodeWidthContractsSourceSha256: 'unicode-width-contracts.mjs',
+};
 const unicodeBoundarySources = {
     unicodeBoundaryContractsSourceSha256: 'unicode-boundary-contracts.mjs',
     unicodeBoundaryOwnedSourceSha256: 'unicode-boundary-owned.mjs',
@@ -239,6 +245,8 @@ const scopes = {
     'osc66': { policy: 'readonly-owned-source-graph-v84', sources: osc66Sources, entry: osc66Sources.osc66OwnedSourceSha256 },
     'kitty-aggregate': kittyAggregateScope,
     'kitty-graphics': { policy: 'readonly-owned-source-graph-v83', sources: kittyGraphicsSources, entry: kittyGraphicsSources.kittyGraphicsOwnedSourceSha256 },
+    'unicode-rendering': { policy: 'readonly-owned-source-graph-unicode-rendering-v1',
+        sources: unicodeRenderingSources, entry: unicodeRenderingSources.unicodeRenderingOwnedSourceSha256 },
     'unicode-boundaries': { policy: 'readonly-owned-source-graph-v82', sources: unicodeBoundarySources, entry: unicodeBoundarySources.unicodeBoundaryOwnedSourceSha256 },
     'unicode-width': { policy: 'readonly-owned-source-graph-v81', sources: unicodeWidthSources, entry: unicodeWidthSources.unicodeWidthOwnedSourceSha256 },
     'modern-blink': { policy: blinkPolicy, sources: blinkSources, entry: blinkSources.modernBlinkOwnedSourceSha256 },

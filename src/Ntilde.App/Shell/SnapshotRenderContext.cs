@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Ntilde.AgentHost.Contracts;
 using System.Linq;
 using System.Security.Cryptography;
 using SkiaSharp;
@@ -23,7 +25,10 @@ internal readonly record struct RenderedFrameInfo(
     bool CursorVisible,
     bool CursorBlinkEnabled,
     SnapshotSelectionRange? SyntheticSelection = null,
-    RenderedImageFrame? Images = null);
+    RenderedImageFrame? Images = null,
+    RenderedFallbackFrame? Fallback = null);
+
+internal sealed record RenderedFallbackFrame(bool Complete, CaptureFallbackRun[] Runs);
 
 /// <summary>Detached observations; contains neither image handles nor source bytes.</summary>
 internal readonly record struct RenderedImageInfo(Guid PlacementId, int Col, int ViewportRow,
@@ -62,6 +67,7 @@ internal sealed record SnapshotRenderContext
     internal string? PrimaryFontSha256 { get; init; }
     internal int PrimaryFontCollectionIndex { get; init; }
     internal required string[] FallbackFontFamilies { get; init; }
+    internal required Dictionary<string, string> PrimaryFontTables { get; init; }
     internal required string ConfiguredFontFamily { get; init; }
     internal float FontSize { get; init; }
     internal int RenderWidthPx { get; init; }
@@ -89,6 +95,7 @@ internal sealed record SnapshotRenderContext
             PrimaryFontWidth = style.Width,
             PrimaryFontSlant = style.Slant.ToString(),
             PrimaryFontSha256 = fingerprint,
+            PrimaryFontTables = FontTableFingerprints(primary),
             PrimaryFontCollectionIndex = collectionIndex,
             FallbackFontFamilies = fallback.Select(face => face.FamilyName).Distinct(StringComparer.Ordinal).ToArray(),
             FontSize = options.FontSize,
@@ -121,6 +128,20 @@ internal sealed record SnapshotRenderContext
         PaletteOverrides = theme.PaletteOverrides,
         IsReverseVideo = theme.IsReverseVideo,
     };
+
+    // Read bounded, individual tables from the resolved face. Color emoji fonts can
+    // exceed the complete-stream cap, and Skia may repackage the system collection.
+    internal static Dictionary<string, string> FontTableFingerprints(SKTypeface face)
+    {
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string name in new[] { "name", "cmap", "glyf", "GSUB", "morx" })
+        {
+            uint tag = (uint)name[0] << 24 | (uint)name[1] << 16 | (uint)name[2] << 8 | name[3];
+            if (face.GetTableSize(tag) is > 0 and <= 4 * 1024 * 1024 && face.GetTableData(tag) is { } data)
+                hashes.Add(name, Convert.ToHexStringLower(SHA256.HashData(data)));
+        }
+        return hashes;
+    }
 
     // Only an explicit provenance capture reads the resolved face's bytes. Never hash a font path
     // guessed from its family, and never retain a native typeface/stream or cache in the result.

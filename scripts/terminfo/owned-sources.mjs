@@ -20,6 +20,7 @@ export const capturedDeviceStateSourcePolicy = 'readonly-owned-source-graph-devi
 export const capturedDeviceIdentitySourcePolicy = 'readonly-owned-source-graph-device-identity-v1';
 export const capturedXtwinopsPixelsSourcePolicy = 'readonly-owned-source-graph-xtwinops-pixels-v1';
 export const capturedSixelReportsSourcePolicy = 'readonly-owned-source-graph-v85';
+export const capturedUnicodeRenderingSourcePolicy = 'readonly-owned-source-graph-unicode-rendering-v1';
 export const capturedFontLigaturesSourcePolicy = 'readonly-owned-source-graph-font-ligatures-v1';
 export const capturedOsc66SourcePolicy = 'readonly-owned-source-graph-v84';
 export const capturedKittyAggregateSourcePolicy = 'readonly-owned-source-graph-kitty-aggregate-v2';
@@ -37,6 +38,7 @@ const focusedSourcePolicies = [
     ['xtwinopsPixelsOwnedSourceSha256', capturedXtwinopsPixelsSourcePolicy],
     ['mok3OwnedSourceSha256', capturedMok3SourcePolicy],
     ['oscFlashOwnedSourceSha256', capturedFlashSourcePolicy],
+    ['unicodeRenderingOwnedSourceSha256', capturedUnicodeRenderingSourcePolicy],
     ['fontLigaturesOwnedSourceSha256', capturedFontLigaturesSourcePolicy],
     ['promptPartsOwnedSourceSha256', capturedPromptPartsSourcePolicy],
     ['osc633MetadataOwnedSourceSha256', capturedOsc633MetadataSourcePolicy],
@@ -1106,6 +1108,14 @@ export const capturedMok3SourceFiles = Object.freeze({
     mok3WorkerSourceSha256: 'modify-other-keys-3-worker.mjs',
 });
 
+export const capturedUnicodeRenderingSourceFiles = Object.freeze({
+    ...capturedV82SourceFiles,
+    unicodeRenderingContractsSourceSha256: 'unicode-rendering-contracts.mjs',
+    unicodeRenderingOwnedSourceSha256: 'unicode-rendering-owned.mjs',
+    unicodeRenderingWorkerSourceSha256: 'unicode-rendering-worker.mjs',
+    unicodeWidthContractsSourceSha256: 'unicode-width-contracts.mjs',
+});
+
 export const capturedFontLigaturesSourceFiles = Object.freeze({
     ...capturedV82SourceFiles,
     fontLigaturesContractsSourceSha256: 'font-ligatures-contracts.mjs',
@@ -1232,6 +1242,7 @@ export function readSourceSnapshot(root) {
         [capturedSixelReportsSourcePolicy]: capturedSixelReportsSourceFiles,
         [capturedOsc66SourcePolicy]: capturedOsc66SourceFiles,
         [capturedMok3SourcePolicy]: capturedMok3SourceFiles,
+        [capturedUnicodeRenderingSourcePolicy]: capturedUnicodeRenderingSourceFiles,
         [capturedFontLigaturesSourcePolicy]: capturedFontLigaturesSourceFiles,
         [capturedKittyAggregateSourcePolicy]: capturedKittyAggregateSourceFiles,
         [capturedKittyGraphicsSourcePolicy]: capturedKittyGraphicsSourceFiles,

@@ -63,13 +63,32 @@ public sealed record CaptureFontDetails
     [JsonPropertyName("slant")]
     public required string Slant { get; init; }
 
-    /// <summary>Resolved fallback family names; their bytes and per-glyph use are not attested.</summary>
+    /// <summary>Resolved fallback candidates. The fallback runs describe faces actually used.</summary>
     [JsonPropertyName("fallbackFamilies")]
     public required string[] FallbackFamilies { get; init; }
 
     [JsonPropertyName("sizeDip")]
     public float SizeDip { get; init; }
+
+    /// <summary>SHA-256 of selected OpenType tables in the primary face.</summary>
+    [JsonPropertyName("primaryTables"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? PrimaryTables { get; init; }
+
+    [JsonPropertyName("fallbackRuns"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CaptureFallbackRun[]? FallbackRuns { get; init; }
+
+    /// <summary>Whether all observed fallback runs fit in the bounded capture.</summary>
+    [JsonPropertyName("fallbackRunsComplete"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FallbackRunsComplete { get; init; }
 }
+
+/// <summary>One ordinary text draw with a non-primary face, in viewport cells.</summary>
+public sealed record CaptureFallbackRun(
+    [property: JsonPropertyName("row")] int Row,
+    [property: JsonPropertyName("column")] int Column,
+    [property: JsonPropertyName("columns")] int Columns,
+    [property: JsonPropertyName("family")] string Family,
+    [property: JsonPropertyName("tables")] Dictionary<string, string> Tables);
 
 /// <summary>Pixel coordinates describe the original draw, before optional maxWidth resampling.</summary>
 public sealed record CaptureGridDetails
