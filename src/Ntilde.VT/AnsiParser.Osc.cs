@@ -115,6 +115,12 @@ namespace Ntilde.VT
                     HandleOsc777(data);
                     break;
 
+                // rxvt requires an explicit query and mirrors its terminator. Report the same
+                // product and version as XTVERSION.
+                case "702" when data == "?":
+                    OnResponse?.Invoke($"\x1b]702;{TerminalIdentity}{terminator}");
+                    break;
+
                 // OSC 52: clipboard write (issue #268). See HandleOscClipboard for the format
                 // and the security posture (write-only, size-capped, read-denial-only).
                 case "52":

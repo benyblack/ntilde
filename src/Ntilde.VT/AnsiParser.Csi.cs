@@ -10,13 +10,15 @@ namespace Ntilde.VT
     /// </summary>
     public partial class AnsiParser
     {
+        private static readonly string TerminalIdentity = $"Ntilde {TerminalVersion()}";
+
         /// <summary>
         /// The XTVERSION reply, <c>DCS &gt; | Ntilde &lt;version&gt; ST</c>. The name matches the
         /// <c>TERM_PROGRAM</c> the PTY layer exports. The version is this assembly's, which the build
         /// pins for every project in the solution (and a release overrides for all of them), minus any
         /// <c>+</c> build metadata.
         /// </summary>
-        internal static readonly string XtVersionReply = $"\x1bP>|Ntilde {TerminalVersion()}\x1b\\";
+        internal static readonly string XtVersionReply = $"\x1bP>|{TerminalIdentity}\x1b\\";
 
         private static string TerminalVersion()
         {
