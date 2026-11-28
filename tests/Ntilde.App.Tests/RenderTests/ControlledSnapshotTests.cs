@@ -205,6 +205,46 @@ public sealed class ControlledSnapshotTests
     }
 
     [AvaloniaFact]
+    public void Menlo_circle_ink_stays_in_its_narrow_cell_between_ascii_neighbors()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Menlo system font.");
+        var metrics = new CellMetrics { CellWidth = 16, CellHeight = 30.5f, Baseline = 24.5f, Ascent = 24.5f, Descent = 6 };
+        using var cache = new GlyphCache();
+        var options = new TerminalSnapshotOptions
+        {
+            FontResolution = SnapshotFontResolution.LiveParity,
+            TypefaceFamily = "Menlo",
+            FontSize = 26,
+            FillBackground = true,
+            GlyphCache = cache,
+            RenderScaling = 1,
+            PresentationTimeMs = 0,
+        };
+        using var before = TerminalSnapshotRenderer.CaptureWithContext(
+            Buffer("\x1b[?25l   L X"), metrics, 328, 93, options, true, out _);
+        using var after = TerminalSnapshotRenderer.CaptureWithContext(
+            Buffer("\x1b[?25l   L●X"), metrics, 328, 93, options, true, out var captured);
+        var context = Assert.IsType<SnapshotRenderContext>(captured.Context);
+        Assert.Equal("Menlo", context.PrimaryFontFamily);
+        Assert.Empty(Assert.IsType<RenderedFallbackFrame>(context.Frame.Fallback).Runs);
+        var grid = context.Frame.PixelGrid;
+        int ink = 0;
+        for (int y = 0; y < after.Height; y++)
+        {
+            for (int x = 0; x < after.Width; x++)
+            {
+                if (before.GetPixel(x, y) == after.GetPixel(x, y))
+                    continue;
+                Assert.True(y < grid.CellHeightPx && x >= grid.XForCol(4) && x < grid.XForCol(5),
+                    $"Circle ink changed pixel ({x}, {y}) outside the assigned cell.");
+                ink++;
+            }
+        }
+
+        Assert.True(ink > 100, $"Expected a visible circle, measured {ink} changed pixels.");
+    }
+
+    [AvaloniaFact]
     public void Explicit_text_presentation_preserves_a_smiley_covered_by_the_primary_face()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses the Menlo system font.");
