@@ -47,11 +47,13 @@ export function verifyExchange(step, samples, used, version) {
     if (step.stage === 'malformed') requireOsc702(reply === '', 'malformed parameter produced a reply');
     const terminator = step.request.endsWith('\x07') ? '\x07' : '\x1b\\';
     const expected = '\x1b]702;Ntilde ' + version + terminator;
-    const verdict = reply === expected ? 'supported' : reply === '' ? 'unsupported' : 'inconclusive';
-    const oscFrames = [...reply.matchAll(/\x1b\]702;[^\x07\x1b]+(?:\x07|\x1b\\)/g)].map(match => match[0]);
+    let verdict = reply === '' ? 'unsupported' : 'inconclusive';
+    if (reply === expected) verdict = 'supported';
+    const oscFrames = [...reply.matchAll(/\x1b\]702;[^\x07\x1b]+(?:\x07|\x1b\\)/g)].map(match => match[0]); // NOSONAR: ESC and BEL are the protocol's framing bytes.
+    const replyFramesHex = control ? [hex(reply)].filter(Boolean) : oscFrames.map(hex);
     return { stage: step.stage, request: step.request, requestHex: hex(step.request), wireRequestHex: hex(samples[0].requestBytes),
-        raw, rawHex: hex(raw), reply, replyHex: hex(reply), replyCount: control ? Number(reply !== '') : oscFrames.length,
-        replyFramesHex: control ? (reply ? [hex(reply)] : []) : oscFrames.map(hex),
+        raw, rawHex: hex(raw), reply, replyHex: hex(reply), replyCount: replyFramesHex.length,
+        replyFramesHex,
         sentinelHex: step.pinned ? hex(da1) : null, fenceHex: hex(samples[0].sample.barrier), completed: true,
         ...(control ? { control: 'passed' } : { verdict }) };
 }
