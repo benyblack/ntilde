@@ -93,7 +93,7 @@
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
         "assemblySha256": "252e0db903e04772331307a22231cffc6ac9d25f8441c7a99c02667ddaddc917",
         "sourceSnapshotManifestSha256": "96027a5ec607dffdd3869332d6e5c670af7e52ac51cc72e4d35affbcfea50992",
-        "archiveSha256": "1c743116fe29c4927a6e84362621aa19afb052edabf10f3172f3d41283743095"
+        "archiveSha256": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff"
       },
       "grid": {
         "renderWidthPx": 1188,
@@ -620,16 +620,16 @@
     },
     "fixed": {
       "measurement": {
-        "runId": "945a1a52bb1545fe94f715d75d08c101",
-        "appRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+        "runId": "cf4982fc03abf46a01852f89893806ed",
+        "appRevision": "4f96233b144c4f06319c411a95abd97980c07747",
         "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
         "platform": "macOS 27.0.1 (26A434), arm64",
         "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
         "receiptSchema": 1,
-        "version": "0.14.0+a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+        "version": "0.14.0+4f96233b144c4f06319c411a95abd97980c07747",
         "nodeVersion": "v24.22.2",
-        "startedAt": "2026-11-28T22:07:28.974Z",
-        "releasedAt": "2026-11-28T22:07:31.828Z",
+        "startedAt": "2026-11-28T22:19:16.510Z",
+        "releasedAt": "2026-11-28T22:19:20.331Z",
         "geometry": {
           "rows": 25,
           "cols": 74
@@ -638,9 +638,9 @@
         "scale": 1,
         "presentationTimeMs": 0,
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "assemblySha256": "62dd5098107608951c0fe24e34d0154eb9eeef9bbfb7e32fd274f0ff4a1e6c37",
-        "sourceSnapshotManifestSha256": "07753f079ce4e6758b6659a0c504371b19c76ed28480cc18712865d1654d19c1",
-        "archiveSha256": "1c743116fe29c4927a6e84362621aa19afb052edabf10f3172f3d41283743095"
+        "assemblySha256": "e44e2404df0413137ea7c08c2f634f6c1bad114b7872e360e969ae3a5824739c",
+        "sourceSnapshotManifestSha256": "2bc0d26c1622da1944952fcaf1d229bd9dee4640ad6a43f0f0b6cb22383f392a",
+        "archiveSha256": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff"
       },
       "grid": {
         "renderWidthPx": 1188,
@@ -656,7 +656,7 @@
         "underlineOffsetPx": 27,
         "strikeOffsetPx": 16
       },
-      "drawSourceSha256": "077fcbd610ff9ab83e0d05c093613f3197f7235805927d45217a7a6c0a5b82ef",
+      "drawSourceSha256": "2d95c09dd215f567cbcf2053b6b3589c56329707563c434e9279d8d50268ac44",
       "outcomes": {
         "text.wide.emoji-flags": {
           "outcome": "supported"

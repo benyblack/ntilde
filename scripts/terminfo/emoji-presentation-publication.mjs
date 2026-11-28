@@ -10,7 +10,7 @@ import { digest, focusedMeasurement, readJson, readManifest, withOwnedArchive, w
 import { buildPublication as rederiveUnicodeRendering, verifySources } from './unicode-rendering-publication.mjs';
 
 const publication = fileURLToPath(new URL('../../docs/qa/terminfo/2026-11-28-emoji-presentation/', import.meta.url));
-const manifestHash = '5dd99f75500a759e7f52d1e4d14077321421d7924a89e3b7942412cf9a560898';
+const manifestHash = '4bcf0b48966cbc26e0e5fc120230ddeeefdf40547f799714d38b00b47133ed14';
 const kinds = ['baseline', 'fixed'];
 
 export function withPresentationArchive(callback) {
@@ -109,7 +109,8 @@ export function renderReport(report) {
             + 'The initial VS15 control selected ' + code(baseline.specimens.vs15.fallbackRuns[0].family)
             + ' and showed a missing-glyph box. That face was outside the reference pins, so the initial VS16 batch verdict is inconclusive despite its matching specimen. '
             + 'The App now uses the base symbol for fallback lookup when VS15 is present and shapes that cell in its own run. '
-            + 'The corrected VS15 capture matches the bare Menlo outline. An App regression compares the VS15 smiley next to the party popper in both orders against the separately painted cells.',
+            + 'The corrected VS15 capture matches the bare Menlo outline. When the primary lacks the base glyph, the renderer prefers a covering text face and caches that choice separately. '
+            + 'App regressions compare the two orders of the smiley next to the party popper and the two cache orders for text and ordinary emoji fallback.',
         '',
         '## Measurement and reproduction', '',
         'The disposable direct-local pane ran on ' + fixed.measurement.platform + ' with ' + fixed.measurement.geometry.rows + ' rows and '

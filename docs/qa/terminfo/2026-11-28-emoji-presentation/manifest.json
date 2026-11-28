@@ -12,8 +12,8 @@
       "receiptSchema": 1
     },
     "fixed": {
-      "runId": "945a1a52bb1545fe94f715d75d08c101",
-      "appRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
+      "runId": "cf4982fc03abf46a01852f89893806ed",
+      "appRevision": "4f96233b144c4f06319c411a95abd97980c07747",
       "scriptsRevision": "a1ced34fcc4e1717aec6899dfd8519772c5d1bd3",
       "platform": "macOS 27.0.1 (26A434), arm64",
       "sourcePolicy": "readonly-owned-source-graph-emoji-presentation-v1",
@@ -21,6 +21,6 @@
     }
   },
   "archives": {
-    "owned-run.zip": "1c743116fe29c4927a6e84362621aa19afb052edabf10f3172f3d41283743095"
+    "owned-run.zip": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff"
   }
 }
