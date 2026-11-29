@@ -45,5 +45,6 @@ const modeRequests = {
 
 export const peerClampPlan = clampPlan.map(({ name, payload, resize }) => {
     const modeRequest = modeRequests[name] ?? '';
-    return { name, modeRequest, payload: payload.slice(modeRequest.length), resize };
+    const requestsWidth = ['set', 'reset', 'wide-reset'].includes(name);
+    return { name, modeRequest, payload: payload.slice(modeRequest.length), resize, requestsWidth };
 });

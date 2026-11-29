@@ -298,8 +298,7 @@ async function measureClamp() {
     }
 }
 
-function peerClampWindow(modeRequest) {
-    if (app !== 'iterm2' || !modeRequest) return ownedWindow();
+function keyITermPane() {
     const window = custody();
     iTermWindow('if id of current window is not id of w then error "The measured window is not key"');
     return window;
@@ -321,10 +320,13 @@ async function measurePeerClamp() {
     // Each protocol write and its readback must finish before the next.
     for (const step of peerClampPlan) {
         if (step.resize) await resizeColumns(step.resize);
-        if (app === 'iterm2' && step.modeRequest) await focusPeerMutation();
-        const before = peerClampWindow(step.modeRequest);
+        // The denied profile blocks width requests regardless of focus. For
+        // the permitted profile, establish the key window before DECCOLM.
+        const needsFocus = allowITermResize && step.requestsWidth;
+        if (needsFocus) await focusPeerMutation();
+        const before = needsFocus ? keyITermPane() : ownedWindow();
         const mutation = step.modeRequest ? await exchange(step.modeRequest) : null;
-        const afterMutation = mutation ? peerClampWindow(step.modeRequest) : null;
+        const afterMutation = mutation ? ownedWindow() : null;
         if (mutation) await pause(1100);
         const beforeClamp = ownedWindow();
         const observation = await exchange(step.payload);
