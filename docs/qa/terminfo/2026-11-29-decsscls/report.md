@@ -10,23 +10,30 @@ Each run starts with an empty, fixed-size scrolling region and its own stationar
 
 The worker records every PTY write start and completion and the subsequent two-nonce fence. The display times come from ScreenCaptureKit translated to the same monotonic timebase. The active pane and kernel PTY kept the measured grid, and both the stored pane state and the native fixture area returned to baseline. The frame decoder checks row order, multiplicity and final positions. A clean receipt requires App and worker cleanup plus exact kernel mode restoration.
 
+Each paced control must resolve all eleven first-visibility intervals within 30 ms of its target interval and the aggregate rate within 12%. The writes must also track their prescribed intervals. The jump comparison requires a first frame within 100 ms of write start and at most a 30 ms first-to-last spread. The two smooth trials must also start within 30 ms of both jump references to grade unsupported.
+
 | Trial | Visible rows | Distinct first frames | First-to-last ms | Visible lines/s | Write start to first frame ms | Write start to fence ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| baseline | 12 | 1 | 0.00 | — | 35.21 | 1.54 |
-| jump | 12 | 1 | 0.00 | — | 33.44 | 8.04 |
-| smooth-2 | 12 | 1 | 0.00 | — | 17.74 | 0.77 |
-| smooth-4 | 12 | 1 | 0.00 | — | 16.29 | 0.52 |
-| paced-9 | 12 | 12 | 1212.20 | 9.07 | 22.40 | 1223.02 |
-| paced-18 | 12 | 12 | 608.95 | 18.06 | 18.91 | 611.61 |
+| baseline | 12 | 1 | 0.00 | — | 36.23 | 1.34 |
+| jump | 12 | 1 | 0.00 | — | 29.87 | 8.54 |
+| smooth-2 | 12 | 1 | 0.00 | — | 20.57 | 0.68 |
+| smooth-4 | 12 | 1 | 0.00 | — | 19.65 | 0.31 |
+| paced-9 | 12 | 12 | 1218.11 | 9.03 | 17.07 | 1222.72 |
+| paced-18 | 12 | 12 | 600.15 | 18.33 | 22.08 | 611.55 |
 
 The rate is computed over eleven inter-row intervals when the first and last row are visible in different frames. A zero spread means the rows first appeared together at the observer’s resolution.
 
-Measured App revision `559201f44a00f2804dec041cdb2fe04935c2ebb7` and scripts revision `91b53878f24147ddfd04de2a1603e1d2a80ea387`. Run `777eeff9ed914f754d95266765aa5027` used a 41 × 140 direct-local pane, source policy `readonly-owned-source-graph-decsscls-v1`, and receipt schema 1. [Retained frames, timing and cleanup evidence](owned-run.zip).
+Measured App revision `559201f44a00f2804dec041cdb2fe04935c2ebb7` and scripts revision `7f9840e83527de49f21431a74122037b0e23f4d9`. Run `537c58fe0412eba57a8da35799e1a1f2` used a 41 × 140 direct-local pane, source policy `readonly-owned-source-graph-decsscls-v1`, and receipt schema 1. [Retained frames, timing and cleanup evidence](owned-run.zip).
 
 Rejected run `cedb3ff1669f3a06de3a11cdc1fa3c35` at scripts revision `18f825187e522c54542d48c6405c2a0d7059d3eb`. The first capture used different native and PTY clock origins. Color management changed the RGB markers, so the decoder missed numbered rows. The stream reached its 400-image cap and the final census ran after the window was gone. [Archived capture](rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip).
 Rejected run `fb956cc6271c97b888fb9768632e73a6` at scripts revision `b626e83cb3b53239a10fc68e4096cef2cdf96fde`. The timestamps and row markers decoded, but the on-screen census after stopping the stream could not establish the final native window identity. [Archived capture](rejected-fb956cc6271c97b888fb9768632e73a6.zip).
 Rejected run `4a7107ed677e2a00f9ab8d54da93804f` at scripts revision `91b53878f24147ddfd04de2a1603e1d2a80ea387`. The initial and final native window bounds differed by two pixels, so fixed geometry did not verify. [Archived capture](rejected-4a7107ed677e2a00f9ab8d54da93804f.zip).
+Rejected run `531ed8ee4cbf28e13fb9bec16ba41926` at scripts revision `5c533dc432509dc9e82877d4639cc2b82ff7e8db`. The PTY produced unexpected input outside a fenced exchange. [Archived capture](rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip).
+Rejected run `6fcb592ee7d4f363b4a9cb63386733d0` at scripts revision `5c533dc432509dc9e82877d4639cc2b82ff7e8db`. The initial and final native window bounds did not match. [Archived capture](rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip).
+Rejected run `202d217c8ce0a130271a398e6833c477` at scripts revision `c702fe05c313cde180046b33a6743d0a918597b3`. ScreenCaptureKit reported a suspended sample during startup, which this observer revision refused. [Archived capture](rejected-202d217c8ce0a130271a398e6833c477.zip).
+Rejected run `9a8b1ba3774d00111aed11e0714801a2` at scripts revision `c702fe05c313cde180046b33a6743d0a918597b3`. The native window outline had not settled when the initial bounds were recorded. [Archived capture](rejected-9a8b1ba3774d00111aed11e0714801a2.zip).
 Superseded run `c615ae1fb015059238b5878105f98a6f` at scripts revision `8cb03a450a173b0174470af265c52d43ca953714`. The native observer cleanup changed, so the final scripts were measured again. [Archived capture](superseded-c615ae1fb015059238b5878105f98a6f.zip).
+Superseded run `777eeff9ed914f754d95266765aa5027` at scripts revision `91b53878f24147ddfd04de2a1603e1d2a80ea387`. The decoder, native startup checks, and shared runner changed when the batch was stacked on OSC 701. [Archived capture](superseded-777eeff9ed914f754d95266765aa5027.zip).
 
 ## Reproduce
 

@@ -4,9 +4,14 @@
   "archives": {
     "rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip": "f883b5e6a8079ef65cb6d4b4b7ac97f174571bd7f478e376543782f4ec388a70",
     "rejected-fb956cc6271c97b888fb9768632e73a6.zip": "6fce5292150b0c2ad6fdc610fe243a455a30e994b525940a8d95d59536d1b1de",
-    "owned-run.zip": "f4f779f6818acbd5071f299ae2dc8f5fe59401cf4c5ccf1d8688cb850cf2f4db",
+    "owned-run.zip": "66f5a1f665f49d327686774670048380bf95e3a4c537bfc9978e68b7fa909653",
     "rejected-4a7107ed677e2a00f9ab8d54da93804f.zip": "7ac7a8a872404186d15b3690c17a9e9531b85177692537db0cc1a67ca9033157",
-    "superseded-c615ae1fb015059238b5878105f98a6f.zip": "55bf132e4c95e7799becb40f53670166c2bb6e7083b720d6aabb37bc1228d566"
+    "superseded-c615ae1fb015059238b5878105f98a6f.zip": "55bf132e4c95e7799becb40f53670166c2bb6e7083b720d6aabb37bc1228d566",
+    "rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip": "bde62b9a9b124951509d40496b63527e17d526911505f67a3cfdc42688f70784",
+    "rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip": "fa6d560c6a9749cdd98bbba550979f1ce1b6d83f5f6c6aa8f2f2e879896d6f7e",
+    "rejected-202d217c8ce0a130271a398e6833c477.zip": "ee0cddc6e312cf362e026171379b0a9924e3bf1e77e22adddf70a38c0ea3fc72",
+    "rejected-9a8b1ba3774d00111aed11e0714801a2.zip": "65f41991c0509347e69f94da657f757d50d0e1690ab1fc9a4f6150c7fdd2a678",
+    "superseded-777eeff9ed914f754d95266765aa5027.zip": "f4f779f6818acbd5071f299ae2dc8f5fe59401cf4c5ccf1d8688cb850cf2f4db"
   },
   "rejected": [
     {
@@ -37,12 +42,48 @@
       "reasons": [
         "The initial and final native window bounds differed by two pixels, so fixed geometry did not verify."
       ]
+    },
+    {
+      "runId": "531ed8ee4cbf28e13fb9bec16ba41926",
+      "archive": "rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip",
+      "scriptsRevision": "5c533dc432509dc9e82877d4639cc2b82ff7e8db",
+      "failure": "Unexpected input outside the generated-event capture.",
+      "reasons": [
+        "The PTY produced unexpected input outside a fenced exchange."
+      ]
+    },
+    {
+      "runId": "6fcb592ee7d4f363b4a9cb63386733d0",
+      "archive": "rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip",
+      "scriptsRevision": "5c533dc432509dc9e82877d4639cc2b82ff7e8db",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125263,\n    65873,\n+   156,\n-   155,\n    55,\n+   1200,\n-   1202,\n    800\n  ]\n",
+      "reasons": [
+        "The initial and final native window bounds did not match."
+      ]
+    },
+    {
+      "runId": "202d217c8ce0a130271a398e6833c477",
+      "archive": "rejected-202d217c8ce0a130271a398e6833c477.zip",
+      "scriptsRevision": "c702fe05c313cde180046b33a6743d0a918597b3",
+      "failure": "native stream was interrupted or lost its callback clock",
+      "reasons": [
+        "ScreenCaptureKit reported a suspended sample during startup, which this observer revision refused."
+      ]
+    },
+    {
+      "runId": "9a8b1ba3774d00111aed11e0714801a2",
+      "archive": "rejected-9a8b1ba3774d00111aed11e0714801a2.zip",
+      "scriptsRevision": "c702fe05c313cde180046b33a6743d0a918597b3",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125296,\n    67208,\n+   156,\n+   55,\n+   1200,\n+   800\n-   155,\n-   54,\n-   1202,\n-   802\n  ]\n",
+      "reasons": [
+        "The native window outline had not settled when the initial bounds were recorded."
+      ]
     }
   ],
   "measurement": {
-    "runId": "777eeff9ed914f754d95266765aa5027",
+    "runId": "537c58fe0412eba57a8da35799e1a1f2",
     "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
-    "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+    "scriptsRevision": "7f9840e83527de49f21431a74122037b0e23f4d9",
     "sourcePolicy": "readonly-owned-source-graph-decsscls-v1",
     "receiptSchema": 1
   },
@@ -53,6 +94,14 @@
       "scriptsRevision": "8cb03a450a173b0174470af265c52d43ca953714",
       "reasons": [
         "The native observer cleanup changed, so the final scripts were measured again."
+      ]
+    },
+    {
+      "runId": "777eeff9ed914f754d95266765aa5027",
+      "archive": "superseded-777eeff9ed914f754d95266765aa5027.zip",
+      "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+      "reasons": [
+        "The decoder, native startup checks, and shared runner changed when the batch was stacked on OSC 701."
       ]
     }
   ]

@@ -739,27 +739,27 @@
       "queryWitness": null,
       "reassessment": {
         "measurement": {
-          "runId": "777eeff9ed914f754d95266765aa5027",
+          "runId": "537c58fe0412eba57a8da35799e1a1f2",
           "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
-          "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+          "scriptsRevision": "7f9840e83527de49f21431a74122037b0e23f4d9",
           "sourcePolicy": "readonly-owned-source-graph-decsscls-v1",
           "receiptSchema": 1,
           "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
           "nodeVersion": "v24.22.2",
-          "startedAt": "2026-11-29T08:22:05.881Z",
-          "releasedAt": "2026-11-29T08:22:20.357Z",
+          "startedAt": "2026-11-29T08:36:53.989Z",
+          "releasedAt": "2026-11-29T08:37:07.959Z",
           "geometry": {
             "rows": 41,
             "cols": 140
           },
           "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
           "assemblySha256": "5eed413f6308775559cd8da1dd3c7a32134a4961805686f02daabfd21439106d",
-          "sourceSnapshotManifestSha256": "f32a006e98cc8ba60f26c708bd6da7b21cab3d9d0c08d52b507b9aaf76b94fd9",
-          "archiveSha256": "f4f779f6818acbd5071f299ae2dc8f5fe59401cf4c5ccf1d8688cb850cf2f4db"
+          "sourceSnapshotManifestSha256": "f911b9a248f3f0a6b0ed5680804ab7774a4221c547e440bceaf401ec743a500d",
+          "archiveSha256": "66f5a1f665f49d327686774670048380bf95e3a4c537bfc9978e68b7fa909653"
         },
         "qualification": {
           "path": "../2026-11-29-decsscls/report.json",
-          "sha256": "73909c9d321086d7c661f6656aae276d9a9a73804b40a2ac5e85d41585634308"
+          "sha256": "643a0e7b7dc7184cea611f33ccb3e345e91411aacae9d1250c5c08be9c6ae601"
         },
         "doc": "../2026-11-29-decsscls/report.md"
       }
@@ -786,7 +786,7 @@
     }
   ],
   "assessment": {
-    "requirementsSha256": "0f5557260199eca51a40cbcecdc0012cd0442269f18f14573c1f7c29b8ae4fc4",
+    "requirementsSha256": "48451261562c8e0a989a0c91b184608db6a51c0f13da8811fc452ad64fef18d3",
     "previous": {
       "path": "report-v5.json",
       "sha256": "e1419590d2809258365a8ce0e3a7fae6e34588ff83816e18c22b94245b9c9f22"

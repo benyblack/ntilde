@@ -27,7 +27,7 @@ const osc440Id = 'extensions.osc440-audio';
 const manifestV5Sha256 = '8085c3de45d64843466e3499fa393a5968ace82aa5eb4ea0adafca2a206f0122';
 const osc701Id = 'extensions.osc701-locale';
 const checksumId = 'editing.decrqcra';
-const manifestV6Sha256 = '0f5557260199eca51a40cbcecdc0012cd0442269f18f14573c1f7c29b8ae4fc4';
+const manifestV6Sha256 = '48451261562c8e0a989a0c91b184608db6a51c0f13da8811fc452ad64fef18d3';
 const scrollSpeedId = 'modes.decsscls';
 const queryRequests = {
     [checksumId]: '1b5b313b313b313b313b313b312a79',

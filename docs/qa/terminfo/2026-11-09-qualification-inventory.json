@@ -5267,30 +5267,30 @@
         "modes.decsscls"
       ],
       "evidence": {
-        "files": 9,
-        "bytes": 25640887,
-        "sha256": "b695e26f009c523f628032a585bb76e32e94093ecaf75618bdae17c546107ee2"
+        "files": 14,
+        "bytes": 39126554,
+        "sha256": "d2283272a4ef9f98bfb9f2c6c45de96cec67da7c716749d6bfdf7c029cd57bd2"
       },
       "receipt": {
         "schemaVersion": 1,
-        "runId": "777eeff9ed914f754d95266765aa5027",
+        "runId": "537c58fe0412eba57a8da35799e1a1f2",
         "cellReceipt": null,
         "suiteEvidence": null
       },
       "run": {
-        "ownedRunId": "777eeff9ed914f754d95266765aa5027",
-        "measuredAt": "2026-11-29T08:22:05.881Z",
+        "ownedRunId": "537c58fe0412eba57a8da35799e1a1f2",
+        "measuredAt": "2026-11-29T08:36:53.989Z",
         "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
         "appVersion": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
         "appVersionSource": "operator supplied; not independently verified",
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+        "scriptsRevision": "7f9840e83527de49f21431a74122037b0e23f4d9",
         "collectorAdapterId": "ntilde-decsscls-presentation-v1",
         "collectorAdapterBundleSha256": null,
         "gradingAdapterId": null,
         "gradingAdapterBundleSha256": null,
         "sourceSnapshotPolicy": "readonly-owned-source-graph-decsscls-v1",
-        "sourceSnapshotManifestSha256": "f32a006e98cc8ba60f26c708bd6da7b21cab3d9d0c08d52b507b9aaf76b94fd9"
+        "sourceSnapshotManifestSha256": "f911b9a248f3f0a6b0ed5680804ab7774a4221c547e440bceaf401ec743a500d"
       },
       "stock": {
         "basis": "carried-forward",
@@ -5305,7 +5305,7 @@
       "rederivation": {
         "status": "passed",
         "command": "node --test scripts/terminfo/decsscls-publication.test.mjs",
-        "testSha256": "060724f2c321b444e2c053df8eb50a6df88c02619ce34adf58cc01eab0a1baf9"
+        "testSha256": "ae1dcacb2cdd2da2f75e3dc2f6af8520298c93e46520f0cd0141432e01da4bcb"
       }
     }
   ],

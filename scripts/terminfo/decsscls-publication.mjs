@@ -12,7 +12,7 @@ import { digest, focusedMeasurement, pinnedBundle, readJson, readManifest, withO
 
 const root = fileURLToPath(new URL('../../docs/qa/terminfo/', import.meta.url));
 export const publication = join(root, '2026-11-29-decsscls');
-const manifestSha = 'ba5b5bb650a0ae4e927f80d8704ac2a686e903d246a1d6186c06692d707d22d4';
+const manifestSha = '94149c6ac5ca0118f07f13acb9e267efb9bfe609706d0f400ccc5b4cd79c5ee3';
 const upstream = '2026-11-16-static-images/terminfo-dev-4.0.0.bundle.mjs.gz';
 const stockPath = '2026-11-09-stock-baseline.json';
 const caseId = caseIds[0];
@@ -109,6 +109,7 @@ function render(report) {
         'The frozen collector has neither an App nor a Termless registration. The Legacy pinned evidence remains inconclusive and historical stock remains ungraded. DECSCLM uses `CSI ? 4 h/l` and has its own processing-time qualification. [DECSCLM evidence](../2026-11-25-decsclm-qualification.md).', '',
         'Each run starts with an empty, fixed-size scrolling region and its own stationary anchor. The worker sends the same twelve numbered lines from the bottom margin, so every line scrolls the region and all twelve fit in the final viewport. The controls send the same bytes one numbered line at a time at 9 and 18 lines per second. All six trials use one ScreenCaptureKit stream of the owned window. Lossless pixel stripes carry the labels and black-and-white row codes. Each row first counts as visible when its code occupies three consecutive image scanlines. Repeated pixel-identical images share a PNG, with a separate timestamped record for each complete frame.', '',
         'The worker records every PTY write start and completion and the subsequent two-nonce fence. The display times come from ScreenCaptureKit translated to the same monotonic timebase. The active pane and kernel PTY kept the measured grid, and both the stored pane state and the native fixture area returned to baseline. The frame decoder checks row order, multiplicity and final positions. A clean receipt requires App and worker cleanup plus exact kernel mode restoration.', '',
+        'Each paced control must resolve all eleven first-visibility intervals within 30 ms of its target interval and the aggregate rate within 12%. The writes must also track their prescribed intervals. The jump comparison requires a first frame within 100 ms of write start and at most a 30 ms first-to-last spread. The two smooth trials must also start within 30 ms of both jump references to grade unsupported.', '',
         '| Trial | Visible rows | Distinct first frames | First-to-last ms | Visible lines/s | Write start to first frame ms | Write start to fence ms |',
         '| --- | --- | --- | --- | --- | --- | --- |',
         ...effect.observations.map(row => '| ' + [row.id, row.firstMs.filter(value => value !== null).length, row.distinctFrames,

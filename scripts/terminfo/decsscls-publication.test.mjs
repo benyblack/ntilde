@@ -39,6 +39,12 @@ test('the underlying receipt refuses altered setup, stale timing, missing rows a
             [file, text => text.replace('0 p"', '0p"'), /setup or restoration bytes differ/],
             [file, text => text.replace('ROW-12', 'ROW-11'), /missing, duplicated or out of order/],
             ['presentation/native-frames.jsonl', text => text.replace(/"displayMs":\d+(\.\d+)?/, '"displayMs":1'), /presentation time/],
+            ['presentation/native-frames.jsonl', text => {
+                const records = text.trimEnd().split('\n').map(line => JSON.parse(line));
+                const duringTrials = records.find(record => record.callbackMs > records[0].callbackMs + 2000);
+                duringTrials.status = 3;
+                return records.map(record => JSON.stringify(record)).join('\n') + '\n';
+            }, /native stream was interrupted/],
             ['ownership-proof.json', text => text.replace('"completed": true', '"completed": false'), /cleanup did not verify/],
         ];
         for (const [name, make, expected] of changes) {
