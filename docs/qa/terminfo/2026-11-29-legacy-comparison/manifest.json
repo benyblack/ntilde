@@ -14,6 +14,20 @@
       "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
       "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
       "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
+    },
+    "f031a26b935a405272f52f028c11832e468f817c": {
+      "collect.mjs": "4c9b498e07ef25ae30e010aac93ce9e8417795e63afb3edebbc775ed9d2c1757",
+      "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+      "pixels.mjs": "473070f3d52d145a5a329087ee7409b029d3c06c50c0927e78556187ef146490",
+      "iterm-profile.mjs": "2f430b467113d464c9348921d356245541573ceb8b21b19e23c4e17d6c8f1c0e",
+      "worker.py": "7e86eb3a0551defda34eab9d68a94654156d769e86e17bb6418924634ba0c37e",
+      "native.swift": "08c1e601c0f2a4b67035a23859c3a914a6ae5067f85d3670e1f6f86948722b67",
+      "native-helper": "a9dd08d27ccc1285ba80125c86ce24b1678722e1e3b121efa04c22695050bd39",
+      "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+      "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+      "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+      "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+      "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
     }
   },
   "runs": {
@@ -29,8 +43,8 @@
     },
     "iterm2-resize-allowed": {
       "path": "iterm2-resize-allowed.zip",
-      "sha256": "33de32bf40a9ea173f3b06f99bcd663b37fe9ce3e93a1edc16e1742098fec1fb",
-      "harnessRevision": "e17dd77824a6e432f4019329f5c542269ee4a6a6"
+      "sha256": "a361c69b42001a517b43003d4c07aa5b7fe75d4e9c0a726265ba775ee6db3491",
+      "harnessRevision": "f031a26b935a405272f52f028c11832e468f817c"
     },
     "ghostty": {
       "path": "ghostty.zip",

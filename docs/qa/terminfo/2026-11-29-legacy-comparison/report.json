@@ -1288,10 +1288,10 @@
     },
     {
       "archive": "iterm2-resize-allowed.zip",
-      "runId": "a6fda59b1c3b06d3b7bae9053465d545",
+      "runId": "5ad92dec9adba5cec441d4605ff70e20",
       "app": "iterm2",
       "subject": "iterm2-resize-allowed",
-      "checkout": "e17dd77824a6e432f4019329f5c542269ee4a6a6",
+      "checkout": "f031a26b935a405272f52f028c11832e468f817c",
       "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
       "displayScale": 2,
       "identity": {

@@ -64,5 +64,23 @@
     "sha256": "96aa32715086d14caecd9943007a9ae52e7bbe41a61ca07ebe2e4be475261086",
     "runId": "b59843b4369778f3509ce37fa8a6490e",
     "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/iterm2-resize-allowed-before-profile-fix.zip",
+    "sha256": "33de32bf40a9ea173f3b06f99bcd663b37fe9ce3e93a1edc16e1742098fec1fb",
+    "runId": "a6fda59b1c3b06d3b7bae9053465d545",
+    "reason": "Complete collection retained after the fresh-install DynamicProfiles setup fix and permission-enabled retest."
+  },
+  {
+    "path": "attempts/iterm2-profile-retest-focus-1.zip",
+    "sha256": "b0c3e7c60bc787985dec9f419d4d05488c86c5b5ef9e249e0f34a4c39b4daa62",
+    "runId": "4a12937a37a035f338dd9d88b425b94e",
+    "reason": "Foreground custody changed between the initial capture and readback. The owned pane, worker and profile were cleaned up."
+  },
+  {
+    "path": "attempts/iterm2-profile-retest-focus-2.zip",
+    "sha256": "04dbda0687613cd427ed309cc7748c3603dd413e6855a72cca3163610d571bfc",
+    "runId": "43267b3dc26018204a40360aff05e9ac",
+    "reason": "Foreground custody changed before the initial capture. The owned pane, worker and profile were cleaned up."
   }
 ]
