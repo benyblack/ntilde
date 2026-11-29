@@ -13,19 +13,21 @@ import {
     bytes, query, homeClear, deccolm, osc720, decSeed, resetSeed, output, scrollSeed, rightEdge, parseReply,
 } from './protocol.mjs';
 import { inspectImage } from './pixels.mjs';
-import { clampPlan, clampSubject } from './clamp-plan.mjs';
+import { clampPlan, clampSubject, peerClampPlan, peerClampSubjects } from './clamp-plan.mjs';
 import { writeITermDynamicProfile } from './iterm-profile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [subject, outputArg, native, ntilde, ntildeVersion] = process.argv.slice(2);
-const isClampRun = subject === clampSubject;
-const app = { [clampSubject]: 'ghostty', 'iterm2-resize-allowed': 'iterm2' }[subject] ?? subject;
-const allowITermResize = subject === 'iterm2-resize-allowed';
+const peer = Object.hasOwn(peerClampSubjects, subject) ? peerClampSubjects[subject] : undefined;
+const isClampRun = subject === clampSubject || peer !== undefined;
+const profile = peer ?? subject;
+const app = { [clampSubject]: 'ghostty', 'iterm2-resize-allowed': 'iterm2' }[profile] ?? profile;
+const allowITermResize = profile === 'iterm2-resize-allowed';
 const bundles = { iterm2: '/Applications/iTerm.app', ghostty: '/Applications/Ghostty.app' };
 if (!['ntilde', 'iterm2', 'ghostty'].includes(app) || !outputArg || !native ||
     (app === 'ntilde' && (!ntilde?.startsWith('/') || !ntildeVersion))) {
-    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|ghostty-deccolm-clamp> <new-output-base> <native-helper> [<Ntilde> <version>]');
+    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|<app>-deccolm-clamp> <new-output-base> <native-helper> [<Ntilde> <version>]');
 }
 
 const run = (command, args, options = {}) => execFileSync(command, args, {
@@ -181,7 +183,7 @@ async function focusClampPane() {
     await pollCommonCore(() => {
         const windows = nativeWindows();
         return windows.length === 1 && windows[0].id === id && windows[0].active;
-    }, { timeoutMs: 8000, message: 'The disposable Ghostty window did not become active.' });
+    }, { timeoutMs: 8000, message: 'The disposable native window did not become active.' });
 }
 
 async function exchange(payload = '', withQuery = true) {
@@ -293,6 +295,31 @@ async function measureClamp() {
         const after = ownedWindow();
         result.steps.push({ name: step.name, before, after, observation });
         console.log(step.name, 'CPR', parseReply(observation.reply).cursor, 'PTY', observation.pty);
+    }
+}
+
+function peerClampWindow(modeRequest) {
+    if (app !== 'iterm2' || !modeRequest) return ownedWindow();
+    const window = custody();
+    iTermWindow('if id of current window is not id of w then error "The measured window is not key"');
+    return window;
+}
+
+async function measurePeerClamp() {
+    await exchange(bytes('\x1b]0;Legacy DECCOLM QA\x07'));
+    await resizeColumns(80);
+    // Each protocol write and its readback must finish before the next.
+    for (const step of peerClampPlan) {
+        if (step.resize) await resizeColumns(step.resize);
+        const before = peerClampWindow(step.modeRequest);
+        const mutation = step.modeRequest ? await exchange(step.modeRequest) : null;
+        if (mutation) await pause(1100);
+        const beforeClamp = peerClampWindow(step.modeRequest);
+        const observation = await exchange(step.payload);
+        const after = peerClampWindow(step.modeRequest);
+        result.steps.push({ name: step.name, before, mutation, beforeClamp, observation, after });
+        const replies = parseReply(observation.reply);
+        console.log(step.name, 'CPR', replies.cursor, 'pane', replies.grid, 'PTY', observation.pty);
     }
 }
 
@@ -478,7 +505,9 @@ end tell`));
     }
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
-    if (isClampRun) {
+    if (peer) {
+        await measurePeerClamp();
+    } else if (isClampRun) {
         await measureClamp();
     } else {
         custody();
