@@ -145,7 +145,7 @@ static int capture(void) {
     if (!printJson(@{@"type": @"ready", @"output": @(output), @"systemOutput": @(systemOutput),
                     @"transport": @(transport), @"stream": @0, @"channels": @(format.mChannelsPerFrame),
                     @"sampleRate": @(format.mSampleRate), @"excludedProcesses": description.processes,
-                    @"exclusive": @(description.isExclusive), @"muted": @(description.muteBehavior != CATapUnmuted)})) {
+                    @"exclusive": @(description.isExclusive), @"muted": @((BOOL)(description.muteBehavior != CATapUnmuted))})) {
         stage = "write readiness";
         status = -1;
         goto cleanup;
