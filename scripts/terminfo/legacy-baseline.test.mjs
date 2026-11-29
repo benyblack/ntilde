@@ -131,3 +131,20 @@ test('the audio reassessment preserves the other 16 rows and all stock grades', 
     assert.deepEqual(audio.pinnedPaths, { terminal: 'inconclusive', termlessReplay: null });
     assert.equal(audio.ownedDefault, 'unsupported');
 });
+
+test('the scroll presentation reassessment retains all other rows and the ungraded stock row', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check', '--v5'], { stdio: 'pipe' });
+    const before = JSON.parse(readFileSync(join(publication, 'report-v4.json')));
+    const after = JSON.parse(readFileSync(join(publication, 'report-v5.json')));
+    const id = 'modes.decsscls', speed = after.rows.find(row => row.id === id);
+    assert.deepEqual(after.rows.filter(row => row.id !== id), before.rows.filter(row => row.id !== id));
+    assert.deepEqual(speed.pinnedRegistration, { app: false, headless: false });
+    assert.deepEqual(speed.pinnedPaths, { terminal: null, termlessReplay: null });
+    assert.equal(speed.historicalStock, null);
+    assert.equal(speed.pinnedVerdict, 'inconclusive');
+    assert.equal(speed.ownedDefault, 'unsupported');
+    assert.deepEqual(after.totals, { ...before.totals,
+        ownedDefault: { supported: 9, unsupported: 7, inconclusive: 1 },
+        ownedWithChecksumOptIn: { supported: 10, unsupported: 6, inconclusive: 1 } });
+});

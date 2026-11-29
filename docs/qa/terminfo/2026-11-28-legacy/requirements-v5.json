@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 5,
+  "baseRequirements": {
+    "path": "requirements-v1.json",
+    "sha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f"
+  },
+  "previousAssessment": {
+    "path": "report-v4.json",
+    "sha256": "24756992741d2396786d89f2b093e60b7e73d13ca988ed9b3f69165008bfd10d"
+  },
+  "reassessment": {
+    "caseId": "modes.decsscls",
+    "qualification": {
+      "path": "../2026-11-29-decsscls/report.json",
+      "sha256": "73909c9d321086d7c661f6656aae276d9a9a73804b40a2ac5e85d41585634308"
+    },
+    "doc": "../2026-11-29-decsscls/report.md"
+  }
+}

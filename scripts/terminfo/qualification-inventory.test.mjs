@@ -97,7 +97,11 @@ test('supported effect claims keep a recorded divergence from the inconclusive p
 test('benchmark ids, Ntilde findings, controls and diagnostics are separated', () => {
     const stored = committed(), base = baseline();
     for (const item of stored.benchmark) {
-        if (item.stockStatus) {
+        if (item.stockStatus === 'ungraded-unregistered') {
+            assert.equal(item.id, 'modes.decsscls');
+            assert.equal(item.stockOutcome, null);
+            assert.ok(!Object.hasOwn(base.outcomes, item.id));
+        } else if (item.stockStatus) {
             assert.equal(item.stockStatus, 'ungraded-collector-error'); assert.equal(item.stockOutcome, null);
             assert.ok(stored.ungradedDiagnostics.some(diagnostic => diagnostic.id === item.id), item.id);
         } else {
@@ -183,7 +187,7 @@ test('stock baseline: retained outcome map, explicit identity, stock counts kept
         assert.equal(suite.stock.suiteComplete ?? false, false);
     }
     const carried = stored.suites.filter(suite => suite.stock?.basis === 'carried-forward');
-    assert.deepEqual(carried.map(suite => suite.suite), ['char-edit', 'attr-rect', 'erase-chars-history', 'selective-erase', 'modify-other-keys-3', 'osc633-metadata', 'osc633-vscode-reassessment', 'osc5522-clipboard', 'prompt-parts', 'osc52-read', 'osc440', 'osc555', 'osc702-version', 'osc710-font-normal']);
+    assert.deepEqual(carried.map(suite => suite.suite), ['char-edit', 'attr-rect', 'erase-chars-history', 'selective-erase', 'modify-other-keys-3', 'osc633-metadata', 'osc633-vscode-reassessment', 'osc5522-clipboard', 'prompt-parts', 'osc52-read', 'osc440', 'osc555', 'osc702-version', 'osc710-font-normal', 'decsscls']);
     for (const suite of carried) assert.match(suite.stock.note, /carried, not re-measured|carried forward from/, suite.suite);
     const runIds = stored.suites.filter(suite => suite.stock?.basis !== 'carried-forward').map(suite => suite.stock?.runId).filter(Boolean);
     assert.equal(new Set(runIds).size, runIds.length, 'two suites must not claim the same stock run as freshly collected');
@@ -354,8 +358,8 @@ test('OSC cell-size qualification adds two effect-supported ids while preserving
 test('current effect totals preserve the separate unsupported and measured-other claims without inflating pinned scores', () => {
     const stored = committed(), { totals } = stored;
     // Sixel retains the old unsupported result and the fixed supported result, so its effect roll-up is mixed.
-    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc440-audio', 'extensions.osc52-read', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm']);
-    assert.equal(totals.effectUnsupportedIds, 8);
+    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc440-audio', 'extensions.osc52-read', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm', 'modes.decsscls']);
+    assert.equal(totals.effectUnsupportedIds, 9);
     assert.equal(totals.effectOtherIds, 2);
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.reflow'));
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.iterm2-images'));
@@ -518,8 +522,8 @@ test('every publication test is a registered suite or finding, or is explicitly 
 
 test('the generated summary defines unsupported and not-measured separately and lists the unsupported id without counting it as supported', () => {
     const text = renderSummary(committed());
-    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 8 \|/);
-    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`\./);
+    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 9 \|/);
+    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`, `modes\.decsscls`\./);
     assert.match(text, /\| of which measured, effect unsupported \| 8 \|/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /`extensions\.osc633-a`.*`extensions\.osc633-d`/);
     assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 5 \|/);
@@ -793,4 +797,21 @@ test('OSC22 counts one rederived App effect while preserving pinned and stock in
     const failing = await buildInventory({ rederivation: entry => ({ status: entry.suite === 'osc22' ? 'failed' : 'passed', command: 'x', testSha256: testDigest(entry) }) });
     assert.equal(row(failing, 'extensions.osc22-pointer').claims[0].status, 'declared-not-rederived');
     assert.equal(failing.totals.uniqueBenchmarkIds, stored.totals.uniqueBenchmarkIds - 1);
+});
+
+test('DECSSCLS adds one owned effect and leaves the frozen stock counts intact', () => {
+    const stored = committed(), id = 'modes.decsscls', item = row(stored, id), base = baseline();
+    assert.deepEqual(item.claims[0].measuredLayers, ['native-window-presentation', 'stored-state', 'app-and-kernel-pty-geometry']);
+    assert.equal(item.pinned.best, 'inconclusive');
+    assert.equal(item.effect.verdict, 'unsupported');
+    assert.equal(item.stockStatus, 'ungraded-unregistered');
+    assert.equal(item.stockOutcome, null);
+    const before = totalsOf(stored.benchmark.filter(entry => entry.id !== id), base);
+    assert.equal(stored.totals.uniqueBenchmarkIds, before.uniqueBenchmarkIds + 1);
+    assert.equal(stored.totals.suiteClaims, before.suiteClaims + 1);
+    assert.equal(stored.totals.effectUnsupportedIds, before.effectUnsupportedIds + 1);
+    assert.equal(stored.totals.effectUnsupportedOfStockInconclusive, before.effectUnsupportedOfStockInconclusive);
+    const tampered = structuredClone(stored);
+    row(tampered, id).stockStatus = 'ungraded-collector-error';
+    assert.throws(() => check(tampered), /unregistered case has no stock grade or pinned verdict/);
 });

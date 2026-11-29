@@ -9,6 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { upstreamBundleSha256, upstreamReceipt } from './terminfo/collector.mjs';
 import { benchmarkSuites, defaultQaRoot, effectVerdictOf, evidenceDigest, loadPublication, pinnedVerdictOf,
     readText, rederive, verdicts } from './terminfo/qualification-inventory.mjs';
+import { buildPublication as buildDecssclsPublication } from './terminfo/decsscls-publication.mjs';
 import { extractOwnedArchive } from './terminfo-core-results.mjs';
 import { buildPublication as buildOsc440Publication } from './terminfo/osc-audio-publication.mjs';
 import { buildPublication as buildOsc702Publication } from './terminfo/osc702-publication.mjs';
@@ -23,6 +24,7 @@ const osc702Id = 'extensions.osc702-version';
 const manifestV4Sha256 = '3118fb8ca034b65de0af8e650e91b55f83bed160eed4f4fa37963252f1fc105d';
 const osc440Id = 'extensions.osc440-audio';
 const checksumId = 'editing.decrqcra';
+const manifestV5Sha256 = '1e0d3fd203004600d67b50a2b302f0c278ae7c92e778455c3fa6eef4c63d44df';
 const scrollSpeedId = 'modes.decsscls';
 const queryRequests = {
     [checksumId]: '1b5b313b313b313b313b313b312a79',
@@ -315,18 +317,51 @@ export async function buildLegacyAudioReport(base) {
         previous: manifest.previousAssessment, caseId: osc440Id, changes }, totals: results, rows };
 }
 
+export function buildLegacyScrollReport(base) {
+    const version = 5;
+    const directory = join(defaultQaRoot, publication);
+    const manifest = JSON.parse(pinnedBytes(join(directory, 'requirements-v' + version + '.json'), manifestV5Sha256));
+    const verify = pin => JSON.parse(pinnedBytes(join(directory, pin.path), pin.sha256));
+    requireLegacy(manifest.schemaVersion === version && manifest.reassessment.caseId === scrollSpeedId
+        && manifest.baseRequirements.sha256 === base.manifestSha256, 'scroll speed reassessment requirements differ');
+    verify(manifest.baseRequirements);
+    requireLegacy(isDeepStrictEqual(verify(manifest.previousAssessment), base), 'previous assessment differs');
+    const { report: qualification } = buildDecssclsPublication();
+    requireLegacy(isDeepStrictEqual(verify(manifest.reassessment.qualification), qualification), 'DECSSCLS qualification differs');
+    const item = exactCase(qualification.cases, scrollSpeedId, 'caseId');
+    const before = exactCase(base.rows, scrollSpeedId, 'id');
+    const pinnedVerdict = pinnedVerdictOf(item), ownedDefault = effectVerdictOf(item);
+    requireLegacy(before.pinnedVerdict === pinnedVerdict && before.historicalStock === null && item.stock.historical === null
+        && item.stock.fresh === null && item.pinned.notTested?.reason === 'no-registration'
+        && isDeepStrictEqual(before.pinnedRegistration, { app: false, headless: false })
+        && isDeepStrictEqual(before.pinnedPaths, { terminal: null, termlessReplay: null }), 'DECSSCLS pinned or stock scope differs');
+    const replacement = { ...before, ownedDefault,
+        note: 'The VT510 smooth requests and explicit jump first showed all twelve rows together. Paced controls resolved 9 and 18 lines per second using the same native window frames.',
+        reassessment: { measurement: qualification.measurement, qualification: manifest.reassessment.qualification, doc: manifest.reassessment.doc } };
+    const rows = base.rows.map(row => row.id === scrollSpeedId ? replacement : row);
+    const results = {
+        ...base.totals, ownedDefault: totals(rows, 'ownedDefault'),
+        ownedWithChecksumOptIn: totals(rows.map(row => ({ owned: row.optIn?.ownedEffect ?? row.ownedDefault })), 'owned'),
+    };
+    const changes = Object.fromEntries(['pinnedDefault', 'ownedDefault', 'ownedWithChecksumOptIn', 'historicalStock'].map(key =>
+        [key, Object.fromEntries(verdicts.map(verdict => [verdict, results[key][verdict] - base.totals[key][verdict]]))]));
+    return { ...base, schemaVersion: version, assessment: { requirementsSha256: manifestV5Sha256,
+        previous: manifest.previousAssessment, caseId: scrollSpeedId, changes }, totals: results, rows };
+}
+
 export function renderLegacy(report) {
     const display = key => {
         const { supported, unsupported, inconclusive } = report.totals[key];
         return `${supported} supported / ${unsupported} unsupported / ${inconclusive} inconclusive`;
     };
     const version = report.schemaVersion;
-    const v2 = version === 2, v3 = version === 3, v4 = version === 4;
+    const v2 = version === 2, v3 = version === 3, v4 = version === 4, v5 = version === 5;
     const claimNotes = {
         1: 'This publication reuses those runs and adds zero benchmark inventory claims.',
         2: 'The OSC 702 qualification adds one owned claim and uses the existing benchmark ID.',
         3: 'The OSC 710 and OSC 702 qualifications each add one owned claim for an existing benchmark ID.',
         4: 'This assessment carries forward the OSC 702 and OSC 710 results and adds the OSC 440 playback result.',
+        5: 'This assessment adds the DECSSCLS window presentation result and carries forward the previous 16 rows.',
     };
     const versionSuffix = version > 1 ? '-v' + version : '';
     const origin = 'https://terminfo.dev';
@@ -334,6 +369,7 @@ export function renderLegacy(report) {
     const revisionLink = 'https://github.com/benyblack/ntilde/blob/' + ref + '/';
     return [
         '# Legacy baseline evidence in Ntilde' + (version > 1 ? ' (v' + version + ')' : ''), '',
+        ...(v5 ? ['This assessment adds DECSSCLS to the 17 frozen requirements. [Prior assessment](report-v4.md) · [Version 5 manifest](requirements-v5.json)', ''] : []),
         ...(v4 ? ['This assessment adds OSC 440 to the 17 frozen requirements. [Prior assessment](report-v3.md) · [Version 4 manifest](requirements-v4.json)', ''] : []),
         ...(v3 ? ['This assessment adds OSC 710 to the same 17 frozen requirements and carries forward the OSC 702 qualification. [Prior assessment](report-v2.md) · [Version 3 manifest](requirements-v3.json)', ''] : []),
         ...(v2 ? ['This assessment updates OSC 702 using a new owned run against the same 17 frozen requirements. [Prior assessment](report.md) · [Version 2 manifest](requirements-v2.json)', ''] : []),
@@ -367,14 +403,17 @@ export function renderLegacy(report) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [mode, ...extra] = process.argv.slice(2);
-    const versions = extra.filter(arg => arg === '--v2' || arg === '--v3' || arg === '--v4');
+    const allowedVersions = ['--v2', '--v3', '--v4', '--v5'];
+    const versions = extra.filter(arg => allowedVersions.includes(arg));
     requireLegacy(['--check', '--write'].includes(mode) && extra.length === new Set(extra).size
-        && versions.length <= 1 && extra.every(arg => ['--v2', '--v3', '--v4', '--rederive'].includes(arg)),
-    'use (--check | --write) [--v2 | --v3 | --v4] [--rederive]');
+        && versions.length <= 1 && extra.every(arg => [...allowedVersions, '--rederive'].includes(arg)),
+    'use (--check | --write) [--v2 | --v3 | --v4 | --v5] [--rederive]');
     let report = buildLegacyReport({ replay: extra.includes('--rederive') });
     if (versions.length) report = await buildLegacyReportV2(report);
-    if (versions[0] === '--v3' || versions[0] === '--v4') report = await buildLegacyReportV3(report);
-    if (versions[0] === '--v4') report = await buildLegacyAudioReport(report);
+    const version = Number(versions[0]?.slice(3) ?? 1);
+    if (version >= 3) report = await buildLegacyReportV3(report);
+    if (version >= 4) report = await buildLegacyAudioReport(report);
+    if (version >= 5) report = buildLegacyScrollReport(report);
     const name = report.schemaVersion > 1 ? 'report-v' + report.schemaVersion : 'report';
     for (const [file, derived] of [[name + '.json', json(report)], [name + '.md', renderLegacy(report)]]) {
         const path = join(defaultQaRoot, publication, file);

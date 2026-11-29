@@ -40,8 +40,8 @@
     ]
   },
   "totals": {
-    "uniqueBenchmarkIds": 165,
-    "suiteClaims": 169,
+    "uniqueBenchmarkIds": 166,
+    "suiteClaims": 170,
     "idsWithMultipleClaims": [
       "extensions.osc-633-vscode",
       "extensions.sixel",
@@ -49,7 +49,7 @@
       "sgr.fg.standard"
     ],
     "effectSupportedIds": 155,
-    "effectUnsupportedIds": 8,
+    "effectUnsupportedIds": 9,
     "effectOtherIds": 2,
     "pinnedAndEffectSupportedIds": 98,
     "effectSupportedPinnedInconclusiveIds": [
@@ -119,7 +119,8 @@
       "extensions.osc710-font-normal",
       "extensions.osc720-scroll-up",
       "modes.deccolm",
-      "modes.decsclm"
+      "modes.decsclm",
+      "modes.decsscls"
     ],
     "effectSupportedOfStockInconclusive": 153,
     "effectUnsupportedOfStockInconclusive": 8,
@@ -128,7 +129,8 @@
       "extensions.osc5522-clipboard"
     ],
     "ungradedStockIdsWithEvidence": [
-      "cursor.reverse-wrap"
+      "cursor.reverse-wrap",
+      "modes.decsscls"
     ],
     "pinnedSupportedIds": 98,
     "baseline": {
@@ -5197,6 +5199,59 @@
         "status": "passed",
         "command": "node --test scripts/terminfo/osc710-publication.test.mjs",
         "testSha256": "57fb6569bbecbf5d3917fdc28c1254a825cbb3c7754d65bd3617179542c4eaae"
+      }
+    },
+    {
+      "suite": "decsscls",
+      "suiteId": "ntilde-decsscls-presentation-v1",
+      "contractsVersion": 1,
+      "liveContractsVersion": 1,
+      "publication": "2026-11-29-decsscls/",
+      "doc": "2026-11-29-decsscls/report.md",
+      "caseCount": 1,
+      "caseIds": [
+        "modes.decsscls"
+      ],
+      "evidence": {
+        "files": 9,
+        "bytes": 25640887,
+        "sha256": "b695e26f009c523f628032a585bb76e32e94093ecaf75618bdae17c546107ee2"
+      },
+      "receipt": {
+        "schemaVersion": 1,
+        "runId": "777eeff9ed914f754d95266765aa5027",
+        "cellReceipt": null,
+        "suiteEvidence": null
+      },
+      "run": {
+        "ownedRunId": "777eeff9ed914f754d95266765aa5027",
+        "measuredAt": "2026-11-29T08:22:05.881Z",
+        "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+        "appVersion": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+        "appVersionSource": "operator supplied; not independently verified",
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+        "collectorAdapterId": "ntilde-decsscls-presentation-v1",
+        "collectorAdapterBundleSha256": null,
+        "gradingAdapterId": null,
+        "gradingAdapterBundleSha256": null,
+        "sourceSnapshotPolicy": "readonly-owned-source-graph-decsscls-v1",
+        "sourceSnapshotManifestSha256": "f32a006e98cc8ba60f26c708bd6da7b21cab3d9d0c08d52b507b9aaf76b94fd9"
+      },
+      "stock": {
+        "basis": "carried-forward",
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0",
+        "counts": null,
+        "suiteComplete": null,
+        "probeHash": null,
+        "rawSha256": null,
+        "sourceRevision": null,
+        "note": "Stock absence carried forward from the frozen baseline."
+      },
+      "rederivation": {
+        "status": "passed",
+        "command": "node --test scripts/terminfo/decsscls-publication.test.mjs",
+        "testSha256": "2070bc0302dd4a2af5223d0d0e35a69cab7ba6a1980c377d2f6b07fa25d5c055"
       }
     }
   ],
@@ -10691,6 +10746,61 @@
             "parent-monotonic-timing"
           ],
           "evidenceTag": "owned-raw-replies-state-and-timing"
+        }
+      ]
+    },
+    {
+      "id": "modes.decsscls",
+      "kind": "benchmark",
+      "stockOutcome": null,
+      "stockStatus": "ungraded-unregistered",
+      "pinned": {
+        "best": "inconclusive",
+        "byClaim": [
+          {
+            "suite": "decsscls",
+            "verdict": "inconclusive"
+          }
+        ]
+      },
+      "effect": {
+        "verdict": "unsupported",
+        "byClaim": [
+          {
+            "suite": "decsscls",
+            "verdict": "unsupported"
+          }
+        ]
+      },
+      "claims": [
+        {
+          "id": "modes.decsscls",
+          "suite": "decsscls",
+          "status": "qualified",
+          "pinned": {
+            "verdict": "inconclusive",
+            "note": "The pinned 4.0.0 collector has no DECSSCLS registration."
+          },
+          "effect": {
+            "verdict": "unsupported"
+          },
+          "reportedConclusion": {
+            "outcome": "unsupported",
+            "grading": "owned-contract"
+          },
+          "divergence": {
+            "recordedInReport": true,
+            "kind": "unregistered-pinned-case",
+            "pinned": "inconclusive",
+            "effect": "unsupported",
+            "reason": "The pinned 4.0.0 collector has no DECSSCLS registration."
+          },
+          "measuredLayers": [
+            "native-window-presentation",
+            "stored-state",
+            "app-and-kernel-pty-geometry"
+          ],
+          "evidenceTag": "native-window-presentation-and-pty-geometry"
         }
       ]
     },

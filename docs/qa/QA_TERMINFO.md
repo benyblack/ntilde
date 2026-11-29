@@ -95,6 +95,12 @@ a separate semantic conclusion and exact evidence blocker per requirement; it is
 not an upstream application score or a percentage comparable with the public
 leaderboard. Reproduce offline with `node scripts/terminfo-modern-results.mjs --check`.
 
+The [Legacy v5 assessment](terminfo/2026-11-28-legacy/report-v5.md) adds the
+[DECSSCLS presentation qualification](terminfo/2026-11-29-decsscls/report.md).
+The VT510 smooth requests and explicit jump presented the burst in one frame.
+The paced controls resolved both reference rates through the same observer.
+Reproduce with `node scripts/terminfo-legacy-baseline.mjs --check --v5`.
+
 The [Legacy v4 assessment](terminfo/2026-11-28-legacy/report-v4.md) adds the
 [controlled OSC 440 audio observation](terminfo/2026-11-29-osc440-audio/report.md)
 and carries forward the OSC 702 and OSC 710 qualifications. Reproduce it with

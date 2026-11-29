@@ -20,7 +20,7 @@ export const defaultQaRoot = fileURLToPath(new URL('../../docs/qa/terminfo/', im
 
 export const verdicts = Object.freeze(['supported', 'unsupported', 'inconclusive']);
 /** Every layer an owned suite can measure; a claim naming anything else is refused. */
-export const measuredLayerNames = Object.freeze(['stored-state', 'actual-scrollback', 'app-resolved-color', 'parent-derived-resolution', 'cursor-position-report', 'timed-default-output-audio', 'controlled-pixels', 'generated-input-child-bytes', 'pane-metadata-and-session-status', 'desktop-backend-reset-api', 'app-and-kernel-pty-geometry', 'parent-monotonic-timing']);
+export const measuredLayerNames = Object.freeze(['stored-state', 'actual-scrollback', 'app-resolved-color', 'parent-derived-resolution', 'cursor-position-report', 'timed-default-output-audio', 'native-window-presentation', 'controlled-pixels', 'generated-input-child-bytes', 'pane-metadata-and-session-status', 'desktop-backend-reset-api', 'app-and-kernel-pty-geometry', 'parent-monotonic-timing']);
 /** Suites whose ids are terminfo.dev benchmark ids; the two findings are Ntilde-specific and never counted as benchmark ids. */
 const sgrAttrsFile = '2026-11-08-sgr-attributes-qualification.json';
 
@@ -131,6 +131,9 @@ export const benchmarkSuites = Object.freeze([
         module: 'osc702-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc702-publication.test.mjs' },
     { ...directory('osc710-font-normal', '2026-11-29-osc710-font-normal', '2026-11-29-osc710-font-normal/report.md'),
         module: 'osc710-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc710-publication.test.mjs' },
+    { ...directory('decsscls', '2026-11-29-decsscls', '2026-11-29-decsscls/report.md'),
+        module: 'decsscls-contract.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'],
+        unregisteredCase: 'modes.decsscls', test: 'decsscls-publication.test.mjs' },
 ]);
 
 /**
@@ -266,7 +269,7 @@ export function pinnedVerdictOf(item) {
     }
     if (item.pinned?.pass === true) return 'supported';
     // A probe that reports no semantic observable is not tested: inconclusive, never a verdict.
-    if (item.pinned?.notTested?.reason === 'no-semantic-observable') return 'inconclusive';
+    if (['no-semantic-observable', 'no-registration'].includes(item.pinned?.notTested?.reason)) return 'inconclusive';
     throw new Error(`${item.caseId}: the retained pinned result has neither an observation nor a pass.`);
 }
 
@@ -292,6 +295,7 @@ export function measuredLayersOf(evidence, scope) {
     // Retained CPR exchanges and controlled synthetic-phase captures are their own layers, never folded into stored state.
     if (/cpr/.test(text)) layers.push('cursor-position-report');
     if (/timed-audio-device-tap/.test(text)) layers.push('timed-default-output-audio');
+    if (/native-window-presentation/.test(text)) layers.push('native-window-presentation');
     if (/controlled-pixels/.test(text)) layers.push('controlled-pixels');
     // Declared App events routed through the production input path, measured as the exact bytes an independent child reader received.
     if (/generated-input/.test(text)) layers.push('generated-input-child-bytes');
@@ -525,6 +529,9 @@ export function totalsOf(rows, baseline) {
     };
 }
 
+const isUnregistered = (id, claims) => claims.length > 0 && claims.every(claim =>
+    benchmarkSuites.some(suite => suite.suite === claim.suite && suite.unregisteredCase === id));
+
 /** Build the inventory. `options.rederive === false` skips the (slow) trusted rederivation and marks every claim unrederived. */
 export async function buildInventory({ root = defaultQaRoot, ...options } = {}) {
     const baseline = readJson(join(root, stockBaselineFile));
@@ -543,7 +550,8 @@ export async function buildInventory({ root = defaultQaRoot, ...options } = {}) 
         }
     }
     const benchmark = [...claimsById].sort(([a], [b]) => byText(a, b)).map(([id, claims]) => ({ id, kind: 'benchmark', stockOutcome: baseline.outcomes[id] ?? null,
-        ...(Object.hasOwn(baseline.ungradedDiagnostics ?? {}, id) ? { stockStatus: 'ungraded-collector-error' } : {}), ...rollup(claims), claims }));
+        ...(Object.hasOwn(baseline.ungradedDiagnostics ?? {}, id) ? { stockStatus: 'ungraded-collector-error' } : {}),
+        ...(isUnregistered(id, claims) ? { stockStatus: 'ungraded-unregistered' } : {}), ...rollup(claims), claims }));
     const findings = await Promise.all(findingSuites.map(suite => {
         const publication = suite.suite === 'truecolor-literal-finding' ? null : loadPublication(root, { layout: 'directory', dir: suite.dir });
         return findingRecord(root, suite, publication, options);
@@ -628,14 +636,17 @@ function rowProblems(inventory, row, baseline, suiteNames, seenClaims) {
     if (row.claims.length === 0) problems.push(`${row.id}: no claim.`);
     // An id the stock collector could not grade (an ungraded collector diagnostic) may carry repaired-probe and effect evidence, but never a stock outcome.
     const ungraded = Object.hasOwn(baseline.ungradedDiagnostics ?? {}, row.id);
-    if (!(row.id in baseline.outcomes) && !ungraded) problems.push(`${row.id}: not a case of the pinned stock baseline.`);
+    const unregistered = isUnregistered(row.id, row.claims);
+    if (!(row.id in baseline.outcomes) && !ungraded && !unregistered) problems.push(`${row.id}: not a case of the pinned stock baseline.`);
     if (ungraded && (row.stockOutcome !== null || row.stockStatus !== 'ungraded-collector-error')) problems.push(`${row.id}: an ungraded stock diagnostic has no stock outcome and must say so.`);
-    if (!ungraded && row.stockStatus !== undefined) problems.push(`${row.id}: only an ungraded stock diagnostic carries a stock status.`);
+    if (unregistered && (ungraded || row.stockOutcome !== null || row.stockStatus !== 'ungraded-unregistered'
+        || row.claims.some(claim => claim.pinned.verdict !== 'inconclusive'))) problems.push(`${row.id}: an unregistered case has no stock grade or pinned verdict.`);
+    if (!ungraded && !unregistered && row.stockStatus !== undefined) problems.push(`${row.id}: only an ungraded case carries a stock status.`);
     if (/^(?:finding|ntilde)\./.test(row.id)) problems.push(`${row.id}: an Ntilde-specific id cannot be a benchmark id.`);
     if (row.stockOutcome !== (baseline.outcomes[row.id] ?? null)) problems.push(`${row.id}: stock outcome differs from the baseline.`);
     const reassessment = row.stockOutcome === 'unsupported' && row.claims.every(claim =>
         benchmarkSuites.some(suite => suite.suite === claim.suite && suite.stockUnsupportedCase === row.id));
-    if (row.stockOutcome !== 'inconclusive' && !ungraded && !reassessment) problems.push(`${row.id}: qualification evidence can only cover stock-inconclusive cases (stock: ${row.stockOutcome}).`);
+    if (row.stockOutcome !== 'inconclusive' && !ungraded && !unregistered && !reassessment) problems.push(`${row.id}: qualification evidence can only cover stock-inconclusive cases (stock: ${row.stockOutcome}).`);
     for (const claim of row.claims) problems.push(...claimProblems(inventory, row, claim, suiteNames, seenClaims));
     const derived = rollup(row.claims);
     if (JSON.stringify(derived.pinned) !== JSON.stringify(row.pinned) || JSON.stringify(derived.effect) !== JSON.stringify(row.effect)) problems.push(`${row.id}: the pinned/effect roll-up differs from its claims.`);
@@ -717,7 +728,7 @@ function totalsSection(inventory) {
         `| of which not measured (no qualified effect evidence) | ${remaining.effectNotMeasured} |`,
         `| Not pinned-supported (${allBaseline.stockInconclusive} − ${totals.pinnedSupportedOfStockInconclusive}) | ${remaining.notPinnedSupported} |`, '',
         '`effectUnqualified` is every stock-inconclusive id without a supported effect verdict. It splits into exactly three states that must not be conflated: *measured and unsupported* (retained evidence says the behavior is absent or diverges), *measured with another non-supported verdict*, and *not measured* (no qualified evidence at all). Only the last is "not yet qualified".', '',
-        ...(totals.ungradedStockIdsWithEvidence.length ? [`Ungraded stock diagnostics with qualified repaired-probe and effect evidence: ${codeList(totals.ungradedStockIdsWithEvidence)}. They have no stock outcome, so they are in neither the stock-inconclusive baseline nor the remaining counts above.`, ''] : []),
+        ...(totals.ungradedStockIdsWithEvidence.length ? [`Ungraded stock ids with qualified effect evidence: ${codeList(totals.ungradedStockIdsWithEvidence)}. They have no stock outcome, so they are in neither the stock-inconclusive baseline nor the remaining counts above.`, ''] : []),
         unsupportedLine, '', '### Ungraded diagnostic', '',
         ...inventory.ungradedDiagnostics.map(diagnosticLine)];
 }
@@ -777,7 +788,7 @@ function findingsSection(inventory) {
     }
     lines.push('', 'Controls and aggregate summaries inside each publication are retained in their journals and are not benchmark ids; they are not counted here.', '',
         '## Guards', '',
-        '`assertInventory` (run on every generation and by `scripts/terminfo/qualification-inventory.test.mjs`) refuses: a benchmark id listed twice or claimed twice by one suite; a retained report whose case ids differ from the live contract (lost or added case); a claim outside the eligible stock-inconclusive cases, repaired stock diagnostics, and explicitly registered stock-unsupported reassessments; an Ntilde finding among benchmark ids; a pinned/effect difference without a recorded divergence; a qualified claim whose suite was not rederived; and recorded totals that differ from the recomputed ones.', '');
+        '`assertInventory` (run on every generation and by `scripts/terminfo/qualification-inventory.test.mjs`) refuses: a benchmark id listed twice or claimed twice by one suite; a retained report whose case ids differ from the live contract (lost or added case); a claim outside the eligible stock-inconclusive cases, repaired stock diagnostics, explicitly admitted catalogue rows absent from the collector, and stock-unsupported reassessments; an Ntilde finding among benchmark ids; a pinned/effect difference without a recorded divergence; a qualified claim whose suite was not rederived; and recorded totals that differ from the recomputed ones.', '');
     return lines;
 }
 
