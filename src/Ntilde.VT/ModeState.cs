@@ -27,6 +27,12 @@ namespace Ntilde.VT
         /// <summary>DECANM reset selects VT52 dispatch and keyboard framing. ANSI is the default.</summary>
         public bool IsVt52 { get; internal set; }
 
+        /// <summary>Xterm mode 40. A child must enable this before requesting an 80/132-column change.</summary>
+        public bool AllowsColumnModeSwitch { get; internal set; }
+
+        /// <summary>DECCOLM is set after an accepted 132-column request, until reset or resized away.</summary>
+        public bool Is132ColumnMode { get; internal set; }
+
         // Cursor and display modes
         public bool IsApplicationCursorKeys { get; set; } // ?1 - DECCKM (Application Cursor Keys)
         public bool IsAutoWrapMode { get; set; } = true;  // ?7 - DECAWM (Auto Wrap Mode)
@@ -226,6 +232,8 @@ namespace Ntilde.VT
                 IsReverseWrapMode = this.IsReverseWrapMode,
                 IsOriginMode = this.IsOriginMode,
                 IsLeftRightMarginMode = this.IsLeftRightMarginMode,
+                AllowsColumnModeSwitch = this.AllowsColumnModeSwitch,
+                Is132ColumnMode = this.Is132ColumnMode,
                 IsRectangularAttributeExtent = this.IsRectangularAttributeExtent,
                 IsReverseVideo = this.IsReverseVideo,
                 IsSixelDisplayMode = this.IsSixelDisplayMode,

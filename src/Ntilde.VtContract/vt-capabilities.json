@@ -466,6 +466,22 @@
       "contractCase": "xterm-sgr-stack-pop"
     },
     {
+      "key": "CSI:?3h/l",
+      "mnemonic": "DECCOLM",
+      "support": "partial",
+      "description": "Request 132 or 80 columns, clear, home and reset margins after an accepted direct-local resize.",
+      "matrixFeature": "DECCOLM (80/132 columns)",
+      "evidencePath": "tests/Ntilde.VT.Tests/ColumnModeTests.cs"
+    },
+    {
+      "key": "CSI:?40h/l",
+      "mnemonic": "Allow column mode",
+      "support": "partial",
+      "description": "Gate DECCOLM in direct-local panes. The gate defaults off and is set by the child.",
+      "matrixFeature": "Allow 80/132-column switching",
+      "evidencePath": "tests/Ntilde.VT.Tests/ColumnModeTests.cs"
+    },
+    {
       "key": "CSI:?s",
       "mnemonic": "XTSAVE",
       "support": "supported",

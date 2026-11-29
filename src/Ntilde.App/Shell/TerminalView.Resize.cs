@@ -29,6 +29,29 @@ namespace Ntilde.Shell
         }
 
         private bool _isReady;
+        private bool _columnResizeInProgress;
+
+        // A column request owns layout until the new grid and native PTY are both confirmed.
+        // Suppress ordinary reflow/PTY dispatch during any intermediate window geometry.
+        internal bool TryBeginColumnResize(int cols, int rows)
+        {
+            if (_columnResizeInProgress || _retired || !_isReady ||
+                LastCompletedResizeDispatch != (cols, rows) || Cols != cols || Rows != rows)
+                return false;
+            _resizeThrottleTimer?.Stop();
+            _pendingResizeStartedAt = DateTime.MinValue;
+            _columnResizeInProgress = true;
+            return true;
+        }
+
+        internal void CompleteColumnResize(int cols, int rows)
+        {
+            NotifySessionResizedBuffer();
+            _lastPtyResizeTime = DateTime.UtcNow;
+            CompleteResizeDispatch(cols, rows, (_session, _buffer));
+        }
+
+        internal void EndColumnResize() => _columnResizeInProgress = false;
 
         // Discrete resize: the grid the buffer and the PTY were last actually told about, so a
         // redundant dispatch can be skipped. Written where the dispatch happens and nowhere else
@@ -262,7 +285,7 @@ namespace Ntilde.Shell
                         CompleteResizeDispatch(cols, rows, resizeTarget);
                     }
 
-                    if (dimensionsChanged)
+                    if (dimensionsChanged && !_columnResizeInProgress)
                     {
                         QueueResizeDispatch();
                     }

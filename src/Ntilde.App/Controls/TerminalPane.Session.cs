@@ -804,6 +804,13 @@ namespace Ntilde.Controls
                 QueueOutputUiRefresh();
             }
 
+            if (session is RustPtySession local && Profile?.Type != ConnectionType.SSH)
+            {
+                var parser = Parser!;
+                parser.ResetColumnMode();
+                parser.RequestColumnResize = cols => RequestColumnResize(local, parser, cols);
+            }
+
             // Wire up Parser responses (e.g. DA1). The accumulator invalidation for these lives in
             // CreateAndWireParser, next to the parser's other observers.
             //
@@ -842,6 +849,28 @@ namespace Ntilde.Controls
             PublishAgentSessionLifecycle(session);
             WireReusedTermViewHandlers();
             WireStreamOrderedSession(muxPreviousLost);
+        }
+
+        private bool RequestColumnResize(RustPtySession session, AnsiParser parser, int cols)
+        {
+            bool Resize() => ReferenceEquals(Parser, parser) &&
+                Avalonia.Controls.TopLevel.GetTopLevel(this) is MainWindow window &&
+                window.TryResizeTerminalColumns(this, session, cols);
+
+            if (Dispatcher.CheckAccess()) return Resize();
+
+            // PTY delivery is serial. Yield this metrics/recorder gate while waiting so
+            // layout and settings work on the dispatcher can read or update the parser.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(session.StoppingToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(2));
+            Monitor.Exit(_localSixelRecordingGate);
+            try
+            {
+                return Dispatcher.InvokeAsync(Resize, DispatcherPriority.Normal, deadline.Token)
+                    .GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { return false; }
+            finally { Monitor.Enter(_localSixelRecordingGate); }
         }
 
         private void EchoKeyboardText(ITerminalSession session, string text)

@@ -462,6 +462,20 @@ namespace Ntilde.VT
             Invalidate();
         }
 
+        internal void ApplyColumnMode(bool wide)
+        {
+            // The parser owns this write batch. Both scrolling regions and the cursor
+            // belong to the new page before any further bytes reach the parser.
+            Modes.Is132ColumnMode = wide;
+            Modes.IsLeftRightMarginMode = false;
+            ResetHorizontalMarginsNoLock();
+            ScrollTop = 0;
+            ScrollBottom = Rows - 1;
+            ClearScreenInternal(resetCursor: true);
+            _isPendingWrap = false;
+            Invalidate();
+        }
+
         public void Reset()
         {
             // Full Reset (RIS): screen selection, pen reset and clearing are one write cut.
@@ -472,6 +486,8 @@ namespace Ntilde.VT
                 ScrollBottom = Rows - 1;
                 Modes.IsLeftRightMarginMode = false;
                 ResetHorizontalMarginsNoLock();
+                Modes.AllowsColumnModeSwitch = false;
+                Modes.Is132ColumnMode = false;
                 Modes.IsSixelDisplayMode = false;
                 // DECSCNM returns to normal video on RIS (xterm); DECSTR deliberately keeps it.
                 if (Modes.IsReverseVideo)

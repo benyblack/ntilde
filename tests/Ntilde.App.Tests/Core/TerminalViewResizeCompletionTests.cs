@@ -44,6 +44,44 @@ public sealed class TerminalViewResizeCompletionTests
     }
 
     [AvaloniaFact]
+    public void Column_resize_layout_does_not_dispatch_intermediate_geometries()
+    {
+        var buffer = new TerminalBuffer(80, 24);
+        var view = new TerminalView();
+        view.SetBuffer(buffer);
+        var window = new Window { Content = view, Width = 800, Height = 400 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            view.ReleaseResizeThrottleForTest();
+            var initial = view.LastCompletedResizeDispatch;
+            var ordinaryResizes = new List<(int, int)>();
+            view.OnResize += (cols, rows) => ordinaryResizes.Add((cols, rows));
+
+            Assert.True(view.TryBeginColumnResize(initial.Cols, initial.Rows));
+            window.Width = 1000;
+            window.UpdateLayout();
+            Assert.NotEqual(initial.Cols, view.Cols);
+            Assert.Empty(ordinaryResizes);
+            Assert.Equal(initial, (buffer.Cols, buffer.Rows));
+
+            // A refused native resize restores the original layout before handing it back.
+            window.Width = 800;
+            window.UpdateLayout();
+            view.EndColumnResize();
+            Assert.Equal(initial, (view.Cols, view.Rows));
+            Assert.Equal(initial, view.LastCompletedResizeDispatch);
+            Assert.Empty(ordinaryResizes);
+
+            window.Width = 900;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal((view.Cols, view.Rows), Assert.Single(ordinaryResizes));
+        }
+        finally { window.Close(); Dispatcher.UIThread.RunJobs(); }
+    }
+
+    [AvaloniaFact]
     public void A_throwing_session_callback_cannot_publish_a_completed_dispatch()
     {
         var buffer = new TerminalBuffer(80, 24);

@@ -1212,10 +1212,10 @@ pub extern "C" fn pty_write(state_ptr: *mut PtyState, buffer: *const u8, len: c_
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn pty_resize(state_ptr: *mut PtyState, cols: u16, rows: u16) {
-    ffi_guard((), || {
-        if state_ptr.is_null() {
-            return;
+pub extern "C" fn pty_resize(state_ptr: *mut PtyState, cols: u16, rows: u16) -> c_int {
+    ffi_guard(0, || {
+        if state_ptr.is_null() || cols == 0 || rows == 0 {
+            return 0;
         }
         let state = unsafe {
             let arc = Arc::from_raw(state_ptr);
@@ -1232,10 +1232,10 @@ pub extern "C" fn pty_resize(state_ptr: *mut PtyState, cols: u16, rows: u16) {
                         X: cols as i16,
                         Y: rows as i16,
                     };
-                    unsafe {
-                        windows_sys::Win32::System::Console::ResizePseudoConsole(h_pc, size);
-                    }
-                    return;
+                    let result = unsafe {
+                        windows_sys::Win32::System::Console::ResizePseudoConsole(h_pc, size)
+                    };
+                    return c_int::from(result >= 0);
                 }
             }
         }
@@ -1248,9 +1248,10 @@ pub extern "C" fn pty_resize(state_ptr: *mut PtyState, cols: u16, rows: u16) {
                     pixel_width: 0,
                     pixel_height: 0,
                 };
-                let _ = master.resize(size);
+                return c_int::from(master.resize(size).is_ok());
             }
         }
+        0
     })
 }
 
