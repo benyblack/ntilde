@@ -79,7 +79,7 @@ function expectPhases(actions, fixture) {
 // distinguish the fixture from single notifications in the playback windows.
 const quietPeak = 0.0001;
 const controlPeak = 0.001;
-function readFrames(frames, rate) {
+function readFrames(frames, rate, offset) {
     assert.ok(Array.isArray(frames) && frames.length <= 16384);
     return frames.map(([start, sample, count, peak], index) => {
         assert.ok([start, sample, peak].every(Number.isFinite) && peak >= 0 && peak <= 4
@@ -88,7 +88,7 @@ function readFrames(frames, rate) {
         const previous = frames[index - 1];
         const continuous = !previous || (sample === previous[1] + previous[2] && start > previous[0]
             && Math.abs(start - previous[0] - 1000 * previous[2] / rate) <= 2);
-        return { start, end, peak, continuous };
+        return { start: start + offset, end: end + offset, peak, continuous };
     });
 }
 
@@ -122,22 +122,24 @@ export function gradeAudio(actions, fixture, capture) {
     if (ready.output !== ready.systemOutput || ready.output !== finished.output || ready.output !== finished.systemOutput
         || finished.routeChanged !== false || finished.invalid !== false) return { outcome: 'inconclusive', reason: 'Audio route or capture changed' };
 
-    const frames = readFrames(finished.frames, ready.sampleRate);
+    assert.ok([ready.clockOffsetMs, finished.clockOffsetMs].every(offset => Number.isFinite(offset) && offset >= 0));
+    if (Math.abs(ready.clockOffsetMs - finished.clockOffsetMs) > 2) return { outcome: 'inconclusive', reason: 'Audio and PTY clocks diverged' };
+    const frames = readFrames(finished.frames, ready.sampleRate, ready.clockOffsetMs);
     const select = ({ start, end }) => frames.filter(frame => frame.end > start && frame.start < end);
     const covered = select({ start: baseline.start, end: after.end + guardMs });
     if (!covered.length || covered[0].start > baseline.start || covered.at(-1).end < after.end + guardMs
         || covered.slice(1).some(frame => !frame.continuous)) return { outcome: 'inconclusive', reason: 'Incomplete timed capture' };
 
     const baselineFrames = select(baseline), trialFrames = select(trial);
-    const controls = {
-        before: heardFixture(select({ start: before.start - 20, end: before.end + guardMs }), before),
-        after: heardFixture(select({ start: after.start - 20, end: after.end + guardMs }), after),
-    };
-    const details = { controls, baselinePeak: peakOf(baselineFrames), trialPeak: peakOf(trialFrames),
+    const controlFrames = control => select({ start: control.start - 20, end: control.end + guardMs });
+    const controls = { before: heardFixture(controlFrames(before), before), after: heardFixture(controlFrames(after), after) };
+    const playbackFrames = new Set([...controlFrames(before), ...controlFrames(after)]);
+    const otherPeak = peakOf(covered.filter(frame => !playbackFrames.has(frame)));
+    const details = { controls, baselinePeak: peakOf(baselineFrames), trialPeak: peakOf(trialFrames), otherPeak,
         observationAfterFenceMs: trial.end - actions.trial.fenced, sampleRate: ready.sampleRate, channels: ready.channels,
         transport: ready.transport, stream: ready.stream, excludedProcesses: ready.excludedProcesses };
     if (!controls.before || !controls.after) return { outcome: 'inconclusive', reason: 'Both playback controls must be detected', ...details };
-    if (details.baselinePeak > quietPeak || details.trialPeak > quietPeak) {
+    if (otherPeak > quietPeak || details.baselinePeak > quietPeak || details.trialPeak > quietPeak) {
         return { outcome: 'inconclusive', reason: 'Audio above the quiet threshold cannot be attributed', ...details };
     }
     return { outcome: 'unsupported', reason: 'No attributable playback under the tested policy', ...details };

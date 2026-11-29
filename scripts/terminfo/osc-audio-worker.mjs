@@ -45,6 +45,8 @@ async function collect(root, send) {
     const [fixture] = fixturePaths(root);
     try {
         await send('start', { fixture: fixtureProof(root) });
+        // The tap's ready message precedes its first input callback.
+        await delay(guardMs);
         const start = clockMs();
         const baseline = await exchange(capture, []);
         await delay(baselineMs + 25);

@@ -39,6 +39,13 @@ static BOOL printJson(NSDictionary *value) {
     return data && fwrite(data.bytes, 1, data.length, stdout) == data.length && putchar('\n') != EOF && fflush(stdout) == 0;
 }
 
+// CoreAudio reports mach_absolute_time. Node hrtime uses the continuous
+// clock on Darwin. Bridge the sleep offset and check it again at shutdown.
+static double clockOffset(double ticksToMs) {
+    uint64_t absolute = mach_absolute_time();
+    return (mach_continuous_time() - absolute) * ticksToMs;
+}
+
 static int capture(void) {
     AudioObjectID output = defaultDevice(kAudioHardwarePropertyDefaultOutputDevice);
     AudioObjectID systemOutput = defaultDevice(kAudioHardwarePropertyDefaultSystemOutputDevice);
@@ -69,6 +76,7 @@ static int capture(void) {
     mach_timebase_info_data_t clock;
     mach_timebase_info(&clock);
     double ticksToMs = (double)clock.numer / (double)clock.denom / 1e6;
+    double offset = clockOffset(ticksToMs);
     AudioObjectID tap = kAudioObjectUnknown, aggregate = kAudioObjectUnknown;
     AudioDeviceIOProcID io = NULL;
     BOOL watchingDefault = NO, watchingSystem = NO, started = NO;
@@ -142,7 +150,7 @@ static int capture(void) {
     }));
     CHECK(AudioDeviceStart(aggregate, io));
     started = YES;
-    if (!printJson(@{@"type": @"ready", @"output": @(output), @"systemOutput": @(systemOutput),
+    if (!printJson(@{@"type": @"ready", @"output": @(output), @"systemOutput": @(systemOutput), @"clockOffsetMs": @(offset),
                     @"transport": @(transport), @"stream": @0, @"channels": @(format.mChannelsPerFrame),
                     @"sampleRate": @(format.mSampleRate), @"excludedProcesses": description.processes,
                     @"exclusive": @(description.isExclusive), @"muted": @((BOOL)(description.muteBehavior != CATapUnmuted))})) {
@@ -171,6 +179,7 @@ cleanup:
         [frames addObject:@[@(reading.hostMs), @(reading.sampleTime), @(reading.frames), @(reading.peak)]];
     }
     return printJson(@{@"type": @"finished", @"invalid": @(invalid), @"routeChanged": @(atomic_load(&routeChanged)),
+        @"clockOffsetMs": @(clockOffset(ticksToMs)),
         @"output": @(defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)),
         @"systemOutput": @(defaultDevice(kAudioHardwarePropertyDefaultSystemOutputDevice)), @"frames": frames}) ? 0 : 2;
 #undef CHECK
