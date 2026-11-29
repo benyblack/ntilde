@@ -25,17 +25,19 @@ export async function withFixture(run, collect) {
     catch (error) { failure = { error }; }
     try { await stopWindow(run); }
     catch (error) {
-        if (failure) throw new AggregateError([failure.error, error], 'Presentation collection and native observer cleanup failed');
+        if (failure && failure.error !== error) {
+            throw new AggregateError([failure.error, error], 'Presentation collection and native observer cleanup failed');
+        }
         throw error;
     }
     if (failure) throw failure.error;
     return value;
 }
 
-async function stopWindow(run) {
-    const capture = run.windowCapture;
-    run.windowCapture = undefined;
-    await capture?.stop();
+function stopWindow(run) {
+    // Interruption can start cleanup while the worker's seal request is still in flight.
+    run.windowStop ??= run.windowCapture?.stop();
+    return run.windowStop;
 }
 
 const stages = ['start', ...groups.flatMap(({ id }) => ['arm:' + id, 'trial:' + id]), 'seal'];
