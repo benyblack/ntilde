@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildModernSummary } from './modern-summary.mjs';
 import { buildRichSummary } from './rich-summary.mjs';
+import { buildLegacySummary } from './legacy-summary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.resolve(here, '..', 'dist');
@@ -137,6 +138,26 @@ for (const [outcome, count] of Object.entries(rich.outcomes)) {
 }
 check([rich.reportUrl, rich.jsonUrl].every(url => hrefsIn(richCard).includes(url)), 'compatibility Rich TUI links differ from the pinned sources');
 check(compatibility.includes(rich.reproduction), 'compatibility does not show the Rich TUI reproduction command');
+const legacy = buildLegacySummary();
+const legacyCard = baselineCard('legacy');
+const legacyCoverage = /<p[^>]*data-evidence-coverage[^>]*>([^<]*)<\/p>/.exec(legacyCard)?.[1];
+check(legacyCoverage === legacy.measured + '/' + legacy.total + ' measured', 'compatibility Legacy coverage differs from the publication');
+const legacyTotals = new Map([...legacyCard.matchAll(/<section[^>]*data-legacy-totals="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)].map(match => [match[1], match[2]]));
+for (const group of ['ownedDefault', 'ownedWithChecksumOptIn']) {
+  for (const [outcome, count] of Object.entries(legacy[group])) {
+    check(displayedOutcome(legacyTotals.get(group) ?? '', outcome) === count, group + ' ' + outcome + ' differs from the Legacy publication');
+  }
+}
+const legacyRows = [...legacyCard.matchAll(/<tr[^>]*data-legacy-case="([^"]+)"[^>]*>([\s\S]*?)<\/tr>/g)];
+check(JSON.stringify(legacyRows.map(match => match[1])) === JSON.stringify(legacy.rows.map(row => row.id)), 'compatibility Legacy rows differ from the publication');
+for (const [index, row] of legacy.rows.entries()) {
+  const markup = legacyRows[index]?.[2] ?? '';
+  const verdicts = [...markup.matchAll(/<td[^>]*data-legacy-verdict="([^"]+)"[^>]*>\s*([^<]+)\s*<\/td>/g)];
+  check(JSON.stringify(verdicts.map(match => [match[1], match[2].trim().toLowerCase()])) === JSON.stringify(Object.entries(row.outcomes)), 'compatibility Legacy verdicts differ for ' + row.id);
+  check(hrefsIn(markup).includes(row.url), 'compatibility Legacy is missing the definition link for ' + row.id);
+}
+check([legacy.reportUrl, legacy.jsonUrl].every(url => hrefsIn(legacyCard).includes(url)), 'compatibility Legacy links differ from the pinned sources');
+check(compatibility.includes(legacy.reproduction), 'compatibility does not show the Legacy reproduction command');
 const comparison = JSON.parse(readFileSync(path.resolve(here, '../src/data/common-core-comparison.json'), 'utf8'));
 check([...compatibility.matchAll(/<tr[^>]*\sdata-feature-row(?:\s|>)/g)].length === comparison.requirementCount, 'compatibility dropped historical comparison rows');
 check(compatibility.includes('Historical comparison:'), 'compatibility does not label the historical comparison');

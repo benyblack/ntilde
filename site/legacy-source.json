@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "reportVersion": 6,
+  "publication": "docs/qa/terminfo/2026-11-28-legacy",
+  "evidenceRef": "c80b5d683decf363ad2177ee14df927f485ff4a1",
+  "sha256": {
+    "report-v6.json": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca",
+    "report-v6.md": "4d53f4d4d602d806707be60e0f45d5fd5bd04c19df4ee5d4fd28d4a313670d6b"
+  }
+}
