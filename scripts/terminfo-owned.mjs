@@ -175,6 +175,13 @@ const kittyColorStackSources = {
     kittyColorStackOwnedSourceSha256: 'kitty-color-stack-owned.mjs',
     kittyColorStackWorkerSourceSha256: 'kitty-color-stack-worker.mjs',
 };
+const osc710Sources = {
+    ...sixelReportsSources,
+    osc710ContractsSourceSha256: 'osc710-contracts.mjs',
+    osc710NativeSourceSha256: 'osc710-settings.swift',
+    osc710OwnedSourceSha256: 'osc710-owned.mjs',
+    osc710WorkerSourceSha256: 'osc710-worker.mjs',
+};
 const xtwinopsPixelsSources = {
     ...sixelReportsSources,
     modernBlinkWindowSourceSha256: 'modern-blink-window.jxa',
@@ -247,6 +254,8 @@ const scopes = {
         sources: osc702Sources, entry: osc702Sources.osc702OwnedSourceSha256 },
     'device-identity': { policy: 'readonly-owned-source-graph-device-identity-v1',
         sources: deviceIdentitySources, entry: deviceIdentitySources.deviceIdentityOwnedSourceSha256 },
+    'osc710-font-normal': { policy: 'readonly-owned-source-graph-osc710-font-normal-v1',
+        sources: osc710Sources, entry: osc710Sources.osc710OwnedSourceSha256 },
     'xtwinops-pixels': { policy: 'readonly-owned-source-graph-xtwinops-pixels-v1',
         sources: xtwinopsPixelsSources, entry: xtwinopsPixelsSources.xtwinopsPixelsOwnedSourceSha256 },
     'sixel-reports': { policy: 'readonly-owned-source-graph-v85', sources: sixelReportsSources, entry: sixelReportsSources.sixelReportsOwnedSourceSha256 },

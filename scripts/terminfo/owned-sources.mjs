@@ -19,6 +19,7 @@ export const capturedKittyColorStackSourcePolicy = 'readonly-owned-source-graph-
 export const capturedDeviceStateSourcePolicy = 'readonly-owned-source-graph-device-state-v1';
 export const capturedOsc702SourcePolicy = 'readonly-owned-source-graph-osc702-version-v1';
 export const capturedDeviceIdentitySourcePolicy = 'readonly-owned-source-graph-device-identity-v1';
+export const capturedOsc710SourcePolicy = 'readonly-owned-source-graph-osc710-font-normal-v1';
 export const capturedXtwinopsPixelsSourcePolicy = 'readonly-owned-source-graph-xtwinops-pixels-v1';
 export const capturedSixelReportsSourcePolicy = 'readonly-owned-source-graph-v85';
 export const capturedUnicodeRenderingSourcePolicy = 'readonly-owned-source-graph-unicode-rendering-v1';
@@ -39,6 +40,7 @@ const focusedSourcePolicies = [
     ['deviceStateOwnedSourceSha256', capturedDeviceStateSourcePolicy],
     ['osc702OwnedSourceSha256', capturedOsc702SourcePolicy],
     ['deviceIdentityOwnedSourceSha256', capturedDeviceIdentitySourcePolicy],
+    ['osc710OwnedSourceSha256', capturedOsc710SourcePolicy],
     ['xtwinopsPixelsOwnedSourceSha256', capturedXtwinopsPixelsSourcePolicy],
     ['mok3OwnedSourceSha256', capturedMok3SourcePolicy],
     ['oscFlashOwnedSourceSha256', capturedFlashSourcePolicy],
@@ -1105,6 +1107,14 @@ export const capturedDeviceStateSourceFiles = Object.freeze({
     deviceStateWorkerSourceSha256: 'device-state-worker.mjs',
 });
 
+export const capturedOsc710SourceFiles = Object.freeze({
+    ...capturedSixelReportsSourceFiles,
+    osc710ContractsSourceSha256: 'osc710-contracts.mjs',
+    osc710NativeSourceSha256: 'osc710-settings.swift',
+    osc710OwnedSourceSha256: 'osc710-owned.mjs',
+    osc710WorkerSourceSha256: 'osc710-worker.mjs',
+});
+
 export const capturedXtwinopsPixelsSourceFiles = Object.freeze({
     ...capturedSixelReportsSourceFiles,
     modernBlinkWindowSourceSha256: 'modern-blink-window.jxa',
@@ -1267,6 +1277,7 @@ export function readSourceSnapshot(root) {
         [capturedDeviceStateSourcePolicy]: capturedDeviceStateSourceFiles,
         [capturedOsc702SourcePolicy]: capturedOsc702SourceFiles,
         [capturedDeviceIdentitySourcePolicy]: capturedDeviceIdentitySourceFiles,
+        [capturedOsc710SourcePolicy]: capturedOsc710SourceFiles,
         [capturedXtwinopsPixelsSourcePolicy]: capturedXtwinopsPixelsSourceFiles,
         [capturedSixelReportsSourcePolicy]: capturedSixelReportsSourceFiles,
         [capturedOsc66SourcePolicy]: capturedOsc66SourceFiles,
