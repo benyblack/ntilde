@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "requests": {
     "deccolm": {
       "allow": "1b5b3f343068",
@@ -2769,5 +2769,1419 @@
         }
       }
     ]
-  }
+  },
+  "peerDeccolmInternalGrid": [
+    {
+      "archive": "ntilde-deccolm-clamp.zip",
+      "outcome": "unsupported",
+      "blocker": null,
+      "profile": "ntilde",
+      "runId": "42f435621e4b4f1c487d2237f067534f",
+      "checkout": "84e490485d074ecb8abfcfab278ad2002e83a352",
+      "identity": {
+        "version": "0.14.0+20d41e7f27ac25772c3dee6061aa2af976271e3e",
+        "build": "0.14.0+20d41e7f27ac25772c3dee6061aa2af976271e3e",
+        "executable": "private Debug/net10.0/Ntilde",
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "assemblySha256": "5c2aa752e9a4be8014179f56778a76645176f0e182527a54ce149fc0fef88021"
+      },
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "settings": {
+        "privateAppData": true,
+        "overrides": {
+          "SessionPersistence": "Off",
+          "ShellExitPolicy": "Always",
+          "PaneClosePolicy": "Always",
+          "AutomaticUpdateChecks": false,
+          "QuakeModeEnabled": false,
+          "CommandAssistEnabled": false,
+          "CommandAssistShellIntegrationEnabled": false,
+          "CommandAssistPowerShellIntegrationEnabled": false
+        },
+        "profile": "direct-local worker"
+      },
+      "query": "1b5b366e1b5b3138741b5b3136741b5b3f3324701b5b3f343024701b5b63",
+      "observations": [
+        {
+          "name": "prepared",
+          "modeRequest": "",
+          "request": "1b5b3f366c1b5b3f36396c1b5b721b5b324a1b5b48",
+          "cursor": [
+            1,
+            1
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "in-range",
+          "modeRequest": "",
+          "request": "1b5b323b373348",
+          "cursor": [
+            2,
+            73
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "baseline-clamp",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "disabled-set",
+          "modeRequest": "1b5b3f3368",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "enable",
+          "modeRequest": "1b5b3f343068",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "set",
+          "modeRequest": "1b5b3f3368",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "reset",
+          "modeRequest": "1b5b3f336c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "disallow",
+          "modeRequest": "1b5b3f34306c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "native-wide",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            132
+          ],
+          "pty": [
+            41,
+            132
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 1132,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "wide-enable",
+          "modeRequest": "1b5b3f343068",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            132
+          ],
+          "pty": [
+            41,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 1132,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "wide-reset",
+          "modeRequest": "1b5b3f336c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            132
+          ],
+          "pty": [
+            41,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 1132,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "wide-disallow",
+          "modeRequest": "1b5b3f34306c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            132
+          ],
+          "pty": [
+            41,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 1132,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "native-restored",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "final",
+          "modeRequest": "",
+          "request": "1b5b324a1b5b48",
+          "cursor": [
+            1,
+            1
+          ],
+          "modes": {
+            "mode3": 0,
+            "mode40": 0
+          },
+          "reportedPane": [
+            41,
+            80
+          ],
+          "pty": [
+            41,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 800,
+            "id": 127943,
+            "pid": 41344,
+            "width": 690,
+            "x": 156,
+            "y": 55
+          },
+          "activeAfterModeFence": null
+        }
+      ]
+    },
+    {
+      "archive": "iterm2-deccolm-clamp.zip",
+      "outcome": "unsupported",
+      "blocker": null,
+      "profile": "iterm2",
+      "runId": "12435ce7459e27a5e776d34cbf9ca579",
+      "checkout": "84e490485d074ecb8abfcfab278ad2002e83a352",
+      "identity": {
+        "version": "3.7.9",
+        "build": "3.7.9",
+        "executable": "/Applications/iTerm.app/Contents/MacOS/iTerm2",
+        "executableSha256": "8d7926c217330d89bbf33828eb6b66dd06e80fd49e68555b897684241407099a"
+      },
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "settings": {
+        "profile": "current default profile",
+        "fields": {
+          "Disable Window Resizing": true,
+          "Disable Unfocused Window Resizing": null,
+          "Normal Font": "NotoMonoForPowerline 12",
+          "Non Ascii Font": "Monaco 12",
+          "Use Non-ASCII Font": false,
+          "Horizontal Spacing": 1,
+          "Vertical Spacing": 1,
+          "Columns": 80,
+          "Rows": 25,
+          "Scrollback Lines": 1000,
+          "Unlimited Scrollback": false,
+          "Transparency": 0,
+          "Blinking Cursor": false,
+          "Terminal Type": "xterm-256color"
+        }
+      },
+      "query": "1b5b366e1b5b3138741b5b3136741b5b3f3324701b5b3f343024701b5b63",
+      "observations": [
+        {
+          "name": "prepared",
+          "modeRequest": "",
+          "request": "1b5b3f366c1b5b3f36396c1b5b721b5b324a1b5b48",
+          "cursor": [
+            1,
+            1
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "in-range",
+          "modeRequest": "",
+          "request": "1b5b323b373348",
+          "cursor": [
+            2,
+            73
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "baseline-clamp",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "disabled-set",
+          "modeRequest": "1b5b3f3368",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "enable",
+          "modeRequest": "1b5b3f343068",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "set",
+          "modeRequest": "1b5b3f3368",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 1,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "reset",
+          "modeRequest": "1b5b3f336c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "disallow",
+          "modeRequest": "1b5b3f34306c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "native-wide",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 934,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "wide-enable",
+          "modeRequest": "1b5b3f343068",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 934,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "wide-reset",
+          "modeRequest": "1b5b3f336c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 934,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "wide-disallow",
+          "modeRequest": "1b5b3f34306c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 934,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "native-restored",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "final",
+          "modeRequest": "",
+          "request": "1b5b324a1b5b48",
+          "cursor": [
+            1,
+            1
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127957,
+            "pid": 71850,
+            "width": 570,
+            "x": 76,
+            "y": 74
+          },
+          "activeAfterModeFence": null
+        }
+      ]
+    },
+    {
+      "archive": "iterm2-resize-allowed-deccolm-clamp.zip",
+      "outcome": "supported",
+      "blocker": null,
+      "profile": "iterm2-resize-allowed",
+      "runId": "5adb756a192d6a300988137c537e4590",
+      "checkout": "84e490485d074ecb8abfcfab278ad2002e83a352",
+      "identity": {
+        "version": "3.7.9",
+        "build": "3.7.9",
+        "executable": "/Applications/iTerm.app/Contents/MacOS/iTerm2",
+        "executableSha256": "8d7926c217330d89bbf33828eb6b66dd06e80fd49e68555b897684241407099a"
+      },
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "settings": {
+        "profile": "disposable dynamic profile inheriting the current default",
+        "fields": {
+          "Disable Window Resizing": false,
+          "Disable Unfocused Window Resizing": null,
+          "Normal Font": "NotoMonoForPowerline 12",
+          "Non Ascii Font": "Monaco 12",
+          "Use Non-ASCII Font": false,
+          "Horizontal Spacing": 1,
+          "Vertical Spacing": 1,
+          "Columns": 80,
+          "Rows": 25,
+          "Scrollback Lines": 1000,
+          "Unlimited Scrollback": false,
+          "Transparency": 0,
+          "Blinking Cursor": false,
+          "Terminal Type": "xterm-256color"
+        },
+        "overrides": {
+          "Disable Window Resizing": false
+        }
+      },
+      "query": "1b5b366e1b5b3138741b5b3136741b5b3f3324701b5b3f343024701b5b63",
+      "observations": [
+        {
+          "name": "prepared",
+          "modeRequest": "",
+          "request": "1b5b3f366c1b5b3f36396c1b5b721b5b324a1b5b48",
+          "cursor": [
+            1,
+            1
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "in-range",
+          "modeRequest": "",
+          "request": "1b5b323b373348",
+          "cursor": [
+            2,
+            73
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "baseline-clamp",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "disabled-set",
+          "modeRequest": "1b5b3f3368",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "enable",
+          "modeRequest": "1b5b3f343068",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "set",
+          "modeRequest": "1b5b3f3368",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 1,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 934,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "reset",
+          "modeRequest": "1b5b3f336c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": true,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "disallow",
+          "modeRequest": "1b5b3f34306c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "native-wide",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 934,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "wide-enable",
+          "modeRequest": "1b5b3f343068",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            132
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            132
+          ],
+          "pty": [
+            25,
+            132
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 934,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "wide-reset",
+          "modeRequest": "1b5b3f336c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 1
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": true
+        },
+        {
+          "name": "wide-disallow",
+          "modeRequest": "1b5b3f34306c",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": false
+        },
+        {
+          "name": "native-restored",
+          "modeRequest": "",
+          "request": "1b5b323b35303048",
+          "cursor": [
+            2,
+            80
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": null
+        },
+        {
+          "name": "final",
+          "modeRequest": "",
+          "request": "1b5b324a1b5b48",
+          "cursor": [
+            1,
+            1
+          ],
+          "modes": {
+            "mode3": 2,
+            "mode40": 2
+          },
+          "reportedPane": [
+            25,
+            80
+          ],
+          "pty": [
+            25,
+            80
+          ],
+          "nativeWindow": {
+            "active": false,
+            "height": 412,
+            "id": 127962,
+            "pid": 71850,
+            "width": 570,
+            "x": 600,
+            "y": 259
+          },
+          "activeAfterModeFence": null
+        }
+      ]
+    }
+  ]
 }

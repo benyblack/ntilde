@@ -9,6 +9,8 @@ import { pythonCommand, sha256, verifiedEvidenceFile } from '../common-core-evid
 import { deccolm, osc720 } from './protocol.mjs';
 import { deriveRun } from './grade.mjs';
 import { deriveClamp } from './clamp-grade.mjs';
+import { peerClampSubjects } from './clamp-plan.mjs';
+import { derivePeerClamp } from './peer-clamp-grade.mjs';
 
 const directory = new URL('../../../docs/qa/terminfo/2026-11-29-legacy-comparison/', import.meta.url);
 const pinnedReport = new URL('../../../docs/qa/terminfo/2026-11-28-legacy/report-v6.json', import.meta.url);
@@ -92,6 +94,32 @@ function screenCells(results) {
     return [screenCell(results.set), screenCell(results.reset) + extra];
 }
 
+function clampComparisonRow(retest) {
+    const observations = new Map(retest.observations.map(step => [step.name, step]));
+    const columns = (names, field = 'cursor') => names.map(name => observations.get(name)[field][1]).join('→');
+    const disabled = ['baseline-clamp', 'disabled-set'];
+    const cycle = ['enable', 'set', 'reset'];
+    const wide = ['wide-enable', 'wide-reset'];
+    const outcome = retest.blocker ? `${retest.outcome} (${retest.blocker})` : retest.outcome;
+    const app = subjectNames[retest.profile ?? 'ghostty'];
+    return `| ${app} | ${columns(disabled)} | ${columns(cycle)} | ${columns(cycle, 'pty')} | ${columns(wide)} | ${columns(wide, 'pty')} | ${outcome} | [Retest archive](${retest.archive}) |`;
+}
+
+function clampComparison(report) {
+    return [
+        '',
+        '### Internal-grid cursor clamp',
+        '',
+        'The same cursor probe moves to row 2, column 500 with `CSI 2;500 H`, then reads the clamped column with `CSI 6 n`. An in-range move to column 73 and a trusted native 132-column pane check the observer. The Ntilde and iTerm2 follow-ups fence each mode write and wait for window operations to settle before sending CUP. For the resize-permitted iTerm2 profile, each width request starts with the disposable pane verified as the key window. iTerm2 evaluates the profile and session focus before resizing. [iTerm2 permission check](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L17213-L17222).',
+        '',
+        'Pane and PTY columns agree at each settled observation below. The machine-readable report lists them independently alongside the CPR and mode replies. The retests match each original application binary, macOS build and settings. The original screenshots show clearing and homing.',
+        '',
+        '| Application and settings | Internal set with mode 40 off | Internal cycle with mode 40 on | Pane and PTY during cycle | Internal wide reset | Pane and PTY during wide reset | Internal switch | Evidence |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- |',
+        ...[...report.peerDeccolmInternalGrid, report.ghosttyDeccolmInternalGrid].map(clampComparisonRow),
+    ];
+}
+
 function clampSection(retest) {
     const sizes = ({ cursor: position, reportedPane, pty }) =>
         `| ${position.join(',')} | ${reportedPane.join(' × ')} | ${pty.join(' × ')} |`;
@@ -144,7 +172,8 @@ function render(report) {
         '| Application and settings | Mode 40 request | Set screen, cursor and output | Reset screen, cursor and output |',
         '| --- | --- | --- | --- |',
     );
-    lines.push(...deccolmRows(report.runs, screenCells), ...clampSection(report.ghosttyDeccolmInternalGrid));
+    lines.push(...deccolmRows(report.runs, screenCells), ...clampComparison(report),
+        ...clampSection(report.ghosttyDeccolmInternalGrid));
     lines.push('',
         '## OSC 720',
         '',
@@ -160,7 +189,7 @@ function render(report) {
         '',
         'The frozen `terminfo.dev@4.0.0` bundle has probe hash `16a690f34c0e` and SHA-256 `aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6`. Its terminal DECCOLM path queries DECRPM for mode 3. The Termless path sends set, queries mode 3, then resets and always returns inconclusive for width. Its terminal OSC 720 path clears the line at home, sends the bare OSC, and checks cursor responsiveness. The Termless path seeds 30 lines and compares viewport offsets if available. Legacy v6 records both primary pinned verdicts as **inconclusive**. The live mode replies and viewport effects in this comparison are supplemental measurements. [Legacy report v6](../2026-11-28-legacy/report-v6.md). [Three-terminal Core harness report](../2026-11-25-common-core-comparison/report.md).',
         '',
-        "The measurements cover settled pane and PTY dimensions, Ghostty's internal cursor clamp, cursor readback and seeded cells in windowed panes on this macOS build. Margin resets, transient resize frames, OSC 720 zero-count erase, other terminators and other platforms are outside this measurement.",
+        "The measurements cover settled pane and PTY dimensions, internal cursor clamps, cursor readback and seeded cells in windowed panes on this macOS build. Margin resets, transient resize frames, OSC 720 zero-count erase, other terminators and other platforms are outside this measurement.",
         '',
         '## Reproduce',
         '',
@@ -181,7 +210,10 @@ function render(report) {
         'for app in iterm2 ghostty iterm2-resize-allowed; do',
         '  node scripts/terminfo/legacy-comparison/collect.mjs "$app" /tmp/legacy-runs /tmp/legacy-native || break',
         'done',
-        'node scripts/terminfo/legacy-comparison/collect.mjs ghostty-deccolm-clamp /tmp/legacy-runs /tmp/legacy-native',
+        'node scripts/terminfo/legacy-comparison/collect.mjs ntilde-deccolm-clamp /tmp/legacy-runs /tmp/legacy-native /tmp/legacy-ntilde/Debug/net10.0/Ntilde 0.14.0+20d41e7f27ac25772c3dee6061aa2af976271e3e',
+        'for app in iterm2-deccolm-clamp iterm2-resize-allowed-deccolm-clamp ghostty-deccolm-clamp; do',
+        '  node scripts/terminfo/legacy-comparison/collect.mjs "$app" /tmp/legacy-runs /tmp/legacy-native || break',
+        'done',
         '```',
         '',
         'The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline. The permission-enabled iTerm2 measurement was repeated after adding support for a missing DynamicProfiles directory.',
@@ -190,9 +222,17 @@ function render(report) {
     return lines.join('\n');
 }
 
+function matchOriginal(retest, original) {
+    assert.notEqual(retest.runId, original.runId);
+    assert.deepEqual(retest.identity, original.identity);
+    assert.deepEqual(retest.settings, original.settings);
+    assert.equal(retest.os, original.os);
+    assert.deepEqual(retest.observations[0].pty, original.controls.initial);
+}
+
 export function buildPublication() {
     const manifest = JSON.parse(readFileSync(new URL('manifest.json', directory)));
-    assert.equal(manifest.schemaVersion, 2);
+    assert.equal(manifest.schemaVersion, 3);
     const pinned = readFileSync(pinnedReport);
     assert.equal(sha256(pinned), manifest.pinnedSha256);
     const legacy = JSON.parse(pinned);
@@ -214,20 +254,24 @@ export function buildPublication() {
     });
     const ghostty = runs.find(run => run.subject === 'ghostty');
     const retest = load(manifest.ghosttyClamp, deriveClamp);
-    assert.notEqual(retest.runId, ghostty.runId);
-    assert.deepEqual(retest.identity, ghostty.identity);
-    assert.deepEqual(retest.settings, ghostty.settings);
-    assert.equal(retest.os, ghostty.os);
+    matchOriginal(retest, ghostty);
+    const peers = Object.entries(peerClampSubjects).map(([subject, profile]) => {
+        const sample = load(manifest.peerClamps[subject], derivePeerClamp);
+        assert.equal(sample.profile, profile);
+        matchOriginal(sample, runs.find(run => run.subject === profile));
+        return sample;
+    });
+    assert.equal(new Set([retest, ...peers].map(run => run.runId)).size, peers.length + 1);
     const attempts = JSON.parse(readFileSync(new URL('attempts.json', directory)));
     for (const attempt of attempts) verifiedEvidenceFile(fileURLToPath(directory), attempt);
     return {
-        schemaVersion: 2, requests: { deccolm, osc720 },
+        schemaVersion: 3, requests: { deccolm, osc720 },
         collector: legacy.collector,
         pinned: caseIds.map(id => {
             const { pinnedVerdict, pinnedPaths, historicalStock } = legacy.rows.find(row => row.id === id);
             return { id, pinnedVerdict, pinnedPaths, historicalStock };
         }),
-        runs, ghosttyDeccolmInternalGrid: retest,
+        runs, ghosttyDeccolmInternalGrid: retest, peerDeccolmInternalGrid: peers,
     };
 }
 
