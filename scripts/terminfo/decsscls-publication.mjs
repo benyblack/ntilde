@@ -12,7 +12,7 @@ import { digest, focusedMeasurement, pinnedBundle, readJson, readManifest, withO
 
 const root = fileURLToPath(new URL('../../docs/qa/terminfo/', import.meta.url));
 export const publication = join(root, '2026-11-29-decsscls');
-const manifestSha = '415947d8ebb0ada13a4105b8ed3e615f983fcbd4f855d06017d5c33b8b332362';
+const manifestSha = '26dc374ba59916d5fd99ec9f1b57b948bcb142904c0e138dee63fb41164a8a1f';
 const upstream = '2026-11-16-static-images/terminfo-dev-4.0.0.bundle.mjs.gz';
 const stockPath = '2026-11-09-stock-baseline.json';
 const caseId = caseIds[0];

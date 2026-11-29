@@ -129,7 +129,7 @@ Stock-unsupported cases with qualified reassessments: `extensions.osc5522-clipbo
 | `osc701-locale` | 1 | v1 | passed | 1 | `559201f4` | osc701-locale-v1 | 8 | `1cb9ccec` |
 | `osc702-version` | 1 | v1 | passed | 1 | `7e19ea5f` | osc702-version-v1 | 7 | `8a944907` |
 | `osc710-font-normal` | 1 | v1 | passed | 1 | `38c52405` | osc710-font-normal-v1 | 12 | `7a071019` |
-| `decsscls` | 1 | v1 | passed | 1 | `559201f4` | decsscls-v1 | 15 | `570ec9a9` |
+| `decsscls` | 1 | v1 | passed | 1 | `559201f4` | decsscls-v1 | 16 | `b702df31` |
 
 Each suite is rederived by its publication test (`node --test scripts/terminfo/<suite>-publication.test.mjs`), which rebuilds the retained report from the retained journals through the live grading module and compares it byte for byte. Declarations and unit tests alone are not counted as qualification.
 
