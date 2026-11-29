@@ -13,7 +13,8 @@ export const specimen = '\u00e9';
 const latin = '\u00c3\u00a9';
 const versionQuery = '\x1b[>q';
 const specimenWrite = (row, label, value) => '\x1b[' + row + ';1H' + label + '[' + value + ']';
-export const restore = leave + setLocale(utf8);
+const reset = '\x1bc';
+export const restore = leave + setLocale(utf8) + reset;
 export const hex = value => Buffer.from(value, 'utf8').toString('hex');
 
 export function requireLocale(condition, detail) {
@@ -24,11 +25,13 @@ export function planFor(runId) {
     const exchange = (stage, request) => ({ stage, exchange: true, write: request });
     return [
         { stage: 'start' },
+        { stage: 'latin1-control-mode', write: '\x1b%@' },
+        { stage: 'alternate-control', write: specimenWrite(2, 'L', specimen) },
+        { stage: 'control-reset', write: reset },
         { stage: 'bind', write: '\x1b[?1049h\x1b[2J\x1b[H' + marker(runId) },
         exchange('delivery-before', versionQuery),
         exchange('pinned-terminal', query + da),
         exchange('explicit', query),
-        { stage: 'alternate-control', write: specimenWrite(2, 'L', latin) },
         { stage: 'before-setter', write: specimenWrite(3, 'B', specimen) },
         exchange('setter', setLocale(alternate)),
         { stage: 'after-setter', write: specimenWrite(4, 'A', specimen) },

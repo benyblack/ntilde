@@ -65,6 +65,7 @@ function verifyScreen(frame, stage, initial, previous, runId) {
             'alternate screen and pane marker are missing');
             return null;
         }
+        case 'control-reset':
         case 'finish':
             requireLocale(frame.sha256 === initial.sha256 && same(metadata, initial.metadata), 'original pane state did not restore');
             return null;
