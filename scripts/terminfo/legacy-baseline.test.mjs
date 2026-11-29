@@ -97,3 +97,19 @@ test('the derivation refuses modified or missing retained evidence', () => {
         rmSync(root, { recursive: true, force: true });
     }
 });
+
+test('Legacy v3 changes only the OSC 710 row and preserves frozen grades', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check', '--v3'], { stdio: 'pipe' });
+    const refreshed = JSON.parse(readFileSync(join(publication, 'report-v3.json')));
+    const previous = JSON.parse(readFileSync(join(publication, 'report-v2.json')));
+    const id = 'extensions.osc710-font-normal';
+    assert.deepEqual(refreshed.rows.filter(row => row.id !== id), previous.rows.filter(row => row.id !== id));
+    const row = refreshed.rows.find(item => item.id === id);
+    assert.deepEqual(row.pinnedPaths, { terminal: 'inconclusive', termlessReplay: null });
+    assert.equal(row.historicalStock, 'inconclusive');
+    assert.equal(row.ownedDefault, 'unsupported');
+    assert.deepEqual(refreshed.totals, { ...previous.totals,
+        ownedDefault: { supported: 9, unsupported: 5, inconclusive: 3 },
+        ownedWithChecksumOptIn: { supported: 10, unsupported: 4, inconclusive: 3 } });
+});

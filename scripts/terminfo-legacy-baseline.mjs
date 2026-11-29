@@ -11,10 +11,13 @@ import { benchmarkSuites, defaultQaRoot, effectVerdictOf, evidenceDigest, loadPu
     readText, rederive, verdicts } from './terminfo/qualification-inventory.mjs';
 import { extractOwnedArchive } from './terminfo-core-results.mjs';
 import { buildPublication as buildOsc702Publication } from './terminfo/osc702-publication.mjs';
+import { buildPublication as buildOsc710Publication } from './terminfo/osc710-publication.mjs';
 
 const publication = '2026-11-28-legacy';
 const manifestSha256 = '8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f';
 const manifestV2Sha256 = '7cbbcefed7dca51f59b09c76ac7acbdf9e1265d0499b9716fda0441bc91be90c';
+const manifestV3Sha256 = '555a0d839b4bce12460ea1bcfb4dc1bba7360b49536fb3e18afa672b3eeb930d';
+const osc710Id = 'extensions.osc710-font-normal';
 const osc702Id = 'extensions.osc702-version';
 const checksumId = 'editing.decrqcra';
 const scrollSpeedId = 'modes.decsscls';
@@ -247,28 +250,66 @@ export async function buildLegacyReportV2(base) {
         previous: manifest.previousAssessment, caseId: osc702Id, changes }, totals: results, rows };
 }
 
+export async function buildLegacyReportV3(base) {
+    const directory = join(defaultQaRoot, publication);
+    const manifest = JSON.parse(pinnedBytes(join(directory, 'requirements-v3.json'), manifestV3Sha256));
+    const verify = pin => JSON.parse(pinnedBytes(join(directory, pin.path), pin.sha256));
+    requireLegacy(manifest.schemaVersion === 3 && manifest.reassessment.caseId === osc710Id
+        && manifest.baseRequirements.sha256 === base.manifestSha256, 'v3 requirements differ');
+    verify(manifest.baseRequirements);
+    requireLegacy(isDeepStrictEqual(verify(manifest.previousAssessment), base), 'previous assessment differs');
+    const { report: qualification } = await buildOsc710Publication();
+    requireLegacy(isDeepStrictEqual(verify(manifest.reassessment.qualification), qualification), 'OSC 710 qualification differs');
+    const item = exactCase(qualification.cases, osc710Id, 'caseId');
+    const before = exactCase(base.rows, osc710Id, 'id');
+    const pinnedVerdict = pinnedVerdictOf(item), ownedDefault = effectVerdictOf(item);
+    requireLegacy(before.pinnedVerdict === pinnedVerdict && before.historicalStock === item.stock.historical
+        && item.stock.fresh === null && item.pinned.termless === null, 'OSC 710 pinned or stock scope differs');
+    const replacement = { ...before, pinnedVerdict, ownedDefault,
+        pinnedPaths: { terminal: item.pinned.terminal.observation.outcome, termlessReplay: null },
+        note: 'The BEL and ST queries completed with zero reply bytes. The named setter left the configured and resolved face unchanged. Settings selected Monaco in the same pane, then restored Menlo.',
+        reassessment: { query: item.contractResult.query, setter: item.contractResult.setter,
+            measurement: qualification.measurement, qualification: manifest.reassessment.qualification, doc: manifest.reassessment.doc } };
+    const rows = base.rows.map(row => row.id === osc710Id ? replacement : row);
+    const results = {
+        ...base.totals, pinnedDefault: totals(rows, 'pinnedVerdict'), ownedDefault: totals(rows, 'ownedDefault'),
+        ownedWithChecksumOptIn: totals(rows.map(row => ({ owned: row.optIn?.ownedEffect ?? row.ownedDefault })), 'owned'),
+    };
+    const changes = Object.fromEntries(['pinnedDefault', 'ownedDefault', 'ownedWithChecksumOptIn', 'historicalStock'].map(key =>
+        [key, Object.fromEntries(verdicts.map(verdict => [verdict, results[key][verdict] - base.totals[key][verdict]]))]));
+    return { ...base, schemaVersion: 3, assessment: { requirementsSha256: manifestV3Sha256,
+        previous: manifest.previousAssessment, caseId: osc710Id, changes }, totals: results, rows };
+}
+
 export function renderLegacy(report) {
     const display = key => {
         const { supported, unsupported, inconclusive } = report.totals[key];
         return `${supported} supported / ${unsupported} unsupported / ${inconclusive} inconclusive`;
     };
-    const v2 = report.schemaVersion === 2;
+    const version = report.schemaVersion;
+    const v2 = version === 2, v3 = version === 3;
+    const claimNotes = {
+        1: 'This publication reuses those runs and adds zero benchmark inventory claims.',
+        2: 'The OSC 702 qualification adds one owned claim and uses the existing benchmark ID.',
+        3: 'The OSC 710 and OSC 702 qualifications each add one owned claim for an existing benchmark ID.',
+    };
+    const versionSuffix = version > 1 ? '-v' + version : '';
     const origin = 'https://terminfo.dev';
     const ref = report.inventory.revision;
     const revisionLink = 'https://github.com/benyblack/ntilde/blob/' + ref + '/';
     return [
-        '# Legacy baseline evidence in Ntilde' + (v2 ? ' (v2)' : ''), '',
+        '# Legacy baseline evidence in Ntilde' + (version > 1 ? ' (v' + version + ')' : ''), '',
+        ...(v3 ? ['This assessment adds OSC 710 to the same 17 frozen requirements and carries forward the OSC 702 qualification. [Prior assessment](report-v2.md) · [Version 3 manifest](requirements-v3.json)', ''] : []),
         ...(v2 ? ['This assessment updates OSC 702 using a new owned run against the same 17 frozen requirements. [Prior assessment](report.md) · [Version 2 manifest](requirements-v2.json)', ''] : []),
         `Both tables on the [Legacy baseline page](${report.upstream.source}) listed the same ${report.totals.denominator} rows on ${report.upstream.retrievedOn}. The [captured membership](upstream-membership.json) preserves both lists. The [frozen manifest](requirements-v1.json) crosswalks the live links to the archived catalogue and \`${report.collector.package}\` (probe hash \`${report.collector.probeHash}\`). DECSSCLS appears in the catalogue and both tables. The pinned collector has no registration for it.`,
-        `The [qualification inventory](${revisionLink}docs/qa/terminfo/${report.inventory.path}) at \`${ref}\` supplies the selected suite digests. The [machine-readable report](${v2 ? 'report-v2.json' : 'report.json'}) records the retained run IDs, App and scripts revisions, receipt versions, and settings digests.`, '',
+        `The [qualification inventory](${revisionLink}docs/qa/terminfo/${report.inventory.path}) at \`${ref}\` supplies the selected suite digests. The [machine-readable report](report${versionSuffix}.json) records the retained run IDs, App and scripts revisions, receipt versions, and settings digests.`, '',
         '## Results', '',
-        'Every line below has a denominator of 17. The owned column grades the named bounded effects on the retained direct-local macOS App runs. “Default” refers to the feature gate. The runs use their own receipt-bound settings. ' + (v2
-            ? 'The OSC 702 qualification adds one owned claim and uses the existing benchmark ID.'
-            : 'This publication reuses those runs and adds zero benchmark inventory claims.'), '',
+        'Every line below has a denominator of 17. The owned column grades the named bounded effects on the retained direct-local macOS App runs. “Default” refers to the feature gate. The runs use their own receipt-bound settings. ' + claimNotes[version], '',
         `- **Owned effects with default feature gates** — ${display('ownedDefault')}.`,
         `- **Owned effects with checksum opt-in** — ${display('ownedWithChecksumOptIn')}. Only DECRQCRA changes. This combines evidence across runs.`,
         `- **Primary pinned verdicts with default feature gates** — ${display('pinnedDefault')}. The supplemental OSC 720 Termless-shaped replay appears in the row notes.`,
         `- **Historical stock** — ${display('historicalStock')} / ${report.totals.historicalStockUngraded} ungraded (DECSSCLS).`, '',
+        ...(v3 ? ['From v2, OSC 710 moves from inconclusive to unsupported in both owned-effect columns. Each gains one unsupported and loses one inconclusive. Pinned and historical stock totals retain their prior values.', ''] : []),
         ...(v2 ? ['OSC 702 moves from inconclusive to supported in both owned-effect columns. Each gains one supported and loses one inconclusive. The pinned and historical stock totals have a zero delta.', ''] : []),
         '| Public row | Exact ID | Historical stock | Primary pinned (default gate) | Owned effect (default gate) | Evidence and limits |',
         '| --- | --- | --- | --- | --- | --- |',
@@ -284,18 +325,20 @@ export function renderLegacy(report) {
         'The bounded results carry the original observer limits. Stored cells establish rectangle editing and extent effects. DECSCLM covers processing time and stored state. OSC 776 covers the documented parameterized reply. Platform and observer details are in the linked qualifications. Frozen stock and common-harness scores retain their original basis.', '',
         '## Reproduce', '',
         'Run from the repository root with Node 24 and Python 3. The command verifies the frozen inputs and selected evidence digests and re-creates both views for comparison. Add `--rederive` to also run the original publication validators over the retained observations. Both modes work offline.', '',
-        '```sh', 'node scripts/terminfo-legacy-baseline.mjs --check' + (v2 ? ' --v2' : ''), '```', '',
+        '```sh', 'node scripts/terminfo-legacy-baseline.mjs --check' + (version > 1 ? ' --v' + version : ''), '```', '',
     ].join('\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [mode, ...extra] = process.argv.slice(2);
     requireLegacy(['--check', '--write'].includes(mode) && extra.length === new Set(extra).size
-        && extra.every(arg => ['--v2', '--rederive'].includes(arg)), 'use (--check | --write) [--v2] [--rederive]');
+        && extra.every(arg => ['--v2', '--v3', '--rederive'].includes(arg)) && !(extra.includes('--v2') && extra.includes('--v3')),
+        'use (--check | --write) [--v2 | --v3] [--rederive]');
     const base = buildLegacyReport({ replay: extra.includes('--rederive') });
-    const v2 = extra.includes('--v2');
-    const report = v2 ? await buildLegacyReportV2(base) : base;
-    const name = v2 ? 'report-v2' : 'report';
+    const v3 = extra.includes('--v3'), v2 = extra.includes('--v2') || v3;
+    let report = v2 ? await buildLegacyReportV2(base) : base;
+    if (v3) report = await buildLegacyReportV3(report);
+    const name = report.schemaVersion > 1 ? 'report-v' + report.schemaVersion : 'report';
     for (const [file, derived] of [[name + '.json', json(report)], [name + '.md', renderLegacy(report)]]) {
         const path = join(defaultQaRoot, publication, file);
         if (mode === '--check') requireLegacy(readText(path) === derived, file + ' does not rederive');

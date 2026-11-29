@@ -1,0 +1,47 @@
+{
+  "ownedRunId": "f2a6b152f9a4dad50ea3ec3f76c3e62b",
+  "measuredAt": "2026-11-29T00:42:12.724Z",
+  "appRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+  "scriptsRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+  "receipt": {
+    "schemaVersion": 1,
+    "suite": "ntilde-owned-osc710-font-normal-v1",
+    "runId": "f2a6b152f9a4dad50ea3ec3f76c3e62b",
+    "fixtureRemoved": true,
+    "workerPid": 88945,
+    "files": {
+      "osc710-frames.jsonl": "86ca9da11349d46297baff0393972dbca51f9e0a4af0d130172c375ddffadaad",
+      "context.json": "4a9f8242cf3f1c36babbf612ef8cc2d7f5db469d44ccfdacbb7739b7ca4edcf2",
+      "ownership-proof.json": "98f49ae1609f5a93906e4dfd18745c7c572d02237aa3975b882070267c3ed8bf",
+      "source-snapshot.json": "5e6d320951e004494a274cf3efac0c57a6fc5f48298ae281b3243fef2de3768c",
+      "initial-settings.json": "1c1e485fa42c3ffe121b5699336ab1a62354098af115c6c2a2437a48714e438c",
+      "osc710-pixels/frame-000.png": "649c1758c5c953a09e08a46b70c31302691e7e4ca82f05ae58bb25d893fb554b",
+      "osc710-pixels/frame-001.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-002.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-003.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-004.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-005.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-006.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-007.png": "522196f50e11c70dd1bbce2c8beec0239a831f75afd62d4a2c425db035cebcb5",
+      "osc710-pixels/frame-008.png": "649c1758c5c953a09e08a46b70c31302691e7e4ca82f05ae58bb25d893fb554b",
+      "osc710-pixels/frame-009.png": "aa04553f3de3c3ab5fcec2e95b8a2635d17475c8507095d6f5d8fdb3d5fcbab0",
+      "osc710-pixels/frame-010.png": "649c1758c5c953a09e08a46b70c31302691e7e4ca82f05ae58bb25d893fb554b"
+    },
+    "suiteId": "ntilde-owned-osc710-font-normal-v1"
+  },
+  "context": {
+    "adapter": "ntilde-owned-osc710-font-normal-v1",
+    "appVersion": "0.14.0+38c524057c00d84e9a05eefe593abeb2745101e9",
+    "appVersionSource": "operator supplied; not independently verified",
+    "initialSettingsSha256": "1c1e485fa42c3ffe121b5699336ab1a62354098af115c6c2a2437a48714e438c",
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "sourceSnapshotPolicy": "readonly-owned-source-graph-osc710-font-normal-v1",
+    "sourceSnapshotManifestSha256": "5e6d320951e004494a274cf3efac0c57a6fc5f48298ae281b3243fef2de3768c"
+  },
+  "stockCollector": {
+    "rerun": false,
+    "probeHash": "16a690f34c0e",
+    "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
+    "note": "Historical stock outcome carried forward from 2026-11-09-stock-baseline.json."
+  }
+}

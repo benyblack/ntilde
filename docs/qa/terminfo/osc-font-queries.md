@@ -5,7 +5,7 @@ size; they do not establish rendered glyphs or runtime font mutation.
 
 | ID | Owner and exact form | Criterion and selected policy |
 |---|---|---|
-| `extensions.osc710-font-normal` | urxvt `OSC 710 ; font-description BEL/ST`; `;?` queries its normal font description; when its insecure option is off it still replies with an empty payload (`OSC 710 ; BEL/ST`) | Frozen probe has no termless callback and its terminal callback performs no operation, returning inconclusive. Ntilde leaves the X11/Xft font-selection service unavailable, including its query. No effect grade or inventory entry is invented. |
+| `extensions.osc710-font-normal` | urxvt `OSC 710 ; font-description BEL/ST`; `;?` queries its normal font description; when its insecure option is off it still replies with an empty payload (`OSC 710 ; BEL/ST`) | Frozen probe has no termless callback and its terminal callback performs no operation, returning inconclusive. Ntilde leaves the X11/Xft font-selection service unavailable, including its query. The direct-local query and setter both graded unsupported in the controlled macOS run. [Owned OSC 710 qualification](2026-11-29-osc710-font-normal/report.md). |
 | `extensions.osc7770-font-size` | Mintty `OSC 7770 ; ? BEL/ST` → `OSC 7770 ; integer-size BEL/ST` | Query-only subset, integer typographic points. No font mutation. |
 | `extensions.osc7777-font-window-size` | Mintty `OSC 7777 ; ? BEL/ST` → `OSC 7777 ; integer-size BEL/ST` | Query-only subset. Its reply contains the current font size, **not window dimensions**. The owner's mutation forms adapt the window to preserve character geometry where possible; that behavior remains unavailable. |
 

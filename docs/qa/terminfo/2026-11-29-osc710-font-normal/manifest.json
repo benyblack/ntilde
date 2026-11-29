@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "archives": {
+    "owned-run.zip": "6adf6289626f837b61bb954f794d33c05aff4d2d1ab65d17a06aa9aff8447e93"
+  },
+  "attempts": [
+    {
+      "runId": "a26d813730a1e3b90fb0b8f92b21f4e5",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "442d1d5114baee2577b9cda7668d0ffaf349929d",
+      "archive": "attempts/owned-n0iKJI.zip",
+      "sha256": "2b69bae0fa7b8755a89c0f3462311adcfd97f9f43d586d3e0d027520fdb41573",
+      "status": "failed"
+    },
+    {
+      "runId": "de23d81d020b52979c11ec4c8b7ace65",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "50f84a6a1c31b317ae66fc4e4e7b528deffdd8bf",
+      "archive": "attempts/owned-s4tSvz.zip",
+      "sha256": "9a03f94a2b1c818e9390015130b0857732e72ae1f525a9b7b49dfc850d66bc99",
+      "status": "failed"
+    },
+    {
+      "runId": "e2fadc751b555609f5a8b2dd35604bcf",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "1c6d1d0ceae3fbea3f49e7115dae68e44df0a653",
+      "archive": "attempts/owned-UiXvd8.zip",
+      "sha256": "e18a5b7cef3a1b2f58dde5fc869bbdf85851958a14956ef13b1e367a30b66617",
+      "status": "failed"
+    },
+    {
+      "runId": "eacc250acf692f850b9d134a34f7d441",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "eae97cda7811b4d069003e864037ea762c017766",
+      "archive": "attempts/owned-hvqVLz.zip",
+      "sha256": "b57230733e15598bdce6363803bf9816fea55eb0f3a9036ddd5d4845983f6917",
+      "status": "failed"
+    },
+    {
+      "runId": "cb4ff8cc512aae9af9b05d7570263c0a",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "548dc5e1047ec18c7e51c1e295db1bd9137dc848",
+      "archive": "attempts/owned-nUykf9.zip",
+      "sha256": "8f3b59a6233bdf73476ffc095f6872f94b8bc4d2c6b39b11fbacebd9a9201f3e",
+      "status": "failed"
+    },
+    {
+      "runId": "a048627b5034734fab93838f20a0be38",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "a288cb82a4ba4b94faa12652c084959b3c615eb1",
+      "archive": "attempts/owned-16XNmx.zip",
+      "sha256": "b11511d3003124e3053ef81f104a20003b724bfdcb3ba5fefe4049d818bdbd6e",
+      "status": "superseded"
+    },
+    {
+      "runId": "8895d3bfc40aa2207e63dfae0b8f753c",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "ffc4549259641381590f1d174f157ddcc0d83a4d",
+      "archive": "attempts/owned-sC5oGg.zip",
+      "sha256": "86d28765d2add53cc9a9fd8b0e1aceda13772dbb74ec0e61040df7ade97d8396",
+      "status": "superseded"
+    }
+  ],
+  "measurement": {
+    "runId": "f2a6b152f9a4dad50ea3ec3f76c3e62b",
+    "appRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+    "scriptsRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+    "sourcePolicy": "readonly-owned-source-graph-osc710-font-normal-v1",
+    "receiptSchema": 1,
+    "platform": "macOS arm64"
+  }
+}

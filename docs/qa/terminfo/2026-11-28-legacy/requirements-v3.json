@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 3,
+  "baseRequirements": {
+    "path": "requirements-v1.json",
+    "sha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f"
+  },
+  "previousAssessment": {
+    "path": "report-v2.json",
+    "sha256": "b18357c9e676b36d3fa87a58032f6cee269a616472237c8ecf6a3a74a77330ee"
+  },
+  "reassessment": {
+    "caseId": "extensions.osc710-font-normal",
+    "qualification": {
+      "path": "../2026-11-29-osc710-font-normal/report.json",
+      "sha256": "799ee4eef20e6fb5e563be086e1603195331d9c95309490e82b09f414f4fecce"
+    },
+    "doc": "../2026-11-29-osc710-font-normal/report.md"
+  }
+}

@@ -127,6 +127,8 @@ export const benchmarkSuites = Object.freeze([
         module: 'osc-flash-contract.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc-flash-publication.test.mjs' },
     { ...directory('osc702-version', '2026-11-29-osc702-version', '2026-11-29-osc702-version/report.md'),
         module: 'osc702-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc702-publication.test.mjs' },
+    { ...directory('osc710-font-normal', '2026-11-29-osc710-font-normal', '2026-11-29-osc710-font-normal/report.md'),
+        module: 'osc710-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc710-publication.test.mjs' },
 ]);
 
 /**
