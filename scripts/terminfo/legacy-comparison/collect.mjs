@@ -20,7 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [subject, outputArg, native, ntilde, ntildeVersion] = process.argv.slice(2);
 const isClampRun = subject === clampSubject;
-const app = isClampRun ? 'ghostty' : subject.replace(/^iterm2-resize-allowed$/, 'iterm2');
+const app = { [clampSubject]: 'ghostty', 'iterm2-resize-allowed': 'iterm2' }[subject] ?? subject;
 const allowITermResize = subject === 'iterm2-resize-allowed';
 const bundles = { iterm2: '/Applications/iTerm.app', ghostty: '/Applications/Ghostty.app' };
 if (!['ntilde', 'iterm2', 'ghostty'].includes(app) || !outputArg || !native ||
