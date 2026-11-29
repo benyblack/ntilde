@@ -80,8 +80,9 @@ function checkFrame(frame, { name, payload, queries, writeReply }, run, read, se
 
 function marginsOf(hex) {
     const text = decode(hex);
-    const margin = final => text.match(new RegExp('\\x1bP1\\$r(\\d+);(\\d+)' + final + '\\x1b\\\\'))?.slice(1).map(Number);
-    return { vertical: margin('r'), horizontal: margin('s'),
+    const margin = pattern => pattern.exec(text)?.slice(1).map(Number);
+    return { vertical: margin(/\x1bP1\$r(\d+);(\d+)r\x1b\\/),
+        horizontal: margin(/\x1bP1\$r(\d+);(\d+)s\x1b\\/),
         leftRightMode: /\x1b\[\?69;([12])\$y/.exec(text)?.[1] };
 }
 
@@ -145,6 +146,29 @@ function checkResizeControls(run, read, observations) {
     }
 }
 
+function checkStage(frame, stage, observed, rows, previousMarks) {
+    const { name, cols } = stage;
+    const { reply, pixels } = observed;
+    assert.deepEqual(reply.grid, [rows, cols], name);
+    assert.deepEqual(reply.cursor, stage.cursor, name);
+    assert.deepEqual([reply.mode3, reply.mode40], stage.modes, name);
+    const margins = marginsOf(frame.observation.reply);
+    assert.deepEqual(margins, stage.seeded
+        ? { vertical: [2, 6], horizontal: [2, 55], leftRightMode: '1' }
+        : { vertical: [1, rows], horizontal: [1, cols], leftRightMode: '2' }, name);
+    assert.equal(pixels.marks.red.length, stage.seeded ? 2 : 0, name + ' screen seed');
+    if (stage.seeded && !name.endsWith('-seed')) assert.deepEqual(pixels.marks.red, previousMarks);
+    if (name === 'set' || name === 'reset') {
+        assert.equal(frame.after.height, frame.before.height);
+        assert.equal(Math.sign(frame.after.width - frame.before.width), name === 'set' ? 1 : -1);
+    } else {
+        assert.deepEqual(bounds(frame.before), bounds(frame.after));
+    }
+    assert.equal(pixels.marks.yellow.length, stage.printed ? 1 : 0, name + ' output witness');
+    return { name, cursor: reply.cursor, mode3: reply.mode3, mode40: reply.mode40, margins,
+        pane: reply.grid, pty: frame.observation.pty, capture: observed.capture };
+}
+
 export function deriveColumnSwitch(run, read) {
     validateRunOwner(run);
     checkIdentity(run, read);
@@ -159,27 +183,9 @@ export function deriveColumnSwitch(run, read) {
         const frame = frames.get(stage.name);
         const { name, cols, payload } = stage;
         const observed = checkFrame(frame, { name, payload, queries: stageQueries, writeReply: da }, run, read, sequence);
-        const { reply, pixels } = observed;
-        assert.deepEqual(reply.grid, [rows, cols], name);
-        assert.deepEqual(reply.cursor, stage.cursor, name);
-        assert.deepEqual([reply.mode3, reply.mode40], stage.modes, name);
-        const margins = marginsOf(frame.observation.reply);
-        assert.deepEqual(margins, stage.seeded
-            ? { vertical: [2, 6], horizontal: [2, 55], leftRightMode: '1' }
-            : { vertical: [1, rows], horizontal: [1, cols], leftRightMode: '2' }, name);
-        assert.equal(pixels.marks.red.length, stage.seeded ? 2 : 0, name + ' screen seed');
-        if (stage.seeded && !name.endsWith('-seed')) assert.deepEqual(pixels.marks.red, previousMarks);
-        previousMarks = pixels.marks.red;
-        if (name === 'set' || name === 'reset') {
-            assert.equal(frame.after.height, frame.before.height);
-            assert.equal(Math.sign(frame.after.width - frame.before.width), name === 'set' ? 1 : -1);
-        } else {
-            assert.deepEqual(bounds(frame.before), bounds(frame.after));
-        }
-        assert.equal(pixels.marks.yellow.length, stage.printed ? 1 : 0, name + ' output witness');
+        const record = checkStage(frame, stage, observed, rows, previousMarks);
+        previousMarks = observed.pixels.marks.red;
         sequence = observed.sequence;
-        const record = { name, cursor: reply.cursor, mode3: reply.mode3, mode40: reply.mode40, margins,
-            pane: reply.grid, pty: frame.observation.pty, capture: observed.capture };
         observations.push(record);
         if (stage.geometry) {
             const key = name + '-geometry';

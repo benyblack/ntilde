@@ -36,7 +36,7 @@ Run with Node 24 and Python 3 from the repository root. The first command verifi
 
 ```sh
 node scripts/terminfo/legacy-comparison/column-switch-publication.mjs --check
-NTILDE_TERMINFO_REAL_BUNDLE_REQUIRED=1 node --test scripts/terminfo/column-switch-pinned.test.mjs
+NTILDE_TERMINFO_REAL_BUNDLE_REQUIRED=1 node --test scripts/terminfo/dcl-grading-collector.test.mjs
 node scripts/terminfo-legacy-baseline.mjs --check --v7
 ```
 

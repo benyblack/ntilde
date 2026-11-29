@@ -285,6 +285,9 @@ export function effectVerdictOf(item) {
     return outcome;
 }
 
+const geometryLayersOf = evidence => evidence.includes('pty-geometry')
+    ? ['stored-state', 'app-and-kernel-pty-geometry'] : ['app-and-kernel-pty-geometry'];
+
 /** The coarse measured layers, derived from the retained evidence tag and the report's own scope sentence. */
 export function measuredLayersOf(evidence, scope) {
     const text = String(evidence ?? '');
@@ -309,8 +312,7 @@ export function measuredLayersOf(evidence, scope) {
     // A case that exercises the desktop collector's own backend reset() API (an asynchronous call whose sequence is retained and graded), beside stored cells.
     if (/backend-reset-api/.test(text)) layers.push('desktop-backend-reset-api');
     // Complete stored terminal state beside both grid readers: the App's paired screen grid and the kernel PTY grid the parent read with the system stty.
-    if (/pty-geometry/.test(text)) layers.push('stored-state', 'app-and-kernel-pty-geometry');
-    if (/kernel-pty-grid/.test(text)) layers.push('app-and-kernel-pty-geometry');
+    if (/pty-geometry|kernel-pty-grid/.test(text)) layers.push(...geometryLayersOf(text));
     // Complete stored terminal state beside the parent's own monotonic timing of each fenced exchange (an upper bound of what the terminal needed).
     if (/and-timing/.test(text)) layers.push('stored-state', 'parent-monotonic-timing');
     if (layers.length === 0) throw new Error(`Cannot classify the measured layer of evidence "${text}".`);

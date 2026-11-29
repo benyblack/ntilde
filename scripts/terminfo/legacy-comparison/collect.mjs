@@ -63,6 +63,7 @@ try {
 }
 const write = (name, value) => publishCommonCoreJson(directory, name, value);
 const result = { runId, app, subject, steps: [], actions: [] };
+if (isColumnSwitch) result.resizeChecks = [];
 let attempted = false;
 let launch;
 let worker;
@@ -234,7 +235,7 @@ async function resizeColumns(target, remaining = 5) {
     const window = observeWindow();
     const current = await exchange();
     const vt = parseReply(current.reply);
-    if (isColumnSwitch) (result.resizeChecks ??= []).push({ target, before: window, observation: current });
+    if (isColumnSwitch) result.resizeChecks.push({ target, before: window, observation: current });
     if (current.pty[1] === target && vt.grid?.[1] === target) return;
     if (remaining === 0) throw new Error(`Could not obtain exactly ${target} columns with the trusted resize.`);
     if (!vt.cell || !vt.grid) throw new Error('The terminal supplied no cell pitch or grid for native resize.');
@@ -342,26 +343,30 @@ async function measurePeerClamp() {
     }
 }
 
+async function measureColumnSwitchStage(step) {
+    if (step.resize) await resizeColumns(step.resize);
+    if (!ownedWindow().active) await focusClampPane();
+    await frame(step.name, step.payload, 350, stageQueries, true);
+    if (step.geometry) {
+        if (!ownedWindow().active) await focusClampPane();
+        await frame(step.name + '-geometry', clampAndPaint, 350, query, true);
+    }
+    if (step.name === 'baseline') {
+        // Preserve the exact commands requested by the two pinned paths.
+        result.pinned = {
+            termless: await exchange(deccolm.set + modeQuery + deccolm.reset, true, fence),
+            terminal: await exchange(modeQuery, true, fence),
+        };
+    }
+}
+
 async function measureColumnSwitch() {
     await focusClampPane();
     await resizeColumns(80);
     // Native resizing can leave the overlay scrollbar fading over the rightmost cells.
     await pause(1600);
     for (const step of columnStages) {
-        if (step.resize) await resizeColumns(step.resize);
-        if (!ownedWindow().active) await focusClampPane();
-        await frame(step.name, step.payload, 350, stageQueries, true);
-        if (step.geometry) {
-            if (!ownedWindow().active) await focusClampPane();
-            await frame(step.name + '-geometry', clampAndPaint, 350, query, true);
-        }
-        if (step.name === 'baseline') {
-            // Preserve the exact commands requested by the two pinned paths.
-            result.pinned = {
-                termless: await exchange(deccolm.set + modeQuery + deccolm.reset, true, fence),
-                terminal: await exchange(modeQuery, true, fence),
-            };
-        }
+        await measureColumnSwitchStage(step); // NOSONAR: single pane; each fence must settle before the next write.
     }
 }
 

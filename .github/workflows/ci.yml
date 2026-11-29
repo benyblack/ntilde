@@ -379,7 +379,6 @@ jobs:
           scripts/terminfo/caps-grading-collector.test.mjs
           scripts/terminfo/pcl-grading-collector.test.mjs
           scripts/terminfo/dcl-grading-collector.test.mjs
-          scripts/terminfo/column-switch-pinned.test.mjs
           scripts/terminfo/dsl-grading-collector.test.mjs
           scripts/terminfo/unicode-width-grading-collector.test.mjs
           scripts/terminfo/unicode-boundary-grading-collector.test.mjs

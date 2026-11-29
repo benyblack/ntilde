@@ -787,9 +787,8 @@ namespace Ntilde.Controls
             {
                 lock (_localSixelRecordingGate)
                 {
-                    if (!ReferenceEquals(Session, session)) return;
+                    if (!ReferenceEquals(Session, session) || Parser is not { } parser) return;
                     if (chunk.RecordAtHost) (session as ITerminalRecordingBoundary)?.RecordOutputAtHostBoundary(chunk.Bytes);
-                    var parser = Parser!;
                     if (chunk.ResetDecoder) parser.RestoreOutputTail(default);
                     try
                     {
