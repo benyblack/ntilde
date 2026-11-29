@@ -23,3 +23,28 @@ export const clampPlan = [
     { name: 'native-restored', resize: 80, payload: clamp, pane: 80, cursor: [2, 80], modes: [2, 2] },
     { name: 'final', payload: homeClear, pane: 80, cursor: [1, 1], modes: [2, 2] },
 ];
+
+// The comparison still sends the same bytes in the same order. Fence and allow
+// window operations to settle before CUP on peers with asynchronous resizing.
+export const peerClampSubjects = Object.freeze({
+    'ntilde-deccolm-clamp': 'ntilde',
+    'iterm2-deccolm-clamp': 'iterm2',
+    'iterm2-resize-allowed-deccolm-clamp': 'iterm2-resize-allowed',
+});
+
+const modeRequests = {
+    'disabled-set': deccolm.set,
+    enable: deccolm.allow,
+    set: deccolm.set,
+    reset: deccolm.reset,
+    disallow: deccolm.disallow,
+    'wide-enable': deccolm.allow,
+    'wide-reset': deccolm.reset,
+    'wide-disallow': deccolm.disallow,
+};
+
+export const peerClampPlan = clampPlan.map(({ name, payload, resize }) => {
+    const modeRequest = modeRequests[name] ?? '';
+    const requestsWidth = ['set', 'reset', 'wide-reset'].includes(name);
+    return { name, modeRequest, payload: payload.slice(modeRequest.length), resize, requestsWidth };
+});

@@ -5,12 +5,17 @@ import { parseReply, query } from './protocol.mjs';
 
 const bounds = ({ x, y, width, height }) => [x, y, width, height];
 
+export function readClampReply(hex, name) {
+    const observed = parseReply(hex);
+    const reply = Buffer.from(hex, 'hex').toString('ascii');
+    assert.equal(observed.delivered, true, `${name} has no completed DA fence`);
+    assert.equal([...reply.matchAll(/\x1b\[\d+;\d+R/g)].length, 1, `${name} needs one CPR`);
+    return observed;
+}
+
 function readClamp(frame, step, rows, run, read) {
     validateExchange(frame.observation, step.payload + query, run, read, true);
-    const observed = parseReply(frame.observation.reply);
-    const reply = Buffer.from(frame.observation.reply, 'hex').toString('ascii');
-    assert.equal(observed.delivered, true, `${step.name} has no completed DA fence`);
-    assert.equal([...reply.matchAll(/\x1b\[\d+;\d+R/g)].length, 1, `${step.name} needs one CPR`);
+    const observed = readClampReply(frame.observation.reply, step.name);
     assert.deepEqual(observed.cursor, step.cursor, `${step.name} cursor clamp`);
     assert.deepEqual([observed.mode3, observed.mode40], step.modes, `${step.name} mode state`);
     assert.deepEqual(frame.observation.pty, [rows, step.pane], `${step.name} kernel PTY`);

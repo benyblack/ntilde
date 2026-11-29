@@ -45,6 +45,19 @@ The table grades pane and PTY resizing. The widths come from the kernel PTY and 
 | Ghostty | Default | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
 | Ghostty | Sent | seed erased, CPR 4,7→1,1, output painted | seed erased, CPR 4,7→1,1, output painted. From 132, seed erased, CPR 4,7→1,1, output painted |
 
+### Internal-grid cursor clamp
+
+The same cursor probe moves to row 2, column 500 with `CSI 2;500 H`, then reads the clamped column with `CSI 6 n`. An in-range move to column 73 and a trusted native 132-column pane check the observer. The Ntilde and iTerm2 follow-ups fence each mode write and wait for window operations to settle before sending CUP. For the resize-permitted iTerm2 profile, each width request starts with the disposable pane verified as the key window. iTerm2 evaluates the profile and session focus before resizing. [iTerm2 permission check](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L17213-L17222).
+
+Pane and PTY columns agree at each settled observation below. The machine-readable report lists them independently alongside the CPR and mode replies. The retests match each original application binary, macOS build and settings. The original screenshots show clearing and homing.
+
+| Application and settings | Internal set with mode 40 off | Internal cycle with mode 40 on | Pane and PTY during cycle | Internal wide reset | Pane and PTY during wide reset | Internal switch | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ntilde | 80→80 | 80→80→80 | 80→80→80 | 132→132 | 132→132 | unsupported | [Retest archive](ntilde-deccolm-clamp.zip) |
+| iTerm2, current default profile | 80→80 | 80→80→80 | 80→80→80 | 132→132 | 132→132 | unsupported | [Retest archive](iterm2-deccolm-clamp.zip) |
+| iTerm2, resize permission enabled | 80→80 | 80→132→80 | 80→132→80 | 132→80 | 132→80 | supported | [Retest archive](iterm2-resize-allowed-deccolm-clamp.zip) |
+| Ghostty | 80→80 | 80→132→80 | 80→80→80 | 132→80 | 132→132 | supported | [Retest archive](ghostty-deccolm-clamp.zip) |
+
 ### Ghostty internal grid retest
 
 Ghostty 1.4.0 reports the layout-derived pane size for `CSI 18 t`. For the internal width, the follow-up disables origin and left/right margin modes, moves the cursor to row 2, column 500 with `CSI 2;500 H`, and reads the cursor position with `CSI 6 n`. With origin mode off, Ghostty clamps CUP against its internal column count. An in-range move to column 73 and a native 80→132→80 round trip check the observer.
@@ -85,7 +98,7 @@ The bare benchmark payload is `ESC ] 720 BEL`. The documented counted payload is
 
 The frozen `terminfo.dev@4.0.0` bundle has probe hash `16a690f34c0e` and SHA-256 `aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6`. Its terminal DECCOLM path queries DECRPM for mode 3. The Termless path sends set, queries mode 3, then resets and always returns inconclusive for width. Its terminal OSC 720 path clears the line at home, sends the bare OSC, and checks cursor responsiveness. The Termless path seeds 30 lines and compares viewport offsets if available. Legacy v6 records both primary pinned verdicts as **inconclusive**. The live mode replies and viewport effects in this comparison are supplemental measurements. [Legacy report v6](../2026-11-28-legacy/report-v6.md). [Three-terminal Core harness report](../2026-11-25-common-core-comparison/report.md).
 
-The measurements cover settled pane and PTY dimensions, Ghostty's internal cursor clamp, cursor readback and seeded cells in windowed panes on this macOS build. Margin resets, transient resize frames, OSC 720 zero-count erase, other terminators and other platforms are outside this measurement.
+The measurements cover settled pane and PTY dimensions, internal cursor clamps, cursor readback and seeded cells in windowed panes on this macOS build. Margin resets, transient resize frames, OSC 720 zero-count erase, other terminators and other platforms are outside this measurement.
 
 ## Reproduce
 
@@ -106,7 +119,10 @@ node scripts/terminfo/legacy-comparison/collect.mjs ntilde /tmp/legacy-runs /tmp
 for app in iterm2 ghostty iterm2-resize-allowed; do
   node scripts/terminfo/legacy-comparison/collect.mjs "$app" /tmp/legacy-runs /tmp/legacy-native || break
 done
-node scripts/terminfo/legacy-comparison/collect.mjs ghostty-deccolm-clamp /tmp/legacy-runs /tmp/legacy-native
+node scripts/terminfo/legacy-comparison/collect.mjs ntilde-deccolm-clamp /tmp/legacy-runs /tmp/legacy-native /tmp/legacy-ntilde/Debug/net10.0/Ntilde 0.14.0+20d41e7f27ac25772c3dee6061aa2af976271e3e
+for app in iterm2-deccolm-clamp iterm2-resize-allowed-deccolm-clamp ghostty-deccolm-clamp; do
+  node scripts/terminfo/legacy-comparison/collect.mjs "$app" /tmp/legacy-runs /tmp/legacy-native || break
+done
 ```
 
 The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline. The permission-enabled iTerm2 measurement was repeated after adding support for a missing DynamicProfiles directory.

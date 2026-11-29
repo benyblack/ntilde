@@ -6,11 +6,23 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveRun } from './legacy-comparison/grade.mjs';
 import { deriveClamp } from './legacy-comparison/clamp-grade.mjs';
+import { clampPlan, peerClampPlan } from './legacy-comparison/clamp-plan.mjs';
+import { derivePeerClamp } from './legacy-comparison/peer-clamp-grade.mjs';
 import { checkPublication, withArchive } from './legacy-comparison/publication.mjs';
 import { deccolm, osc720 } from './legacy-comparison/protocol.mjs';
 import { writeITermDynamicProfile } from './legacy-comparison/iterm-profile.mjs';
 
 const directory = new URL('../../docs/qa/terminfo/2026-11-29-legacy-comparison/', import.meta.url);
+
+function tuple(retest, name) {
+    const step = retest.observations.find(observation => observation.name === name);
+    return [step.cursor[1], step.reportedPane[1], step.pty[1]];
+}
+
+test('the peer collection fences the same DECCOLM and cursor writes in the same order', () => {
+    assert.deepEqual(peerClampPlan.map(step => [step.name, step.modeRequest + step.payload, step.resize]),
+        clampPlan.map(step => [step.name, step.payload, step.resize]));
+});
 
 test('recreates the comparison from original application captures and PTY observations', () => {
     const files = checkPublication(name => {
@@ -22,15 +34,19 @@ test('recreates the comparison from original application captures and PTY observ
     const results = report.runs;
     const retest = report.ghosttyDeccolmInternalGrid;
     assert.equal(retest.outcome, 'supported');
-    const columns = name => {
-        const row = retest.observations.find(step => step.name === name);
-        return [row.cursor[1], row.reportedPane[1], row.pty[1]];
-    };
-    assert.deepEqual(columns('disabled-set'), [80, 80, 80]);
-    assert.deepEqual(columns('set'), [132, 80, 80]);
-    assert.deepEqual(columns('reset'), [80, 80, 80]);
-    assert.deepEqual(columns('native-wide'), [132, 132, 132]);
-    assert.deepEqual(columns('wide-reset'), [80, 132, 132]);
+    assert.deepEqual(tuple(retest, 'disabled-set'), [80, 80, 80]);
+    assert.deepEqual(tuple(retest, 'set'), [132, 80, 80]);
+    assert.deepEqual(tuple(retest, 'reset'), [80, 80, 80]);
+    assert.deepEqual(tuple(retest, 'native-wide'), [132, 132, 132]);
+    assert.deepEqual(tuple(retest, 'wide-reset'), [80, 132, 132]);
+    assert.deepEqual(report.peerDeccolmInternalGrid.map(sample => [
+        sample.profile, sample.outcome, tuple(sample, 'disabled-set'), tuple(sample, 'set'),
+        tuple(sample, 'reset'), tuple(sample, 'wide-reset'),
+    ]), [
+        ['ntilde', 'unsupported', [80, 80, 80], [80, 80, 80], [80, 80, 80], [132, 132, 132]],
+        ['iterm2', 'unsupported', [80, 80, 80], [80, 80, 80], [80, 80, 80], [132, 132, 132]],
+        ['iterm2-resize-allowed', 'supported', [80, 80, 80], [132, 132, 132], [80, 80, 80], [80, 80, 80]],
+    ]);
     assert.equal(retest.observations.find(step => step.name === 'set').request, '1b5b3f33681b5b323b35303048');
     assert.deepEqual(results.map(run => [run.subject, run.controls.resize, run.controls.scroll]), [
         ['ntilde', true, true], ['iterm2', true, true], ['iterm2-resize-allowed', true, true], ['ghostty', true, true],
@@ -108,5 +124,13 @@ test('a pane-width reply cannot substitute for the internal cursor clamp', () =>
         const replaced = path => path === `reply-${observation.sequence}.json`
             ? JSON.stringify(observation) : read(path);
         assert.throws(() => deriveClamp(raw, replaced), /set cursor clamp/);
+    });
+});
+
+test('the permitted iTerm2 width request requires a verified foreground pane', () => {
+    const archive = new URL('iterm2-resize-allowed-deccolm-clamp.zip', directory);
+    withArchive(fileURLToPath(archive), (raw, read) => {
+        raw.steps.find(step => step.name === 'set').before.active = false;
+        assert.throws(() => derivePeerClamp(raw, read), /Native window was inactive/);
     });
 });

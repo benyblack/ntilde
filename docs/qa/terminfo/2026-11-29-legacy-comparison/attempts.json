@@ -106,5 +106,41 @@
     "sha256": "668cc2bc002b0aa85cd34230f03925d1458e62cb7ae7f4d1b0499a68e7a7fc4c",
     "runId": "b8752bb53c1fbec6427585901aa033fb",
     "reason": "Error: The same owned native window is no longer active and on-screen. The screenshot-based attempt did not qualify and cleanup passed."
+  },
+  {
+    "path": "attempts/peer-clamp-332cbb091732.zip",
+    "sha256": "5d9414e68cce706ac87c85ba000c3d8b943833963d215caef71c15bc5eeae063",
+    "runId": "332cbb09173282f9b3d4bd073c3f0520",
+    "reason": "Error: The same owned native window is no longer active."
+  },
+  {
+    "path": "attempts/peer-clamp-4b45c1161e50.zip",
+    "sha256": "4f9fdd4adccd9475ced54748c05a19fec85b02b5c1dc9b3a464ef5bc0093e337",
+    "runId": "4b45c1161e50db2ab321a9d254dd4f85",
+    "reason": "Complete Ntilde run repeated after the iTerm2 focus handling changed."
+  },
+  {
+    "path": "attempts/peer-clamp-616433e4cdd5.zip",
+    "sha256": "cc19ed541955f92bb8e025521b07597cf0ff91e3d96caaa3312d2d81d84d3dbf",
+    "runId": "616433e4cdd5f6b44902690e65b82338",
+    "reason": "Error: The same owned native window is no longer active."
+  },
+  {
+    "path": "attempts/peer-clamp-8bbbe1f28fea.zip",
+    "sha256": "421a628489d02241d32847b6efc4d6fe13d8dc5b818f3be1fc87ca4c4b9bac1f",
+    "runId": "8bbbe1f28fea2e250f5fe8d4ef17527f",
+    "reason": "Complete Ntilde run repeated after the iTerm2 focus handling changed."
+  },
+  {
+    "path": "attempts/peer-clamp-c8e752d6026d.zip",
+    "sha256": "0c0d1fc93ea347b7366bd2000294087cf290a95c5ddcb02fc95b7d34722e06a9",
+    "runId": "c8e752d6026d609419a2c7032e4851a7",
+    "reason": "Error: The same owned native window is no longer active."
+  },
+  {
+    "path": "attempts/peer-clamp-cb2a046d0175.zip",
+    "sha256": "129d4fb4d33fadb0014ee84eb742493aa7a4d0e1f3941a323f4103069dd8b8c1",
+    "runId": "cb2a046d0175aeff6d0cf52f4c6852d4",
+    "reason": "Error: The same owned native window is no longer active."
   }
 ]

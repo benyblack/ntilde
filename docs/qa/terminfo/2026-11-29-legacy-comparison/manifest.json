@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "pinnedSha256": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca",
   "measuredSources": {
     "e17dd77824a6e432f4019329f5c542269ee4a6a6": {
@@ -43,6 +43,21 @@
       "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
       "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
       "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
+    },
+    "84e490485d074ecb8abfcfab278ad2002e83a352": {
+      "collect.mjs": "7b08bf8b53a61299d6d2d89eb96d0d6533de7cfdb364ca69733ba1883a254e5a",
+      "clamp-plan.mjs": "f84b3e67f6736db0a1afe1d64b23a0674e39586d40685dd590cd22a0c0c2c44a",
+      "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+      "pixels.mjs": "473070f3d52d145a5a329087ee7409b029d3c06c50c0927e78556187ef146490",
+      "iterm-profile.mjs": "2f430b467113d464c9348921d356245541573ceb8b21b19e23c4e17d6c8f1c0e",
+      "worker.py": "7e86eb3a0551defda34eab9d68a94654156d769e86e17bb6418924634ba0c37e",
+      "native.swift": "eee7bf51286e422166307321a92698be366e62cbb371b2fd969b90ee899ecfbb",
+      "native-helper": "23d743d446747ba9f6c170ad0ab9bcc6d5fb9849bd40d720390102b6d0fd9615",
+      "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+      "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+      "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+      "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+      "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
     }
   },
   "runs": {
@@ -71,5 +86,22 @@
     "path": "ghostty-deccolm-clamp.zip",
     "sha256": "cde35c05885c225b81fe91cdab337df90db4297afceabb1d3bef866a0a40d910",
     "harnessRevision": "f264fce9b0f65f6acea35ca1dc5a1c4e38a96f59"
+  },
+  "peerClamps": {
+    "ntilde-deccolm-clamp": {
+      "path": "ntilde-deccolm-clamp.zip",
+      "sha256": "c4cde25eb9b14d763cf93eeb8995cd47c36766bcaf419dda0a37a5a2f58f34a3",
+      "harnessRevision": "84e490485d074ecb8abfcfab278ad2002e83a352"
+    },
+    "iterm2-deccolm-clamp": {
+      "path": "iterm2-deccolm-clamp.zip",
+      "sha256": "64f50f8267d1b8a81b065e898cb1b262d32ea4bc3eaeb6645e2e3ef2aaa6435d",
+      "harnessRevision": "84e490485d074ecb8abfcfab278ad2002e83a352"
+    },
+    "iterm2-resize-allowed-deccolm-clamp": {
+      "path": "iterm2-resize-allowed-deccolm-clamp.zip",
+      "sha256": "9c309958015cfa1968c672f2b28fdb1a92e0dac48a1005482aa62ed050b81812",
+      "harnessRevision": "84e490485d074ecb8abfcfab278ad2002e83a352"
+    }
   }
 }
