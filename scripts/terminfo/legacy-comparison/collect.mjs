@@ -560,7 +560,8 @@ end tell`));
         const buildLog = readFileSync(join(directory, 'appdata/logs/debug.log'), 'utf8');
         const build = buildLog.split('\n').find(line => line.includes(' Build: sha='));
         const appRevision = ntildeVersion.split('+').at(-1);
-        if (!/^[a-f0-9]{40}$/.test(appRevision) || !build?.includes('Build: sha=' + appRevision.slice(0, 9) + ' built='))
+        const stamp = /Build: sha=([a-f0-9]{7,40}) built=/.exec(build ?? '')?.[1];
+        if (!/^[a-f0-9]{40}$/.test(appRevision) || !stamp || !appRevision.startsWith(stamp))
             throw new Error('The App build stamp does not match the supplied App revision.');
         result.identity.appRevision = appRevision;
         write('app-build.json', { build });

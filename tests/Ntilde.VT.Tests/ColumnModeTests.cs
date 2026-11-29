@@ -2,7 +2,7 @@ namespace Ntilde.VT.Tests;
 
 public sealed class ColumnModeTests
 {
-    private const string Seed = "\x1b[2;3r\x1b[?69h\x1b[2;6s\x1b[3;4Hseed";
+    private const string Seed = "\x1b[2;3r\x1b[?69h\x1b[2;12s\x1b[3;4Hseed";
     private const string Query = "\x1b[?3$p\x1b[?40$p";
 
     [Fact]
@@ -25,7 +25,7 @@ public sealed class ColumnModeTests
         Assert.Equal(new[] { "\x1b[?3;2$y", "\x1b[?40;1$y" }, replies);
         Assert.Equal('s', Cell(buffer, 3, 2));
         Assert.Equal((2, 7), (buffer.CursorRow, buffer.CursorCol));
-        Assert.Equal((1, 2, 1, 5), (buffer.ScrollTop, buffer.ScrollBottom, buffer.LeftMargin, buffer.RightMargin));
+        Assert.Equal((1, 2, 1, 11), (buffer.ScrollTop, buffer.ScrollBottom, buffer.LeftMargin, buffer.RightMargin));
         Assert.Equal(80, buffer.Cols);
     }
 
@@ -106,7 +106,7 @@ public sealed class ColumnModeTests
         parser.RequestColumnResize = cols => { buffer.Resize(cols, buffer.Rows); return true; };
         parser.Process("\x1b[?40;3h");
 
-        var restored = new TerminalBuffer(80, 5);
+        var restored = new TerminalBuffer(132, 5);
         restored.ImportState(TerminalStateSerializer.FromBytes(TerminalStateSerializer.ToBytes(buffer.ExportState(int.MaxValue))));
         Assert.True(restored.Modes.AllowsColumnModeSwitch);
         Assert.True(restored.Modes.Is132ColumnMode);
