@@ -14,16 +14,16 @@ Each paced control must resolve all eleven first-visibility intervals within 30 
 
 | Trial | Visible rows | Distinct first frames | First-to-last ms | Visible lines/s | Write start to first frame ms | Write start to fence ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| baseline | 12 | 1 | 0.00 | — | 36.23 | 1.34 |
-| jump | 12 | 1 | 0.00 | — | 29.87 | 8.54 |
-| smooth-2 | 12 | 1 | 0.00 | — | 20.57 | 0.68 |
-| smooth-4 | 12 | 1 | 0.00 | — | 19.65 | 0.31 |
-| paced-9 | 12 | 12 | 1218.11 | 9.03 | 17.07 | 1222.72 |
-| paced-18 | 12 | 12 | 600.15 | 18.33 | 22.08 | 611.55 |
+| baseline | 12 | 1 | 0.00 | — | 25.08 | 1.85 |
+| jump | 12 | 1 | 0.00 | — | 25.03 | 8.27 |
+| smooth-2 | 12 | 1 | 0.00 | — | 19.33 | 0.60 |
+| smooth-4 | 12 | 1 | 0.00 | — | 20.79 | 0.49 |
+| paced-9 | 12 | 12 | 1224.33 | 8.98 | 19.06 | 1223.40 |
+| paced-18 | 12 | 12 | 610.39 | 18.02 | 18.46 | 611.75 |
 
 The rate is computed over eleven inter-row intervals when the first and last row are visible in different frames. A zero spread means the rows first appeared together at the observer’s resolution.
 
-Measured App revision `559201f44a00f2804dec041cdb2fe04935c2ebb7` and scripts revision `7f9840e83527de49f21431a74122037b0e23f4d9`. Run `537c58fe0412eba57a8da35799e1a1f2` used a 41 × 140 direct-local pane, source policy `readonly-owned-source-graph-decsscls-v1`, and receipt schema 1. [Retained frames, timing and cleanup evidence](owned-run.zip).
+Measured App revision `559201f44a00f2804dec041cdb2fe04935c2ebb7` and scripts revision `65002abc03a2a5aea31260ca03e2c3e1004fd048`. Run `badfb5f76d4591e8d403fa1f64e6eeaa` used a 41 × 140 direct-local pane, source policy `readonly-owned-source-graph-decsscls-v1`, and receipt schema 1. [Retained frames, timing and cleanup evidence](owned-run.zip).
 
 Rejected run `cedb3ff1669f3a06de3a11cdc1fa3c35` at scripts revision `18f825187e522c54542d48c6405c2a0d7059d3eb`. The first capture used different native and PTY clock origins. Color management changed the RGB markers, so the decoder missed numbered rows. The stream reached its 400-image cap and the final census ran after the window was gone. [Archived capture](rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip).
 Rejected run `fb956cc6271c97b888fb9768632e73a6` at scripts revision `b626e83cb3b53239a10fc68e4096cef2cdf96fde`. The timestamps and row markers decoded, but the on-screen census after stopping the stream could not establish the final native window identity. [Archived capture](rejected-fb956cc6271c97b888fb9768632e73a6.zip).
@@ -34,6 +34,7 @@ Rejected run `202d217c8ce0a130271a398e6833c477` at scripts revision `c702fe05c31
 Rejected run `9a8b1ba3774d00111aed11e0714801a2` at scripts revision `c702fe05c313cde180046b33a6743d0a918597b3`. The native window outline had not settled when the initial bounds were recorded. [Archived capture](rejected-9a8b1ba3774d00111aed11e0714801a2.zip).
 Superseded run `c615ae1fb015059238b5878105f98a6f` at scripts revision `8cb03a450a173b0174470af265c52d43ca953714`. The native observer cleanup changed, so the final scripts were measured again. [Archived capture](superseded-c615ae1fb015059238b5878105f98a6f.zip).
 Superseded run `777eeff9ed914f754d95266765aa5027` at scripts revision `91b53878f24147ddfd04de2a1603e1d2a80ea387`. The decoder, native startup checks, and shared runner changed when the batch was stacked on OSC 701. [Archived capture](superseded-777eeff9ed914f754d95266765aa5027.zip).
+Superseded run `537c58fe0412eba57a8da35799e1a1f2` at scripts revision `7f9840e83527de49f21431a74122037b0e23f4d9`. The native session and frame validation were split after SonarCloud reported excessive complexity. The measured inputs changed and the complete collection was repeated. [Archived capture](superseded-537c58fe0412eba57a8da35799e1a1f2.zip).
 
 ## Reproduce
 
