@@ -114,6 +114,9 @@ export const benchmarkSuites = Object.freeze([
     { ...directory('pcl', '2026-11-20-pointer-color', '2026-11-20-pointer-color-qualification.md'), module: 'pcl-inventory.mjs', exports: ['pclSuiteId', 'pclContractsVersion', 'pclCaseIds'], test: 'pcl-publication.test.mjs' },
     // DECCOLM (#1000): the pinned termless probe is inconclusive by construction and the terminal probe is inconclusive while mode 3 is not recognized; the effect contract grades mode 3 and mode 40 ignored on both the App and the kernel PTY grid, a recorded divergence.
     { ...directory('dcl', '2026-11-23-deccolm', '2026-11-23-deccolm-qualification.md'), module: 'dcl-inventory.mjs', exports: ['dclSuiteId', 'dclContractsVersion', 'dclCaseIds'], test: 'dcl-publication.test.mjs' },
+    { ...directory('deccolm-switching', '2026-11-29-deccolm-switching', '2026-11-29-deccolm-switching/report.md'),
+        module: 'legacy-comparison/column-switch-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'],
+        supersedesUnsupported: 'dcl', test: 'column-switch-publication.test.mjs' },
     // DECSCLM (#1001): the pinned termless probe is inconclusive by construction and the terminal probe is inconclusive while mode 4 is not recognized; the effect contract grades mode 4 ignored (a forty-line scroll burst identical and inside a timing bound that smooth scrolling could not meet), a recorded divergence.
     { ...directory('dsl', '2026-11-25-decsclm', '2026-11-25-decsclm-qualification.md'), module: 'dsl-inventory.mjs', exports: ['dslSuiteId', 'dslContractsVersion', 'dslCaseIds'], test: 'dsl-publication.test.mjs' },
     { ...directory('osc5522-clipboard', '2026-11-27-osc5522-clipboard', '2026-11-27-osc5522-clipboard/report.md'),
@@ -307,6 +310,7 @@ export function measuredLayersOf(evidence, scope) {
     if (/backend-reset-api/.test(text)) layers.push('desktop-backend-reset-api');
     // Complete stored terminal state beside both grid readers: the App's paired screen grid and the kernel PTY grid the parent read with the system stty.
     if (/pty-geometry/.test(text)) layers.push('stored-state', 'app-and-kernel-pty-geometry');
+    if (/kernel-pty-grid/.test(text)) layers.push('app-and-kernel-pty-geometry');
     // Complete stored terminal state beside the parent's own monotonic timing of each fenced exchange (an upper bound of what the terminal needed).
     if (/and-timing/.test(text)) layers.push('stored-state', 'parent-monotonic-timing');
     if (layers.length === 0) throw new Error(`Cannot classify the measured layer of evidence "${text}".`);
@@ -459,6 +463,7 @@ const claimOf = (suite, report, item, rederivationStatus, carriers = null) => {
         status: allowed ? 'qualified' : 'declared-not-rederived',
         ...(carriers ? { carrierSuites: carriers.names } : {}),
         ...(suite.supersedesInconclusive ? { supersedesInconclusive: suite.supersedesInconclusive } : {}),
+        ...(suite.supersedesUnsupported ? { supersedesUnsupported: suite.supersedesUnsupported } : {}),
         pinned: { verdict: pinned, note: item.pinned?.note ?? item.pinned?.observation?.note ?? null },
         effect: { verdict: effect },
         reportedConclusion: { outcome: item.conclusion?.outcome ?? null, grading: item.conclusion?.grading ?? null },
@@ -468,11 +473,12 @@ const claimOf = (suite, report, item, rederivationStatus, carriers = null) => {
     };
 };
 
+const supersededSuite = claim => claim.supersedesInconclusive ?? claim.supersedesUnsupported;
+
 const rollup = claims => {
-    // A qualified reassessment can close a named inconclusive claim. Keep both claim records and
-    // leave the original in force if the reassessment or one of its carriers fails rederivation.
-    const superseded = new Set(claims.filter(claim => claim.status === 'qualified').map(claim => claim.supersedesInconclusive));
-    const active = claims.filter(claim => !superseded.has(claim.suite) && (!claim.supersedesInconclusive || claim.status === 'qualified'));
+    // Keep the original claim in force if its reassessment fails rederivation.
+    const superseded = new Set(claims.filter(claim => claim.status === 'qualified').map(supersededSuite));
+    const active = claims.filter(claim => !superseded.has(claim.suite) && (!supersededSuite(claim) || claim.status === 'qualified'));
     const effectVerdicts = [...new Set((active.length ? active : claims).map(claim => claim.effect.verdict))];
     return {
         pinned: { best: claims.some(claim => claim.pinned.verdict === 'supported') ? 'supported' : claims[0].pinned.verdict, byClaim: claims.map(claim => ({ suite: claim.suite, verdict: claim.pinned.verdict })) },
@@ -609,6 +615,13 @@ function claimProblems(inventory, row, claim, suiteNames, seenClaims) {
         const previous = row.claims.find(item => item.suite === claim.supersedesInconclusive);
         if (!previous || previous === claim || previous.effect.verdict !== 'inconclusive' || claim.effect.verdict === 'inconclusive') {
             problems.push(`${row.id}: an effect reassessment must close a different inconclusive claim of the same case.`);
+        }
+    }
+    if (claim.supersedesUnsupported) {
+        const previous = row.claims.find(item => item.suite === claim.supersedesUnsupported);
+        if (!previous || previous === claim || previous.effect.verdict !== 'unsupported' || claim.effect.verdict !== 'supported'
+            || claim.supersedesInconclusive) {
+            problems.push(`${row.id}: an unsupported reassessment needs distinct unsupported and supported claims of the same case.`);
         }
     }
     if (!suiteNames.has(claim.suite)) problems.push(`${row.id}: claim names unknown suite ${claim.suite}.`);

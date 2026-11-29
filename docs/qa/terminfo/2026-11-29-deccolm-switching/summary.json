@@ -1,0 +1,22 @@
+{
+  "ownedRunId": "83b73e1ea45dbf6e873e7d447c5d5294",
+  "measuredAt": "2026-11-29T18:02:30.055Z",
+  "appRevision": "0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0",
+  "scriptsRevision": "6a3d403d43570618fb6d4381f47d68e9b83b49a3",
+  "context": {
+    "appVersion": "0.14.0+0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0",
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8"
+  },
+  "receipt": {
+    "schemaVersion": 1,
+    "suiteId": "ntilde-deccolm-width-switch-v1",
+    "file": "owned-run.zip",
+    "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174",
+    "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
+    "cleanup": {
+      "leaseReleased": true,
+      "launchAttempted": true,
+      "passed": true
+    }
+  }
+}

@@ -167,3 +167,19 @@ test('the scroll presentation reassessment retains all other rows and the ungrad
         ownedDefault: { supported: 9, unsupported: 8, inconclusive: 0 },
         ownedWithChecksumOptIn: { supported: 10, unsupported: 7, inconclusive: 0 } });
 });
+
+test('the width-switch reassessment changes only the DECCOLM row and owned totals', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check', '--v7'], { stdio: 'pipe' });
+    const before = JSON.parse(readFileSync(join(publication, 'report-v6.json')));
+    const after = JSON.parse(readFileSync(join(publication, 'report-v7.json')));
+    const id = 'modes.deccolm';
+    const columnMode = after.rows.find(row => row.id === id);
+    assert.deepEqual(after.rows.filter(row => row.id !== id), before.rows.filter(row => row.id !== id));
+    assert.equal(columnMode.ownedDefault, 'supported');
+    assert.equal(columnMode.pinnedVerdict, 'inconclusive');
+    assert.deepEqual(columnMode.pinnedPaths, { terminal: 'supported', termlessReplay: 'inconclusive' });
+    assert.deepEqual(after.totals, { ...before.totals,
+        ownedDefault: { supported: 10, unsupported: 7, inconclusive: 0 },
+        ownedWithChecksumOptIn: { supported: 11, unsupported: 6, inconclusive: 0 } });
+});

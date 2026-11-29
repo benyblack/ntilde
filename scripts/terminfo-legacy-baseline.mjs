@@ -9,6 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { upstreamBundleSha256, upstreamReceipt } from './terminfo/collector.mjs';
 import { benchmarkSuites, defaultQaRoot, effectVerdictOf, evidenceDigest, loadPublication, pinnedVerdictOf,
     readText, rederive, verdicts } from './terminfo/qualification-inventory.mjs';
+import { buildColumnSwitchPublication } from './terminfo/legacy-comparison/column-switch-publication.mjs';
 import { buildPublication as buildDecssclsPublication } from './terminfo/decsscls-publication.mjs';
 import { extractOwnedArchive } from './terminfo-core-results.mjs';
 import { buildPublication as buildOsc440Publication } from './terminfo/osc-audio-publication.mjs';
@@ -28,6 +29,8 @@ const manifestV5Sha256 = '8085c3de45d64843466e3499fa393a5968ace82aa5eb4ea0adafca
 const osc701Id = 'extensions.osc701-locale';
 const checksumId = 'editing.decrqcra';
 const manifestV6Sha256 = '7ee016152bd284d5f88a3a4ef88c077d1c44b408dcc0b42602c3dd28546d8428';
+const manifestV7Sha256 = '6af0e4042ef0bd27f996a5826c33763ee5c99be76a428ef9c54e898b004a0400';
+const columnModeId = 'modes.deccolm';
 const scrollSpeedId = 'modes.decsscls';
 const queryRequests = {
     [checksumId]: '1b5b313b313b313b313b313b312a79',
@@ -384,13 +387,44 @@ export function buildLegacyScrollReport(base) {
         previous: manifest.previousAssessment, caseId: scrollSpeedId, changes }, totals: results, rows };
 }
 
+export function buildLegacyColumnSwitchReport(base) {
+    const version = 7;
+    const directory = join(defaultQaRoot, publication);
+    const manifest = JSON.parse(pinnedBytes(join(directory, 'requirements-v7.json'), manifestV7Sha256));
+    const verify = pin => JSON.parse(pinnedBytes(join(directory, pin.path), pin.sha256));
+    requireLegacy(manifest.schemaVersion === version && manifest.reassessment.caseId === columnModeId
+        && manifest.baseRequirements.sha256 === base.manifestSha256, 'DECCOLM reassessment requirements differ');
+    verify(manifest.baseRequirements);
+    requireLegacy(isDeepStrictEqual(verify(manifest.previousAssessment), base), 'previous assessment differs');
+    const { report: qualification } = buildColumnSwitchPublication();
+    requireLegacy(isDeepStrictEqual(verify(manifest.reassessment.qualification), qualification), 'DECCOLM qualification differs');
+    const item = exactCase(qualification.cases, columnModeId, 'caseId');
+    const before = exactCase(base.rows, columnModeId, 'id');
+    const pinnedVerdict = pinnedVerdictOf(item), ownedDefault = effectVerdictOf(item);
+    requireLegacy(pinnedVerdict === before.pinnedVerdict && ownedDefault === 'supported',
+        'DECCOLM default pinned or owned effect differs');
+    const replacement = { ...before, ownedDefault,
+        pinnedPaths: { terminal: item.pinned.terminal.observation.outcome, termlessReplay: pinnedVerdict },
+        note: 'Child-sent mode 40 enabled both width transitions. The internal clamp, painted pane and PTY moved 80→132→80. The terminal query recognized mode 3. The primary Termless replay remained inconclusive.',
+        reassessment: { measurement: qualification.measurement, qualification: manifest.reassessment.qualification, doc: manifest.reassessment.doc } };
+    const rows = base.rows.map(row => row.id === columnModeId ? replacement : row);
+    const results = {
+        ...base.totals, ownedDefault: totals(rows, 'ownedDefault'),
+        ownedWithChecksumOptIn: totals(rows.map(row => ({ owned: row.optIn?.ownedEffect ?? row.ownedDefault })), 'owned'),
+    };
+    const changes = Object.fromEntries(['pinnedDefault', 'ownedDefault', 'ownedWithChecksumOptIn', 'historicalStock'].map(key =>
+        [key, Object.fromEntries(verdicts.map(verdict => [verdict, results[key][verdict] - base.totals[key][verdict]]))]));
+    return { ...base, schemaVersion: version, assessment: { requirementsSha256: manifestV7Sha256,
+        previous: manifest.previousAssessment, caseId: columnModeId, changes }, totals: results, rows };
+}
+
 export function renderLegacy(report) {
     const display = key => {
         const { supported, unsupported, inconclusive } = report.totals[key];
         return `${supported} supported / ${unsupported} unsupported / ${inconclusive} inconclusive`;
     };
     const version = report.schemaVersion;
-    const v2 = version === 2, v3 = version === 3, v4 = version === 4, v5 = version === 5, v6 = version === 6;
+    const v2 = version === 2, v3 = version === 3, v4 = version === 4, v5 = version === 5, v6 = version === 6, v7 = version === 7;
     const claimNotes = {
         1: 'This publication reuses those runs and adds zero benchmark inventory claims.',
         2: 'The OSC 702 qualification adds one owned claim and uses the existing benchmark ID.',
@@ -398,6 +432,7 @@ export function renderLegacy(report) {
         4: 'This assessment carries forward the OSC 702 and OSC 710 results and adds the OSC 440 playback result.',
         5: 'This assessment carries forward the OSC 702, OSC 710 and OSC 440 results and adds the independently graded OSC 701 query and setter.',
         6: 'This assessment adds the DECSSCLS window presentation result and carries forward the previous 16 rows.',
+        7: 'This assessment updates DECCOLM. A child sends mode 40 as part of the width-switch protocol. The measured App uses its normal feature settings.',
     };
     const versionSuffix = version > 1 ? '-v' + version : '';
     const origin = 'https://terminfo.dev';
@@ -405,6 +440,7 @@ export function renderLegacy(report) {
     const revisionLink = 'https://github.com/benyblack/ntilde/blob/' + ref + '/';
     return [
         '# Legacy baseline evidence in Ntilde' + (version > 1 ? ' (v' + version + ')' : ''), '',
+        ...(v7 ? ['DECCOLM changes from unsupported to supported in both owned-effect columns. The primary pinned and historical stock totals stay at their v6 values. [Prior assessment](report-v6.md) · [Version 7 manifest](requirements-v7.json)', ''] : []),
         ...(v6 ? ['This assessment adds DECSSCLS to the 17 frozen requirements. [Prior assessment](report-v5.md) · [Version 6 manifest](requirements-v6.json)', ''] : []),
         ...(v5 ? ['This assessment adds OSC 701 to the 17 frozen requirements. [Prior assessment](report-v4.md) · [Version 5 manifest](requirements-v5.json)', ''] : []),
         ...(v4 ? ['This assessment adds OSC 440 to the 17 frozen requirements. [Prior assessment](report-v3.md) · [Version 4 manifest](requirements-v4.json)', ''] : []),
@@ -442,12 +478,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [mode, ...extra] = process.argv.slice(2);
     const reassessments = new Map([
         ['--v2', buildLegacyReportV2], ['--v3', buildLegacyReportV3],
-        ['--v4', buildLegacyAudioReport], ['--v5', buildLegacyLocaleReport], ['--v6', buildLegacyScrollReport],
+        ['--v4', buildLegacyAudioReport], ['--v5', buildLegacyLocaleReport], ['--v6', buildLegacyScrollReport], ['--v7', buildLegacyColumnSwitchReport],
     ]);
     const versions = extra.filter(arg => reassessments.has(arg));
     requireLegacy(['--check', '--write'].includes(mode) && extra.length === new Set(extra).size
         && versions.length <= 1 && extra.every(arg => reassessments.has(arg) || arg === '--rederive'),
-    'use (--check | --write) [--v2 | --v3 | --v4 | --v5 | --v6] [--rederive]');
+    'use (--check | --write) [--v2 | --v3 | --v4 | --v5 | --v6 | --v7] [--rederive]');
     let report = buildLegacyReport({ replay: extra.includes('--rederive') });
     if (versions.length) {
         for (const [version, reassess] of reassessments) {

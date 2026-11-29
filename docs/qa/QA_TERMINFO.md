@@ -95,6 +95,12 @@ a separate semantic conclusion and exact evidence blocker per requirement; it is
 not an upstream application score or a percentage comparable with the public
 leaderboard. Reproduce offline with `node scripts/terminfo-modern-results.mjs --check`.
 
+The [Legacy v7 assessment](terminfo/2026-11-28-legacy/report-v7.md) qualifies
+[DECCOLM width switching](terminfo/2026-11-29-deccolm-switching/report.md) after
+the child sends mode 40. The internal cursor clamp, painted pane, and kernel
+PTY measured 80→132→80. Reproduce with
+`node scripts/terminfo-legacy-baseline.mjs --check --v7`.
+
 The [Legacy v6 assessment](terminfo/2026-11-28-legacy/report-v6.md) adds the
 [DECSSCLS presentation qualification](terminfo/2026-11-29-decsscls/report.md).
 The VT510 smooth requests and explicit jump presented the burst in one frame.

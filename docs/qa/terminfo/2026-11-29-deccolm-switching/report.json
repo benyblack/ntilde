@@ -1,0 +1,620 @@
+{
+  "suiteId": "ntilde-deccolm-width-switch-v1",
+  "contractsVersion": 1,
+  "scope": "Direct-local macOS window: native presentation, CPR cursor clamp and independent kernel PTY.",
+  "measurement": {
+    "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
+    "measuredAt": "2026-11-29T18:02:30.055Z",
+    "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+    "identity": {
+      "version": "0.14.0+0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0",
+      "build": "0.14.0+0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0",
+      "executable": "private Release/net10.0/Ntilde",
+      "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+      "assemblySha256": "2cb65556ecbf8a0eb998a1eae4a311dc40768573f938f14342652194b61a782e",
+      "nativePtySha256": "879c172c7dd94dd779f8de3867e20c5d750cfde9f1f400e47b62ee7003202ce0",
+      "vtSha256": "6ddbe78ad324a848bc0bc10aa68a662971f4686079e7bffa3f3b88042c70082a",
+      "ptySha256": "e94bb84b08a691f59d50fb17698f52e5490ed705958ebe5f9fe1f7e943ac6b2e",
+      "appRevision": "0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0"
+    },
+    "scriptsRevision": "6a3d403d43570618fb6d4381f47d68e9b83b49a3",
+    "sources": {
+      "collect.mjs": "8c5467b39347793b30f7408c9b533d1355f6a14b594b5ab22e6b96a758acb935",
+      "clamp-plan.mjs": "f84b3e67f6736db0a1afe1d64b23a0674e39586d40685dd590cd22a0c0c2c44a",
+      "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+      "pixels.mjs": "473070f3d52d145a5a329087ee7409b029d3c06c50c0927e78556187ef146490",
+      "iterm-profile.mjs": "2f430b467113d464c9348921d356245541573ceb8b21b19e23c4e17d6c8f1c0e",
+      "worker.py": "7e86eb3a0551defda34eab9d68a94654156d769e86e17bb6418924634ba0c37e",
+      "native.swift": "eee7bf51286e422166307321a92698be366e62cbb371b2fd969b90ee899ecfbb",
+      "native-helper": "4fb74938ea41e9cab8bdb3ce5fee6f608e398e6f8ef5c882676a61d8c1e6e9dd",
+      "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+      "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+      "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+      "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+      "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f",
+      "column-switch-plan.mjs": "391b6301e7b4fdca7c5bb9d3c655a02720c3cf90c0a39240965569e0df2a9128"
+    },
+    "settings": {
+      "privateAppData": true,
+      "overrides": {
+        "SessionPersistence": "Off",
+        "ShellExitPolicy": "Always",
+        "PaneClosePolicy": "Always",
+        "AutomaticUpdateChecks": false,
+        "QuakeModeEnabled": false,
+        "CommandAssistEnabled": false,
+        "CommandAssistShellIntegrationEnabled": false,
+        "CommandAssistPowerShellIntegrationEnabled": false
+      },
+      "profile": "direct-local worker"
+    }
+  },
+  "receipt": {
+    "schemaVersion": 1,
+    "suiteId": "ntilde-deccolm-width-switch-v1",
+    "file": "owned-run.zip",
+    "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174",
+    "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
+    "cleanup": {
+      "leaseReleased": true,
+      "launchAttempted": true,
+      "passed": true
+    }
+  },
+  "observations": [
+    {
+      "name": "baseline",
+      "cursor": [
+        1,
+        1
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          1,
+          41
+        ],
+        "horizontal": [
+          1,
+          80
+        ],
+        "leftRightMode": "2"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "baseline.png",
+      "cursorClamp": 80,
+      "paintedCols": 80,
+      "geometryCapture": "baseline-geometry.png",
+      "sequence": 5
+    },
+    {
+      "name": "off-set-seed",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "off-set-seed.png",
+      "sequence": 9
+    },
+    {
+      "name": "off-set",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "off-set.png",
+      "cursorClamp": 80,
+      "paintedCols": 80,
+      "geometryCapture": "off-set-geometry.png",
+      "sequence": 13
+    },
+    {
+      "name": "off-reset-seed",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "off-reset-seed.png",
+      "sequence": 15
+    },
+    {
+      "name": "off-reset",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "off-reset.png",
+      "cursorClamp": 80,
+      "paintedCols": 80,
+      "geometryCapture": "off-reset-geometry.png",
+      "sequence": 19
+    },
+    {
+      "name": "enable-seed",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 1,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "enable-seed.png",
+      "sequence": 21
+    },
+    {
+      "name": "set",
+      "cursor": [
+        1,
+        18
+      ],
+      "mode3": 1,
+      "mode40": 1,
+      "margins": {
+        "vertical": [
+          1,
+          41
+        ],
+        "horizontal": [
+          1,
+          132
+        ],
+        "leftRightMode": "2"
+      },
+      "pane": [
+        41,
+        132
+      ],
+      "pty": [
+        41,
+        132
+      ],
+      "capture": "set.png",
+      "cursorClamp": 132,
+      "paintedCols": 132,
+      "geometryCapture": "set-geometry.png",
+      "sequence": 25
+    },
+    {
+      "name": "reset-seed",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 1,
+      "mode40": 1,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        132
+      ],
+      "pty": [
+        41,
+        132
+      ],
+      "capture": "reset-seed.png",
+      "sequence": 27
+    },
+    {
+      "name": "reset",
+      "cursor": [
+        1,
+        18
+      ],
+      "mode3": 2,
+      "mode40": 1,
+      "margins": {
+        "vertical": [
+          1,
+          41
+        ],
+        "horizontal": [
+          1,
+          80
+        ],
+        "leftRightMode": "2"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "reset.png",
+      "cursorClamp": 80,
+      "paintedCols": 80,
+      "geometryCapture": "reset-geometry.png",
+      "sequence": 31
+    },
+    {
+      "name": "disable-seed",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "disable-seed.png",
+      "sequence": 33
+    },
+    {
+      "name": "blocked",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "blocked.png",
+      "cursorClamp": 80,
+      "paintedCols": 80,
+      "geometryCapture": "blocked-geometry.png",
+      "sequence": 37
+    },
+    {
+      "name": "trusted-wide",
+      "cursor": [
+        1,
+        1
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          1,
+          41
+        ],
+        "horizontal": [
+          1,
+          132
+        ],
+        "leftRightMode": "2"
+      },
+      "pane": [
+        41,
+        132
+      ],
+      "pty": [
+        41,
+        132
+      ],
+      "capture": "trusted-wide.png",
+      "cursorClamp": 132,
+      "paintedCols": 132,
+      "geometryCapture": "trusted-wide-geometry.png",
+      "sequence": 43
+    },
+    {
+      "name": "off-wide-reset-seed",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        132
+      ],
+      "pty": [
+        41,
+        132
+      ],
+      "capture": "off-wide-reset-seed.png",
+      "sequence": 45
+    },
+    {
+      "name": "off-wide-reset",
+      "cursor": [
+        4,
+        7
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          2,
+          6
+        ],
+        "horizontal": [
+          2,
+          55
+        ],
+        "leftRightMode": "1"
+      },
+      "pane": [
+        41,
+        132
+      ],
+      "pty": [
+        41,
+        132
+      ],
+      "capture": "off-wide-reset.png",
+      "cursorClamp": 132,
+      "paintedCols": 132,
+      "geometryCapture": "off-wide-reset-geometry.png",
+      "sequence": 49
+    },
+    {
+      "name": "trusted-restore",
+      "cursor": [
+        1,
+        1
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          1,
+          41
+        ],
+        "horizontal": [
+          1,
+          80
+        ],
+        "leftRightMode": "2"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "trusted-restore.png",
+      "cursorClamp": 80,
+      "paintedCols": 80,
+      "geometryCapture": "trusted-restore-geometry.png",
+      "sequence": 55
+    },
+    {
+      "name": "final",
+      "cursor": [
+        1,
+        1
+      ],
+      "mode3": 2,
+      "mode40": 2,
+      "margins": {
+        "vertical": [
+          1,
+          41
+        ],
+        "horizontal": [
+          1,
+          80
+        ],
+        "leftRightMode": "2"
+      },
+      "pane": [
+        41,
+        80
+      ],
+      "pty": [
+        41,
+        80
+      ],
+      "capture": "final.png",
+      "sequence": 57
+    }
+  ],
+  "archive": "owned-run.zip",
+  "bundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "cases": [
+    {
+      "caseId": "modes.deccolm",
+      "pinned": {
+        "termless": {
+          "pass": false,
+          "response": "{\"response\":\"\\u001b[?3;2$y\",\"cols\":80}",
+          "note": "DECRPM state does not establish a width transition",
+          "observation": {
+            "outcome": "inconclusive",
+            "reason": "insufficient-evidence",
+            "evidence": "parser-state",
+            "note": "DECRPM state does not establish a width transition"
+          }
+        },
+        "terminal": {
+          "pass": true,
+          "note": "DECRPM mode 3: reset",
+          "response": "reset",
+          "observation": {
+            "outcome": "supported",
+            "evidence": "query"
+          },
+          "assertions": [
+            {
+              "kind": "positive",
+              "expected": "DECRPM mode 3 recognized (set or reset)",
+              "observed": "reset"
+            }
+          ]
+        }
+      },
+      "contractResult": {
+        "outcome": "supported"
+      },
+      "conclusion": {
+        "outcome": "inconclusive",
+        "grading": "pinned-termless-replayed",
+        "evidence": "cpr-native-window-presentation-kernel-pty-grid"
+      },
+      "divergence": {
+        "kind": "pinned-inconclusive-effect-supported"
+      }
+    }
+  ]
+}

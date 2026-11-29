@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
+  "appRevision": "0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0",
+  "scriptsRevision": "6a3d403d43570618fb6d4381f47d68e9b83b49a3",
+  "evidence": {
+    "path": "owned-run.zip",
+    "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174"
+  },
+  "attempts": [
+    {
+      "path": "attempts/focus-before-frame.zip",
+      "sha256": "8c7abdf3f139c1eec2c9beb4a7c2ac76309dd8dbe5d943ec528ce56b59c87e3c",
+      "runId": "3d7663ebe1ac1309455574d27518b673",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/focus-during-readback.zip",
+      "sha256": "bcad9490ea792bce33d69f9b5b9cc7322a4f5bc674ed945bc3f4418ff0e57a6d",
+      "runId": "45bc4f873e44f4068bd53173af23ed08",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/development-build.zip",
+      "sha256": "c72ec0e57f7ee081f00454923c002196407b58d1ece5b986a43537887519e6e3",
+      "runId": "2612f86283c9477a01bf624d1d666889",
+      "error": null
+    },
+    {
+      "path": "attempts/scrollbar-overlay.zip",
+      "sha256": "944845754042c37cc748c65ebb1dcd2ad150e40484060d1569114949310da0b7",
+      "runId": "96ead34f96b1de0ac2ae4c96267b9195",
+      "error": null
+    }
+  ]
+}
