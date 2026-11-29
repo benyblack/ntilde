@@ -630,10 +630,8 @@ function claimProblems(inventory, row, claim, suiteNames, seenClaims) {
     return problems;
 }
 
-/** Guards over one benchmark row and its claims. */
-function rowProblems(inventory, row, baseline, suiteNames, seenClaims) {
+function stockProblems(row, baseline) {
     const problems = [];
-    if (row.claims.length === 0) problems.push(`${row.id}: no claim.`);
     // An id the stock collector could not grade (an ungraded collector diagnostic) may carry repaired-probe and effect evidence, but never a stock outcome.
     const ungraded = Object.hasOwn(baseline.ungradedDiagnostics ?? {}, row.id);
     const unregistered = isUnregistered(row.id, row.claims);
@@ -642,11 +640,18 @@ function rowProblems(inventory, row, baseline, suiteNames, seenClaims) {
     if (unregistered && (ungraded || row.stockOutcome !== null || row.stockStatus !== 'ungraded-unregistered'
         || row.claims.some(claim => claim.pinned.verdict !== 'inconclusive'))) problems.push(`${row.id}: an unregistered case has no stock grade or pinned verdict.`);
     if (!ungraded && !unregistered && row.stockStatus !== undefined) problems.push(`${row.id}: only an ungraded case carries a stock status.`);
-    if (/^(?:finding|ntilde)\./.test(row.id)) problems.push(`${row.id}: an Ntilde-specific id cannot be a benchmark id.`);
     if (row.stockOutcome !== (baseline.outcomes[row.id] ?? null)) problems.push(`${row.id}: stock outcome differs from the baseline.`);
     const reassessment = row.stockOutcome === 'unsupported' && row.claims.every(claim =>
         benchmarkSuites.some(suite => suite.suite === claim.suite && suite.stockUnsupportedCase === row.id));
     if (row.stockOutcome !== 'inconclusive' && !ungraded && !unregistered && !reassessment) problems.push(`${row.id}: qualification evidence can only cover stock-inconclusive cases (stock: ${row.stockOutcome}).`);
+    return problems;
+}
+
+/** Guards over one benchmark row and its claims. */
+function rowProblems(inventory, row, baseline, suiteNames, seenClaims) {
+    const problems = stockProblems(row, baseline);
+    if (row.claims.length === 0) problems.push(`${row.id}: no claim.`);
+    if (/^(?:finding|ntilde)\./.test(row.id)) problems.push(`${row.id}: an Ntilde-specific id cannot be a benchmark id.`);
     for (const claim of row.claims) problems.push(...claimProblems(inventory, row, claim, suiteNames, seenClaims));
     const derived = rollup(row.claims);
     if (JSON.stringify(derived.pinned) !== JSON.stringify(row.pinned) || JSON.stringify(derived.effect) !== JSON.stringify(row.effect)) problems.push(`${row.id}: the pinned/effect roll-up differs from its claims.`);

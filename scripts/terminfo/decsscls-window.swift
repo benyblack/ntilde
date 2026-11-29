@@ -103,11 +103,11 @@ private final class Observer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         journal = try FileHandle(forWritingTo: path)
     }
 
-    func stream(_ stream: SCStream, didStopWithError error: Error) {
+    func stream(_: SCStream, didStopWithError error: Error) {
         queue.async { self.failure = error.localizedDescription }
     }
 
-    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+    func stream(_: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         let callbackMs = milliseconds(mach_continuous_time())
         guard type == .screen, failure == nil else { return }
         do {

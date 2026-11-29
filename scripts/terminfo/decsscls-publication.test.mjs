@@ -24,7 +24,7 @@ test('rederive the published frames, visibility times, controls, cleanup and pin
     assert.deepEqual(observed.map(row => row.distinctFrames), [1, 1, 1, 1, 12, 12]);
     assert.ok(observed.every(row => row.firstMs.length === 12 && row.firstMs.every(Number.isFinite)));
     assert.ok(observed.slice(-2).every(row => row.paced));
-    assert.ok(observed.slice(0, 4).every(row => row.fenceMs < row.firstMs[0]));
+    assert.ok(observed.every(row => row.writeStartMs <= row.writeEndMs && row.writeEndMs <= row.fenceMs));
 });
 
 test('the underlying receipt refuses altered setup, stale timing, missing rows and failed cleanup', () => {

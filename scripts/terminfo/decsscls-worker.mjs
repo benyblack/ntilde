@@ -48,7 +48,7 @@ async function collect(send) {
         await send('seal', { restoration, attempt: capture.lastAttempt });
     } catch (error) {
         try { if (reset) await write(process.stdout, reset); }
-        catch (cleanup) { throw new AggregateError([error, cleanup], 'Presentation trial and terminal reset failed'); }
+        catch (error_) { throw new AggregateError([error, error_], 'Presentation trial and terminal reset failed'); }
         throw error;
     } finally {
         capture.dispose();

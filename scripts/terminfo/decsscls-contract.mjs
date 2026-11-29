@@ -17,6 +17,7 @@ export const groups = Object.freeze([
 ].map(Object.freeze));
 
 const lineCount = 12;
+const smoothRates = Object.freeze({ 0: 9, 4: 18 });
 export const holdMs = 1500;
 const rowNumbers = Array.from({ length: lineCount }, (_, index) => index + 1);
 const white = '\x1b[48;2;255;255;255m', black = '\x1b[48;2;0;0;0m';
@@ -43,7 +44,7 @@ export function prepare(rows, index) {
 export const restore = visible => '\x1bc\x1b[?25' + (visible ? 'h' : 'l');
 
 export function expectedLines(rows, index, written) {
-    const expected = Array(rows).fill('');
+    const expected = new Array(rows).fill('');
     expected[0] = indentation + anchorLabel(index);
     if (written) lines.forEach((line, i) => { expected[rows - 2 - lineCount + 1 + i] = indentation + line; });
     return expected;
@@ -72,17 +73,37 @@ const blackPixel = (pixels, i) => pixels[i] <= 10 && pixels[i + 1] <= 10 && pixe
 function decodeBandAt(pixels, rowOffset, width, start, end) {
     const cell = (end - start) / 2;
     if (cell < 6 || cell > 64 || start + cell * codeCells > width) return 0;
-    let id = 0, parity = 0;
+    const values = [];
     for (let i = 2; i < codeCells; i++) {
         const offset = rowOffset + 4 * Math.floor(start + cell * (i + 0.5));
-        const on = whitePixel(pixels, offset);
-        if (!(on || blackPixel(pixels, offset))) return 0;
-        if (i === 2 || i === 9) { if (on) return 0; }
-        else if (i >= 10) { if (!on) return 0; }
-        else if (i === 8) { if (Number(on) !== parity) return 0; }
-        else { id = 2 * id + Number(on); parity ^= Number(on); }
+        if (whitePixel(pixels, offset)) values.push(1);
+        else if (blackPixel(pixels, offset)) values.push(0);
+        else return 0;
     }
-    return id >= 17 && id < 17 + groups.length ? 16 - id : id > 0 && id <= lineCount ? id : 0;
+    const [leadingGap, ...payload] = values;
+    const [parity, trailingGap, firstStop, secondStop] = payload.slice(-4);
+    if (leadingGap || trailingGap || !firstStop || !secondStop) return 0;
+    const bits = payload.slice(0, 5);
+    if (bits.reduce((check, bit) => check ^ bit, 0) !== parity) return 0;
+    const id = bits.reduce((value, bit) => 2 * value + bit, 0);
+    if (id >= 17 && id < 17 + groups.length) return 16 - id;
+    return id > 0 && id <= lineCount ? id : 0;
+}
+
+function rowMarks(pixels, rowOffset, width) {
+    const marks = [];
+    let x = 0;
+    while (x < width) {
+        if (!whitePixel(pixels, rowOffset + 4 * x)) { x++; continue; }
+        const start = x++;
+        while (x < width && whitePixel(pixels, rowOffset + 4 * x)) x++;
+        const color = decodeBandAt(pixels, rowOffset, width, start, x);
+        if (color) {
+            marks.push({ color, x: start });
+            x = Math.ceil(start + (x - start) * codeCells / 2);
+        }
+    }
+    return marks;
 }
 
 /** Read duplicate-aware row and anchor marks directly from the lossless native stripe. */
@@ -92,31 +113,24 @@ export function readBands(bytes, size) {
     const bands = [], previous = new Map();
     for (let y = 0; y < height; y++) {
         const rowOffset = width * y * 4;
-        let x = 0;
-        while (x < width) {
-            if (!whitePixel(pixels, rowOffset + 4 * x)) { x++; continue; }
-            const start = x++;
-            while (x < width && whitePixel(pixels, rowOffset + 4 * x)) x++;
-            const color = decodeBandAt(pixels, rowOffset, width, start, x);
-            if (!color) continue;
-            const key = color + ',' + start;
+        for (const { color, x } of rowMarks(pixels, rowOffset, width)) {
+            const key = color + ',' + x;
             const band = previous.get(key);
             if (band?.end === y - 1) band.end = y;
             else {
-                const next = { color, x: start, y, end: y };
+                const next = { color, x, y, end: y };
                 previous.set(key, next);
                 bands.push(next);
             }
-            x = Math.ceil(start + (x - start) * codeCells / 2);
         }
     }
     return bands.filter(band => band.end - band.y >= 2);
 }
 
 function analyzeFrames({ records, armed, writeStart, end, index, rows }) {
-    const before = records.filter(frame => frame.displayMs <= writeStart).at(-1);
+    const before = records.findLast(frame => frame.displayMs <= writeStart);
     const frames = records.filter(frame => frame.displayMs > writeStart && frame.displayMs <= end);
-    const firstMs = Array(lineCount).fill(null);
+    const firstMs = new Array(lineCount).fill(null);
     let seen = 0;
     const invalid = reason => ({ reason, firstMs, frames: frames.length });
     if (!before || before.displayMs < armed - 300 || !same(before.bands.map(band => band.color), [-(index + 1)])) {
@@ -154,6 +168,7 @@ export function gradePresentation(records, pairs, rows) {
         const group = groups[index], writeStart = trial.writes[0].startMs;
         const seen = analyzeFrames({ records, armed: arm.atMs, writeStart, end: trial.endMs, index, rows });
         const valid = !seen.reason;
+        const smoothRate = smoothRates[group.ps];
         const intervals = valid ? increments(seen.firstMs) : [];
         const spreadMs = valid ? seen.firstMs.at(-1) - seen.firstMs[0] : null;
         const writeToFirstMs = valid ? seen.firstMs[0] - writeStart : null;
@@ -161,12 +176,12 @@ export function gradePresentation(records, pairs, rows) {
         const paced = group.rate && resolvesRate(group.rate) && within(increments(trial.writes.map(write => write.startMs)), group.rate, 15)
             && seen.firstMs.every((display, offset) => display >= trial.writes[offset].startMs
                 && display - trial.writes[offset].startMs <= 55);
-        return { id: group.id, ps: group.ps ?? null, requestedRate: group.rate ?? (group.ps === 0 ? 9 : group.ps === 4 ? 18 : null),
+        return { id: group.id, ps: group.ps ?? null, requestedRate: group.rate ?? smoothRate ?? null,
             ...seen, writeStartMs: writeStart, writeEndMs: trial.writes.at(-1).endMs, fenceMs: trial.fenceMs,
             writeToFirstMs, spreadMs, distinctFrames: new Set(seen.firstMs.filter(time => time !== null)).size,
             resolvedLinesPerSecond: spreadMs > 0 && valid ? rateOf(intervals) : null,
             jumpLike: valid && writeToFirstMs <= 100 && spreadMs <= 30, paced: Boolean(paced),
-            matchesSmoothRate: group.ps === 0 ? resolvesRate(9) : group.ps === 4 && resolvesRate(18) };
+            matchesSmoothRate: Boolean(smoothRate && resolvesRate(smoothRate)) };
     });
     const [baseline, jump, smooth2, smooth4, slow, fast] = observations;
     const invalid = observations.find(row => row.reason);
