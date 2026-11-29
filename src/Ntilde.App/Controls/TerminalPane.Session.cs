@@ -814,11 +814,10 @@ namespace Ntilde.Controls
                 QueueOutputUiRefresh();
             }
 
-            if (session is RustPtySession local && Profile?.Type != ConnectionType.SSH)
+            if (session is RustPtySession local && Profile?.Type != ConnectionType.SSH && Parser is { } localParser)
             {
-                var parser = Parser!;
-                parser.ResetColumnMode();
-                parser.RequestColumnResize = cols => RequestColumnResize(local, parser, cols);
+                localParser.ResetColumnMode();
+                localParser.RequestColumnResize = cols => RequestColumnResize(local, localParser, cols);
             }
 
             // Wire up Parser responses (e.g. DA1). The accumulator invalidation for these lives in
@@ -885,7 +884,11 @@ namespace Ntilde.Controls
                     .GetAwaiter().GetResult();
             }
             catch (OperationCanceledException) when (deadline.IsCancellationRequested) { accepted = false; }
-            finally { Monitor.Enter(_localSixelRecordingGate); }
+            finally
+            {
+                // Restore the caller's lock before its lexical lock scope releases it.
+                Monitor.Enter(_localSixelRecordingGate); // NOSONAR S2222: ApplyOutput owns and releases this acquisition.
+            }
 
             if (!IsCurrentColumnResizeSource(session, parser))
                 throw new OperationCanceledException(session.StoppingToken);
