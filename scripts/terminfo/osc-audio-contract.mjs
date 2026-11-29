@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { posix } from 'node:path';
 import { validateInputBytes } from './input-state.mjs';
 
 export const caseIds = ['extensions.osc440-audio'];
@@ -41,7 +41,8 @@ export function syntheticWav() {
 }
 
 export function fixturePaths(root) {
-    return [join(root, filename), join(root, 'sounds', filename)];
+    // Receipt validation on Windows must preserve the recorded macOS paths.
+    return [posix.join(root, filename), posix.join(root, 'sounds', filename)];
 }
 
 export function validateExchange(action, writes, cpr, used) {
