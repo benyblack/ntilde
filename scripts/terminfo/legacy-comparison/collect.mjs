@@ -238,6 +238,8 @@ async function measure() {
     // Observe delivery after the screenshot, so a subsequent query cannot snap the scored viewport.
     await exchange(bytes('\x1b]0;Legacy protocol QA\x07'));
     await resizeColumns(80);
+    // Ghostty's command bootstrap can leave the cursor on row 2.
+    if (app === 'ghostty') await exchange(homeClear);
     await frame('initial');
     for (const trial of ['default', 'allow']) {
         await resizeColumns(80);
