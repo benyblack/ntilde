@@ -56,11 +56,17 @@ func press(_ node: AXUIElement, _ description: String) throws {
     }
 }
 
+func trace(_ stage: String) {
+    FileHandle.standardError.write(Data((stage + "\n").utf8))
+}
+
 func chooseFont(pid: pid_t, family: String) throws {
     guard AXIsProcessTrusted(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
         throw SettingsError("The owned App must be foreground and Accessibility must be available")
     }
     let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 0.15)
+    trace("owned application")
     let windows = { elements(app, kAXWindowsAttribute) }
     let settingsWindow = { windows().first { labels($0).contains("Settings") } }
     if settingsWindow() == nil {
@@ -70,30 +76,38 @@ func chooseFont(pid: pid_t, family: String) throws {
         try postKey(43, pid, flags: .maskCommand)
     }
     let settings = try waitFor("the owned Settings window", settingsWindow)
+    trace("opened Settings")
     do {
         let terminal = try waitFor("the Terminal settings page") {
             descendants(settings).first {
                 labels($0).contains("Terminal") && (attribute($0, kAXRoleAttribute) as? String) != kAXStaticTextRole
             }
         }
+        trace("found Terminal page")
         try press(terminal, "Terminal page")
+        trace("selected Terminal page")
         let picker = try waitFor("the Font family selector") {
             descendants(settings).first { labels($0).contains("Font family") && (attribute($0, kAXRoleAttribute) as? String) != kAXStaticTextRole }
         }
+        trace("found picker")
         try press(picker, "Font family selector")
+        trace("opened picker")
         let item = try waitFor("the installed font " + family) {
             windows().flatMap { descendants($0) }.first {
                 labels($0).contains(family) && (attribute($0, kAXRoleAttribute) as? String) != kAXStaticTextRole
             }
         }
+        trace("found family")
         try press(item, family)
+        trace("selected family")
         let save = try waitFor("the Settings Save button") {
             descendants(settings).first { labels($0).contains("Save") && (attribute($0, kAXRoleAttribute) as? String) == kAXButtonRole }
         }
+        trace("found Save")
         try press(save, "Save")
         _ = try waitFor("Settings to close") { settingsWindow() == nil ? true : nil }
     } catch {
-        let summary = descendants(settings).compactMap { node -> String? in
+        let summary = descendants(settings).prefix(45).compactMap { node -> String? in
             let names = labels(node)
             guard !names.isEmpty else { return nil }
             return "\(attribute(node, kAXRoleAttribute) as? String ?? "?")=\(names.joined(separator: "/"))"

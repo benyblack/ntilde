@@ -171,7 +171,10 @@ export class Collection extends DirectCollection {
                     this.fontControlAttempted = true;
                     frame.action = { pid: ownership.app.pid, family: step.family };
                     try { this.applyFont(step.family, budget, ownership); }
-                    catch (error) { frame.action.error = error.message; }
+                    catch (error) {
+                        frame.action.error = error.message;
+                        frame.action.trace = String(error.stderr ?? '').slice(0, 4096);
+                    }
                 }
                 await this.observePane(frame, budget);
             }
