@@ -168,6 +168,16 @@ function custody() {
     return window;
 }
 
+async function focusClampPane() {
+    lease.assertHeld();
+    workerStillBound();
+    run(native, ['focus', String(pid), String(id)]);
+    await pollCommonCore(() => {
+        const windows = nativeWindows();
+        return windows.length === 1 && windows[0].id === id && windows[0].active;
+    }, { timeoutMs: 8000, message: 'The disposable Ghostty window did not become active.' });
+}
+
 async function exchange(payload = '', withQuery = true) {
     const index = sequence++;
     const path = join(directory, `reply-${index}.json`);
@@ -449,12 +459,13 @@ end tell`));
         activate(pid);
         await pollCommonCore(() => {
             const windows = nativeWindows();
-            if (windows.length === 1 && windows[0].active) id = windows[0].id;
+            if (windows.length === 1 && (isClampRun || windows[0].active)) id = windows[0].id;
             return id !== undefined;
         }, { timeoutMs: 8000, message: 'No single active native window for the disposable process.' });
     }
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
+    if (isClampRun) await focusClampPane();
     custody();
     if (isClampRun) await measureClamp();
     else await measure();

@@ -42,12 +42,25 @@ func emit<T: Encodable>(_ value: T) throws {
     print(String(decoding: try encoder.encode(value), as: UTF8.self))
 }
 
-func resize(_ window: Window, width: Double, height: Double) throws {
-    let application = AXUIElementCreateApplication(Int32(window.pid))
+func singleAXWindow(_ application: AXUIElement) throws -> AXUIElement {
     var value: CFTypeRef?
     guard AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &value) == .success,
           let elements = value as? [AXUIElement], elements.count == 1,
           let element = elements.first else { throw ObservationError.inaccessibleWindow }
+    return element
+}
+
+func focus(_ window: Window) throws {
+    let application = AXUIElementCreateApplication(Int32(window.pid))
+    let element = try singleAXWindow(application)
+    guard AXUIElementSetAttributeValue(application, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success,
+          AXUIElementPerformAction(element, kAXRaiseAction as CFString) == .success else {
+        throw ObservationError.inaccessibleWindow
+    }
+}
+
+func resize(_ window: Window, width: Double, height: Double) throws {
+    let element = try singleAXWindow(AXUIElementCreateApplication(Int32(window.pid)))
     var size = CGSize(width: width, height: height)
     guard let axSize = AXValueCreate(.cgSize, &size),
           AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, axSize) == .success else {
@@ -73,6 +86,13 @@ case "preflight":
 case "windows":
     guard args.count == 2, let pid = Int(args[1]) else { throw ObservationError.invalidArguments }
     try emit(windows().filter { $0.pid == pid })
+case "focus":
+    guard args.count == 3, let pid = Int(args[1]), let id = Int(args[2]) else {
+        throw ObservationError.invalidArguments
+    }
+    let owned = windows().filter { $0.pid == pid }
+    guard owned.count == 1, let window = owned.first, window.id == id else { throw ObservationError.unsafeWindow }
+    try focus(window)
 case "wheel", "resize":
     guard args.count >= 4, let pid = Int(args[1]), let id = Int(args[2]),
           let window = windows().first(where: { $0.pid == pid && $0.id == id && $0.active }) else {
