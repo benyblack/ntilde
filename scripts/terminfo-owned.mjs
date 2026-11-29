@@ -85,6 +85,17 @@ const flashScope = {
     },
     entry: 'osc-flash-owned.mjs',
 };
+const scrollSpeedScope = {
+    policy: 'readonly-owned-source-graph-decsscls-v1',
+    sources: {
+        scrollSpeedContractSourceSha256: 'decsscls-contract.mjs',
+        scrollSpeedNativeSourceSha256: 'decsscls-native.mjs',
+        scrollSpeedWindowSourceSha256: 'decsscls-window.swift',
+        scrollSpeedOwnedSourceSha256: 'decsscls-owned.mjs',
+        scrollSpeedWorkerSourceSha256: 'decsscls-worker.mjs',
+    },
+    entry: 'decsscls-owned.mjs',
+};
 const audioScope = {
     policy: 'readonly-owned-source-graph-osc440-v1',
     sources: {
@@ -253,6 +264,7 @@ const scopes = {
     'modify-other-keys-3': mok3Scope,
     'modify-other-keys-3-baseline': { ...mok3Scope, baseline: true },
     'osc440': audioScope,
+    'decsscls': scrollSpeedScope,
     'osc555': flashScope,
     'osc555-disabled': flashScope,
     'font-ligatures': { policy: 'readonly-owned-source-graph-font-ligatures-v1', sources: fontLigatureSources, entry: fontLigatureSources.fontLigaturesOwnedSourceSha256 },
@@ -351,7 +363,7 @@ async function capture(root) {
     if (inventory.runnerSourceSha256 !== 'terminfo-owned-runner.mjs' || inventory.sourceInventorySha256 !== 'owned-source-inventory.json') throw new Error('Invalid source inventory.');
     for (const [key, file] of Object.entries(inventory)) {
         if (!/^[a-zA-Z][a-zA-Z0-9]*Sha256$/.test(key) || (!/^[a-z][a-z0-9-]*\.(?:mjs|json)$/.test(file)
-            && file !== audioScope.sources.oscAudioNativeSourceSha256
+            && file !== audioScope.sources.oscAudioNativeSourceSha256 && file !== scrollSpeedScope.sources.scrollSpeedWindowSourceSha256
             && file !== blinkSources.modernBlinkWindowSourceSha256 && file !== oscCwdSources.modernOscCwdNativeSourceSha256
             && file !== deviceIdentitySources.deviceIdentityVersionReaderSourceSha256 && file !== osc710Sources.osc710NativeSourceSha256
             && file !== xtwinopsPixelsSources.xtwinopsPixelsFontSourceSha256 && !Object.hasOwn(oscCwdReferencePaths, file)
