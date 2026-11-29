@@ -40,5 +40,29 @@
     "sha256": "4c9b6d5b8efdd48e6db6ddf38f944342eaeaad879e77d388981f47decf501b73",
     "runId": "029698e274748e68bb0bd9765d03483d",
     "reason": "The launch left the cursor at row 2 and the restoration cleared and homed to row 1. The selected retry explicitly prepares the Ghostty baseline before the first capture."
+  },
+  {
+    "path": "attempts/ntilde-before-review.zip",
+    "sha256": "42f705f8db2109252a53a59a3d50000c44da6dea7ce844329d733f931558991f",
+    "runId": "e5908f1a3ad0c33e88ec0295df01aaf8",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/iterm2-before-review.zip",
+    "sha256": "a1208cca1e62f6ebcf466cf3592e0702bd38de881c9d6a15eb1273d146bdd27e",
+    "runId": "dd34020deb5e272e69f4ab74b8fd7898",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/iterm2-resize-allowed-before-review.zip",
+    "sha256": "5541e4ab6baa8ebfce7c7bdbfd7ca299957b7c5f4d80db368dc79c1ce27d01e6",
+    "runId": "69b0d250a5a8471248425ed3bb40f237",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/ghostty-before-review.zip",
+    "sha256": "96aa32715086d14caecd9943007a9ae52e7bbe41a61ca07ebe2e4be475261086",
+    "runId": "b59843b4369778f3509ce37fa8a6490e",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
   }
 ]

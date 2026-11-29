@@ -11,7 +11,7 @@ This comparison uses disposable direct-local panes on the same Mac. The tables r
 | iTerm2, resize permission enabled | 3.7.9 | 25 × 80 | passed | passed | 136–160 → 124–148 → 136–160 (passed) | passed | [Raw archive](iterm2-resize-allowed.zip) |
 | Ghostty | 1.4.0 | 24 × 80 | passed | passed | 137–160 → 101–124 → 137–160 (passed) | passed | [Raw archive](ghostty.zip) |
 
-macOS 27.0.1 (26A434), 2× backing scale. Ntilde uses a private Debug sidecar built from `20d41e7f27ac25772c3dee6061aa2af976271e3e` and fresh direct-local settings with persistence and shell integration off. Ghostty loads a private startup file with its default config files disabled. iTerm2 uses the current default profile, whose **Disable Window Resizing** field was true. Its fourth run uses a disposable dynamic profile inheriting the same settings with that field false. The profile file was removed after the run. The app permission is independent of DEC private mode 40. The [JSON](report.json) records the settings, executable and build digests. [iTerm2 permission implementation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L17213-L17222). [Dynamic profiles](https://iterm2.com/documentation-dynamic-profiles.html).
+macOS 27.0.1 (26A434), 2× backing scale. Ntilde uses a private Debug sidecar built from `20d41e7f27ac25772c3dee6061aa2af976271e3e` and fresh direct-local settings with persistence and shell integration off. Ghostty loads a private startup file with its default config files disabled. iTerm2 uses the current default profile, whose **Disable Window Resizing** field was true. The permission-enabled run uses a disposable dynamic profile inheriting the same settings with that field false. The profile file was removed after the run. The app permission is independent of DEC private mode 40. The [JSON](report.json) records the settings, executable and build digests. [iTerm2 permission implementation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L17213-L17222). [Dynamic profiles](https://iterm2.com/documentation-dynamic-profiles.html).
 
 ## DECCOLM
 
@@ -34,13 +34,13 @@ The columns above come from the kernel PTY. Every credited value also agrees wit
 
 | Application and settings | Mode 40 request | Set screen, cursor and output | Reset screen, cursor and output |
 | --- | --- | --- | --- |
-| Ntilde | Default | seed not erased, CPR 4,7→4,7, output painted | seed not erased, CPR 4,7→4,7, output painted. From 132, seed not erased, CPR 4,7→4,7, output painted |
-| Ntilde | Sent | seed not erased, CPR 4,7→4,7, output painted | seed not erased, CPR 4,7→4,7, output painted. From 132, seed not erased, CPR 4,7→4,7, output painted |
-| iTerm2, current default profile | Default | seed not erased, CPR 4,7→4,7, output painted | seed not erased, CPR 4,7→4,7, output painted. From 132, seed not erased, CPR 4,7→4,7, output painted |
-| iTerm2, current default profile | Sent | seed not erased, CPR 4,7→4,7, output painted | seed not erased, CPR 4,7→4,7, output painted. From 132, seed not erased, CPR 4,7→4,7, output painted |
-| iTerm2, resize permission enabled | Default | seed not erased, CPR 4,7→4,7, output painted | seed not erased, CPR 4,7→4,7, output painted. From 132, seed not erased, CPR 4,7→4,7, output painted |
+| Ntilde | Default | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
+| Ntilde | Sent | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
+| iTerm2, current default profile | Default | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
+| iTerm2, current default profile | Sent | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
+| iTerm2, resize permission enabled | Default | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
 | iTerm2, resize permission enabled | Sent | seed erased, CPR 4,7→4,7, output painted | seed erased, CPR 4,7→4,7, output painted |
-| Ghostty | Default | seed not erased, CPR 4,7→4,7, output painted | seed not erased, CPR 4,7→4,7, output painted. From 132, seed not erased, CPR 4,7→4,7, output painted |
+| Ghostty | Default | seed preserved, CPR 4,7→4,7, output painted | seed preserved, CPR 4,7→4,7, output painted. From 132, seed preserved, CPR 4,7→4,7, output painted |
 | Ghostty | Sent | seed erased, CPR 4,7→1,1, output painted | seed erased, CPR 4,7→1,1, output painted. From 132, seed erased, CPR 4,7→1,1, output painted |
 
 ## OSC 720
@@ -81,4 +81,4 @@ for app in iterm2 ghostty iterm2-resize-allowed; do
 done
 ```
 
-The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline. The other three selected runs use the earlier harness revision with identical inputs for those applications.
+The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline.

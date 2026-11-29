@@ -42,10 +42,10 @@
   "runs": [
     {
       "archive": "ntilde.zip",
-      "runId": "e5908f1a3ad0c33e88ec0295df01aaf8",
+      "runId": "6fea952344b145c85b0eb6b65ece93eb",
       "app": "ntilde",
       "subject": "ntilde",
-      "checkout": "b4cf199011d9ff54085a24e883b9ef209946e2ad",
+      "checkout": "e17dd77824a6e432f4019329f5c542269ee4a6a6",
       "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
       "displayScale": 2,
       "identity": {
@@ -735,10 +735,10 @@
     },
     {
       "archive": "iterm2.zip",
-      "runId": "dd34020deb5e272e69f4ab74b8fd7898",
+      "runId": "5da0e8551fc9be3d5f6d3df1c82ca887",
       "app": "iterm2",
       "subject": "iterm2",
-      "checkout": "b4cf199011d9ff54085a24e883b9ef209946e2ad",
+      "checkout": "e17dd77824a6e432f4019329f5c542269ee4a6a6",
       "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
       "displayScale": 2,
       "identity": {
@@ -1288,10 +1288,10 @@
     },
     {
       "archive": "iterm2-resize-allowed.zip",
-      "runId": "69b0d250a5a8471248425ed3bb40f237",
+      "runId": "a6fda59b1c3b06d3b7bae9053465d545",
       "app": "iterm2",
       "subject": "iterm2-resize-allowed",
-      "checkout": "b4cf199011d9ff54085a24e883b9ef209946e2ad",
+      "checkout": "e17dd77824a6e432f4019329f5c542269ee4a6a6",
       "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
       "displayScale": 2,
       "identity": {
@@ -1804,10 +1804,10 @@
     },
     {
       "archive": "ghostty.zip",
-      "runId": "b59843b4369778f3509ce37fa8a6490e",
+      "runId": "d08fadefe32af59efed860ac04625bc5",
       "app": "ghostty",
       "subject": "ghostty",
-      "checkout": "a4b4a3daa281e02fa2f68771158c3e5bcde95f97",
+      "checkout": "e17dd77824a6e432f4019329f5c542269ee4a6a6",
       "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
       "displayScale": 2,
       "identity": {
