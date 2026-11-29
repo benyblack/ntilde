@@ -1,18 +1,18 @@
 {
-  "ownedRunId": "ff5ecf89d918f79b0f52636b2ffef9dc",
-  "measuredAt": "2026-11-29T18:15:39.218Z",
-  "appRevision": "2a373481448bf1b190a7b7d1ea1f3577fa1e49d3",
-  "scriptsRevision": "2a373481448bf1b190a7b7d1ea1f3577fa1e49d3",
+  "ownedRunId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
+  "measuredAt": "2026-11-29T18:25:26.414Z",
+  "appRevision": "ddf31edea8251c4df14d27e185efed1570a6b78a",
+  "scriptsRevision": "ddf31edea8251c4df14d27e185efed1570a6b78a",
   "context": {
-    "appVersion": "0.14.0+2a373481448bf1b190a7b7d1ea1f3577fa1e49d3",
+    "appVersion": "0.14.0+ddf31edea8251c4df14d27e185efed1570a6b78a",
     "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8"
   },
   "receipt": {
     "schemaVersion": 1,
     "suiteId": "ntilde-deccolm-width-switch-v1",
     "file": "owned-run.zip",
-    "sha256": "40f1459d14bf5111fc0ab4eec2f35c54b583571b0487e8789def29d88f22290d",
-    "runId": "ff5ecf89d918f79b0f52636b2ffef9dc",
+    "sha256": "494baef62dcf26fef76a18bcddc23558f016ed46bd0fe4583eb1a0a74d73acf8",
+    "runId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
     "cleanup": {
       "leaseReleased": true,
       "launchAttempted": true,

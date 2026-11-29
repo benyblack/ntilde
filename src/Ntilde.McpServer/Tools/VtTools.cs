@@ -228,6 +228,12 @@ public sealed class VtTools
                      + "Ntilde's parser discards the whole sequence.";
             }
 
+            if (finalByte is 'h' or 'l' && prefix is "?3" or "?40"
+                && ContractSequenceTable.TryGetValue("DEC:" + prefix[1..], out string? columnMode))
+            {
+                return columnMode;
+            }
+
             if (finalByte == 'c' && qualifiers == "=")
             {
                 return ExplainTertiaryDeviceAttributes(prefix);

@@ -23,13 +23,8 @@ const decode = hex => Buffer.from(hex, 'hex').toString('ascii');
 const da = '\x1b[?62;4;22c';
 
 function checkSources(run, read) {
-    const keys = [
-        'collect.mjs', 'clamp-plan.mjs', 'column-switch-plan.mjs', 'protocol.mjs', 'pixels.mjs',
-        'iterm-profile.mjs', 'worker.py', 'native.swift', 'native-helper', '../pixels-png.mjs',
-        '../desktop-lock.mjs', '../common-core-handshake.mjs', '../common-core-poll.mjs', '../common-core-process.mjs',
-    ];
-    assert.equal(Object.keys(run.sources).length, keys.length);
-    for (const key of keys) assert.equal(sha256(read('source-' + basename(key))), run.sources[key]);
+    for (const [key, digest] of Object.entries(run.sources))
+        assert.equal(sha256(read('source-' + basename(key))), digest);
 }
 
 function checkIdentity(run, read) {
@@ -218,6 +213,7 @@ export function buildColumnSwitchPublication() {
     return withArchive(file.path, (run, read) => {
         assert.deepEqual([run.runId, run.identity.appRevision, run.checkout],
             [manifest.runId, manifest.appRevision, manifest.scriptsRevision]);
+        assert.deepEqual(run.sources, manifest.sources);
         const { observations, pinned } = deriveColumnSwitch(run, read);
         const measurement = { runId: run.runId, measuredAt: run.measuredAt, os: run.os,
             identity: run.identity, scriptsRevision: run.checkout, sources: run.sources, settings: run.settings };

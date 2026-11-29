@@ -12,6 +12,10 @@ public class ExplainEscapeSequenceTests
     [InlineData("CSI 2 J", "ED")]
     [InlineData("CSI H", "CUP")]
     [InlineData("CSI ?25h", "DECSET")]      // final byte 'h'
+    [InlineData("CSI ?3h", "DECCOLM")]
+    [InlineData("CSI ?3l", "DECCOLM")]
+    [InlineData("CSI ?40h", "Allow column mode")]
+    [InlineData("CSI ?40l", "Allow column mode")]
     [InlineData("CSI m", "SGR")]
     [InlineData("OSC 7", "working directory")]
     [InlineData("OSC 8", "Hyperlink")]
