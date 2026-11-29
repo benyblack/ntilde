@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
-  "appRevision": "0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0",
-  "scriptsRevision": "6a3d403d43570618fb6d4381f47d68e9b83b49a3",
+  "runId": "ff5ecf89d918f79b0f52636b2ffef9dc",
+  "appRevision": "2a373481448bf1b190a7b7d1ea1f3577fa1e49d3",
+  "scriptsRevision": "2a373481448bf1b190a7b7d1ea1f3577fa1e49d3",
   "evidence": {
     "path": "owned-run.zip",
-    "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174"
+    "sha256": "40f1459d14bf5111fc0ab4eec2f35c54b583571b0487e8789def29d88f22290d"
   },
   "attempts": [
     {
@@ -30,6 +30,12 @@
       "path": "attempts/scrollbar-overlay.zip",
       "sha256": "944845754042c37cc748c65ebb1dcd2ad150e40484060d1569114949310da0b7",
       "runId": "96ead34f96b1de0ac2ae4c96267b9195",
+      "error": null
+    },
+    {
+      "path": "attempts/before-session-retirement-guard.zip",
+      "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174",
+      "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
       "error": null
     }
   ]

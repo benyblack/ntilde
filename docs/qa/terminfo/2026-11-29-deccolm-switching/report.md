@@ -30,7 +30,7 @@ The earlier Ntilde negative qualification and the three-terminal comparison rema
 
 ## Reproduction
 
-The archive identifies the App revision `0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0`, collector revision `6a3d403d43570618fb6d4381f47d68e9b83b49a3`, and run `83b73e1ea45dbf6e873e7d447c5d5294`. It includes exact commands and replies, painted captures, trusted resize readbacks, private settings, build stamp, source bytes and hashes, and the cleanup receipt. The final 80-column pane was cleared with mode 40 off. The App and its worker exited before the shared desktop lease was released. Earlier attempts preserve two focus losses, the diagnostic round trip on a development build, and one startup capture with the scrollbar overlay. [Manifest](manifest.json)
+The archive identifies the App revision `2a373481448bf1b190a7b7d1ea1f3577fa1e49d3`, collector revision `2a373481448bf1b190a7b7d1ea1f3577fa1e49d3`, and run `ff5ecf89d918f79b0f52636b2ffef9dc`. It includes exact commands and replies, painted captures, trusted resize readbacks, private settings, build stamp, source bytes and hashes, and the cleanup receipt. The final 80-column pane was cleared with mode 40 off. The App and its worker exited before the shared desktop lease was released. Earlier attempts preserve two focus losses, the diagnostic round trip on a development build, and one startup capture with the scrollbar overlay, and a successful run before adding the retired-session guard. [Manifest](manifest.json)
 
 Run with Node 24 and Python 3 from the repository root. The first command verifies the archived bytes, re-decodes captures and rederives the report. The second executes the pinned probe code from a fresh integrity-checked install.
 
@@ -43,10 +43,10 @@ node scripts/terminfo-legacy-baseline.mjs --check --v7
 For a fresh native run, build the recorded App revision in a disposable worktree and invoke the collector from the recorded scripts revision. The collector takes the shared desktop lock before preflight or launch.
 
 ```sh
-git worktree add --detach /tmp/deccolm-app 0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0
+git worktree add --detach /tmp/deccolm-app 2a373481448bf1b190a7b7d1ea1f3577fa1e49d3
 (cd /tmp/deccolm-app && scripts/build.sh restore src/Ntilde.Cli &&
   scripts/run-sidecar.sh -c Release --skip-mcp-server --no-launch --sidecar-root /tmp/deccolm-sidecar)
 xcrun swiftc scripts/terminfo/legacy-comparison/native.swift -o /tmp/deccolm-native
 node scripts/terminfo/legacy-comparison/collect.mjs ntilde-deccolm-switching /tmp/deccolm-runs \
-  /tmp/deccolm-native /tmp/deccolm-sidecar/Release/net10.0/Ntilde 0.14.0+0a03dccd52fb77fb0fd0ad203f8b34bf54d78ce0
+  /tmp/deccolm-native /tmp/deccolm-sidecar/Release/net10.0/Ntilde 0.14.0+2a373481448bf1b190a7b7d1ea1f3577fa1e49d3
 ```

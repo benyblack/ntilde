@@ -12,7 +12,7 @@
     "caseId": "modes.deccolm",
     "qualification": {
       "path": "../2026-11-29-deccolm-switching/report.json",
-      "sha256": "afbde930b222e8a2f53a7c712628a0637af36e46ccd506fa35246ac6e4e0e87b"
+      "sha256": "ff59a9f180f44b1886097d149744a442f3a432533afbd0aab7b75aa75992269e"
     },
     "doc": "../2026-11-29-deccolm-switching/report.md"
   }
