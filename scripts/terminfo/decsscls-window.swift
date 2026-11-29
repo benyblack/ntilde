@@ -27,9 +27,9 @@ private func clockOffset() -> UInt64 {
 
 private let offset = clockOffset()
 
-private func census(_ pid: pid_t) throws -> [Int] {
-    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        as? [[String: Any]] ?? []
+private func census(_ pid: pid_t, knownWindow: CGWindowID? = nil) throws -> [Int] {
+    let options: CGWindowListOption = knownWindow == nil ? [.optionOnScreenOnly, .excludeDesktopElements] : .optionIncludingWindow
+    let windows = CGWindowListCopyWindowInfo(options, knownWindow ?? kCGNullWindowID) as? [[String: Any]] ?? []
     let owned = windows.filter {
         $0[kCGWindowOwnerPID as String] as? Int == Int(pid) && $0[kCGWindowLayer as String] as? Int == 0
     }
@@ -37,7 +37,8 @@ private func census(_ pid: pid_t) throws -> [Int] {
           let bounds = window[kCGWindowBounds as String] as? [String: Int],
           let x = bounds["X"], let y = bounds["Y"], let width = bounds["Width"], let height = bounds["Height"],
           width > 0, height > 0 else {
-        throw CaptureFailure("Expected exactly one on-screen owned terminal window")
+        throw CaptureFailure(knownWindow == nil ? "Expected exactly one on-screen owned terminal window"
+                             : "Owned terminal window was absent from the final census")
     }
     return [id, Int(pid), x, y, width, height]
 }
@@ -189,12 +190,12 @@ struct WindowCapture {
                   "clockOffsetMs": milliseconds(offset),
                   "configuredSize": [config.width, config.height]])
         _ = readLine()
+        let end = Result { try census(pid, knownWindow: window.windowID) }
         try await stream.stopCapture()
-        let end = try census(pid)
         try observer.queue.sync {
             try observer.journal.close()
             if let failure = observer.failure { throw CaptureFailure(failure) }
-            try emit(["stage": "stopped", "window": end, "nowMs": milliseconds(mach_continuous_time()),
+            try emit(["stage": "stopped", "window": end.get(), "nowMs": milliseconds(mach_continuous_time()),
                       "clockOffsetMs": milliseconds(clockOffset()), "callbacks": observer.callbacks,
                       "frames": observer.completeFrames, "images": observer.images])
         }
