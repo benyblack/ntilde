@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pinnedSha256": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca",
   "measuredSources": {
     "e17dd77824a6e432f4019329f5c542269ee4a6a6": {
@@ -28,6 +28,21 @@
       "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
       "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
       "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
+    },
+    "f264fce9b0f65f6acea35ca1dc5a1c4e38a96f59": {
+      "collect.mjs": "7200015e82b9932a170587efc2bfbd1307ab1e8147ac5fdfd5af144d2f53c4ed",
+      "clamp-plan.mjs": "cf18f7d77afc5eb8045067a71a36f47efdb1744f4aaf46970e281dbd4233528f",
+      "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+      "pixels.mjs": "473070f3d52d145a5a329087ee7409b029d3c06c50c0927e78556187ef146490",
+      "iterm-profile.mjs": "2f430b467113d464c9348921d356245541573ceb8b21b19e23c4e17d6c8f1c0e",
+      "worker.py": "7e86eb3a0551defda34eab9d68a94654156d769e86e17bb6418924634ba0c37e",
+      "native.swift": "eee7bf51286e422166307321a92698be366e62cbb371b2fd969b90ee899ecfbb",
+      "native-helper": "789e1ed9050dc1465cbaa3aabc2b26c72c21348c54d033cc372b00991c3e9dcc",
+      "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+      "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+      "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+      "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+      "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
     }
   },
   "runs": {
@@ -51,5 +66,10 @@
       "sha256": "c3e9bb898bdbe8d1077df05e7cc8e36f2bfc8d603720653562f2d2c27cf0823e",
       "harnessRevision": "e17dd77824a6e432f4019329f5c542269ee4a6a6"
     }
+  },
+  "ghosttyClamp": {
+    "path": "ghostty-deccolm-clamp.zip",
+    "sha256": "cde35c05885c225b81fe91cdab337df90db4297afceabb1d3bef866a0a40d910",
+    "harnessRevision": "f264fce9b0f65f6acea35ca1dc5a1c4e38a96f59"
   }
 }

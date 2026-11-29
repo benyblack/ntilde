@@ -13,17 +13,19 @@ import {
     bytes, query, homeClear, deccolm, osc720, decSeed, resetSeed, output, scrollSeed, rightEdge, parseReply,
 } from './protocol.mjs';
 import { inspectImage } from './pixels.mjs';
+import { clampPlan, clampSubject } from './clamp-plan.mjs';
 import { writeITermDynamicProfile } from './iterm-profile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [subject, outputArg, native, ntilde, ntildeVersion] = process.argv.slice(2);
-const app = subject === 'iterm2-resize-allowed' ? 'iterm2' : subject;
+const isClampRun = subject === clampSubject;
+const app = { [clampSubject]: 'ghostty', 'iterm2-resize-allowed': 'iterm2' }[subject] ?? subject;
 const allowITermResize = subject === 'iterm2-resize-allowed';
 const bundles = { iterm2: '/Applications/iTerm.app', ghostty: '/Applications/Ghostty.app' };
 if (!['ntilde', 'iterm2', 'ghostty'].includes(app) || !outputArg || !native ||
     (app === 'ntilde' && (!ntilde?.startsWith('/') || !ntildeVersion))) {
-    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty> <new-output-base> <native-helper> [<Ntilde> <version>]');
+    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|ghostty-deccolm-clamp> <new-output-base> <native-helper> [<Ntilde> <version>]');
 }
 
 const run = (command, args, options = {}) => execFileSync(command, args, {
@@ -155,15 +157,31 @@ function nativeWindows() {
     return json(native, ['windows', String(pid)]);
 }
 
-function custody() {
+function ownedWindow() {
     lease.assertHeld();
     workerStillBound();
     if (app === 'iterm2') iTermWindow();
     const windows = nativeWindows();
     const window = windows.find((candidate) => candidate.id === id);
-    if ((app !== 'iterm2' && windows.length !== 1) || !window?.active)
-        throw new Error('The same owned native window is no longer active and on-screen.');
+    if ((app !== 'iterm2' && windows.length !== 1) || !window)
+        throw new Error('The same owned native window is no longer on-screen.');
     return window;
+}
+
+function custody() {
+    const window = ownedWindow();
+    if (!window.active) throw new Error('The same owned native window is no longer active.');
+    return window;
+}
+
+async function focusClampPane() {
+    lease.assertHeld();
+    workerStillBound();
+    run(native, ['focus', String(pid), String(id)]);
+    await pollCommonCore(() => {
+        const windows = nativeWindows();
+        return windows.length === 1 && windows[0].id === id && windows[0].active;
+    }, { timeoutMs: 8000, message: 'The disposable Ghostty window did not become active.' });
 }
 
 async function exchange(payload = '', withQuery = true) {
@@ -206,7 +224,8 @@ async function frame(name, payload = '', delay = 650) {
 }
 
 async function resizeColumns(target, remaining = 5) {
-    const window = custody();
+    const observeWindow = isClampRun ? ownedWindow : custody;
+    const window = observeWindow();
     const current = await exchange();
     const vt = parseReply(current.reply);
     if (current.pty[1] === target && vt.grid?.[1] === target) return;
@@ -218,10 +237,11 @@ async function resizeColumns(target, remaining = 5) {
     } else {
         const pitch = vt.cell[1] / result.displayScale;
         action.request = [Math.round(window.width + (target - vt.grid[1]) * pitch), window.height];
+        if (isClampRun) await focusClampPane();
         run(native, ['resize', String(pid), String(id), ...action.request.map(String)]);
     }
     await pause(900);
-    action.after = custody();
+    action.after = observeWindow();
     result.actions.push(action);
     // Use the settled result of the previous action when computing any correction.
     await resizeColumns(target, remaining - 1);
@@ -258,6 +278,22 @@ async function measureScroll(form) {
     await frame(`scroll-${form}-after`, osc720[form]);
     wheel(-200);
     await frame(`scroll-${form}-restore`);
+}
+
+async function measureClamp() {
+    await exchange(bytes('\x1b]0;Ghostty DECCOLM QA\x07'));
+    await resizeColumns(80);
+    // Each request and its readback must finish before sending the next write.
+    for (const step of clampPlan) {
+        if (step.resize) await resizeColumns(step.resize);
+        // This observer writes and reads the leased PTY directly. The native
+        // census binds the geometry without using foreground-dependent pixels.
+        const before = ownedWindow();
+        const observation = await exchange(step.payload);
+        const after = ownedWindow();
+        result.steps.push({ name: step.name, before, after, observation });
+        console.log(step.name, 'CPR', parseReply(observation.reply).cursor, 'PTY', observation.pty);
+    }
 }
 
 async function measure() {
@@ -363,7 +399,7 @@ try {
     };
     if (app === 'ntilde') result.identity.assemblySha256 = hash(join(dirname(executable), 'Ntilde.dll'));
     result.sources = Object.fromEntries([
-        'collect.mjs', 'protocol.mjs', 'pixels.mjs', 'iterm-profile.mjs', 'worker.py', 'native.swift', 'native-helper',
+        'collect.mjs', 'clamp-plan.mjs', 'protocol.mjs', 'pixels.mjs', 'iterm-profile.mjs', 'worker.py', 'native.swift', 'native-helper',
         '../pixels-png.mjs', '../desktop-lock.mjs', '../common-core-handshake.mjs',
         '../common-core-poll.mjs', '../common-core-process.mjs',
     ].map(file => [file, hash(file === 'native-helper' ? native : join(here, file))]));
@@ -436,14 +472,18 @@ end tell`));
         activate(pid);
         await pollCommonCore(() => {
             const windows = nativeWindows();
-            if (windows.length === 1 && windows[0].active) id = windows[0].id;
+            if (windows.length === 1 && (isClampRun || windows[0].active)) id = windows[0].id;
             return id !== undefined;
         }, { timeoutMs: 8000, message: 'No single active native window for the disposable process.' });
     }
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
-    custody();
-    await measure();
+    if (isClampRun) {
+        await measureClamp();
+    } else {
+        custody();
+        await measure();
+    }
     for (const [file, digest] of Object.entries(result.sources)) {
         if (hash(file === 'native-helper' ? native : join(here, file)) !== digest)
             throw new Error('Measured harness changed during the run: ' + file);

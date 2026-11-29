@@ -82,5 +82,29 @@
     "sha256": "04dbda0687613cd427ed309cc7748c3603dd413e6855a72cca3163610d571bfc",
     "runId": "43267b3dc26018204a40360aff05e9ac",
     "reason": "Foreground custody changed before the initial capture. The owned pane, worker and profile were cleaned up."
+  },
+  {
+    "path": "attempts/ghostty-clamp-focus-1.zip",
+    "sha256": "a892108734f327ac63f7f9736f5c3bbd4886e4c54dd0f2edb6d3d01b47ea97ca",
+    "runId": "49a20e5e4a1a0a29230ad67ba0bcb86d",
+    "reason": "Error: The same owned native window is no longer active and on-screen. The screenshot-based attempt did not qualify and cleanup passed."
+  },
+  {
+    "path": "attempts/ghostty-clamp-focus-2.zip",
+    "sha256": "264eb246eed56dfcb4cdcb14308604e694dc5818146b7fe46b43cc40e6281836",
+    "runId": "628557741648c5dae049652ebd782001",
+    "reason": "Error: No single active native window for the disposable process. The screenshot-based attempt did not qualify and cleanup passed."
+  },
+  {
+    "path": "attempts/ghostty-clamp-focus-3.zip",
+    "sha256": "e5dbd35b76769b2e60256e1f671b86e543c45bf603a9dae44a37f15b920740c6",
+    "runId": "3c993d80f2a8890bf249a96e3f8edfad",
+    "reason": "Error: The same owned native window is no longer active and on-screen. The screenshot-based attempt did not qualify and cleanup passed."
+  },
+  {
+    "path": "attempts/ghostty-clamp-focus-4.zip",
+    "sha256": "668cc2bc002b0aa85cd34230f03925d1458e62cb7ae7f4d1b0499a68e7a7fc4c",
+    "runId": "b8752bb53c1fbec6427585901aa033fb",
+    "reason": "Error: The same owned native window is no longer active and on-screen. The screenshot-based attempt did not qualify and cleanup passed."
   }
 ]
