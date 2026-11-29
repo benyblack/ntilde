@@ -48,8 +48,8 @@ export async function withFixture(run, collect) {
 function appCwd(pid, budget) {
     const records = execFileSync('/usr/sbin/lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'],
         { timeout: budget(), encoding: 'utf8', maxBuffer: 8192 }).trimEnd().split('\n');
-    assert.ok(records.length === 2 && records[0] === 'p' + pid && records[1].startsWith('n/'), 'cannot identify App cwd');
-    return realpathSync(records[1].slice(1));
+    assert.ok(records.length === 3 && records[0] === 'p' + pid && records[1] === 'fcwd' && records[2].startsWith('n/'), 'cannot identify App cwd');
+    return realpathSync(records[2].slice(1));
 }
 
 export class Collection {
