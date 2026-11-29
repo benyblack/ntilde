@@ -100,9 +100,13 @@ export function deriveStages(frames, runId, output) {
             else restored = frame;
         }
     }
-    const fontChanged = !changed.action.error && usesFamily(changed, targetFamily)
+    const selected = (frame, from, to) => !frame.action.error && Array.isArray(frame.action.selections)
+        && frame.action.selections[0] === from && frame.action.selections.at(-1) === to && frame.action.selections.length >= 2
+        && frame.action.selections.length <= 9 && usesFamily(frame, to);
+    const fontChanged = selected(changed, baselineFamily, targetFamily)
         && changed.pixel.renderDetails.font.primarySha256 !== first.pixel.renderDetails.font.primarySha256;
-    const baselineRestored = !restored.action.error && sameFont(first, restored) && samePane(first, restored) && usesFamily(restored, baselineFamily);
+    const restoredSelection = !restored.action.error && restored.action.selections?.at(-1) === baselineFamily;
+    const baselineRestored = restoredSelection && sameFont(first, restored) && samePane(first, restored) && usesFamily(restored, baselineFamily);
     const statePreserved = samePane(first, finish) && sameFont(first, finish) && usesFamily(finish, baselineFamily)
         && exchanges.every(row => row.stateUnchanged && row.fontUnchanged);
     return { exchanges, grades: grades(exchanges, { fontChanged, restored: baselineRestored, statePreserved }), statePreserved };
@@ -121,7 +125,10 @@ export class Collection extends DirectCollection {
             'private App identity changed');
         const result = execFileSync(this.run.fontHelper, [String(pid), family],
             { encoding: 'utf8', timeout: Math.min(3500, budget()), maxBuffer: 8192 }).trim();
-        check(result === family, 'Settings did not acknowledge the selected face');
+        const selections = JSON.parse(result);
+        check(Array.isArray(selections) && selections.length > 0 && selections.length <= 9 && selections.at(-1) === family,
+            'Settings did not acknowledge the selected face');
+        return selections;
     }
 
     async observePane(frame, budget) {
@@ -170,7 +177,7 @@ export class Collection extends DirectCollection {
                 if (step.family) {
                     this.fontControlAttempted = true;
                     frame.action = { pid: ownership.app.pid, family: step.family };
-                    try { this.applyFont(step.family, budget, ownership); }
+                    try { frame.action.selections = this.applyFont(step.family, budget, ownership); }
                     catch (error) {
                         frame.action.error = error.message;
                         frame.action.trace = String(error.stderr ?? '').slice(0, 4096);

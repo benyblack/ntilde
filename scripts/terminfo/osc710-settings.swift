@@ -85,15 +85,29 @@ func chooseFont(pid: pid_t, family: String) throws {
         let picker = try waitFor("Font family focus") {
             focused().flatMap { labels($0).contains("Font family") ? $0 : nil }
         }
-        trace("picker: " + labels(picker).joined(separator: "/"))
-        try postKey(0, pid, text: family)
-        Thread.sleep(forTimeInterval: 0.15)
-        trace("picker after typing: " + labels(picker).joined(separator: "/"))
+        let value = { attribute(picker, kAXValueAttribute) as? String }
+        let initial = try waitFor("the selected font family", value)
+        var current = initial
+        var visited = [current]
+        for _ in 0..<8 where current != family {
+            let previous = current
+            let down = current.compare(family, options: .caseInsensitive) == .orderedAscending
+            try postKey(down ? 125 : 126, pid)
+            current = try waitFor("a new selection after " + previous) {
+                value().flatMap { $0 != previous ? $0 : nil }
+            }
+            visited.append(current)
+        }
+        guard current == family else { throw SettingsError("Font picker did not select " + family) }
         try postKey(1, pid, flags: .maskCommand) // Cmd+S
         _ = try waitFor("Settings to close") { settingsWindow() == nil ? true : nil }
+        let witness = try JSONEncoder().encode(visited)
+        print(String(decoding: witness, as: UTF8.self))
     } catch {
         trace("focus: " + (focused().map { labels($0).joined(separator: "/") } ?? "unavailable"))
-        try? postKey(53, pid)
+        if let button = attribute(settings, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() {
+            AXUIElementPerformAction(unsafeBitCast(button, to: AXUIElement.self), kAXPressAction as CFString)
+        }
         throw error
     }
 }
@@ -101,11 +115,10 @@ func chooseFont(pid: pid_t, family: String) throws {
 do {
     let arguments = CommandLine.arguments
     guard arguments.count == 3, let pid = pid_t(arguments[1]), pid > 1,
-          ["JetBrains Mono NL", "Menlo"].contains(arguments[2]) else {
+          ["Menlo", "Monaco"].contains(arguments[2]) else {
         throw SettingsError("Expected the owned App PID and a declared font family")
     }
     try chooseFont(pid: pid, family: arguments[2])
-    print(arguments[2])
 } catch {
     FileHandle.standardError.write(Data("\(error)\n".utf8))
     exit(1)
