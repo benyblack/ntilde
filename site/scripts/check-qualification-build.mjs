@@ -152,7 +152,7 @@ const legacyRows = [...legacyCard.matchAll(/<tr[^>]*data-legacy-case="([^"]+)"[^
 check(JSON.stringify(legacyRows.map(match => match[1])) === JSON.stringify(legacy.rows.map(row => row.id)), 'compatibility Legacy rows differ from the publication');
 for (const [index, row] of legacy.rows.entries()) {
   const markup = legacyRows[index]?.[2] ?? '';
-  const verdicts = [...markup.matchAll(/<td[^>]*data-legacy-verdict="([^"]+)"[^>]*>\s*([^<]+)\s*<\/td>/g)];
+  const verdicts = [...markup.matchAll(/<td[^>]*data-legacy-verdict="([^"]+)"[^>]*>([^<]+)<\/td>/g)];
   check(JSON.stringify(verdicts.map(match => [match[1], match[2].trim().toLowerCase()])) === JSON.stringify(Object.entries(row.outcomes)), 'compatibility Legacy verdicts differ for ' + row.id);
   check(hrefsIn(markup).includes(row.url), 'compatibility Legacy is missing the definition link for ' + row.id);
 }
