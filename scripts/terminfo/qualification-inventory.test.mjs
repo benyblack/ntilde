@@ -386,12 +386,12 @@ test('current effect totals preserve the separate unsupported and measured-other
     assert.equal(totals.effectSupportedIds, 156);
     assert.equal(totals.pinnedSupportedIds, 98);
     assert.equal(totals.pinnedAndEffectSupportedIds, 98);
-    assert.equal(totals.effectSupportedPinnedInconclusiveIds.length, 57);
-    assert.equal(totals.effectSupportedOfStockInconclusive, 153);
+    assert.equal(totals.effectSupportedPinnedInconclusiveIds.length, 58);
+    assert.equal(totals.effectSupportedOfStockInconclusive, 154);
     assert.equal(totals.pinnedSupportedOfStockInconclusive, 96);
     assert.deepEqual(stored.stockBaseline.counts, baseline().counts);
     assert.equal(baseline().outcomes['extensions.reflow'], 'inconclusive');
-    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 15, effectMeasuredUnsupported: 9, effectMeasuredOther: 2, effectNotMeasured: 4, notPinnedSupported: 72 });
+    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 14, effectMeasuredUnsupported: 8, effectMeasuredOther: 2, effectNotMeasured: 4, notPinnedSupported: 72 });
 });
 
 test('OSC 440 adds one measured unsupported playback effect and preserves the pinned and stock grades', () => {
@@ -525,9 +525,9 @@ test('every publication test is a registered suite or finding, or is explicitly 
 
 test('the generated summary defines unsupported and not-measured separately and lists the unsupported id without counting it as supported', () => {
     const text = renderSummary(committed());
-    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 10 \|/);
-    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc701-locale`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`, `modes\.decsscls`\./);
-    assert.match(text, /\| of which measured, effect unsupported \| 9 \|/);
+    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 9 \|/);
+    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc701-locale`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.decsclm`, `modes\.decsscls`\./);
+    assert.match(text, /\| of which measured, effect unsupported \| 8 \|/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /`extensions\.osc633-a`.*`extensions\.osc633-d`/);
     assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 4 \|/);
     assert.match(text, /is \*\*not\*\* counted as effect-supported, pinned-supported or as any stock, Core or common-harness improvement/);
@@ -556,7 +556,8 @@ test('the generated summary states its baseline and keeps the diagnostic out of 
     // OSC 440 adds one focused receipt and the timed output-tap layer.
     // OSC 701 adds one claim, a focused receipt, and the reply and stored-cell layers.
     // DECSSCLS adds the catalogue row, the native presentation layer and the focused receipt.
-    assert.ok(lfLength(Buffer.from(text)) < 44 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 434 * 1024, 'the generated files stay reviewable');
+    // The DECCOLM reassessment retains both claims and adds a native capture receipt.
+    assert.ok(lfLength(Buffer.from(text)) < 44 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 436 * 1024, 'the generated files stay reviewable');
 });
 
 test('the Core-gaps reconciliation admits exactly text.reverse-index-scroll and reset.method, with the reset() API layer named and no stock or Core movement', () => {

@@ -61,14 +61,14 @@ public sealed class TerminalViewResizeCompletionTests
 
             Assert.True(view.TryBeginColumnResize(initial.Cols, initial.Rows));
             window.Width = 1000;
-            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
             Assert.NotEqual(initial.Cols, view.Cols);
             Assert.Empty(ordinaryResizes);
             Assert.Equal(initial, (buffer.Cols, buffer.Rows));
 
             // A refused native resize restores the original layout before handing it back.
             window.Width = 800;
-            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
             view.EndColumnResize();
             Assert.Equal(initial, (view.Cols, view.Rows));
             Assert.Equal(initial, view.LastCompletedResizeDispatch);

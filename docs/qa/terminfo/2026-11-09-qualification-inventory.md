@@ -20,7 +20,7 @@ Pinned collector: `terminfo.dev@4.0.0`, bundle SHA-256 `aa5f2bf9…`, probeHash 
 
 The pinned and effect verdicts are different measurements and stay separate fields. Where the effect contract decides what the pinned probe cannot, the divergence is recorded, never absorbed into one grade. An id whose suites disagree is rolled up as pinned-supported when any claim's pinned probe decided supported (`pinned.best`) and keeps every per-claim verdict.
 
-A qualified reassessment can close an explicitly named inconclusive effect. Both claims remain in the inventory, with the current effect derived from the qualified reassessment.
+A qualified reassessment can supersede an explicitly named prior inconclusive or unsupported effect. Both claims remain in the inventory, with the current effect derived from the qualified reassessment.
 
 An unsupported effect verdict is a measured result: the id is counted among the qualified ids and claims (its evidence was rederived), is **not** counted as effect-supported, pinned-supported or as any stock, Core or common-harness improvement, and never lowers a stock grade.
 
