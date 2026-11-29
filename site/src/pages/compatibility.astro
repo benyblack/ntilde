@@ -4,6 +4,7 @@ import comparison from '../data/common-core-comparison.json';
 import core from '../data/ntilde-qualification.json';
 import modern from '../data/ntilde-modern-summary.json';
 import rich from '../data/ntilde-rich-summary.json';
+import legacy from '../data/ntilde-legacy-summary.json';
 
 const repo = 'https://github.com/benyblack/ntilde';
 const evidence = `${repo}/tree/main/${comparison.evidencePath}`;
@@ -23,9 +24,19 @@ const baselines = [
     detail: 'The OSC 52 clipboard round trip remains inconclusive. The write was verified and the read returned an empty denial reply. The VTE_VERSION check applies to VTE-based terminals. Ntilde uses its own PTY integration.' },
 ];
 const statusNames: Record<string, string> = {
-  supported: 'Supported', unsupported: 'Unsupported', untestable: 'Untestable',
+  supported: 'Supported', unsupported: 'Unsupported', inconclusive: 'Inconclusive',
+  ungraded: 'Ungraded', untestable: 'Untestable',
   'probe-todo': 'Not concluded', 'probe-invalid': 'Invalid measurement', 'not-scheduled': 'Not tested',
 };
+const legacyOwnedColumns = [
+  { key: 'ownedDefault', label: 'Owned default' },
+  { key: 'ownedWithChecksumOptIn', label: 'Owned with checksum opt-in' },
+] as const;
+const legacyColumns = [
+  ...legacyOwnedColumns,
+  { key: 'pinnedDefault', label: 'Pinned default' },
+  { key: 'historicalStock', label: 'Historical stock' },
+] as const;
 const statusClass = (status: string) => status === 'supported' ? 'text-emerald-300' : status === 'unsupported' ? 'text-rose-300' : 'text-ink-300';
 const retestDirectory = (kind?: string) => {
   if (kind === 'capture-throughput') return 'timeout-retest';
@@ -37,11 +48,11 @@ const retestDirectory = (kind?: string) => {
 const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 
-<Base title="Compatibility, measured" description="Ntilde’s Core, Modern, and Rich TUI qualifications, plus the separate historical comparison with iTerm2 and Ghostty. Every result links to retained evidence.">
+<Base title="Compatibility, measured" description="Ntilde’s Core, Modern, Rich TUI, and Legacy qualifications, plus the separate historical comparison with iTerm2 and Ghostty. Every result links to retained evidence.">
   <section class="container-prose py-16 sm:py-24">
     <p class="font-mono text-sm uppercase tracking-widest text-ntilde-400">Compatibility</p>
     <h1 class="mt-4 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl">Compatibility backed<br />by retained evidence.</h1>
-    <p class="mt-6 max-w-3xl text-lg leading-relaxed text-ink-300">Ntilde’s own Core, Modern, and Rich TUI qualifications are below, followed by a separate comparison with iTerm2 and Ghostty. Each result covers its named criteria and recorded configuration.</p>
+    <p class="mt-6 max-w-3xl text-lg leading-relaxed text-ink-300">Ntilde’s own Core, Modern, Rich TUI, and Legacy qualifications are below, followed by a separate comparison with iTerm2 and Ghostty. Each result covers its named criteria and recorded configuration.</p>
 
     <section class="mt-10" aria-labelledby="baseline-title">
       <h2 id="baseline-title" class="text-2xl font-semibold text-white">Ntilde’s own qualifications</h2>
@@ -78,12 +89,63 @@ const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!)
             <a class="text-ntilde-300 underline underline-offset-4" href={rich.jsonUrl}>Inspect all {rich.total} case records →</a>
           </div>
         </article>
+        <article id="legacy" data-baseline="legacy" class="min-w-0 rounded-xl border border-ntilde-700/50 bg-ntilde-950/30 p-6 md:col-span-2">
+          <h3 class="text-xl font-semibold text-white">Legacy</h3>
+          <p data-evidence-coverage class="mt-2 text-sm text-ink-400">{legacy.measured}/{legacy.total} measured</p>
+          <div class="mt-5 grid gap-5 md:grid-cols-2">
+            {legacyOwnedColumns.map(column => (
+              <section data-legacy-totals={column.key} class="rounded-lg border border-ink-800 p-4">
+                <h4 class="text-sm font-medium text-white">{column.label}</h4>
+                <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {Object.entries(legacy[column.key]).map(([outcome, count]) => (
+                    <div>
+                      <dt class="text-sm text-ink-300">{statusNames[outcome]}</dt>
+                      <dd data-outcome={outcome} class={'mt-1 text-3xl font-semibold ' + statusClass(outcome)}>{count}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
+          <p class="mt-5 text-sm leading-relaxed text-ink-300">Owned results combine retained macOS measurements. The rectangle checksum opt-in changes only DECRQCRA, measured in a direct-local pane.</p>
+          <details class="mt-5">
+            <summary class="cursor-pointer text-sm font-medium text-ntilde-300">See all {legacy.total} Legacy results</summary>
+            <div class="mt-3 overflow-x-auto rounded-lg border border-ink-800">
+              <table class="w-full min-w-[720px] border-collapse text-left text-sm">
+                <caption class="sr-only">Legacy results by evidence source and configuration</caption>
+                <thead class="bg-ink-900 text-white">
+                  <tr>
+                    <th scope="col" class="px-4 py-3 font-medium">Feature</th>
+                    {legacyColumns.map(column => <th scope="col" class="px-4 py-3 font-medium">{column.label}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {legacy.rows.map(row => (
+                    <tr data-legacy-case={row.id} class="border-t border-ink-800 align-top">
+                      <th scope="row" class="max-w-sm px-4 py-3 font-normal">
+                        <a class="font-medium text-ntilde-300 underline underline-offset-4" href={row.url}>{row.name}</a>
+                        <p class="mt-2 text-xs leading-relaxed text-ink-400">{row.note}</p>
+                      </th>
+                      {legacyColumns.map(column => (
+                        <td data-legacy-verdict={column.key} class={'px-4 py-3 ' + statusClass(row.outcomes[column.key])}>{statusNames[row.outcomes[column.key]]}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <div class="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm">
+            <a class="text-ntilde-300 underline underline-offset-4" href={legacy.reportUrl}>Read the Legacy report →</a>
+            <a class="text-ntilde-300 underline underline-offset-4" href={legacy.jsonUrl}>Inspect all {legacy.total} case records →</a>
+          </div>
+        </article>
       </div>
       <p class="mt-4 max-w-4xl text-sm leading-relaxed text-ink-400">Modern combines retained macOS and Linux App measurements. The latest run <code>{modern.runId.slice(0, 8)}</code> verified native clipboard paste on Linux with bracketed paste enabled and disabled.</p>
       <details class="mt-4 text-sm leading-relaxed text-ink-300">
         <summary class="cursor-pointer text-ntilde-300">Reproduce these reports</summary>
         <p class="mt-3">From a repository checkout with Node 24+ and Python 3, these commands rederive the reports from retained evidence; they do not repeat desktop measurements.</p>
-        <pre class="mt-3 overflow-x-auto rounded bg-ink-950 p-4"><code>{core.reproduction.command + '\n' + modern.reproduction + '\n' + rich.reproduction}</code></pre>
+        <pre class="mt-3 overflow-x-auto rounded bg-ink-950 p-4"><code>{[core.reproduction.command, modern.reproduction, rich.reproduction, legacy.reproduction].join('\n')}</code></pre>
       </details>
     </section>
 

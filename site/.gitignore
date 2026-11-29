@@ -33,3 +33,4 @@ pnpm-debug.log*
 .idea/
 .vscode/
 src/data/ntilde-rich-summary.json
+src/data/ntilde-legacy-summary.json
