@@ -62,7 +62,7 @@ The measurements cover the settled visible grid, cursor readback and seeded cell
 
 ## Reproduce
 
-From the repo root with Node 24 and Python 3, run the offline check. It verifies archive digests, re-decodes original PNG pixels, checks request, window and PTY bindings, grades the effects, then compares the JSON and Markdown byte for byte.
+From the repo root with Node 24 and Python 3, run the offline check. It verifies archive digests, re-decodes original PNG pixels, checks request, window and PTY bindings, grades the effects, then compares the JSON bytes and the Markdown with canonical line endings.
 
 ```sh
 node scripts/terminfo/legacy-comparison/publication.mjs --check

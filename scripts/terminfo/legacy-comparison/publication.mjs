@@ -142,7 +142,7 @@ function render(report) {
         '',
         '## Reproduce',
         '',
-        'From the repo root with Node 24 and Python 3, run the offline check. It verifies archive digests, re-decodes original PNG pixels, checks request, window and PTY bindings, grades the effects, then compares the JSON and Markdown byte for byte.',
+        'From the repo root with Node 24 and Python 3, run the offline check. It verifies archive digests, re-decodes original PNG pixels, checks request, window and PTY bindings, grades the effects, then compares the JSON bytes and the Markdown with canonical line endings.',
         '',
         '```sh',
         'node scripts/terminfo/legacy-comparison/publication.mjs --check',
@@ -204,13 +204,25 @@ export function publicationFiles() {
     return { 'report.json': JSON.stringify(report, null, 2) + '\n', 'report.md': render(report) };
 }
 
+export function checkPublication(readText) {
+    const files = publicationFiles();
+    for (const [name, expected] of Object.entries(files)) {
+        const actual = readText(name);
+        // Git's Windows checkout uses CRLF for Markdown. JSON and archive digests stay byte-exact.
+        const canonical = name === 'report.md' ? actual.replaceAll('\r\n', '\n') : actual;
+        assert.equal(canonical, expected, `${name} differs from retained evidence`);
+    }
+    return files;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const command = process.argv[2];
     assert.ok(['--check', '--write'].includes(command), 'Pass --check or --write.');
-    for (const [name, contents] of Object.entries(publicationFiles())) {
-        const path = new URL(name, directory);
-        if (command === '--write') writeFileSync(path, contents);
-        else assert.equal(readFileSync(path, 'utf8'), contents, `${name} differs from retained evidence`);
+    if (command === '--write') {
+        for (const [name, contents] of Object.entries(publicationFiles()))
+            writeFileSync(new URL(name, directory), contents);
+    } else {
+        checkPublication(name => readFileSync(new URL(name, directory), 'utf8'));
     }
     console.log('Legacy comparison verified');
 }

@@ -5,16 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveRun } from './legacy-comparison/grade.mjs';
-import { publicationFiles, withArchive } from './legacy-comparison/publication.mjs';
+import { checkPublication, withArchive } from './legacy-comparison/publication.mjs';
 import { deccolm, osc720 } from './legacy-comparison/protocol.mjs';
 import { writeITermDynamicProfile } from './legacy-comparison/iterm-profile.mjs';
 
 const directory = new URL('../../docs/qa/terminfo/2026-11-29-legacy-comparison/', import.meta.url);
 
 test('recreates the comparison from original application captures and PTY observations', () => {
-    const files = publicationFiles();
-    for (const [name, text] of Object.entries(files))
-        assert.equal(readFileSync(new URL(name, directory), 'utf8'), text);
+    const files = checkPublication(name => {
+        const text = readFileSync(new URL(name, directory), 'utf8');
+        if (name === 'report.md') return text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
+        return text;
+    });
     const results = JSON.parse(files['report.json']).runs;
     assert.deepEqual(results.map(run => [run.subject, run.controls.resize, run.controls.scroll]), [
         ['ntilde', true, true], ['iterm2', true, true], ['iterm2-resize-allowed', true, true], ['ghostty', true, true],
