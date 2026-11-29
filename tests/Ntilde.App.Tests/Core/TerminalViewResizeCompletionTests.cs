@@ -56,6 +56,9 @@ public sealed class TerminalViewResizeCompletionTests
             Dispatcher.UIThread.RunJobs();
             view.ReleaseResizeThrottleForTest();
             var initial = view.LastCompletedResizeDispatch;
+            using var replacement = new FakeTerminalSession();
+            view.SetSession(replacement);
+            Assert.Equal((0, 0), view.LastCompletedResizeDispatch);
             var ordinaryResizes = new List<(int, int)>();
             view.OnResize += (cols, rows) => ordinaryResizes.Add((cols, rows));
 
@@ -71,12 +74,39 @@ public sealed class TerminalViewResizeCompletionTests
             Dispatcher.UIThread.RunJobs();
             view.EndColumnResize();
             Assert.Equal(initial, (view.Cols, view.Rows));
-            Assert.Equal(initial, view.LastCompletedResizeDispatch);
+            Assert.Equal((0, 0), view.LastCompletedResizeDispatch);
             Assert.Empty(ordinaryResizes);
 
             window.Width = 900;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal((view.Cols, view.Rows), Assert.Single(ordinaryResizes));
+        }
+        finally { window.Close(); Dispatcher.UIThread.RunJobs(); }
+    }
+
+    [AvaloniaFact]
+    public void A_checked_column_dispatch_during_ready_replaces_the_initial_dispatch()
+    {
+        var buffer = new TerminalBuffer(80, 24);
+        var view = new TerminalView();
+        view.SetBuffer(buffer);
+        var window = new Window { Content = view, Width = 800, Height = 400 };
+        var completed = new List<(int, int)>();
+        var ordinaryResizes = new List<(int, int)>();
+        view.ResizeDispatchCompleted += (cols, rows) => completed.Add((cols, rows));
+        view.OnResize += (cols, rows) => ordinaryResizes.Add((cols, rows));
+        view.Ready += (cols, rows) =>
+        {
+            Assert.True(view.TryBeginColumnResize(cols, rows));
+            view.CompleteColumnResize(cols, rows);
+            view.EndColumnResize();
+        };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal((view.Cols, view.Rows), Assert.Single(completed));
+            Assert.Empty(ordinaryResizes);
         }
         finally { window.Close(); Dispatcher.UIThread.RunJobs(); }
     }

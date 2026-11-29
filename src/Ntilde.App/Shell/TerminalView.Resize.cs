@@ -35,8 +35,9 @@ namespace Ntilde.Shell
         // Suppress ordinary reflow/PTY dispatch during any intermediate window geometry.
         internal bool TryBeginColumnResize(int cols, int rows)
         {
-            if (_columnResizeInProgress || _retired || !_isReady ||
-                LastCompletedResizeDispatch != (cols, rows) || Cols != cols || Rows != rows)
+            // A freshly attached child may have been spawned on this exact grid without a
+            // resize dispatch. The caller checks the native PTY when committing this request.
+            if (_columnResizeInProgress || _retired || !_isReady || Cols != cols || Rows != rows)
                 return false;
             _resizeThrottleTimer?.Stop();
             _pendingResizeStartedAt = DateTime.MinValue;
@@ -274,6 +275,10 @@ namespace Ntilde.Shell
                         if (_buffer != null) _buffer.Resize(cols, rows);
                         ResetMouseMotionTracking(); // Issue #269: grid reflowed, cell coords are stale.
                         Ready?.Invoke(cols, rows);
+
+                        // A direct session may deliver buffered DECCOLM during Ready. Its
+                        // checked dispatch has already set the PTY and the new layout grid.
+                        if (LastCompletedResizeDispatch == (_pendingCols, _pendingRows)) return;
 
                         // Also trigger initial PTY resize to sync with layout
                         var resizeTarget = (_session, _buffer);
