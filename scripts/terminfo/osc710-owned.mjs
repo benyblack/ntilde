@@ -57,6 +57,15 @@ function samePane(a, b) {
     return a.sha256 === b.sha256 && same(a.metadata, b.metadata);
 }
 
+// A trusted Settings preview may reflow the screen. Its monotonic history
+// generation is journaled separately and cannot be reset by restoring the font.
+function restoredPane(first, restored) {
+    const before = first.metadata.buffer.historyGeneration;
+    const { historyGeneration: after, ...result } = restored.metadata.buffer;
+    return after >= before && first.sha256 === restored.sha256
+        && same(first.metadata, { ...restored.metadata, buffer: { ...result, historyGeneration: before } });
+}
+
 function usesFamily(frame, family) {
     const { configuredFamily, primaryFamily } = frame.pixel.renderDetails.font;
     return frame.savedFamily === family && configuredFamily === family && primaryFamily === family;
@@ -102,11 +111,11 @@ export function deriveStages(frames, runId, output) {
     }
     const selected = (frame, from, to) => !frame.action.error && Array.isArray(frame.action.selections)
         && frame.action.selections[0] === from && frame.action.selections.at(-1) === to && frame.action.selections.length >= 2
-        && frame.action.selections.length <= 9 && usesFamily(frame, to);
+        && frame.action.selections.length <= 17 && usesFamily(frame, to);
     const fontChanged = selected(changed, baselineFamily, targetFamily)
         && changed.pixel.renderDetails.font.primarySha256 !== first.pixel.renderDetails.font.primarySha256;
     const restoredSelection = !restored.action.error && restored.action.selections?.at(-1) === baselineFamily;
-    const baselineRestored = restoredSelection && sameFont(first, restored) && samePane(first, restored) && usesFamily(restored, baselineFamily);
+    const baselineRestored = restoredSelection && sameFont(first, restored) && restoredPane(first, restored) && usesFamily(restored, baselineFamily);
     const statePreserved = samePane(first, finish) && sameFont(first, finish) && usesFamily(finish, baselineFamily)
         && exchanges.every(row => row.stateUnchanged && row.fontUnchanged);
     return { exchanges, grades: grades(exchanges, { fontChanged, restored: baselineRestored, statePreserved }), statePreserved };
@@ -126,7 +135,7 @@ export class Collection extends DirectCollection {
         const result = execFileSync(this.run.fontHelper, [String(pid), family],
             { encoding: 'utf8', timeout: Math.min(3500, budget()), maxBuffer: 8192 }).trim();
         const selections = JSON.parse(result);
-        check(Array.isArray(selections) && selections.length > 0 && selections.length <= 9 && selections.at(-1) === family,
+        check(Array.isArray(selections) && selections.length > 0 && selections.length <= 17 && selections.at(-1) === family,
             'Settings did not acknowledge the selected face');
         return selections;
     }
@@ -207,7 +216,7 @@ export function deriveRun(output) {
     const report = { caseId, effectId, suite: scope.id, runId: context.runId, paneId: frames[0].paneId, ...result,
         stages: frames.filter(frame => frame.pixel).map(frame => ({
             stage: frame.stage, font: frame.pixel.renderDetails.font, savedFamily: frame.savedFamily,
-            cell: frame.metadata.cellGeometry, window: frame.metadata.fontGeometry, grid: gridOf(frame.screen),
+            historyGeneration: frame.metadata.buffer.historyGeneration, cell: frame.metadata.cellGeometry, window: frame.metadata.fontGeometry, grid: gridOf(frame.screen),
             terminalOutput: frame.settledOwnership.terminalOutput, stateSha256: frame.sha256, action: frame.action ?? null,
         })) };
     const inputs = [framesFile, 'context.json', 'ownership-proof.json', 'source-snapshot.json', 'initial-settings.json',

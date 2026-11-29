@@ -89,7 +89,7 @@ func chooseFont(pid: pid_t, family: String) throws {
         let initial = try waitFor("the selected font family", value)
         var current = initial
         var visited = [current]
-        for _ in 0..<8 where current != family {
+        for _ in 0..<16 where current != family {
             let previous = current
             let down = current.compare(family, options: .caseInsensitive) == .orderedAscending
             try postKey(down ? 125 : 126, pid)
@@ -97,6 +97,7 @@ func chooseFont(pid: pid_t, family: String) throws {
                 value().flatMap { $0 != previous ? $0 : nil }
             }
             visited.append(current)
+            trace("selected " + current)
         }
         guard current == family else { throw SettingsError("Font picker did not select " + family) }
         try postKey(1, pid, flags: .maskCommand) // Cmd+S
