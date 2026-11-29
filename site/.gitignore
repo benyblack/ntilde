@@ -34,3 +34,4 @@ pnpm-debug.log*
 .vscode/
 src/data/ntilde-rich-summary.json
 src/data/ntilde-legacy-summary.json
+src/data/ntilde-unicode-summary.json

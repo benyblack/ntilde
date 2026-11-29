@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { buildModernSummary } from './modern-summary.mjs';
 import { buildRichSummary } from './rich-summary.mjs';
 import { buildLegacySummary } from './legacy-summary.mjs';
+import { buildUnicodeSummary } from './unicode-summary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.resolve(here, '..', 'dist');
@@ -158,6 +159,31 @@ for (const [index, row] of legacy.rows.entries()) {
 }
 check([legacy.reportUrl, legacy.jsonUrl].every(url => hrefsIn(legacyCard).includes(url)), 'compatibility Legacy links differ from the pinned sources');
 check(compatibility.includes(legacy.reproduction), 'compatibility does not show the Legacy reproduction command');
+const unicode = buildUnicodeSummary();
+const unicodeCard = baselineCard('unicode');
+const metrics = Object.fromEntries([...unicodeCard.matchAll(/<dd[^>]*data-unicode-metric="([^"]+)"[^>]*>([^<]+)<\/dd>/g)].map(match => [match[1], match[2]]));
+for (const [metric, expected] of Object.entries({
+  pinned: unicode.totals.pinnedSupported + '/' + unicode.totals.cases + ' supported',
+  stored: unicode.totals.storedSupported + '/' + unicode.totals.cases + ' supported',
+  coverage: unicode.totals.pixelCases + '/' + unicode.totals.cases + ' graded',
+  rendered: unicode.totals.pixelSupported + '/' + unicode.totals.pixelCases + ' supported',
+})) {
+  check(metrics[metric] === expected, 'compatibility Unicode metric differs for ' + metric);
+}
+const unicodeRows = [...unicodeCard.matchAll(/<tr[^>]*data-unicode-case="([^"]+)"[^>]*>([\s\S]*?)<\/tr>/g)];
+check(JSON.stringify(unicodeRows.map(match => match[1])) === JSON.stringify(unicode.rows.map(row => row.id)), 'compatibility Unicode rows differ from the publication');
+for (const [index, row] of unicode.rows.entries()) {
+  const markup = unicodeRows[index]?.[2] ?? '';
+  const verdicts = [...markup.matchAll(/<td[^>]*data-unicode-verdict="([^"]+)"[^>]*>([^<]+)<\/td>/g)].map(match => [match[1], match[2].trim().toLowerCase()]);
+  const expected = [['pinned', row.pinnedPty], ['stored', row.storedCells]];
+  if (row.pixels) expected.push(['initial', row.pixels.initial], ['follow-up', row.pixels.followUp]);
+  else expected.push(['pixels', 'no dedicated verdict']);
+  check(JSON.stringify(verdicts) === JSON.stringify(expected), 'compatibility Unicode verdicts differ for ' + row.id);
+  check(decode(markup).includes(row.sample), 'compatibility Unicode specimen differs for ' + row.id);
+  const expectedLinks = row.pixels ? [row.cellReportUrl, row.pixels.reportUrl] : [row.cellReportUrl];
+  check(JSON.stringify(hrefsIn(markup)) === JSON.stringify(expectedLinks), 'compatibility Unicode evidence links differ for ' + row.id);
+}
+check(compatibility.includes(unicode.reproduction), 'compatibility does not show the Unicode reproduction command');
 const comparison = JSON.parse(readFileSync(path.resolve(here, '../src/data/common-core-comparison.json'), 'utf8'));
 check([...compatibility.matchAll(/<tr[^>]*\sdata-feature-row(?:\s|>)/g)].length === comparison.requirementCount, 'compatibility dropped historical comparison rows');
 check(compatibility.includes('Historical comparison:'), 'compatibility does not label the historical comparison');

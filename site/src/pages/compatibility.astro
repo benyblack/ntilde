@@ -5,6 +5,7 @@ import core from '../data/ntilde-qualification.json';
 import modern from '../data/ntilde-modern-summary.json';
 import rich from '../data/ntilde-rich-summary.json';
 import legacy from '../data/ntilde-legacy-summary.json';
+import unicode from '../data/ntilde-unicode-summary.json';
 
 const repo = 'https://github.com/benyblack/ntilde';
 const evidence = `${repo}/tree/main/${comparison.evidencePath}`;
@@ -48,11 +49,11 @@ const retestDirectory = (kind?: string) => {
 const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 
-<Base title="Compatibility, measured" description="Ntilde’s Core, Modern, Rich TUI, and Legacy qualifications, plus the separate historical comparison with iTerm2 and Ghostty. Every result links to retained evidence.">
+<Base title="Compatibility, measured" description="Ntilde’s Core, Modern, Rich TUI, Unicode, and Legacy qualifications, plus the separate historical comparison with iTerm2 and Ghostty. Every result links to retained evidence.">
   <section class="container-prose py-16 sm:py-24">
     <p class="font-mono text-sm uppercase tracking-widest text-ntilde-400">Compatibility</p>
     <h1 class="mt-4 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl">Compatibility backed<br />by retained evidence.</h1>
-    <p class="mt-6 max-w-3xl text-lg leading-relaxed text-ink-300">Ntilde’s own Core, Modern, Rich TUI, and Legacy qualifications are below, followed by a separate comparison with iTerm2 and Ghostty. Each result covers its named criteria and recorded configuration.</p>
+    <p class="mt-6 max-w-3xl text-lg leading-relaxed text-ink-300">Ntilde’s own Core, Modern, Rich TUI, Unicode, and Legacy qualifications are below, followed by a separate comparison with iTerm2 and Ghostty. Each result covers its named criteria and recorded configuration.</p>
 
     <section class="mt-10" aria-labelledby="baseline-title">
       <h2 id="baseline-title" class="text-2xl font-semibold text-white">Ntilde’s own qualifications</h2>
@@ -88,6 +89,68 @@ const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!)
             <a class="text-ntilde-300 underline underline-offset-4" href={rich.reportUrl}>Read the Rich TUI report →</a>
             <a class="text-ntilde-300 underline underline-offset-4" href={rich.jsonUrl}>Inspect all {rich.total} case records →</a>
           </div>
+        </article>
+        <article id="unicode" data-baseline="unicode" class="min-w-0 rounded-xl border border-ntilde-700/50 bg-ntilde-950/30 p-6 md:col-span-2">
+          <h3 class="text-xl font-semibold text-white">Unicode</h3>
+          <dl class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Unicode qualification totals">
+            <div>
+              <dt class="text-sm text-ink-300">Pinned PTY replay</dt>
+              <dd data-unicode-metric="pinned" class="mt-1 text-2xl font-semibold text-emerald-300">{unicode.totals.pinnedSupported}/{unicode.totals.cases} supported</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-ink-300">Stored cells and cursor</dt>
+              <dd data-unicode-metric="stored" class="mt-1 text-2xl font-semibold text-emerald-300">{unicode.totals.storedSupported}/{unicode.totals.cases} supported</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-ink-300">Rendering coverage</dt>
+              <dd data-unicode-metric="coverage" class="mt-1 text-2xl font-semibold text-white">{unicode.totals.pixelCases}/{unicode.totals.cases} graded</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-ink-300">Follow-up renders</dt>
+              <dd data-unicode-metric="rendered" class="mt-1 text-2xl font-semibold text-emerald-300">{unicode.totals.pixelSupported}/{unicode.totals.pixelCases} supported</dd>
+            </div>
+          </dl>
+          <p class="mt-5 text-sm leading-relaxed text-ink-300">The pixel verdicts cover the listed specimens and fonts in offscreen macOS App captures. Initial and follow-up verdicts refer to the paired builds named in each report.</p>
+          <details class="mt-5">
+            <summary class="cursor-pointer text-sm font-medium text-ntilde-300">See all {unicode.totals.cases} Unicode results and rendering verdicts</summary>
+            <div class="mt-3 overflow-x-auto rounded-lg border border-ink-800">
+              <table class="w-full min-w-[720px] border-collapse text-left text-sm">
+                <caption class="sr-only">Unicode baseline and supplemental pixel verdicts by fixture</caption>
+                <thead class="bg-ink-900 text-white">
+                  <tr>
+                    <th scope="col" class="px-4 py-3 font-medium">Fixture</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Pinned PTY</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Stored cells</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Initial render</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Follow-up render</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Evidence</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {unicode.rows.map(row => (
+                    <tr data-unicode-case={row.id} class="border-t border-ink-800 align-top">
+                      <th scope="row" class="px-4 py-3 font-medium text-white">{row.label}<code class="mt-1 block text-sm text-ink-300">{row.sample}</code></th>
+                      <td data-unicode-verdict="pinned" class={'px-4 py-3 ' + statusClass(row.pinnedPty)}>{statusNames[row.pinnedPty]}</td>
+                      <td data-unicode-verdict="stored" class={'px-4 py-3 ' + statusClass(row.storedCells)}>{statusNames[row.storedCells]}</td>
+                      {row.pixels ? (
+                        <>
+                          <td data-unicode-verdict="initial" class={'px-4 py-3 ' + statusClass(row.pixels.initial)}>{statusNames[row.pixels.initial]}</td>
+                          <td data-unicode-verdict="follow-up" class={'px-4 py-3 ' + statusClass(row.pixels.followUp)}>{statusNames[row.pixels.followUp]}</td>
+                        </>
+                      ) : (
+                        <td data-unicode-verdict="pixels" colspan="2" class="px-4 py-3 text-ink-400">No dedicated verdict</td>
+                      )}
+                      <td class="space-y-1 px-4 py-3">
+                        <a class="block text-ntilde-300 underline underline-offset-4" href={row.cellReportUrl}>PTY and cells</a>
+                        {row.pixels && <a class="block text-ntilde-300 underline underline-offset-4" href={row.pixels.reportUrl}>Rendering</a>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-3 text-sm text-ink-400">The emoji presentation report also captured 🎉 as a control for the flag and VS16 tests.</p>
+          </details>
         </article>
         <article id="legacy" data-baseline="legacy" class="min-w-0 rounded-xl border border-ntilde-700/50 bg-ntilde-950/30 p-6 md:col-span-2">
           <h3 class="text-xl font-semibold text-white">Legacy</h3>
@@ -145,7 +208,7 @@ const date = new Date(comparison.subjects.map(s => s.measuredAt).sort().at(-1)!)
       <details class="mt-4 text-sm leading-relaxed text-ink-300">
         <summary class="cursor-pointer text-ntilde-300">Reproduce these reports</summary>
         <p class="mt-3">From a repository checkout with Node 24+ and Python 3, these commands rederive the reports from retained evidence; they do not repeat desktop measurements.</p>
-        <pre class="mt-3 overflow-x-auto rounded bg-ink-950 p-4"><code>{[core.reproduction.command, modern.reproduction, rich.reproduction, legacy.reproduction].join('\n')}</code></pre>
+        <pre class="mt-3 overflow-x-auto rounded bg-ink-950 p-4"><code>{[core.reproduction.command, modern.reproduction, rich.reproduction, unicode.reproduction, legacy.reproduction].join('\n')}</code></pre>
       </details>
     </section>
 

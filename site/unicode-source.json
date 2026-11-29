@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "evidenceRef": "d48ce1c3963eab7ae60d94d57cbf4e4bfc4e6881",
+  "publications": [
+    {
+      "kind": "cells",
+      "path": "docs/qa/terminfo/2026-11-25-unicode-width",
+      "sha256": {
+        "report.json": "61e334567311ab8abdf88071af2a4806b90919af6d0b8384f7bb433cbd651f1a",
+        "report.md": "6df5b57f1355c3bd847b4194b57c34955d9c993939ac90d089f5236a266428c0"
+      }
+    },
+    {
+      "kind": "cells",
+      "path": "docs/qa/terminfo/2026-11-26-unicode-boundaries",
+      "sha256": {
+        "report.json": "bbc4768f106574006f42b37ce977e073f2905e60dfbdd75be400c8e072cc5b24",
+        "report.md": "6432d62eecf323a1839788e5a22fee783b1b3195413f47d99ba69214d97e3526"
+      }
+    },
+    {
+      "kind": "pixels",
+      "path": "docs/qa/terminfo/2026-11-28-unicode-rendering",
+      "sha256": {
+        "report.json": "a94fec7cae3e54b1662da60bc28aa1d4960e796776cddedec1ad490a432e5e5e",
+        "report.md": "08de67c7e200a73e86820668d63968ff80465c34f9489c7a50c2d931f58fc694"
+      }
+    },
+    {
+      "kind": "pixels",
+      "path": "docs/qa/terminfo/2026-11-28-emoji-presentation",
+      "sha256": {
+        "report.json": "897bfff1dffd4c19b805f53460e04e0fc490152d259db076fc77bb7c3ee4c596",
+        "report.md": "13645e440a3b2673954725ed6ff3bf8eac4076797483affc24f7a16f70516331"
+      }
+    },
+    {
+      "kind": "pixels",
+      "path": "docs/qa/terminfo/2026-11-28-unicode-width-rendering",
+      "sha256": {
+        "report.json": "179db686b556c663a0e1f0b8d86fb17d9b556c3b6b2aaeb6cd17adf66bb78e12",
+        "report.md": "f5b6d6c5d0a066c2caa2ec609adeb184d89384c3c51e36f11cef3c2ff147fe49"
+      }
+    }
+  ]
+}
