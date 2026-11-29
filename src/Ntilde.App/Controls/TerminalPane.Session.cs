@@ -789,15 +789,26 @@ namespace Ntilde.Controls
                 {
                     if (!ReferenceEquals(Session, session)) return;
                     if (chunk.RecordAtHost) (session as ITerminalRecordingBoundary)?.RecordOutputAtHostBoundary(chunk.Bytes);
-                    if (chunk.ResetDecoder) Parser!.RestoreOutputTail(default);
-                    if (!outputBytes.IsEmpty)
+                    var parser = Parser!;
+                    if (chunk.ResetDecoder) parser.RestoreOutputTail(default);
+                    try
                     {
-                        if (!Parser!.ProcessBytes(outputBytes)) return;
+                        if (!outputBytes.IsEmpty)
+                        {
+                            if (!parser.ProcessBytes(outputBytes)) return;
+                        }
+                        else
+                        {
+                            if (text.Length == 0) return;
+                            parser.Process(text);
+                        }
                     }
-                    else
+                    catch (OperationCanceledException) when (session is RustPtySession localSource &&
+                        !IsCurrentColumnResizeSource(localSource, parser))
                     {
-                        if (text.Length == 0) return;
-                        Parser!.Process(text);
+                        // A reconnect or exit may retire the source while a column request
+                        // yields the output batch to the dispatcher. Drop its remaining bytes.
+                        return;
                     }
                 }
                 NoteSessionOutputApplied();
@@ -851,26 +862,35 @@ namespace Ntilde.Controls
             WireStreamOrderedSession(muxPreviousLost);
         }
 
+        private bool IsCurrentColumnResizeSource(RustPtySession session, AnsiParser parser) =>
+            ReferenceEquals(Session, session) && ReferenceEquals(Parser, parser) && !session.StoppingToken.IsCancellationRequested;
+
         private bool RequestColumnResize(RustPtySession session, AnsiParser parser, int cols)
         {
-            bool Resize() => ReferenceEquals(Parser, parser) &&
+            bool Resize() => IsCurrentColumnResizeSource(session, parser) &&
                 Avalonia.Controls.TopLevel.GetTopLevel(this) is MainWindow window &&
                 window.TryResizeTerminalColumns(this, session, cols);
 
             if (Dispatcher.CheckAccess()) return Resize();
+            if (!Monitor.IsEntered(_localSixelRecordingGate)) return false;
 
             // PTY delivery is serial. Yield this metrics/recorder gate while waiting so
             // layout and settings work on the dispatcher can read or update the parser.
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(session.StoppingToken);
             deadline.CancelAfter(TimeSpan.FromSeconds(2));
+            bool accepted;
             Monitor.Exit(_localSixelRecordingGate);
             try
             {
-                return Dispatcher.InvokeAsync(Resize, DispatcherPriority.Normal, deadline.Token)
+                accepted = Dispatcher.InvokeAsync(Resize, DispatcherPriority.Normal, deadline.Token)
                     .GetAwaiter().GetResult();
             }
-            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { return false; }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { accepted = false; }
             finally { Monitor.Enter(_localSixelRecordingGate); }
+
+            if (!IsCurrentColumnResizeSource(session, parser))
+                throw new OperationCanceledException(session.StoppingToken);
+            return accepted;
         }
 
         private void EchoKeyboardText(ITerminalSession session, string text)
