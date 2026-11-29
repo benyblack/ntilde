@@ -466,21 +466,21 @@
       "queryWitness": null,
       "reassessment": {
         "measurement": {
-          "runId": "63893ef10ab3be3f1f879d04cb0b6574",
-          "measuredAt": "2026-11-29T19:05:09.612Z",
+          "runId": "3321767971fe8495866f1bac5ac22fcd",
+          "measuredAt": "2026-11-29T19:20:26.978Z",
           "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
           "identity": {
-            "version": "0.14.0+9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
-            "build": "0.14.0+9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
+            "version": "0.14.0+2a38f912c045fbb435d74b2e20e6d1af14a89253",
+            "build": "0.14.0+2a38f912c045fbb435d74b2e20e6d1af14a89253",
             "executable": "private Release/net10.0/Ntilde",
             "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-            "assemblySha256": "53915b2ca4208eaf58dd3f86e5f7c1c82728dd9a2047c1c87ad93bbf180fa6fc",
+            "assemblySha256": "98beda78905a64164bf0fc0fbf458374e7b30029e439cdebf178f3d015aef3fe",
             "nativePtySha256": "879c172c7dd94dd779f8de3867e20c5d750cfde9f1f400e47b62ee7003202ce0",
-            "vtSha256": "756da41cd13a4b6bffead34a5fe2b00722ab8f6026c514f0632576fab596686f",
-            "ptySha256": "902fe8f4cf14a49b64579b88a33152b71615c51b74cccc1e6fe4896fc77c1985",
-            "appRevision": "9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb"
+            "vtSha256": "42fd39a89aa29f622068abb6f6c20d6fbfc43b70e486317a7c727ac4f35311eb",
+            "ptySha256": "a6de6bdf8aa45ce7272538b0ca7554d92476639b9afe363e96d39d45a90650e7",
+            "appRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253"
           },
-          "scriptsRevision": "9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
+          "scriptsRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
           "sources": {
             "collect.mjs": "a8b72cd47ecd135c6555d3733dc2baab3c208ffa7f1e9d5d860992474c4656aa",
             "clamp-plan.mjs": "f84b3e67f6736db0a1afe1d64b23a0674e39586d40685dd590cd22a0c0c2c44a",
@@ -514,7 +514,7 @@
         },
         "qualification": {
           "path": "../2026-11-29-deccolm-switching/report.json",
-          "sha256": "5d46d611672d3a14799f6d43a34c33dd2464584bb449c2070ce09a8b02fff3c6"
+          "sha256": "d20fc5669db633fe2a93e4c8fb31fcc11f73df77ba4919ddaaed85285cdba775"
         },
         "doc": "../2026-11-29-deccolm-switching/report.md"
       }
@@ -840,7 +840,7 @@
     }
   ],
   "assessment": {
-    "requirementsSha256": "30500bcc7d913033a1ad8f4d081751a6fdc41e05414d755a54180fb474dbca9d",
+    "requirementsSha256": "05db0fc5e5a3afa8e84fa7b3ad66389e7db24f0d7e2613a5fefa87b72b2e370f",
     "previous": {
       "path": "report-v6.json",
       "sha256": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca"

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "runId": "63893ef10ab3be3f1f879d04cb0b6574",
-  "appRevision": "9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
-  "scriptsRevision": "9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
+  "runId": "3321767971fe8495866f1bac5ac22fcd",
+  "appRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
+  "scriptsRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
   "evidence": {
     "path": "owned-run.zip",
-    "sha256": "c8f76f75f23722ab2f4ee061303c178f5d90a310c087e9ee21ff9109f0aaba81"
+    "sha256": "4f35b4d54c5c650019becd67bf7e4a278838ee2889b38abaad0f1433cc1c579f"
   },
   "attempts": [
     {
@@ -72,6 +72,12 @@
       "path": "attempts/before-flight-retention-fix.zip",
       "sha256": "f7ca455431608ee70fd1b4471086a71eea93dbe56b6ec26464d76b488c0f7617",
       "runId": "808a556f08b322bea3ca54ec31dc7bc0",
+      "error": null
+    },
+    {
+      "path": "attempts/before-composite-replay-fix.zip",
+      "sha256": "c8f76f75f23722ab2f4ee061303c178f5d90a310c087e9ee21ff9109f0aaba81",
+      "runId": "63893ef10ab3be3f1f879d04cb0b6574",
       "error": null
     }
   ],
