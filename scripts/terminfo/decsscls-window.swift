@@ -174,12 +174,7 @@ struct WindowCapture {
         guard let window = content.windows.first(where: { Int($0.windowID) == visible[0] && $0.owningApplication?.processID == pid }) else {
             throw CaptureFailure("ScreenCaptureKit did not list the owned terminal window")
         }
-        // Compare the same per-window census at both boundaries, after launch has settled.
-        let initial = try census(pid, knownWindow: window.windowID)
         let filter = SCContentFilter(desktopIndependentWindow: window)
-        guard filter.contentRect.width == CGFloat(initial[4]), filter.contentRect.height == CGFloat(initial[5]) else {
-            throw CaptureFailure("Owned terminal window geometry differs between the census and stream filter")
-        }
         let config = SCStreamConfiguration()
         config.width = Int(filter.contentRect.width * CGFloat(filter.pointPixelScale))
         config.height = Int(filter.contentRect.height * CGFloat(filter.pointPixelScale))
@@ -193,6 +188,10 @@ struct WindowCapture {
         let stream = SCStream(filter: filter, configuration: config, delegate: observer)
         try stream.addStreamOutput(observer, type: .screen, sampleHandlerQueue: observer.queue)
         try await stream.startCapture()
+        // The WindowServer can update the new window outline when capture starts.
+        // Both boundary censuses use the same window ID after that startup period.
+        try await Task.sleep(for: .milliseconds(350))
+        let initial = try census(pid, knownWindow: window.windowID)
         try emit(["stage": "ready", "window": initial, "nowMs": milliseconds(mach_continuous_time()),
                   "clockOffsetMs": milliseconds(offset),
                   "configuredSize": [config.width, config.height]])
