@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "reportVersion": 6,
+  "reportVersion": 7,
   "publication": "docs/qa/terminfo/2026-11-28-legacy",
-  "evidenceRef": "c80b5d683decf363ad2177ee14df927f485ff4a1",
+  "evidenceRef": "2fc0b615b746a4ec80b7855f28e8a14d62d87bdc",
   "sha256": {
-    "report-v6.json": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca",
-    "report-v6.md": "4d53f4d4d602d806707be60e0f45d5fd5bd04c19df4ee5d4fd28d4a313670d6b"
+    "report-v7.json": "be9515e89f8981ce8aded973f28e6b61605fa149d868b462ee0132497c8a6625",
+    "report-v7.md": "eee6b75bd5d0b6179347f73cde02c858bf70b20448ca6b8e4bd9af8975a00bfb"
   }
 }
