@@ -30,8 +30,9 @@ func descendants(_ node: AXUIElement, depth: Int = 0) -> [AXUIElement] {
     return [node] + elements(node, kAXChildrenAttribute).flatMap { descendants($0, depth: depth + 1) }
 }
 
+let deadline = ProcessInfo.processInfo.systemUptime + 2.6
+
 func waitFor<T>(_ description: String, _ predicate: () -> T?) throws -> T {
-    let deadline = ProcessInfo.processInfo.systemUptime + 2
     repeat {
         if let result = predicate() { return result }
         Thread.sleep(forTimeInterval: 0.05)
@@ -62,10 +63,12 @@ func chooseFont(pid: pid_t, family: String) throws {
     let app = AXUIElementCreateApplication(pid)
     let windows = { elements(app, kAXWindowsAttribute) }
     let settingsWindow = { windows().first { labels($0).contains("Settings") } }
-    guard windows().count == 1, settingsWindow() == nil else {
-        throw SettingsError("Expected only the owned terminal window before opening Settings")
+    if settingsWindow() == nil {
+        guard windows().count == 1 else {
+            throw SettingsError("Expected only the owned terminal window before opening Settings")
+        }
+        try postKey(43, pid, flags: .maskCommand)
     }
-    try postKey(43, pid, flags: .maskCommand)
     let settings = try waitFor("the owned Settings window", settingsWindow)
     do {
         let terminal = try waitFor("the Terminal settings page") {

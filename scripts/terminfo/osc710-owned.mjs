@@ -27,6 +27,12 @@ const failedFile = 'osc710-failed-attempts.jsonl';
 const pixelDir = 'osc710-pixels';
 const settingsScript = fileURLToPath(new URL('./osc710-settings.swift', import.meta.url));
 const save = (output, file, value) => writeFileSync(join(output, file), JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+export function withFixture(run, collect) {
+    run.fontHelper = join(run.scratch, 'osc710-settings');
+    execFileSync('/usr/bin/swiftc', [settingsScript, '-o', run.fontHelper], { timeout: 15000, maxBuffer: 8192 });
+    return collect();
+}
+
 const pixelPath = index => pixelDir + '/frame-' + String(index).padStart(3, '0') + '.png';
 
 function verifyPane(frame, first, index, output) {
@@ -113,7 +119,7 @@ export class Collection extends DirectCollection {
         const pid = ownership.app.pid;
         check(this.run.app.pid === pid && !this.run.stopping && this.run.app.exitCode === null && this.run.app.signalCode === null,
             'private App identity changed');
-        const result = execFileSync('/usr/bin/swift', [settingsScript, String(pid), family],
+        const result = execFileSync(this.run.fontHelper, [String(pid), family],
             { encoding: 'utf8', timeout: Math.min(3500, budget()), maxBuffer: 8192 }).trim();
         check(result === family, 'Settings did not acknowledge the selected face');
     }
