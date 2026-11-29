@@ -97,4 +97,25 @@ public sealed class OscFontSizeQueryTests
         parser.Process("\x1b[c");
         Assert.Equal("\x1b[?62;4;22c", Assert.Single(replies));
     }
+
+    [Theory]
+    [InlineData("\a")]
+    [InlineData("\x1b\\")]
+    public void Normal_font_query_and_named_setter_are_silent_and_preserve_state(string end)
+    {
+        var buffer = new TerminalBuffer(40, 10);
+        var replies = new List<string>();
+        var metrics = new CellSizeReportMetrics(8, 18, 2, 12) { FontSizePoints = 12 };
+        var parser = new AnsiParser(buffer) { OnResponse = replies.Add, CellSizeReports = metrics };
+        parser.Process("\x1b[31;4mcontent\x1b[2;4r\x1b[?6h");
+        byte[] before = TerminalStateSerializer.ToBytes(buffer.ExportState(0));
+
+        parser.Process("\x1b]710;?" + end);
+        parser.Process("\x1b]710;xft:Monaco" + end);
+        parser.Process("\x1b]7770;?" + end);
+
+        Assert.Equal("\x1b]7770;12" + end, Assert.Single(replies));
+        Assert.Same(metrics, parser.CellSizeReports);
+        Assert.Equal(before, TerminalStateSerializer.ToBytes(buffer.ExportState(0)));
+    }
 }

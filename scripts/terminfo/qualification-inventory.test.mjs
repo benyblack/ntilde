@@ -126,7 +126,7 @@ test('only controlled pixels are measured, by the cursor, runtime-color reset, s
     assert.deepEqual(pixelClaims, [['cursor.hide', 'cursor'], ['cursor.shape', 'cursor'], ['extensions.iterm2-images', 'static-images'], ['extensions.kitty-graphics.animation', 'kitty-animation'], ['extensions.kitty-graphics.unicode-placeholders', 'kitty-placeholders'], ['extensions.osc104-reset-palette', 'color-reset'], ['extensions.osc110-reset-fg', 'color-reset'],
         ['extensions.osc111-reset-bg', 'color-reset'], ['extensions.osc112-reset-cursor', 'color-reset'],
         ['extensions.osc117-reset-highlight-bg', 'selection-colors'], ['extensions.osc119-reset-highlight-fg', 'selection-colors'],
-        ['extensions.osc17-highlight-bg', 'selection-colors'], ['extensions.osc19-highlight-fg', 'selection-colors'], ['extensions.osc555-flash', 'osc555'], ['extensions.sixel', 'static-images'], ['extensions.sixel', 'sixel-native-fidelity']]);
+        ['extensions.osc17-highlight-bg', 'selection-colors'], ['extensions.osc19-highlight-fg', 'selection-colors'], ['extensions.osc555-flash', 'osc555'], ['extensions.osc710-font-normal', 'osc710-font-normal'], ['extensions.sixel', 'static-images'], ['extensions.sixel', 'sixel-native-fidelity']]);
     assert.deepEqual(measuredLayersOf('owned-stored-physical-cursor-and-cpr', ''), ['stored-state', 'cursor-position-report']);
     assert.deepEqual(measuredLayersOf('owned-stored-cursor-and-controlled-pixels', ''), ['stored-state', 'controlled-pixels']);
     assert.deepEqual(measuredLayersOf('owned-cells', 'graded from parent-journaled readScreen cells'), ['stored-state']);
@@ -183,7 +183,7 @@ test('stock baseline: retained outcome map, explicit identity, stock counts kept
         assert.equal(suite.stock.suiteComplete ?? false, false);
     }
     const carried = stored.suites.filter(suite => suite.stock?.basis === 'carried-forward');
-    assert.deepEqual(carried.map(suite => suite.suite), ['char-edit', 'attr-rect', 'erase-chars-history', 'selective-erase', 'modify-other-keys-3', 'osc633-metadata', 'osc633-vscode-reassessment', 'osc5522-clipboard', 'prompt-parts', 'osc52-read', 'osc555', 'osc702-version']);
+    assert.deepEqual(carried.map(suite => suite.suite), ['char-edit', 'attr-rect', 'erase-chars-history', 'selective-erase', 'modify-other-keys-3', 'osc633-metadata', 'osc633-vscode-reassessment', 'osc5522-clipboard', 'prompt-parts', 'osc52-read', 'osc555', 'osc702-version', 'osc710-font-normal']);
     for (const suite of carried) assert.match(suite.stock.note, /carried, not re-measured|carried forward from/, suite.suite);
     const runIds = stored.suites.filter(suite => suite.stock?.basis !== 'carried-forward').map(suite => suite.stock?.runId).filter(Boolean);
     assert.equal(new Set(runIds).size, runIds.length, 'two suites must not claim the same stock run as freshly collected');
@@ -354,8 +354,8 @@ test('OSC cell-size qualification adds two effect-supported ids while preserving
 test('current effect totals preserve the separate unsupported and measured-other claims without inflating pinned scores', () => {
     const stored = committed(), { totals } = stored;
     // Sixel retains the old unsupported result and the fixed supported result, so its effect roll-up is mixed.
-    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc52-read', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm']);
-    assert.equal(totals.effectUnsupportedIds, 6);
+    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc52-read', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm']);
+    assert.equal(totals.effectUnsupportedIds, 7);
     assert.equal(totals.effectOtherIds, 2);
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.reflow'));
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.iterm2-images'));
@@ -367,7 +367,9 @@ test('current effect totals preserve the separate unsupported and measured-other
         assert.equal(font.pinned.best, 'supported');
         assert.equal(font.effect.verdict, 'supported');
     }
-    assert.equal(row(stored, 'extensions.osc710-font-normal'), undefined);
+    const osc710 = row(stored, 'extensions.osc710-font-normal');
+    assert.deepEqual([osc710.stockOutcome, osc710.pinned.best, osc710.effect.verdict], ['inconclusive', 'inconclusive', 'unsupported']);
+    assert.equal(osc710.claims.length, 1);
     const levelThree = row(stored, 'input.modify-other-keys-3');
     assert.deepEqual([levelThree.stockOutcome, levelThree.pinned.best, levelThree.effect.verdict], ['inconclusive', 'inconclusive', 'supported']);
     assert.equal(levelThree.claims.length, 1);
@@ -382,7 +384,7 @@ test('current effect totals preserve the separate unsupported and measured-other
     assert.equal(totals.pinnedSupportedOfStockInconclusive, 96);
     assert.deepEqual(stored.stockBaseline.counts, baseline().counts);
     assert.equal(baseline().outcomes['extensions.reflow'], 'inconclusive');
-    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 15, effectMeasuredUnsupported: 6, effectMeasuredOther: 2, effectNotMeasured: 7, notPinnedSupported: 72 });
+    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 15, effectMeasuredUnsupported: 7, effectMeasuredOther: 2, effectNotMeasured: 6, notPinnedSupported: 72 });
 });
 
 test('OSC 52 read denial adds measured unsupported read capability without changing support counts', () => {
@@ -503,11 +505,11 @@ test('every publication test is a registered suite or finding, or is explicitly 
 
 test('the generated summary defines unsupported and not-measured separately and lists the unsupported id without counting it as supported', () => {
     const text = renderSummary(committed());
-    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 6 \|/);
-    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc52-read`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`\./);
-    assert.match(text, /\| of which measured, effect unsupported \| 6 \|/);
+    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 7 \|/);
+    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc52-read`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`\./);
+    assert.match(text, /\| of which measured, effect unsupported \| 7 \|/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /`extensions\.osc633-a`.*`extensions\.osc633-d`/);
-    assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 7 \|/);
+    assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 6 \|/);
     assert.match(text, /is \*\*not\*\* counted as effect-supported, pinned-supported or as any stock, Core or common-harness improvement/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /extensions\.reflow/);
     assert.match(text, /\| `extensions\.reflow` \| inconclusive \| inconclusive \| supported \| stored-state \+ actual-scrollback \| ascii-reflow \| ascii-reflow: pinned-inconclusive-by-design \|/);
@@ -530,7 +532,8 @@ test('the generated summary states its baseline and keeps the diagnostic out of 
     // 404 KiB includes the owned OSC 5522 reassessment and its carried stock provenance.
     // The OSC 555, OSC 133 P and level-3 keyboard publications each include a receiver-specific receipt.
     // 419 KiB allows the single OSC 702 claim, focused receipt binding and carried stock provenance.
-    assert.ok(lfLength(Buffer.from(text)) < 41 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 419 * 1024, 'the generated files stay reviewable');
+    // 42 KiB of Markdown and 422 KiB of JSON include the OSC 710 claim and its receipt.
+    assert.ok(lfLength(Buffer.from(text)) < 42 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 422 * 1024, 'the generated files stay reviewable');
 });
 
 test('the Core-gaps reconciliation admits exactly text.reverse-index-scroll and reset.method, with the reset() API layer named and no stock or Core movement', () => {

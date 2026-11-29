@@ -1,0 +1,953 @@
+{
+  "suiteId": "ntilde-owned-osc710-font-normal-v1",
+  "contractsVersion": 1,
+  "scope": "One disposable direct-local macOS pane with the BEL and seven-bit ST forms.",
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "probeHash": "16a690f34c0e",
+  "measurement": {
+    "runId": "f2a6b152f9a4dad50ea3ec3f76c3e62b",
+    "appRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+    "scriptsRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+    "sourcePolicy": "readonly-owned-source-graph-osc710-font-normal-v1",
+    "receiptSchema": 1,
+    "platform": "macOS arm64",
+    "version": "0.14.0+38c524057c00d84e9a05eefe593abeb2745101e9",
+    "nodeVersion": "v24.22.2",
+    "startedAt": "2026-11-29T00:42:12.724Z",
+    "releasedAt": "2026-11-29T00:42:18.071Z",
+    "geometry": {
+      "rows": 40,
+      "cols": 119
+    },
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "assemblySha256": "97d3fd26254a462bf0921283bc2cbae9c46ebadffbcd205ec88d4d875975043c",
+    "sourceSnapshotManifestSha256": "5e6d320951e004494a274cf3efac0c57a6fc5f48298ae281b3243fef2de3768c",
+    "archiveSha256": "6adf6289626f837b61bb954f794d33c05aff4d2d1ab65d17a06aa9aff8447e93"
+  },
+  "owned": {
+    "caseId": "extensions.osc710-font-normal",
+    "effectId": "ntilde-osc710-normal-font-effect-v1",
+    "suite": "ntilde-owned-osc710-font-normal-v1",
+    "runId": "f2a6b152f9a4dad50ea3ec3f76c3e62b",
+    "paneId": "1d4f1879-d3ca-4396-8284-276d5b6d9e04",
+    "exchanges": [
+      {
+        "stage": "control-before",
+        "kind": "delivery",
+        "requestHex": "1b5d373737303b3f07",
+        "replyHex": "1b5d373737303b313207",
+        "fenceHex": "1b5b3f36353135313b3024791b5b3f36303630333b302479",
+        "completed": true,
+        "observed": "passed",
+        "fontUnchanged": true,
+        "stateUnchanged": true
+      },
+      {
+        "stage": "query-bel",
+        "kind": "query",
+        "requestHex": "1b5d3731303b3f07",
+        "replyHex": "",
+        "fenceHex": "1b5b3f34363834373b3024791b5b3f35303730323b302479",
+        "completed": true,
+        "observed": "completed-silence",
+        "fontUnchanged": true,
+        "stateUnchanged": true
+      },
+      {
+        "stage": "query-st",
+        "kind": "query",
+        "requestHex": "1b5d3731303b3f1b5c",
+        "replyHex": "",
+        "fenceHex": "1b5b3f33343631373b3024791b5b3f36343933313b302479",
+        "completed": true,
+        "observed": "completed-silence",
+        "fontUnchanged": true,
+        "stateUnchanged": true
+      },
+      {
+        "stage": "setter-bel",
+        "kind": "setter",
+        "requestHex": "1b5d3731303b7866743a4d6f6e61636f07",
+        "replyHex": "",
+        "fenceHex": "1b5b3f33383132343b3024791b5b3f33363736313b302479",
+        "completed": true,
+        "observed": "completed-silence",
+        "fontUnchanged": true,
+        "stateUnchanged": true
+      },
+      {
+        "stage": "setter-st",
+        "kind": "setter",
+        "requestHex": "1b5d3731303b7866743a4d6f6e61636f1b5c",
+        "replyHex": "",
+        "fenceHex": "1b5b3f36313135303b3024791b5b3f33343633383b302479",
+        "completed": true,
+        "observed": "completed-silence",
+        "fontUnchanged": true,
+        "stateUnchanged": true
+      },
+      {
+        "stage": "control-after",
+        "kind": "delivery",
+        "requestHex": "1b5d373737303b3f07",
+        "replyHex": "1b5d373737303b313207",
+        "fenceHex": "1b5b3f35373138353b3024791b5b3f34393731383b302479",
+        "completed": true,
+        "observed": "passed",
+        "fontUnchanged": true,
+        "stateUnchanged": true
+      }
+    ],
+    "grades": {
+      "query": "unsupported",
+      "setter": "unsupported",
+      "outcome": "unsupported",
+      "deliveryPassed": true,
+      "fontChanged": true,
+      "restored": true
+    },
+    "statePreserved": true,
+    "stages": [
+      {
+        "stage": "start",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: icanon isig iexten echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip icrnl -inlcr -igncr ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "df96a28aa1742d7c5931e815204b0b96eb04e5a4ded761a2986b81b1eda5eb51",
+        "action": null
+      },
+      {
+        "stage": "bind",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "control-before",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "query-bel",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "query-st",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "setter-bel",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "setter-st",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "control-after",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "b4850a23ec730d1827a9aaad6af1fcbc29d617270b96e77650f9f506497ffcd9",
+        "action": null
+      },
+      {
+        "stage": "finish",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 2,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "df96a28aa1742d7c5931e815204b0b96eb04e5a4ded761a2986b81b1eda5eb51",
+        "action": null
+      },
+      {
+        "stage": "change",
+        "font": {
+          "configuredFamily": "Monaco",
+          "primaryFamily": "Monaco",
+          "primarySha256": "eb0dafc9934a54b09efd27ccf7de3d8ddd49d718944dea499d9202dc7a044db4",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "489fe497954b8e7055736accd9bc22f381172bc685609efaea9bc9e83e4830fb",
+            "cmap": "8875511fdbf3ae30921a1abc3e2c179f592a96d4d9cdb68462680344ff19bc51",
+            "glyf": "8f71a842a48225dd47a7add837c46e0033724ff36e002738b53b27d669caf51e",
+            "morx": "b2d007b1da98a6b926acbf0e262c03337a470e1e5869a93a47a04ecd67e7e518"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Monaco",
+        "historyGeneration": 8,
+        "cell": {
+          "viewRows": 35,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 21.5,
+          "fontAscentDip": 16,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 35,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 35 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "74f42fce60a3871d976034801a7eaf0811aa2a716e91add15bde29d97b71fc14",
+        "action": {
+          "pid": 88941,
+          "family": "Monaco",
+          "selections": [
+            "Menlo",
+            "Meslo LG L DZ for Powerline",
+            "Meslo LG L for Powerline",
+            "Meslo LG M DZ for Powerline",
+            "Meslo LG M for Powerline",
+            "Meslo LG S DZ for Powerline",
+            "Meslo LG S for Powerline",
+            "Microsoft Sans Serif",
+            "Mishafi",
+            "Mishafi Gold",
+            "Monaco"
+          ]
+        }
+      },
+      {
+        "stage": "restore",
+        "font": {
+          "configuredFamily": "Menlo",
+          "primaryFamily": "Menlo",
+          "primarySha256": "6b9ae69077d48b422ab27a4baa83ea2dde5adc8aa5e7a67fe95f0c84147c3c8e",
+          "collectionIndex": 0,
+          "weight": 400,
+          "width": 5,
+          "slant": "Upright",
+          "fallbackFamilies": [
+            "Apple Color Emoji",
+            "Symbols Nerd Font Mono",
+            "JetBrains Mono NL",
+            "Cascadia Mono PL",
+            "Courier New"
+          ],
+          "sizeDip": 16,
+          "primaryTables": {
+            "name": "ab22189b69b52249ce683e89f329d5c1add9d4bb894c4c1bc6e2fd7b02b980d4",
+            "cmap": "209263d92520ada451138967d234e5a58a65d91b2e4146e5c507cf9308ed0677",
+            "glyf": "cffadb079f6d8e2137c89a8bef12668b188628bd2fc1d88ed7aab9e71cd9697f",
+            "morx": "f9423362faff47b71262492f1048955ce1625064ad1f4abb1ca8c5d475535d33"
+          },
+          "fallbackRuns": [],
+          "fallbackRunsComplete": true
+        },
+        "savedFamily": "Menlo",
+        "historyGeneration": 14,
+        "cell": {
+          "viewRows": 40,
+          "viewCols": 119,
+          "cellWidthDip": 10,
+          "cellHeightDip": 19,
+          "fontAscentDip": 14.8515625,
+          "renderScaling": 2,
+          "backingScale": 2
+        },
+        "window": {
+          "fontSizeDip": 16,
+          "windowWidthDip": 1200,
+          "windowHeightDip": 800
+        },
+        "grid": {
+          "rows": 40,
+          "cols": 119
+        },
+        "terminalOutput": {
+          "tool": "/bin/stty",
+          "outputProcessing": false,
+          "description": "speed 9600 baud; 40 rows; 119 columns;\nlflags: -icanon -isig -iexten -echo echoe -echok echoke -echonl echoctl\n\t-echoprt -altwerase -noflsh -tostop -flusho -pendin -nokerninfo\n\t-extproc\niflags: -istrip -icrnl -inlcr -igncr -ixon -ixoff ixany imaxbel -iutf8\n\t-ignbrk -brkint -inpck -ignpar -parmrk\noflags: -opost onlcr -oxtabs -onocr -onlret\ncflags: cread cs8 -parenb -parodd hupcl -clocal -cstopb -crtscts -dsrflow\n\t-dtrflow -mdmbuf\ncchars: discard = ^O; dsusp = ^Y; eof = ^D; eol = <undef>;\n\teol2 = <undef>; erase = ^?; intr = ^C; kill = ^U; lnext = ^V;\n\tmin = 1; quit = ^\\; reprint = ^R; start = ^Q; status = ^T;\n\tstop = ^S; susp = ^Z; time = 0; werase = ^W;"
+        },
+        "stateSha256": "df96a28aa1742d7c5931e815204b0b96eb04e5a4ded761a2986b81b1eda5eb51",
+        "action": {
+          "pid": 88941,
+          "family": "Menlo",
+          "selections": [
+            "Monaco",
+            "Mishafi Gold",
+            "Mishafi",
+            "Microsoft Sans Serif",
+            "Meslo LG S for Powerline",
+            "Meslo LG S DZ for Powerline",
+            "Meslo LG M for Powerline",
+            "Meslo LG M DZ for Powerline",
+            "Meslo LG L for Powerline",
+            "Meslo LG L DZ for Powerline",
+            "Menlo"
+          ]
+        }
+      }
+    ]
+  },
+  "attempts": [
+    {
+      "runId": "a26d813730a1e3b90fb0b8f92b21f4e5",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "442d1d5114baee2577b9cda7668d0ffaf349929d",
+      "archive": "attempts/owned-n0iKJI.zip",
+      "sha256": "2b69bae0fa7b8755a89c0f3462311adcfd97f9f43d586d3e0d027520fdb41573",
+      "status": "failed",
+      "releasedAt": "2026-11-29T00:07:30.356Z",
+      "reason": "OSC 710 evidence: prepared baseline was not restored",
+      "controls": [
+        {
+          "stage": "change",
+          "requested": "Menlo",
+          "observed": "JetBrains Mono NL",
+          "error": "spawnSync /usr/bin/swift ETIMEDOUT"
+        },
+        {
+          "stage": "restore",
+          "requested": "JetBrains Mono NL",
+          "observed": "JetBrains Mono NL",
+          "error": "Command failed: /usr/bin/swift /private/var/folders/y_/56y55kgx31qd7x6nf0vm50l00000gn/T/ntilde-owned-sources-qQB5HU/scripts/terminfo/osc710-settings.swift 70356 JetBrains Mono NL\nExpected only the owned terminal window before opening Settings\n"
+        }
+      ]
+    },
+    {
+      "runId": "de23d81d020b52979c11ec4c8b7ace65",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "50f84a6a1c31b317ae66fc4e4e7b528deffdd8bf",
+      "archive": "attempts/owned-s4tSvz.zip",
+      "sha256": "9a03f94a2b1c818e9390015130b0857732e72ae1f525a9b7b49dfc850d66bc99",
+      "status": "failed",
+      "releasedAt": "2026-11-29T00:08:26.985Z",
+      "reason": "OSC 710 evidence: prepared baseline was not restored",
+      "controls": [
+        {
+          "stage": "change",
+          "requested": "Menlo",
+          "observed": "JetBrains Mono NL",
+          "error": "spawnSync /Users/behnam/.ntilde-qa/nt-KKMehr/osc710-settings ETIMEDOUT"
+        },
+        {
+          "stage": "restore",
+          "requested": "JetBrains Mono NL",
+          "observed": "JetBrains Mono NL",
+          "error": "spawnSync /Users/behnam/.ntilde-qa/nt-KKMehr/osc710-settings ETIMEDOUT"
+        }
+      ]
+    },
+    {
+      "runId": "e2fadc751b555609f5a8b2dd35604bcf",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "1c6d1d0ceae3fbea3f49e7115dae68e44df0a653",
+      "archive": "attempts/owned-UiXvd8.zip",
+      "sha256": "e18a5b7cef3a1b2f58dde5fc869bbdf85851958a14956ef13b1e367a30b66617",
+      "status": "failed",
+      "releasedAt": "2026-11-29T00:08:57.130Z",
+      "reason": "OSC 710 evidence: prepared baseline was not restored",
+      "controls": [
+        {
+          "stage": "change",
+          "requested": "Menlo",
+          "observed": "JetBrains Mono NL",
+          "error": "spawnSync /Users/behnam/.ntilde-qa/nt-QqMYFv/osc710-settings ETIMEDOUT"
+        },
+        {
+          "stage": "restore",
+          "requested": "JetBrains Mono NL",
+          "observed": "JetBrains Mono NL",
+          "error": "spawnSync /Users/behnam/.ntilde-qa/nt-QqMYFv/osc710-settings ETIMEDOUT"
+        }
+      ]
+    },
+    {
+      "runId": "eacc250acf692f850b9d134a34f7d441",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "eae97cda7811b4d069003e864037ea762c017766",
+      "archive": "attempts/owned-hvqVLz.zip",
+      "sha256": "b57230733e15598bdce6363803bf9816fea55eb0f3a9036ddd5d4845983f6917",
+      "status": "failed",
+      "releasedAt": "2026-11-29T00:10:21.311Z",
+      "reason": "OSC 710 evidence: prepared baseline was not restored",
+      "controls": [
+        {
+          "stage": "change",
+          "requested": "Menlo",
+          "observed": "Academy Engraved LET",
+          "error": null
+        },
+        {
+          "stage": "restore",
+          "requested": "JetBrains Mono NL",
+          "observed": "Academy Engraved LET",
+          "error": null
+        }
+      ]
+    },
+    {
+      "runId": "cb4ff8cc512aae9af9b05d7570263c0a",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "548dc5e1047ec18c7e51c1e295db1bd9137dc848",
+      "archive": "attempts/owned-nUykf9.zip",
+      "sha256": "8f3b59a6233bdf73476ffc095f6872f94b8bc4d2c6b39b11fbacebd9a9201f3e",
+      "status": "failed",
+      "releasedAt": "2026-11-29T00:11:10.689Z",
+      "reason": "OSC 710 evidence: prepared baseline was not restored",
+      "controls": [
+        {
+          "stage": "change",
+          "requested": "Monaco",
+          "observed": "Menlo",
+          "error": "Command failed: /Users/behnam/.ntilde-qa/nt-0HsF1u/osc710-settings 72043 Monaco\nowned application\nopened Settings\nfocus: Font family/Mishafi\nFont picker did not select Monaco\n"
+        },
+        {
+          "stage": "restore",
+          "requested": "Menlo",
+          "observed": "Menlo",
+          "error": null
+        }
+      ]
+    },
+    {
+      "runId": "a048627b5034734fab93838f20a0be38",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "a288cb82a4ba4b94faa12652c084959b3c615eb1",
+      "archive": "attempts/owned-16XNmx.zip",
+      "sha256": "b11511d3003124e3053ef81f104a20003b724bfdcb3ba5fefe4049d818bdbd6e",
+      "status": "superseded",
+      "releasedAt": "2026-11-29T00:11:49.182Z",
+      "grades": {
+        "query": "unsupported",
+        "setter": "unsupported",
+        "outcome": "unsupported",
+        "deliveryPassed": true,
+        "fontChanged": true,
+        "restored": true
+      }
+    },
+    {
+      "runId": "8895d3bfc40aa2207e63dfae0b8f753c",
+      "appRevision": "9fa8799dcdefcab0e1cdfe7a64678d92e889bc21",
+      "scriptsRevision": "ffc4549259641381590f1d174f157ddcc0d83a4d",
+      "archive": "attempts/owned-sC5oGg.zip",
+      "sha256": "86d28765d2add53cc9a9fd8b0e1aceda13772dbb74ec0e61040df7ade97d8396",
+      "status": "superseded",
+      "releasedAt": "2026-11-29T00:19:36.446Z",
+      "grades": {
+        "query": "unsupported",
+        "setter": "unsupported",
+        "outcome": "unsupported",
+        "deliveryPassed": true,
+        "fontChanged": true,
+        "restored": true
+      }
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "extensions.osc710-font-normal",
+      "pinned": {
+        "terminal": {
+          "pass": false,
+          "note": "OSC 710 font selection was not attempted; this probe has no effect readback or prior-state restoration",
+          "observation": {
+            "outcome": "inconclusive",
+            "reason": "insufficient-evidence",
+            "evidence": "none",
+            "note": "OSC 710 font selection was not attempted; this probe has no effect readback or prior-state restoration"
+          }
+        },
+        "termless": null,
+        "observation": {
+          "outcome": "inconclusive",
+          "reason": "insufficient-evidence",
+          "evidence": "none",
+          "note": "OSC 710 font selection was not attempted; this probe has no effect readback or prior-state restoration"
+        }
+      },
+      "contractResult": {
+        "id": "ntilde-osc710-normal-font-effect-v1",
+        "contract": 1,
+        "outcome": "unsupported",
+        "query": "unsupported",
+        "setter": "unsupported"
+      },
+      "stock": {
+        "historical": "inconclusive",
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0",
+        "fresh": null
+      },
+      "conclusion": {
+        "grading": "owned-effect",
+        "outcome": "unsupported",
+        "evidence": "query-bytes; controlled-pixels; pane-metadata; pty-geometry",
+        "note": "Fenced OSC 710 query and setter, independently observed normal face and cell and PTY geometry."
+      },
+      "divergence": {
+        "kind": "pinned-probe-has-no-effect-readback",
+        "pinnedOutcome": "inconclusive",
+        "contractOutcome": "unsupported"
+      }
+    }
+  ]
+}
