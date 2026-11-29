@@ -152,7 +152,7 @@ test('stock baseline: retained outcome map, explicit identity, stock counts kept
     assert.ok(Object.keys(base.ungradedDiagnostics).every(id => !(id in base.outcomes)));
     for (const suite of stored.suites) {
         // An owned-only publication ran no stock collector at all (the Unicode placeholder suite): it has no stock provenance, and none is invented for it.
-        if (suite.stock === null) { assert.deepEqual(['kitty-placeholders'].filter(name => name === suite.suite), [suite.suite]); continue; }
+        if (suite.stock === null) { assert.deepEqual(['kitty-placeholders', 'deccolm-switching'].filter(name => name === suite.suite), [suite.suite]); continue; }
         assert.ok(['collected-run-id-recorded', 'collected-raw-digest-recorded', 'carried-forward'].includes(suite.stock.basis), suite.suite);
         // Runs from the rectangle-checksum suite on (policy v33 and later) turn the off-by-default DECRQCRA report on in their initial
         // settings, so their stock run answers editing.decrqcra: exactly that one case moves from inconclusive to supported. Every earlier
@@ -358,8 +358,8 @@ test('OSC cell-size qualification adds two effect-supported ids while preserving
 test('current effect totals preserve the separate unsupported and measured-other claims without inflating pinned scores', () => {
     const stored = committed(), { totals } = stored;
     // Sixel retains the old unsupported result and the fixed supported result, so its effect roll-up is mixed.
-    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc440-audio', 'extensions.osc52-read', 'extensions.osc701-locale', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm', 'modes.decsscls']);
-    assert.equal(totals.effectUnsupportedIds, 10);
+    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc440-audio', 'extensions.osc52-read', 'extensions.osc701-locale', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.decsclm', 'modes.decsscls']);
+    assert.equal(totals.effectUnsupportedIds, 9);
     assert.equal(totals.effectOtherIds, 2);
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.reflow'));
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.iterm2-images'));
@@ -383,15 +383,15 @@ test('current effect totals preserve the separate unsupported and measured-other
     const osc702 = row(stored, 'extensions.osc702-version');
     assert.deepEqual([osc702.stockOutcome, osc702.pinned.best, osc702.effect.verdict], ['inconclusive', 'inconclusive', 'supported']);
     assert.equal(osc702.claims.length, 1);
-    assert.equal(totals.effectSupportedIds, 155);
+    assert.equal(totals.effectSupportedIds, 156);
     assert.equal(totals.pinnedSupportedIds, 98);
     assert.equal(totals.pinnedAndEffectSupportedIds, 98);
-    assert.equal(totals.effectSupportedPinnedInconclusiveIds.length, 57);
-    assert.equal(totals.effectSupportedOfStockInconclusive, 153);
+    assert.equal(totals.effectSupportedPinnedInconclusiveIds.length, 58);
+    assert.equal(totals.effectSupportedOfStockInconclusive, 154);
     assert.equal(totals.pinnedSupportedOfStockInconclusive, 96);
     assert.deepEqual(stored.stockBaseline.counts, baseline().counts);
     assert.equal(baseline().outcomes['extensions.reflow'], 'inconclusive');
-    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 15, effectMeasuredUnsupported: 9, effectMeasuredOther: 2, effectNotMeasured: 4, notPinnedSupported: 72 });
+    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 14, effectMeasuredUnsupported: 8, effectMeasuredOther: 2, effectNotMeasured: 4, notPinnedSupported: 72 });
 });
 
 test('OSC 440 adds one measured unsupported playback effect and preserves the pinned and stock grades', () => {
@@ -525,9 +525,9 @@ test('every publication test is a registered suite or finding, or is explicitly 
 
 test('the generated summary defines unsupported and not-measured separately and lists the unsupported id without counting it as supported', () => {
     const text = renderSummary(committed());
-    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 10 \|/);
-    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc701-locale`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`, `modes\.decsscls`\./);
-    assert.match(text, /\| of which measured, effect unsupported \| 9 \|/);
+    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 9 \|/);
+    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc701-locale`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.decsclm`, `modes\.decsscls`\./);
+    assert.match(text, /\| of which measured, effect unsupported \| 8 \|/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /`extensions\.osc633-a`.*`extensions\.osc633-d`/);
     assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 4 \|/);
     assert.match(text, /is \*\*not\*\* counted as effect-supported, pinned-supported or as any stock, Core or common-harness improvement/);
@@ -556,7 +556,8 @@ test('the generated summary states its baseline and keeps the diagnostic out of 
     // OSC 440 adds one focused receipt and the timed output-tap layer.
     // OSC 701 adds one claim, a focused receipt, and the reply and stored-cell layers.
     // DECSSCLS adds the catalogue row, the native presentation layer and the focused receipt.
-    assert.ok(lfLength(Buffer.from(text)) < 44 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 434 * 1024, 'the generated files stay reviewable');
+    // The DECCOLM reassessment retains both claims and adds a native capture receipt.
+    assert.ok(lfLength(Buffer.from(text)) < 44 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 436 * 1024, 'the generated files stay reviewable');
 });
 
 test('the Core-gaps reconciliation admits exactly text.reverse-index-scroll and reset.method, with the reset() API layer named and no stock or Core movement', () => {
@@ -819,4 +820,19 @@ test('DECSSCLS adds one owned effect and leaves the frozen stock counts intact',
     const tampered = structuredClone(stored);
     row(tampered, id).stockStatus = 'ungraded-collector-error';
     assert.throws(() => check(tampered), /unregistered case has no stock grade or pinned verdict/);
+});
+
+test('the width-switch reassessment supersedes the earlier DECCOLM effect only when rederived', async () => {
+    const stored = committed();
+    const caseId = 'modes.deccolm';
+    const item = row(stored, caseId);
+    assert.equal(item.pinned.best, 'inconclusive');
+    assert.equal(item.stockOutcome, 'inconclusive');
+    assert.equal(item.effect.verdict, 'supported');
+    assert.deepEqual(item.effect.byClaim, [{ suite: 'dcl', verdict: 'unsupported' },
+        { suite: 'deccolm-switching', verdict: 'supported' }]);
+    const failing = await buildInventory({ rederivation: suite => ({
+        status: suite.suite === 'deccolm-switching' ? 'failed' : 'passed', command: 'x', testSha256: testDigest(suite),
+    }) });
+    assert.equal(row(failing, caseId).effect.verdict, 'unsupported');
 });

@@ -72,8 +72,8 @@ namespace Ntilde.Replay
 
         /// <param name="maxTotalBytes">
         /// Retention budget: sum of payload bytes plus <see cref="EntryOverheadBytes"/>
-        /// per event. Must be positive. The most recent event is always retained, even
-        /// if it alone exceeds the budget.
+        /// per event. Must be positive. The most recent event or DECCOLM decision and
+        /// its following output are retained even if they exceed the budget.
         /// </param>
         /// <param name="initialCols">Terminal columns when recording starts.</param>
         /// <param name="initialRows">Terminal rows when recording starts.</param>
@@ -133,14 +133,15 @@ namespace Ntilde.Replay
         }
 
         /// <summary>Records a terminal resize.</summary>
-        public void RecordResize(int cols, int rows)
+        public void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null, string? columnModeCsiParameters = null)
         {
-            if (cols <= 0 || rows <= 0) return;
+            if (cols <= 0 || rows < 0 || (rows == 0 && columnModeInitiallyAllowed is null)) return;
 
             lock (_gate)
             {
-                _entries.Enqueue(Entry.Resize(NowMs(), cols, rows));
-                _retainedBytes += EntryOverheadBytes;
+                var entry = Entry.Resize(NowMs(), cols, rows, columnModeInitiallyAllowed, columnModeCsiParameters);
+                _entries.Enqueue(entry);
+                _retainedBytes += entry.RetentionBytes;
                 TrimLocked();
             }
         }
@@ -207,7 +208,15 @@ namespace Ntilde.Replay
                 else if (entry.Payload is { } data)
                     ev = new ReplayEvent { Type = "data", TimeOffsetMs = rebased, Data = Convert.ToBase64String(data) };
                 else
-                    ev = new ReplayEvent { Type = "resize", TimeOffsetMs = rebased, Cols = entry.Cols, Rows = entry.Rows };
+                    ev = new ReplayEvent
+                    {
+                        Type = "resize",
+                        TimeOffsetMs = rebased,
+                        Cols = entry.Cols,
+                        Rows = entry.Rows,
+                        ColumnModeInitiallyAllowed = entry.ColumnModeInitiallyAllowed,
+                        ColumnModeCsiParameters = entry.ColumnModeCsiParameters
+                    };
                 writer.WriteLine(JsonSerializer.Serialize(ev, ReplayJsonContext.Default.ReplayEvent));
             }
 
@@ -240,29 +249,53 @@ namespace Ntilde.Replay
 
         private void TrimLocked()
         {
-            // Always retain the most recent event, even when it alone exceeds the
-            // budget — an oversized final chunk must not silently empty the export.
             while (_entries.Count > 1 && _retainedBytes > _maxTotalBytes)
             {
-                Entry evicted = _entries.Dequeue();
-                _retainedBytes -= (evicted.Payload?.Length ?? 0) + EntryOverheadBytes;
-                _truncatedAtStart = true;
+                int groupLength = OldestGroupLengthLocked();
+                if (groupLength == _entries.Count) return;
+                for (int i = 0; i < groupLength; i++) EvictOldestLocked();
+            }
+        }
 
-                if (evicted.CellSize is { } size) _windowStartCellSize = size;
-                else if (evicted.Payload == null)
-                {
-                    // Evicting a resize advances the geometry at the window start.
-                    _windowStartCols = evicted.Cols;
-                    _windowStartRows = evicted.Rows;
-                }
+        private int OldestGroupLengthLocked()
+        {
+            if (_entries.Peek().ColumnModeInitiallyAllowed is null) return 1;
+
+            // A DECCOLM decision precedes a data fragment starting with its CSI
+            // final byte. Multiple parameters can share that byte. Keep the
+            // decision(s) and fragment together so replay never prints it.
+            int groupLength = 0;
+            foreach (Entry entry in _entries)
+            {
+                groupLength++;
+                if (entry.Payload is not null) break;
+            }
+            return groupLength;
+        }
+
+        private void EvictOldestLocked()
+        {
+            Entry evicted = _entries.Dequeue();
+            _retainedBytes -= evicted.RetentionBytes;
+            _truncatedAtStart = true;
+
+            if (evicted.CellSize is { } size) _windowStartCellSize = size;
+            else if (evicted.Payload == null && evicted.Rows > 0)
+            {
+                // Evicting a resize advances the geometry at the window start.
+                _windowStartCols = evicted.Cols;
+                _windowStartRows = evicted.Rows;
             }
         }
 
         private readonly struct Entry
         {
-            private Entry(long timeMs, byte[]? payload, int cols, int rows, RecordingCellMetrics? cellSize = null)
+            private Entry(long timeMs, byte[]? payload, int cols, int rows, RecordingCellMetrics? cellSize = null,
+                bool? columnModeInitiallyAllowed = null, string? columnModeCsiParameters = null)
             {
                 CellSize = cellSize;
+                ColumnModeInitiallyAllowed = columnModeInitiallyAllowed;
+                ColumnModeCsiParameters = columnModeCsiParameters;
                 TimeMs = timeMs;
                 Payload = payload;
                 Cols = cols;
@@ -271,7 +304,16 @@ namespace Ntilde.Replay
 
             public static Entry Chunk(long timeMs, byte[] payload) => new Entry(timeMs, payload, 0, 0);
 
-            public static Entry Resize(long timeMs, int cols, int rows) => new Entry(timeMs, null, cols, rows);
+            public static Entry Resize(long timeMs, int cols, int rows, bool? columnModeInitiallyAllowed, string? columnModeCsiParameters) =>
+                new Entry(timeMs, null, cols, rows, columnModeInitiallyAllowed: columnModeInitiallyAllowed,
+                    columnModeCsiParameters: columnModeCsiParameters);
+
+            public bool? ColumnModeInitiallyAllowed { get; }
+
+            public string? ColumnModeCsiParameters { get; }
+
+            public long RetentionBytes => EntryOverheadBytes + (Payload?.LongLength ?? 0) +
+                (ColumnModeCsiParameters?.Length ?? 0) * sizeof(char);
 
             public RecordingCellMetrics? CellSize { get; }
 

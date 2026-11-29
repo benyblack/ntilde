@@ -643,7 +643,8 @@ namespace Ntilde.VT
             if (!string.IsNullOrEmpty(input)) ProcessOutput(input, default, fromBytes: false);
         }
 
-        private bool ProcessOutput(ReadOnlySpan<char> text, ReadOnlySpan<byte> bytes, bool fromBytes)
+        private bool ProcessOutput(ReadOnlySpan<char> text, ReadOnlySpan<byte> bytes, bool fromBytes,
+            Action<int, RecordedColumnResize?>? record = null)
         {
             bool processed = false;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -654,6 +655,8 @@ namespace Ntilde.VT
             try
             {
                 if (_buffer.NativeSixelBudget is not null) TerminalBuffer.RequireNativeSixelMetrics(SixelCellSizeOverride);
+                int byteCount = bytes.Length;
+                _recordColumnResize = record;
                 char lowSurrogate = '\0';
                 int textIndex = 0;
                 while (true)
@@ -967,9 +970,16 @@ namespace Ntilde.VT
                                     }
                                     else
                                     {
+                                        if (record is not null)
+                                        {
+                                            _columnFinalByteOffset = byteCount - bytes.Length - 1;
+                                            _columnModeInitiallyAllowed = _buffer.Modes.AllowsColumnModeSwitch;
+                                            _columnParametersRecorded = false;
+                                        }
                                         HandleCsi(c, _paramBuffer.AsSpan(0, _paramLen));
                                     }
 
+                                    _recordedColumnResizes?.Clear();
                                     _paramLen = 0;
                                     _csiTruncated = false;
                                     _state = State.Normal;
@@ -1010,9 +1020,11 @@ namespace Ntilde.VT
                     _buffer.ExtendCursorSuppression_NoLock(CursorTransientSuppressionWindow);
                     _buffer.Invalidate();
                 }
+                record?.Invoke(byteCount, null);
             }
             finally
             {
+                _recordColumnResize = null;
                 _buffer.ExitBatchWrite();
                 _buffer.DisposeRetiredHeadlessSixelSources();
                 sw.Stop();

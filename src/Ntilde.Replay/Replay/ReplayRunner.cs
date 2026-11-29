@@ -38,6 +38,8 @@ namespace Ntilde.Replay
         public Func<CancellationToken, Task<bool>>? OnValidatedStart { get; init; }
         /// <summary>Prepares a policy-specific host from the validated header of the active reader.</summary>
         public Func<ReplayHeader?, CancellationToken, Task<bool>>? OnValidatedHeader { get; init; }
+        /// <summary>Provide a recorded DECCOLM decision to the parser before it reads the CSI final.</summary>
+        public Func<RecordedColumnResize, Task>? OnColumnResize { get; init; }
     }
 
     public sealed class ReplayRunResult
@@ -62,7 +64,7 @@ namespace Ntilde.Replay
             _timeProvider = timeProvider;
         }
 
-        public async Task RunAsync(
+        public Task RunAsync(
             Func<byte[], Task> onDataCallback,
             Func<int, int, Task>? onResizeCallback = null,
             Func<string, Task>? onMarkerCallback = null,
@@ -77,10 +79,28 @@ namespace Ntilde.Replay
             long startOffsetBytes = 0,
             Func<ReplayHeader, Task>? onHeaderCallback = null,
             Func<float, float, Task>? onSixelCellSizeCallback = null,
+            CancellationToken ct = default) =>
+            RunAsync(new ReplayRunOptions { PlaybackMode = realtime ? ReplayPlaybackMode.Realtime : ReplayPlaybackMode.Virtual },
+                onDataCallback, onResizeCallback, onMarkerCallback, onInputCallback, onSnapshotCallback, onTimeUpdate,
+                minTimeMs, fastForwardToMs, playbackSpeed, startOffsetBytes, onHeaderCallback, onSixelCellSizeCallback, ct);
+
+        /// <summary>Streams events with optional replay callbacks, including DECCOLM decisions.</summary>
+        public async Task RunAsync(
+            ReplayRunOptions options,
+            Func<byte[], Task> onDataCallback,
+            Func<int, int, Task>? onResizeCallback = null,
+            Func<string, Task>? onMarkerCallback = null,
+            Func<string, Task>? onInputCallback = null,
+            Func<ReplaySnapshot, Task>? onSnapshotCallback = null,
+            Func<long, Task>? onTimeUpdate = null,
+            long minTimeMs = 0,
+            long fastForwardToMs = 0,
+            double playbackSpeed = 1.0,
+            long startOffsetBytes = 0,
+            Func<ReplayHeader, Task>? onHeaderCallback = null,
+            Func<float, float, Task>? onSixelCellSizeCallback = null,
             CancellationToken ct = default)
         {
-            ReplayPlaybackMode playbackMode = realtime ? ReplayPlaybackMode.Realtime : ReplayPlaybackMode.Virtual;
-            var options = new ReplayRunOptions { PlaybackMode = playbackMode };
             _ = await RunWithResultAsync(
                 onDataCallback,
                 onResizeCallback,
@@ -206,7 +226,7 @@ namespace Ntilde.Replay
                         {
                             if (IsPastStopTime(line, options?.StopAtTimeMs)) break;
                             ProcessedLine processedLine = isV2
-                                ? await ProcessV2Line(line, onDataCallback, onResizeCallback, onMarkerCallback, onInputCallback, onSnapshotCallback, onSixelCellSizeCallback, sixelPolicy,
+                                ? await ProcessV2Line(line, onDataCallback, onResizeCallback, onMarkerCallback, onInputCallback, onSnapshotCallback, onSixelCellSizeCallback, options?.OnColumnResize, sixelPolicy,
                                     playbackMode, lastOffset, minTimeMs, fastForwardToMs, playbackSpeed, ct)
                                 : await ProcessV1Line(line, onDataCallback, playbackMode, lastOffset, minTimeMs, fastForwardToMs, playbackSpeed, ct);
 
@@ -414,6 +434,7 @@ namespace Ntilde.Replay
             Func<string, Task>? onInputCallback,
             Func<ReplaySnapshot, Task>? onSnapshotCallback,
             Func<float, float, Task>? onSixelCellSizeCallback,
+            Func<RecordedColumnResize, Task>? onColumnResize,
             int sixelPolicy,
             ReplayPlaybackMode playbackMode,
             long lastOffset,
@@ -447,9 +468,12 @@ namespace Ntilde.Replay
                     if (onSixelCellSizeCallback is not null) await onSixelCellSizeCallback(cellSize.WidthPx, cellSize.HeightPx);
                     break;
                 case "resize":
-                    if (ev.Cols.HasValue && ev.Rows.HasValue && onResizeCallback != null)
+                    if (ev.Cols is int cols && ev.Rows is int rows)
                     {
-                        await onResizeCallback(ev.Cols.Value, ev.Rows.Value);
+                        if (ev.ColumnModeInitiallyAllowed is bool allowed && onColumnResize is not null)
+                            await onColumnResize(new RecordedColumnResize(cols, rows, allowed, ev.ColumnModeCsiParameters));
+                        else if (onResizeCallback is not null && (rows > 0 || ev.ColumnModeInitiallyAllowed is null))
+                            await onResizeCallback(cols, rows);
                     }
                     break;
                 case "marker":

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 7,
+  "baseRequirements": {
+    "path": "requirements-v1.json",
+    "sha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f"
+  },
+  "previousAssessment": {
+    "path": "report-v6.json",
+    "sha256": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca"
+  },
+  "reassessment": {
+    "caseId": "modes.deccolm",
+    "qualification": {
+      "path": "../2026-11-29-deccolm-switching/report.json",
+      "sha256": "d20fc5669db633fe2a93e4c8fb31fcc11f73df77ba4919ddaaed85285cdba775"
+    },
+    "doc": "../2026-11-29-deccolm-switching/report.md"
+  }
+}

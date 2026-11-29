@@ -41,15 +41,16 @@
   },
   "totals": {
     "uniqueBenchmarkIds": 167,
-    "suiteClaims": 171,
+    "suiteClaims": 172,
     "idsWithMultipleClaims": [
       "extensions.osc-633-vscode",
       "extensions.sixel",
+      "modes.deccolm",
       "sgr.bg.standard",
       "sgr.fg.standard"
     ],
-    "effectSupportedIds": 155,
-    "effectUnsupportedIds": 10,
+    "effectSupportedIds": 156,
+    "effectUnsupportedIds": 9,
     "effectOtherIds": 2,
     "pinnedAndEffectSupportedIds": 98,
     "effectSupportedPinnedInconclusiveIds": [
@@ -99,6 +100,7 @@
       "modes.altscreen-1047",
       "modes.altscreen-47",
       "modes.application-keypad",
+      "modes.deccolm",
       "modes.left-right-margin",
       "modes.utf8-mouse-1005",
       "modes.xtpopcolors",
@@ -119,12 +121,11 @@
       "extensions.osc701-locale",
       "extensions.osc710-font-normal",
       "extensions.osc720-scroll-up",
-      "modes.deccolm",
       "modes.decsclm",
       "modes.decsscls"
     ],
-    "effectSupportedOfStockInconclusive": 153,
-    "effectUnsupportedOfStockInconclusive": 9,
+    "effectSupportedOfStockInconclusive": 154,
+    "effectUnsupportedOfStockInconclusive": 8,
     "pinnedSupportedOfStockInconclusive": 96,
     "reassessedStockUnsupportedIds": [
       "extensions.osc5522-clipboard"
@@ -142,8 +143,8 @@
       "stockInconclusive": 168
     },
     "remainingAgainstStockInconclusive": {
-      "effectUnqualified": 15,
-      "effectMeasuredUnsupported": 9,
+      "effectUnqualified": 14,
+      "effectMeasuredUnsupported": 8,
       "effectMeasuredOther": 2,
       "effectNotMeasured": 4,
       "notPinnedSupported": 72
@@ -4765,6 +4766,50 @@
         "status": "passed",
         "command": "node --test scripts/terminfo/dcl-publication.test.mjs",
         "testSha256": "3856c5ec9f01be79bd0d3b1c523d5feff4162d77cabd13427c7c855cf3e95847"
+      }
+    },
+    {
+      "suite": "deccolm-switching",
+      "suiteId": "ntilde-deccolm-width-switch-v1",
+      "contractsVersion": 1,
+      "liveContractsVersion": 1,
+      "publication": "2026-11-29-deccolm-switching/",
+      "doc": "2026-11-29-deccolm-switching/report.md",
+      "caseCount": 1,
+      "caseIds": [
+        "modes.deccolm"
+      ],
+      "evidence": {
+        "files": 17,
+        "bytes": 5757727,
+        "sha256": "3512561ca709727c3d52cfd91015102ea5e7a2898f486feeeff4bcd92ef25afd"
+      },
+      "receipt": {
+        "schemaVersion": 1,
+        "runId": "3321767971fe8495866f1bac5ac22fcd",
+        "cellReceipt": null,
+        "suiteEvidence": null
+      },
+      "run": {
+        "ownedRunId": "3321767971fe8495866f1bac5ac22fcd",
+        "measuredAt": "2026-11-29T19:20:26.978Z",
+        "appRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
+        "appVersion": "0.14.0+2a38f912c045fbb435d74b2e20e6d1af14a89253",
+        "appVersionSource": null,
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "scriptsRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
+        "collectorAdapterId": null,
+        "collectorAdapterBundleSha256": null,
+        "gradingAdapterId": null,
+        "gradingAdapterBundleSha256": null,
+        "sourceSnapshotPolicy": null,
+        "sourceSnapshotManifestSha256": null
+      },
+      "stock": null,
+      "rederivation": {
+        "status": "passed",
+        "command": "node --test scripts/terminfo/column-switch-publication.test.mjs",
+        "testSha256": "b1ac8bf63fe55334496251c541f7842ec6bf5bfd71d2efa4ea2733f69a19dcae"
       }
     },
     {
@@ -10759,15 +10804,23 @@
           {
             "suite": "dcl",
             "verdict": "inconclusive"
+          },
+          {
+            "suite": "deccolm-switching",
+            "verdict": "inconclusive"
           }
         ]
       },
       "effect": {
-        "verdict": "unsupported",
+        "verdict": "supported",
         "byClaim": [
           {
             "suite": "dcl",
             "verdict": "unsupported"
+          },
+          {
+            "suite": "deccolm-switching",
+            "verdict": "supported"
           }
         ]
       },
@@ -10799,6 +10852,36 @@
             "app-and-kernel-pty-geometry"
           ],
           "evidenceTag": "owned-raw-replies-state-and-pty-geometry"
+        },
+        {
+          "id": "modes.deccolm",
+          "suite": "deccolm-switching",
+          "status": "qualified",
+          "supersedesUnsupported": "dcl",
+          "pinned": {
+            "verdict": "inconclusive",
+            "note": null
+          },
+          "effect": {
+            "verdict": "supported"
+          },
+          "reportedConclusion": {
+            "outcome": "inconclusive",
+            "grading": "pinned-termless-replayed"
+          },
+          "divergence": {
+            "recordedInReport": true,
+            "kind": "pinned-inconclusive-effect-supported",
+            "pinned": "inconclusive",
+            "effect": "supported",
+            "reason": null
+          },
+          "measuredLayers": [
+            "cursor-position-report",
+            "native-window-presentation",
+            "app-and-kernel-pty-geometry"
+          ],
+          "evidenceTag": "cpr-native-window-presentation-kernel-pty-grid"
         }
       ]
     },

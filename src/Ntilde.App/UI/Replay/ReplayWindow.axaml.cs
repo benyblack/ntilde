@@ -303,7 +303,9 @@ namespace Ntilde.UI.Replay
                             if (restored) appliedTime = snapEntry?.TimeMs ?? 0;
                             return restored;
                         },
-                        OnSkippedData = output.ObserveSkipped
+                        OnSkippedData = output.ObserveSkipped,
+                        OnColumnResize = decision => ApplyInSessionAsync(sessionId,
+                            () => _parser.QueueRecordedColumnResize(decision), seekCts.Token)
                     },
                     minTimeMs: snapEntry?.TimeMs ?? 0,
                     ct: seekCts.Token);
@@ -406,7 +408,9 @@ namespace Ntilde.UI.Replay
                         StartAfterLineNumber = snapEntry?.LineNumber ?? 0,
                         OnValidatedHeader = (header, token) => PrepareReplayLayoutAsync(sessionId, header, token),
                         OnValidatedStart = token => ApplySeekSnapshotAsync(sessionId, snapEntry?.Snapshot, startTimeMs, token),
-                        OnSkippedData = output.ObserveSkipped
+                        OnSkippedData = output.ObserveSkipped,
+                        OnColumnResize = decision => ApplyInSessionAsync(sessionId,
+                            () => _parser.QueueRecordedColumnResize(decision), ct)
                     },
                     minTimeMs: minTime,
                     fastForwardToMs: startTimeMs,

@@ -1062,6 +1062,11 @@ namespace Ntilde.VT
             {
                 case 1: return _buffer.Modes.IsApplicationCursorKeys ? 1 : 2;    // DECCKM
                 case 2: return _buffer.Modes.IsVt52 ? 2 : 1;                    // DECANM
+                case 3:
+                case 40:
+                    if (!RecognizesColumnModes) return 0;
+                    bool set = mode == 3 ? _buffer.Modes.Is132ColumnMode : _buffer.Modes.AllowsColumnModeSwitch;
+                    return set ? 1 : 2;
                 case 5: return _buffer.Modes.IsReverseVideo ? 1 : 2;             // DECSCNM
                 case 6: return _buffer.Modes.IsOriginMode ? 1 : 2;               // DECOM
                 case 69: return _buffer.Modes.IsLeftRightMarginMode ? 1 : 2;     // DECLRMM
@@ -1131,6 +1136,12 @@ namespace Ntilde.VT
                             EnterVt52();
                             return;
                         }
+                        break;
+                    case 3: // DECCOLM - switch the host's column count before committing screen effects
+                        SetColumnMode(enable);
+                        break;
+                    case 40: // xterm allow 80/132-column switching
+                        if (RecognizesColumnModes) _buffer.Modes.AllowsColumnModeSwitch = enable;
                         break;
                     case 5: // DECSCNM - screen-wide reverse video (terminfo flash / visual bell)
                         _buffer.SetReverseVideo(enable);

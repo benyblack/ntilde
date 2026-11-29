@@ -510,6 +510,8 @@ namespace Ntilde.VT
 
         /// <summary>DECLRMM (?69). Written only while set; absent means reset, which is what every legacy payload read as.</summary>
         [JsonPropertyName("declrmm"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? LeftRightMarginMode { get; set; }
+        [JsonPropertyName("allowColumnModeSwitch"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AllowsColumnModeSwitch { get; set; }
+        [JsonPropertyName("columnMode132"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Is132ColumnMode { get; set; }
     }
 
     /// <summary>Both kitty keyboard flag stacks and which one is live.</summary>

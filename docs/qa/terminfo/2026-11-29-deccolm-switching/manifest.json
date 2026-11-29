@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "runId": "3321767971fe8495866f1bac5ac22fcd",
+  "appRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
+  "scriptsRevision": "2a38f912c045fbb435d74b2e20e6d1af14a89253",
+  "evidence": {
+    "path": "owned-run.zip",
+    "sha256": "4f35b4d54c5c650019becd67bf7e4a278838ee2889b38abaad0f1433cc1c579f"
+  },
+  "attempts": [
+    {
+      "path": "attempts/focus-before-frame.zip",
+      "sha256": "8c7abdf3f139c1eec2c9beb4a7c2ac76309dd8dbe5d943ec528ce56b59c87e3c",
+      "runId": "3d7663ebe1ac1309455574d27518b673",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/focus-during-readback.zip",
+      "sha256": "bcad9490ea792bce33d69f9b5b9cc7322a4f5bc674ed945bc3f4418ff0e57a6d",
+      "runId": "45bc4f873e44f4068bd53173af23ed08",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/development-build.zip",
+      "sha256": "c72ec0e57f7ee081f00454923c002196407b58d1ece5b986a43537887519e6e3",
+      "runId": "2612f86283c9477a01bf624d1d666889",
+      "error": null
+    },
+    {
+      "path": "attempts/scrollbar-overlay.zip",
+      "sha256": "944845754042c37cc748c65ebb1dcd2ad150e40484060d1569114949310da0b7",
+      "runId": "96ead34f96b1de0ac2ae4c96267b9195",
+      "error": null
+    },
+    {
+      "path": "attempts/before-session-retirement-guard.zip",
+      "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174",
+      "runId": "83b73e1ea45dbf6e873e7d447c5d5294",
+      "error": null
+    },
+    {
+      "path": "attempts/before-static-analysis-fixes.zip",
+      "sha256": "40f1459d14bf5111fc0ab4eec2f35c54b583571b0487e8789def29d88f22290d",
+      "runId": "ff5ecf89d918f79b0f52636b2ffef9dc",
+      "error": null
+    },
+    {
+      "path": "attempts/attachment-focus-loss.zip",
+      "sha256": "eac0829c85f707e158350c54ec3f915a888d14ccbde7f7070a06a129bc043e8a",
+      "runId": "ca4f331ab217d1834d0b075f910c3050",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/before-attachment-and-replay-fixes.zip",
+      "sha256": "494baef62dcf26fef76a18bcddc23558f016ed46bd0fe4583eb1a0a74d73acf8",
+      "runId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
+      "error": null
+    },
+    {
+      "path": "attempts/final-focus-loss.zip",
+      "sha256": "e3f688ad0e32147ea250bf60783a7f80d0ee6d30b3c7906ff7db3c890da7288e",
+      "runId": "b8c1d10b6ccd9695acfdd54436ccd00b",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/before-formatting-fix.zip",
+      "sha256": "4b2b6fcfefa0fd07724f8f4647ca2d693b554093dcce7811244be3ce27b229b5",
+      "runId": "554abdd47f7302c541c4a0e31fd0905d",
+      "error": null
+    },
+    {
+      "path": "attempts/before-flight-retention-fix.zip",
+      "sha256": "f7ca455431608ee70fd1b4471086a71eea93dbe56b6ec26464d76b488c0f7617",
+      "runId": "808a556f08b322bea3ca54ec31dc7bc0",
+      "error": null
+    },
+    {
+      "path": "attempts/before-composite-replay-fix.zip",
+      "sha256": "c8f76f75f23722ab2f4ee061303c178f5d90a310c087e9ee21ff9109f0aaba81",
+      "runId": "63893ef10ab3be3f1f879d04cb0b6574",
+      "error": null
+    }
+  ],
+  "sources": {
+    "collect.mjs": "a8b72cd47ecd135c6555d3733dc2baab3c208ffa7f1e9d5d860992474c4656aa",
+    "clamp-plan.mjs": "f84b3e67f6736db0a1afe1d64b23a0674e39586d40685dd590cd22a0c0c2c44a",
+    "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+    "pixels.mjs": "473070f3d52d145a5a329087ee7409b029d3c06c50c0927e78556187ef146490",
+    "iterm-profile.mjs": "2f430b467113d464c9348921d356245541573ceb8b21b19e23c4e17d6c8f1c0e",
+    "worker.py": "7e86eb3a0551defda34eab9d68a94654156d769e86e17bb6418924634ba0c37e",
+    "native.swift": "eee7bf51286e422166307321a92698be366e62cbb371b2fd969b90ee899ecfbb",
+    "native-helper": "4fb74938ea41e9cab8bdb3ce5fee6f608e398e6f8ef5c882676a61d8c1e6e9dd",
+    "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+    "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+    "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+    "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+    "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f",
+    "column-switch-plan.mjs": "391b6301e7b4fdca7c5bb9d3c655a02720c3cf90c0a39240965569e0df2a9128"
+  }
+}

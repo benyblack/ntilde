@@ -409,7 +409,7 @@ namespace Ntilde.Pty
             public static extern int pty_write(PtySafeHandle state, byte[] buffer, int len);
 
             [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
-            public static extern void pty_resize(PtySafeHandle state, ushort cols, ushort rows);
+            public static extern int pty_resize(PtySafeHandle state, ushort cols, ushort rows);
 
             [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
             public static extern int pty_get_pid(PtySafeHandle state);
@@ -924,6 +924,7 @@ namespace Ntilde.Pty
         public Guid RecordingId => _recorder?.Id ?? Guid.Empty;
 
         public bool IsFlightRecording => _flightRecorder != null;
+        public bool RecordsOutput => _recorder is { IsAccepting: true } || IsFlightRecording;
 
         public void EnableFlightRecording(long maxTotalBytes) => AtDecodedRecordingBoundary(() => { EnableFlightRecordingCore(maxTotalBytes); return 0; }, allowStopped: false);
 
@@ -1424,16 +1425,38 @@ namespace Ntilde.Pty
             }
         }
 
-        public void Resize(int cols, int rows)
+        public void Resize(int cols, int rows) => TryResize(cols, rows);
+
+        /// <summary>Ends a host operation waiting on this session's output delivery thread during teardown.</summary>
+        public CancellationToken StoppingToken => _cts.Token;
+
+        /// <summary>Report whether the native session accepted the size.</summary>
+        public bool TryResize(int cols, int rows, bool recordResize = true)
         {
-            if (_handle.IsClosed || _handle.IsInvalid || cols <= 0 || rows <= 0) return;
+            if (_handle.IsClosed || _handle.IsInvalid || cols is <= 0 or > short.MaxValue || rows is <= 0 or > short.MaxValue)
+                return false;
+
+            PtyLogger.Debug($"[RustPtySession] Resizing to {cols}x{rows}");
+            try
+            {
+                if (Native.pty_resize(_handle, (ushort)cols, (ushort)rows) == 0) return false;
+            }
+            catch (ObjectDisposedException) { return false; }
+
             _cols = cols;
             _rows = rows;
-            PtyLogger.Debug($"[RustPtySession] Resizing to {cols}x{rows}");
-            try { Native.pty_resize(_handle, (ushort)cols, (ushort)rows); }
-            catch (ObjectDisposedException) { /* session disposed mid-call — ignore resize */ }
-            _recorder?.RecordResize(cols, rows);
-            _flightRecorder?.RecordResize(cols, rows);
+            if (recordResize) RecordResize(cols, rows);
+            return true;
+        }
+
+        /// <summary>Records a DECCOLM decision between the CSI prefix and final.</summary>
+        public void RecordColumnResize(int cols, int rows, bool initiallyAllowed, string? csiParameters) =>
+            RecordResize(cols, rows, initiallyAllowed, csiParameters);
+
+        private void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null, string? columnModeCsiParameters = null)
+        {
+            _recorder?.RecordResize(cols, rows, columnModeInitiallyAllowed, columnModeCsiParameters);
+            _flightRecorder?.RecordResize(cols, rows, columnModeInitiallyAllowed, columnModeCsiParameters);
         }
 
         public void Dispose()

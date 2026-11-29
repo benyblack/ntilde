@@ -76,6 +76,7 @@ namespace Ntilde.VT
         {
             ArgumentNullException.ThrowIfNull(state);
             ValidateParserState(state);
+            _recordedColumnResizes?.Clear();
             ClearVsCodeCommandLine();
 
             // The snapshot's unfinished OSC 99 notifications replace any this parser already holds: they belong to the output the import replaces and

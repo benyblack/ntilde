@@ -20,17 +20,21 @@ public partial class MainWindow
             cancellationToken.ThrowIfCancellationRequested();
             var pane = _paneOwnerTab.Keys.FirstOrDefault(candidate => candidate.PaneId == paneId);
             if (_agentPaneResizeInProgress || pane == null || !CanAgentResizePane(pane)) return null;
-            var view = pane.TermView;
-            var layout = new AgentPaneResizeLayout(ClientSize, view.Bounds.Size,
-                new Size(view.Metrics.CellWidth, view.Metrics.CellHeight),
-                new Size(MinWidth, MinHeight), new Size(MaxWidth, MaxHeight));
-            if (!AgentPaneResizeGeometry.TryGetClientSize(layout, cols, rows, out var targetSize)) return null;
+            if (!TryGetPaneResizeSize(pane.TermView, cols, rows, out var targetSize)) return null;
 
             _agentPaneResizeInProgress = true;
             try { return await new AgentPaneResizeOperation(this, pane, cols, rows, cancellationToken).RunAsync(targetSize); }
             finally { _agentPaneResizeInProgress = false; }
         }, DispatcherPriority.Normal, cancellationToken);
         return await operation.ConfigureAwait(false);
+    }
+
+    private bool TryGetPaneResizeSize(TerminalView view, int cols, int rows, out Size target)
+    {
+        var layout = new AgentPaneResizeLayout(ClientSize, view.Bounds.Size,
+            new Size(view.Metrics.CellWidth, view.Metrics.CellHeight),
+            new Size(MinWidth, MinHeight), new Size(MaxWidth, MaxHeight));
+        return AgentPaneResizeGeometry.TryGetClientSize(layout, cols, rows, out target);
     }
 
     /// <summary>Only one visible direct local pane may own the normal window's sizing operation.</summary>

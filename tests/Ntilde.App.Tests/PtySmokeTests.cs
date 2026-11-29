@@ -23,7 +23,8 @@ namespace Ntilde.Tests
 
             // Basic lifecycle and native interop sanity checks.
             await Task.Delay(250, TestContext.Current.CancellationToken);
-            session.Resize(100, 30);
+            Assert.False(session.TryResize(0, 30));
+            Assert.True(session.TryResize(100, 30));
             session.SendInput("\r");
             await Task.Delay(150, TestContext.Current.CancellationToken);
         }

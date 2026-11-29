@@ -787,21 +787,42 @@ namespace Ntilde.Controls
             {
                 lock (_localSixelRecordingGate)
                 {
-                    if (!ReferenceEquals(Session, session)) return;
-                    if (chunk.RecordAtHost) (session as ITerminalRecordingBoundary)?.RecordOutputAtHostBoundary(chunk.Bytes);
-                    if (chunk.ResetDecoder) Parser!.RestoreOutputTail(default);
-                    if (!outputBytes.IsEmpty)
+                    if (!ReferenceEquals(Session, session) || Parser is not { } parser) return;
+                    if (chunk.ResetDecoder) parser.RestoreOutputTail(default);
+                    try
                     {
-                        if (!Parser!.ProcessBytes(outputBytes)) return;
+                        if (chunk.RecordAtHost && session is RustPtySession { RecordsOutput: true } localRecorder &&
+                            parser.RequestColumnResize is not null)
+                        {
+                            if (!ProcessRecordedOutput(parser, localRecorder, chunk.Bytes)) return;
+                        }
+                        else if (!outputBytes.IsEmpty)
+                        {
+                            if (chunk.RecordAtHost) (session as ITerminalRecordingBoundary)?.RecordOutputAtHostBoundary(chunk.Bytes);
+                            if (!parser.ProcessBytes(outputBytes)) return;
+                        }
+                        else
+                        {
+                            if (text.Length == 0) return;
+                            parser.Process(text);
+                        }
                     }
-                    else
+                    catch (OperationCanceledException) when (session is RustPtySession localSource &&
+                        !IsCurrentColumnResizeSource(localSource, parser))
                     {
-                        if (text.Length == 0) return;
-                        Parser!.Process(text);
+                        // A reconnect or exit may retire the source while a column request
+                        // yields the output batch to the dispatcher. Drop its remaining bytes.
+                        return;
                     }
                 }
                 NoteSessionOutputApplied();
                 QueueOutputUiRefresh();
+            }
+
+            if (session is RustPtySession local && Profile?.Type != ConnectionType.SSH && Parser is { } localParser)
+            {
+                localParser.ResetColumnMode();
+                localParser.RequestColumnResize = cols => RequestColumnResize(local, localParser, cols);
             }
 
             // Wire up Parser responses (e.g. DA1). The accumulator invalidation for these lives in
@@ -812,16 +833,15 @@ namespace Ntilde.Controls
             // in the daemon, and both replying means the child gets two answers to one query.
             // The ObserveDeviceReply observer in CreateAndWireParser deliberately stays wired
             // either way - it only invalidates a local heuristic and writes nothing to the child.
-            if (!SessionAnswersDeviceQueries(Session))
+            if (!SessionAnswersDeviceQueries(Session) && Parser is { } replyParser)
             {
-                var parser = Parser!;
-                parser.OnResponse += response =>
+                replyParser.OnResponse += response =>
                 {
                     var current = Session;
                     if (current is ITerminalDeviceReplySink replies)
                     {
                         if (current is ITerminalByteInput { SupportsRawC1Replies: true }
-                            && parser.Encode8BitReply(response) is { } wireBytes)
+                            && replyParser.Encode8BitReply(response) is { } wireBytes)
                             replies.TrySendDeviceReply(response, wireBytes);
                         else
                             replies.TrySendDeviceReply(response);
@@ -842,6 +862,53 @@ namespace Ntilde.Controls
             PublishAgentSessionLifecycle(session);
             WireReusedTermViewHandlers();
             WireStreamOrderedSession(muxPreviousLost);
+        }
+
+        private static bool ProcessRecordedOutput(AnsiParser parser, RustPtySession session, ReadOnlyMemory<byte> output)
+        {
+            int written = 0;
+            return parser.ProcessBytes(output.Span, (offset, decision) =>
+            {
+                if (offset > written) session.RecordOutputAtHostBoundary(output[written..offset]);
+                written = offset;
+                if (decision is { } resize)
+                    session.RecordColumnResize(resize.Columns, resize.Rows, resize.InitiallyAllowed, resize.CsiParameters);
+            });
+        }
+
+        private bool IsCurrentColumnResizeSource(RustPtySession session, AnsiParser parser) =>
+            ReferenceEquals(Session, session) && ReferenceEquals(Parser, parser) && !session.StoppingToken.IsCancellationRequested;
+
+        private bool RequestColumnResize(RustPtySession session, AnsiParser parser, int cols)
+        {
+            bool Resize() => IsCurrentColumnResizeSource(session, parser) &&
+                Avalonia.Controls.TopLevel.GetTopLevel(this) is MainWindow window &&
+                window.TryResizeTerminalColumns(this, session, cols);
+
+            if (Dispatcher.CheckAccess()) return Resize();
+            if (!Monitor.IsEntered(_localSixelRecordingGate)) return false;
+
+            // PTY delivery is serial. Yield this metrics/recorder gate while waiting so
+            // layout and settings work on the dispatcher can read or update the parser.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(session.StoppingToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(2));
+            bool accepted;
+            Monitor.Exit(_localSixelRecordingGate);
+            try
+            {
+                accepted = Dispatcher.InvokeAsync(Resize, DispatcherPriority.Normal, deadline.Token)
+                    .GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { accepted = false; }
+            finally
+            {
+                // Restore the caller's lock before its lexical lock scope releases it.
+                Monitor.Enter(_localSixelRecordingGate); // NOSONAR S2222: ApplyOutput owns and releases this acquisition.
+            }
+
+            if (!IsCurrentColumnResizeSource(session, parser))
+                throw new OperationCanceledException(session.StoppingToken);
+            return accepted;
         }
 
         private void EchoKeyboardText(ITerminalSession session, string text)

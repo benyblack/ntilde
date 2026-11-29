@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, existsSync, openSync, closeSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireDesktopLease, desktopLockWaitMs } from '../desktop-lock.mjs';
 import { pollCommonCore } from '../common-core-poll.mjs';
@@ -14,20 +14,22 @@ import {
 } from './protocol.mjs';
 import { inspectImage } from './pixels.mjs';
 import { clampPlan, clampSubject, peerClampPlan, peerClampSubjects } from './clamp-plan.mjs';
+import { clampAndPaint, columnStages, columnSwitchSubject, fence, modeQuery, stageQueries } from './column-switch-plan.mjs';
 import { writeITermDynamicProfile } from './iterm-profile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [subject, outputArg, native, ntilde, ntildeVersion] = process.argv.slice(2);
 const peer = Object.hasOwn(peerClampSubjects, subject) ? peerClampSubjects[subject] : undefined;
-const isClampRun = subject === clampSubject || peer !== undefined;
+const isColumnSwitch = subject === columnSwitchSubject;
+const isClampRun = subject === clampSubject || peer !== undefined || isColumnSwitch;
 const profile = peer ?? subject;
-const app = { [clampSubject]: 'ghostty', 'iterm2-resize-allowed': 'iterm2' }[profile] ?? profile;
+const app = { [clampSubject]: 'ghostty', [columnSwitchSubject]: 'ntilde', 'iterm2-resize-allowed': 'iterm2' }[profile] ?? profile;
 const allowITermResize = profile === 'iterm2-resize-allowed';
 const bundles = { iterm2: '/Applications/iTerm.app', ghostty: '/Applications/Ghostty.app' };
 if (!['ntilde', 'iterm2', 'ghostty'].includes(app) || !outputArg || !native ||
     (app === 'ntilde' && (!ntilde?.startsWith('/') || !ntildeVersion))) {
-    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|<app>-deccolm-clamp> <new-output-base> <native-helper> [<Ntilde> <version>]');
+    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|<app>-deccolm-clamp|ntilde-deccolm-switching> <new-output-base> <native-helper> [<Ntilde> <version>]');
 }
 
 const run = (command, args, options = {}) => execFileSync(command, args, {
@@ -61,6 +63,7 @@ try {
 }
 const write = (name, value) => publishCommonCoreJson(directory, name, value);
 const result = { runId, app, subject, steps: [], actions: [] };
+if (isColumnSwitch) result.resizeChecks = [];
 let attempted = false;
 let launch;
 let worker;
@@ -186,10 +189,10 @@ async function focusClampPane() {
     }, { timeoutMs: 8000, message: 'The disposable native window did not become active.' });
 }
 
-async function exchange(payload = '', withQuery = true) {
+async function exchange(payload = '', withQuery = true, queries = query) {
     const index = sequence++;
     const path = join(directory, `reply-${index}.json`);
-    const written = payload + (withQuery ? query : '');
+    const written = payload + (withQuery ? queries : '');
     write(`command-${index}.json`, { written, query: withQuery });
     await pollCommonCore(() => existsSync(path), { timeoutMs: 5000, message: `Missing PTY reply ${index}.` });
     const reply = read(path);
@@ -199,20 +202,22 @@ async function exchange(payload = '', withQuery = true) {
     return reply;
 }
 
-async function frame(name, payload = '', delay = 650) {
+async function frame(name, payload = '', delay = 650, queries = query, fenceWrite = false) {
     const before = custody();
-    const writeReply = payload ? await exchange(payload, false) : null;
+    const writeReply = payload ? await exchange(payload, fenceWrite, fence) : null;
     await pause(delay);
-    const captureStart = custody();
+    const readWindow = isColumnSwitch ? ownedWindow : custody;
+    const snapshot = ({ active, ...bounds }) => isColumnSwitch ? bounds : { active, ...bounds };
+    const captureStart = readWindow();
     const image = `${name}.png`;
     const path = join(directory, image);
     run('/usr/sbin/screencapture', ['-x', '-o', '-l', String(id), path]);
-    const captureEnd = custody();
-    if (JSON.stringify(captureStart) !== JSON.stringify(captureEnd))
+    const captureEnd = readWindow();
+    if (JSON.stringify(snapshot(captureStart)) !== JSON.stringify(snapshot(captureEnd)))
         throw new Error('The native window moved during capture.');
-    const observation = await exchange();
-    const after = custody();
-    if (JSON.stringify(captureEnd) !== JSON.stringify(after))
+    const observation = await exchange('', true, queries);
+    const after = readWindow();
+    if (JSON.stringify(snapshot(captureEnd)) !== JSON.stringify(snapshot(after)))
         throw new Error('The native window moved between capture and readback.');
     const step = {
         name, write: writeReply, observation, before, captureStart, captureEnd, after,
@@ -230,6 +235,7 @@ async function resizeColumns(target, remaining = 5) {
     const window = observeWindow();
     const current = await exchange();
     const vt = parseReply(current.reply);
+    if (isColumnSwitch) result.resizeChecks.push({ target, before: window, observation: current });
     if (current.pty[1] === target && vt.grid?.[1] === target) return;
     if (remaining === 0) throw new Error(`Could not obtain exactly ${target} columns with the trusted resize.`);
     if (!vt.cell || !vt.grid) throw new Error('The terminal supplied no cell pitch or grid for native resize.');
@@ -334,6 +340,33 @@ async function measurePeerClamp() {
         result.steps.push({ name: step.name, before, mutation, afterMutation, beforeClamp, observation, after });
         const replies = parseReply(observation.reply);
         console.log(step.name, 'CPR', replies.cursor, 'pane', replies.grid, 'PTY', observation.pty);
+    }
+}
+
+async function measureColumnSwitchStage(step) {
+    if (step.resize) await resizeColumns(step.resize);
+    if (!ownedWindow().active) await focusClampPane();
+    await frame(step.name, step.payload, 350, stageQueries, true);
+    if (step.geometry) {
+        if (!ownedWindow().active) await focusClampPane();
+        await frame(step.name + '-geometry', clampAndPaint, 350, query, true);
+    }
+    if (step.name === 'baseline') {
+        // Preserve the exact commands requested by the two pinned paths.
+        result.pinned = {
+            termless: await exchange(deccolm.set + modeQuery + deccolm.reset, true, fence),
+            terminal: await exchange(modeQuery, true, fence),
+        };
+    }
+}
+
+async function measureColumnSwitch() {
+    await focusClampPane();
+    await resizeColumns(80);
+    // Native resizing can leave the overlay scrollbar fading over the rightmost cells.
+    await pause(1600);
+    for (const step of columnStages) {
+        await measureColumnSwitchStage(step); // NOSONAR: single pane; each fence must settle before the next write.
     }
 }
 
@@ -444,6 +477,14 @@ try {
         '../pixels-png.mjs', '../desktop-lock.mjs', '../common-core-handshake.mjs',
         '../common-core-poll.mjs', '../common-core-process.mjs',
     ].map(file => [file, hash(file === 'native-helper' ? native : join(here, file))]));
+    if (isColumnSwitch) {
+        result.sources['column-switch-plan.mjs'] = hash(join(here, 'column-switch-plan.mjs'));
+        result.identity.executable = 'private Release/net10.0/Ntilde';
+        result.identity.nativePtySha256 = hash(join(dirname(executable), 'librusty_pty.dylib'));
+        result.identity.vtSha256 = hash(join(dirname(executable), 'Ntilde.VT.dll'));
+        result.identity.ptySha256 = hash(join(dirname(executable), 'Ntilde.Pty.dll'));
+    }
+    if (isColumnSwitch) result.measuredAt = new Date().toISOString();
     result.checkout = run('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: root });
     const script = join(directory, 'worker.sh');
     const marker = '--ntilde-terminfo-worker=' + runId;
@@ -491,10 +532,12 @@ end tell`));
                 CommandAssistShellIntegrationEnabled: false, CommandAssistPowerShellIntegrationEnabled: false,
             };
             result.settings = { privateAppData: true, overrides: settings, profile: 'direct-local worker' };
-            writeFileSync(join(data, 'settings.json'), JSON.stringify({
+            const inputSettings = {
                 ...settings, DefaultProfileId: profileId,
                 Profiles: [{ Id: profileId, Name: 'Legacy QA', Command: script, Arguments: '', Type: 0 }],
-            }), { mode: 0o600 });
+            };
+            writeFileSync(join(data, 'settings.json'), JSON.stringify(inputSettings), { mode: 0o600 });
+            if (isColumnSwitch) write('input-settings.json', inputSettings);
             env.NTILDE_APPDATA_ROOT = data;
             args = [`--ntilde-terminfo-owner=${runId}`];
         }
@@ -519,7 +562,17 @@ end tell`));
     }
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
-    if (peer) {
+    if (isColumnSwitch) {
+        await measureColumnSwitch();
+        const buildLog = readFileSync(join(directory, 'appdata/logs/debug.log'), 'utf8');
+        const build = buildLog.split('\n').find(line => line.includes(' Build: sha='));
+        const appRevision = ntildeVersion.split('+').at(-1);
+        const stamp = /Build: sha=([a-f0-9]{7,40}) built=/.exec(build ?? '')?.[1];
+        if (!/^[a-f0-9]{40}$/.test(appRevision) || !stamp || !appRevision.startsWith(stamp))
+            throw new Error('The App build stamp does not match the supplied App revision.');
+        result.identity.appRevision = appRevision;
+        write('app-build.json', { build });
+    } else if (peer) {
         await measurePeerClamp();
     } else if (isClampRun) {
         await measureClamp();
@@ -528,8 +581,10 @@ end tell`));
         await measure();
     }
     for (const [file, digest] of Object.entries(result.sources)) {
-        if (hash(file === 'native-helper' ? native : join(here, file)) !== digest)
+        const source = readFileSync(file === 'native-helper' ? native : join(here, file));
+        if (createHash('sha256').update(source).digest('hex') !== digest)
             throw new Error('Measured harness changed during the run: ' + file);
+        if (isColumnSwitch) writeFileSync(join(directory, 'source-' + basename(file)), source, { mode: 0o600 });
     }
 } catch (error) {
     result.error = String(error);

@@ -163,6 +163,7 @@ namespace Ntilde.VT
                 }
 
                 Cols = newCols;
+                if (newCols != AnsiParser.WideColumnModeWidth) Modes.Is132ColumnMode = false;
                 Rows = newRows;
                 ResizeTabStopsNoLock(oldCols, newCols);
                 RecomputeScrollbackBudgetForCurrentWidth();

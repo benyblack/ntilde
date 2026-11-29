@@ -937,6 +937,17 @@ namespace Ntilde.Controls
             return ((int)Math.Round(cols * cellWidthDips * s), (int)Math.Round(rows * cellHeightDips * s));
         }
 
+        // Mode 2048 is delivered after PTY resize. Its pixels use the metrics the grid draws with.
+        internal void ReportInBandResize(int cols, int rows)
+        {
+            if (Parser is not { InBandResizeReportsEnabled: true } parser || SessionAnswersDeviceQueries(Session)) return;
+            float cw = TermView.Metrics.CellWidth;
+            float ch = TermView.Metrics.CellHeight;
+            if (cw <= 0 || ch <= 0) return;
+            var (width, height) = InBandPixelDimensions(cols, rows, cw, ch, TermView.EffectiveRenderScaling);
+            parser.SendInBandResize(rows, cols, width, height);
+        }
+
         /// <summary>
         /// Subscribes the two <see cref="TermView"/> handlers that belong to session setup, in a way
         /// that is safe to call repeatedly.
@@ -968,20 +979,7 @@ namespace Ntilde.Controls
                 }
                 Session?.Resize(c, r);
 
-                // Kitty in-band resize (mode 2048): a client that enabled the mode —
-                // terminal-browser on Windows has no SIGWINCH and never polls console size —
-                // only learns about a new geometry from this report, so it must follow the
-                // PTY resize. Pixel dims come from the same metrics the grid draws with.
-                if (Parser is { InBandResizeReportsEnabled: true } && !SessionAnswersDeviceQueries(Session))
-                {
-                    float cwReport = TermView.Metrics.CellWidth;
-                    float chReport = TermView.Metrics.CellHeight;
-                    if (cwReport > 0 && chReport > 0)
-                    {
-                        var (pxW, pxH) = InBandPixelDimensions(c, r, cwReport, chReport, TermView.EffectiveRenderScaling);
-                        Parser.SendInBandResize(r, c, pxW, pxH);
-                    }
-                }
+                ReportInBandResize(c, r);
             };
             TermView.OnResize -= _onTermViewResize;
             TermView.OnResize += _onTermViewResize;

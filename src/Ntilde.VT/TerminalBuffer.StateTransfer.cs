@@ -232,6 +232,7 @@ namespace Ntilde.VT
 
                 bool wasReverseVideo = Modes.IsReverseVideo;
                 ImportModes(Modes, snapshot.Modes);
+                if (Cols != AnsiParser.WideColumnModeWidth) Modes.Is132ColumnMode = false;
                 if (wasReverseVideo != Modes.IsReverseVideo) MarkRenderThemeChangedNoLock();
                 ImportRuntimeColors(snapshot.Colors);
                 ImportSgrStack(snapshot.SgrStack);
@@ -955,6 +956,8 @@ namespace Ntilde.VT
             AlternateScrollOverride = modes.AlternateScrollOverride,
             RectangularAttributeExtent = modes.IsRectangularAttributeExtent ? true : null,
             LeftRightMarginMode = modes.IsLeftRightMarginMode ? true : null,
+            AllowsColumnModeSwitch = modes.AllowsColumnModeSwitch ? true : null,
+            Is132ColumnMode = modes.Is132ColumnMode ? true : null,
         };
 
         private static void ImportModes(ModeState target, TerminalModeState source)
@@ -991,6 +994,8 @@ namespace Ntilde.VT
             target.AlternateScrollOverride = source.AlternateScrollOverride;
             target.IsRectangularAttributeExtent = source.RectangularAttributeExtent ?? false;
             target.IsLeftRightMarginMode = source.LeftRightMarginMode ?? false;
+            target.AllowsColumnModeSwitch = source.AllowsColumnModeSwitch ?? false;
+            target.Is132ColumnMode = source.Is132ColumnMode ?? false;
         }
 
         // ── validation ───────────────────────────────────────────────────────────
