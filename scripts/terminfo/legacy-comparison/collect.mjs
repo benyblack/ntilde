@@ -157,14 +157,20 @@ function nativeWindows() {
     return json(native, ['windows', String(pid)]);
 }
 
-function custody() {
+function ownedWindow() {
     lease.assertHeld();
     workerStillBound();
     if (app === 'iterm2') iTermWindow();
     const windows = nativeWindows();
     const window = windows.find((candidate) => candidate.id === id);
-    if ((app !== 'iterm2' && windows.length !== 1) || !window?.active)
-        throw new Error('The same owned native window is no longer active and on-screen.');
+    if ((app !== 'iterm2' && windows.length !== 1) || !window)
+        throw new Error('The same owned native window is no longer on-screen.');
+    return window;
+}
+
+function custody() {
+    const window = ownedWindow();
+    if (!window.active) throw new Error('The same owned native window is no longer active.');
     return window;
 }
 
@@ -218,7 +224,8 @@ async function frame(name, payload = '', delay = 650) {
 }
 
 async function resizeColumns(target, remaining = 5) {
-    const window = custody();
+    const observeWindow = isClampRun ? ownedWindow : custody;
+    const window = observeWindow();
     const current = await exchange();
     const vt = parseReply(current.reply);
     if (current.pty[1] === target && vt.grid?.[1] === target) return;
@@ -230,10 +237,11 @@ async function resizeColumns(target, remaining = 5) {
     } else {
         const pitch = vt.cell[1] / result.displayScale;
         action.request = [Math.round(window.width + (target - vt.grid[1]) * pitch), window.height];
+        if (isClampRun) await focusClampPane();
         run(native, ['resize', String(pid), String(id), ...action.request.map(String)]);
     }
     await pause(900);
-    action.after = custody();
+    action.after = observeWindow();
     result.actions.push(action);
     // Use the settled result of the previous action when computing any correction.
     await resizeColumns(target, remaining - 1);
@@ -278,8 +286,13 @@ async function measureClamp() {
     // Each request and its readback must finish before sending the next write.
     for (const step of clampPlan) {
         if (step.resize) await resizeColumns(step.resize);
-        const measurement = await frame(step.name, step.payload);
-        console.log(step.name, 'CPR', parseReply(measurement.observation.reply).cursor);
+        // This observer writes and reads the leased PTY directly. The native
+        // census binds the geometry without using foreground-dependent pixels.
+        const before = ownedWindow();
+        const observation = await exchange(step.payload);
+        const after = ownedWindow();
+        result.steps.push({ name: step.name, before, after, observation });
+        console.log(step.name, 'CPR', parseReply(observation.reply).cursor, 'PTY', observation.pty);
     }
 }
 
@@ -465,10 +478,12 @@ end tell`));
     }
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
-    if (isClampRun) await focusClampPane();
-    custody();
-    if (isClampRun) await measureClamp();
-    else await measure();
+    if (isClampRun) {
+        await measureClamp();
+    } else {
+        custody();
+        await measure();
+    }
     for (const [file, digest] of Object.entries(result.sources)) {
         if (hash(file === 'native-helper' ? native : join(here, file)) !== digest)
             throw new Error('Measured harness changed during the run: ' + file);
