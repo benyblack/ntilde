@@ -30,10 +30,13 @@ def exchange(request, query):
     if query:
         deadline = time.monotonic() + 2
         while not DA.search(reply):
-            remaining = max(0, deadline - time.monotonic())
-            if not select.select([0], [], [], remaining)[0]:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([0], [], [], remaining)[0]:
                 break
-            reply += os.read(0, 4096)
+            chunk = os.read(0, 4096)
+            if not chunk:
+                break
+            reply += chunk
     return {"written": request.hex(), "reply": reply.hex()}
 
 

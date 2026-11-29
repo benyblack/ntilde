@@ -55,7 +55,8 @@ function resizeCell(result) {
 }
 
 function screenCell(result) {
-    const clearing = result.cleared === null ? 'clear unread' : result.cleared ? 'seed erased' : 'seed not erased';
+    let clearing = 'clear unread';
+    if (result.cleared !== null) clearing = result.cleared ? 'seed erased' : 'seed preserved';
     const position = result.cursor.map(cursor).join('→');
     return `${clearing}, CPR ${position}, output ${result.outputPainted ? 'painted' : 'unverified'}`;
 }
@@ -63,6 +64,31 @@ function screenCell(result) {
 function scrollCell(result) {
     return `${viewport(result.before)} → ${viewport(result.after)} · ${result.outcome}` +
         (result.blocker ? ` (${result.blocker})` : '');
+}
+
+function controlsRow(run) {
+    const { wheel } = run.controls;
+    const yes = value => value ? 'passed' : 'unverified';
+    const start = run.controls.initial?.join(' × ') ?? 'unread';
+    const scroll = `${viewport(wheel.before)} → ${viewport(wheel.up)} → ${viewport(wheel.restored)} (${yes(run.controls.scroll)})`;
+    return `| ${subjectNames[run.subject]} | ${run.identity.version} | ${start} | ${yes(run.controls.resize)} | ${yes(run.controls.clear)} | ${scroll} | ${yes(run.controls.restored)} | [Raw archive](${run.archive}) |`;
+}
+
+function deccolmRows(runs, cells) {
+    return runs.flatMap(run => Object.entries(run.deccolm).map(([trial, results]) => {
+        const mode = trial === 'allow' ? 'Sent' : 'Default';
+        return `| ${subjectNames[run.subject]} | ${mode} | ${cells(results).join(' | ')} |`;
+    }));
+}
+
+function geometryCells(results) {
+    const wide = results.wideReset ? resizeCell(results.wideReset) : 'Sequential reset exercised 132';
+    return [resizeCell(results.set), resizeCell(results.reset), wide];
+}
+
+function screenCells(results) {
+    const extra = results.wideReset ? `. From 132, ${screenCell(results.wideReset)}` : '';
+    return [screenCell(results.set), screenCell(results.reset) + extra];
 }
 
 function render(report) {
@@ -76,13 +102,9 @@ function render(report) {
         '| Application | Version | Starting grid (rows × columns) | Trusted width round trip | Clear and home | Wheel up and restore | Final pane restoration | Evidence |',
         '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ];
-    for (const run of report.runs) {
-        const { wheel } = run.controls;
-        const yes = value => value ? 'passed' : 'unverified';
-        lines.push(`| ${subjectNames[run.subject]} | ${run.identity.version} | ${run.controls.initial?.join(' × ') ?? 'unread'} | ${yes(run.controls.resize)} | ${yes(run.controls.clear)} | ${viewport(wheel.before)} → ${viewport(wheel.up)} → ${viewport(wheel.restored)} (${yes(run.controls.scroll)}) | ${yes(run.controls.restored)} | [Raw archive](${run.archive}) |`);
-    }
+    lines.push(...report.runs.map(controlsRow));
     lines.push('',
-        'macOS 27.0.1 (26A434), 2× backing scale. Ntilde uses a private Debug sidecar built from `20d41e7f27ac25772c3dee6061aa2af976271e3e` and fresh direct-local settings with persistence and shell integration off. Ghostty loads a private startup file with its default config files disabled. iTerm2 uses the current default profile, whose **Disable Window Resizing** field was true. Its fourth run uses a disposable dynamic profile inheriting the same settings with that field false. The profile file was removed after the run. The app permission is independent of DEC private mode 40. The [JSON](report.json) records the settings, executable and build digests. [iTerm2 permission implementation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L17213-L17222). [Dynamic profiles](https://iterm2.com/documentation-dynamic-profiles.html).',
+        'macOS 27.0.1 (26A434), 2× backing scale. Ntilde uses a private Debug sidecar built from `20d41e7f27ac25772c3dee6061aa2af976271e3e` and fresh direct-local settings with persistence and shell integration off. Ghostty loads a private startup file with its default config files disabled. iTerm2 uses the current default profile, whose **Disable Window Resizing** field was true. The permission-enabled run uses a disposable dynamic profile inheriting the same settings with that field false. The profile file was removed after the run. The app permission is independent of DEC private mode 40. The [JSON](report.json) records the settings, executable and build digests. [iTerm2 permission implementation](https://github.com/gnachman/iTerm2/blob/v3.7.9/sources/PTYSession/PTYSession.m#L17213-L17222). [Dynamic profiles](https://iterm2.com/documentation-dynamic-profiles.html).',
         '',
         '## DECCOLM',
         '',
@@ -91,11 +113,7 @@ function render(report) {
         '| Application and settings | Mode 40 request | Set | Sequential reset | Extra reset from 132 |',
         '| --- | --- | --- | --- | --- |',
     );
-    for (const run of report.runs) {
-        for (const [trial, results] of Object.entries(run.deccolm)) {
-            lines.push(`| ${subjectNames[run.subject]} | ${trial === 'allow' ? 'Sent' : 'Default'} | ${resizeCell(results.set)} | ${resizeCell(results.reset)} | ${results.wideReset ? resizeCell(results.wideReset) : 'Sequential reset exercised 132'} |`);
-        }
-    }
+    lines.push(...deccolmRows(report.runs, geometryCells));
     lines.push('',
         'With mode 40 enabled, Ghostty erased the seed and homed the cursor while each request left the grid at its starting width. iTerm2 resized and erased the seed with the app permission enabled, and kept its cursor at row 4, column 7. With its default profile, iTerm2 reported modes 3 and 40 set after the enabled set request while both width readers stayed at 80. Ntilde reported both modes unrecognized and preserved the seeded rows and cursor.',
         '',
@@ -104,12 +122,7 @@ function render(report) {
         '| Application and settings | Mode 40 request | Set screen, cursor and output | Reset screen, cursor and output |',
         '| --- | --- | --- | --- |',
     );
-    for (const run of report.runs) {
-        for (const [trial, results] of Object.entries(run.deccolm)) {
-            const extra = results.wideReset ? `. From 132, ${screenCell(results.wideReset)}` : '';
-            lines.push(`| ${subjectNames[run.subject]} | ${trial === 'allow' ? 'Sent' : 'Default'} | ${screenCell(results.set)} | ${screenCell(results.reset)}${extra} |`);
-        }
-    }
+    lines.push(...deccolmRows(report.runs, screenCells));
     lines.push('',
         '## OSC 720',
         '',
@@ -148,7 +161,7 @@ function render(report) {
         'done',
         '```',
         '',
-        'The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline. The other three selected runs use the earlier harness revision with identical inputs for those applications.',
+        'The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline.',
         '',
     );
     return lines.join('\n');

@@ -177,31 +177,35 @@ function controls(frames, actions) {
     };
 }
 
+function classifySize(before, after, start, target) {
+    if (width(before) === target) return 'already at target';
+    if (!before || !after) return 'missing width';
+    if (width(after) === target &&
+        Math.sign(after.pixels.width - before.pixels.width) === Math.sign(target - start)) return 'changed to target';
+    if (width(after) === width(before) && same(before.after, after.after)) return 'unchanged';
+    return 'grid request and native width differ';
+}
+
+function failedChecks(checks) {
+    return checks.filter(([ok]) => !ok).map(([, reason]) => reason).join(', ') || null;
+}
+
 function observeResize(before, after, printed, start, target, checks) {
-    const initial = width(before);
     const sized = captured(before) && captured(after) && captured(printed) &&
         width(before) === start && same(printed.grid, after.grid);
-    const unchanged = before && after && width(after) === initial && same(before.after, after.after);
-    const resized = before && after && width(after) === target &&
-        Math.sign(after.pixels.width - before.pixels.width) === Math.sign(target - start);
     const seeded = red(before)?.length === 2 && same(before.cursor, [4, 7]);
     const painted = yellow(printed)?.length === 1;
-    const size = initial === target ? 'already at target' : resized ? 'changed to target' :
-        unchanged ? 'unchanged' : 'grid request and native width differ';
+    const size = classifySize(before, after, start, target);
+    let blocker = failedChecks([
+        [checks.restored, 'final restoration'], [checks.resize, 'trusted resize control'],
+        [checks.clear, 'clear and home control'], [sized, 'delivery and paired grid reads'],
+        [seeded, 'seed and initial cursor'], [painted, 'subsequent output capture'],
+    ]);
     let outcome = 'inconclusive';
-    let blocker = null;
-    if (!checks.restored || !checks.resize || !checks.clear || !sized || !seeded || !painted) {
-        blocker = [
-            [checks.restored, 'final restoration'], [checks.resize, 'trusted resize control'],
-            [checks.clear, 'clear and home control'], [sized, 'delivery and paired grid reads'],
-            [seeded, 'seed and initial cursor'], [painted, 'subsequent output capture'],
-        ].filter(([ok]) => !ok).map(([, reason]) => reason).join(', ');
-    } else if (size === 'changed to target') {
-        outcome = 'supported';
-    } else if (size === 'unchanged') {
-        outcome = 'unsupported';
-    } else {
-        blocker = size;
+    if (!blocker) {
+        if (size === 'changed to target') outcome = 'supported';
+        else if (size === 'unchanged') outcome = 'unsupported';
+        else blocker = size;
     }
     return {
         outcome, blocker, size, grid: [before?.grid ?? null, after?.grid ?? null],
@@ -228,15 +232,17 @@ function observeScroll(frames, form, checks, actions) {
     const second = numbers(after);
     const restored = numbers(restore);
     const moved = first[0] - second[0];
-    const blocker = [
+    let blocker = failedChecks([
         [checks.restored, 'final restoration'], [checks.scroll, 'wheel control'],
         [viewportReady(before, 160), 'start viewport'], [viewportReady(after, 160 - moved), 'after viewport or delivery'],
         [same(first, restored) && actions.some(action => action.kind === 'wheel' &&
             action.delta === -200 && action.beforeSequence === restore?.observation.sequence), 'trial restoration'],
-    ].filter(([ok]) => !ok).map(([, reason]) => reason).join(', ') || null;
-    const outcome = (blocker || (moved !== 0 && !(form === 'bare' ? moved > 0 : moved === 7))) ? 'inconclusive' :
-        moved === 0 ? 'unsupported' : 'supported';
-    return { outcome, blocker: outcome === 'inconclusive' ? blocker ?? 'unexpected direction or count' : null,
+    ]);
+    const movedAsRequested = form === 'bare' ? moved > 0 : moved === 7;
+    if (!blocker && moved !== 0 && !movedAsRequested) blocker = 'unexpected direction or count';
+    const movementOutcome = moved === 0 ? 'unsupported' : 'supported';
+    const outcome = blocker ? 'inconclusive' : movementOutcome;
+    return { outcome, blocker,
         moved: Number.isFinite(moved) ? moved : null, before: first, after: second, restored };
 }
 

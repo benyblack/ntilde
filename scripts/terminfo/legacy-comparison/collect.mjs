@@ -206,32 +206,59 @@ async function frame(name, payload = '', delay = 650) {
     return step;
 }
 
-async function resizeColumns(target) {
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const window = custody();
-        const current = await exchange();
-        const vt = parseReply(current.reply);
-        if (current.pty[1] === target && vt.grid?.[1] === target) return;
-        if (!vt.cell || !vt.grid) throw new Error('The terminal supplied no cell pitch or grid for native resize.');
-        const action = { kind: 'resize', target, start: current, before: window };
-        if (app === 'iterm2') {
-            iTermWindow(`set columns of s to ${target}`);
-        } else {
-            const pitch = vt.cell[1] / result.displayScale;
-            action.request = [Math.round(window.width + (target - vt.grid[1]) * pitch), window.height];
-            run(native, ['resize', String(pid), String(id), ...action.request.map(String)]);
-        }
-        await pause(900);
-        action.after = custody();
-        result.actions.push(action);
+async function resizeColumns(target, remaining = 5) {
+    const window = custody();
+    const current = await exchange();
+    const vt = parseReply(current.reply);
+    if (current.pty[1] === target && vt.grid?.[1] === target) return;
+    if (remaining === 0) throw new Error(`Could not obtain exactly ${target} columns with the trusted resize.`);
+    if (!vt.cell || !vt.grid) throw new Error('The terminal supplied no cell pitch or grid for native resize.');
+    const action = { kind: 'resize', target, start: current, before: window };
+    if (app === 'iterm2') {
+        iTermWindow(`set columns of s to ${target}`);
+    } else {
+        const pitch = vt.cell[1] / result.displayScale;
+        action.request = [Math.round(window.width + (target - vt.grid[1]) * pitch), window.height];
+        run(native, ['resize', String(pid), String(id), ...action.request.map(String)]);
     }
-    throw new Error(`Could not obtain exactly ${target} columns with the trusted resize.`);
+    await pause(900);
+    action.after = custody();
+    result.actions.push(action);
+    // Use the settled result of the previous action when computing any correction.
+    await resizeColumns(target, remaining - 1);
 }
 
 function wheel(delta) {
     const before = custody();
     run(native, ['wheel', String(pid), String(id), String(delta)]);
     result.actions.push({ kind: 'wheel', delta, before, after: custody(), beforeSequence: sequence });
+}
+
+async function measureColumns(trial) {
+    await resizeColumns(80);
+    await frame(`${trial}-seed`, decSeed);
+    if (trial === 'allow') await frame('allow-mode', deccolm.allow);
+    const set = await frame(`${trial}-set`, deccolm.set, 1100);
+    await frame(`${trial}-set-output`, output);
+    await measureColumnReset(trial);
+    if (set.observation.pty[1] === 80) {
+        // The sequential reset started at 80. Give the reset its own 132-column baseline.
+        await resizeColumns(132);
+        await measureColumnReset(trial + '-wide');
+    }
+}
+
+async function measureColumnReset(prefix) {
+    await frame(`${prefix}-reset-seed`, resetSeed);
+    await frame(`${prefix}-reset`, deccolm.reset, 1100);
+    await frame(`${prefix}-reset-output`, output);
+}
+
+async function measureScroll(form) {
+    await frame(`scroll-${form}-before`);
+    await frame(`scroll-${form}-after`, osc720[form]);
+    wheel(-200);
+    await frame(`scroll-${form}-restore`);
 }
 
 async function measure() {
@@ -241,23 +268,8 @@ async function measure() {
     // Ghostty's command bootstrap can leave the cursor on row 2.
     if (app === 'ghostty') await exchange(homeClear);
     await frame('initial');
-    for (const trial of ['default', 'allow']) {
-        await resizeColumns(80);
-        await frame(`${trial}-seed`, decSeed);
-        if (trial === 'allow') await frame('allow-mode', deccolm.allow);
-        await frame(`${trial}-set`, deccolm.set, 1100);
-        await frame(`${trial}-set-output`, output);
-        await frame(`${trial}-reset-seed`, resetSeed);
-        await frame(`${trial}-reset`, deccolm.reset, 1100);
-        await frame(`${trial}-reset-output`, output);
-        if (result.steps.find(step => step.name === `${trial}-set`).observation.pty[1] === 80) {
-            // The sequential reset started at 80. Give the reset its own 132-column baseline.
-            await resizeColumns(132);
-            await frame(`${trial}-wide-reset-seed`, resetSeed);
-            await frame(`${trial}-wide-reset`, deccolm.reset, 1100);
-            await frame(`${trial}-wide-reset-output`, output);
-        }
-    }
+    await measureColumns('default');
+    await measureColumns('allow');
     await frame('allow-restore', deccolm.disallow);
     await resizeColumns(80);
     await frame('clear-control-seed', decSeed);
@@ -269,12 +281,8 @@ async function measure() {
     await frame('resize-restore', homeClear);
 
     await frame('scroll-seed', scrollSeed);
-    for (const [form, request] of Object.entries(osc720)) {
-        await frame(`scroll-${form}-before`);
-        await frame(`scroll-${form}-after`, request);
-        wheel(-200);
-        await frame(`scroll-${form}-restore`);
-    }
+    await measureScroll('bare');
+    await measureScroll('count');
     wheel(12);
     await frame('scroll-wheel-up', '', 1200);
     wheel(-200);
@@ -282,30 +290,58 @@ async function measure() {
     await frame('final', bytes('\x1b[3J' + '\x1b[2J' + '\x1b[H'));
 }
 
-async function close() {
-    if (!attempted) return;
-    if (app === 'iterm2') {
-        if (!id || !worker) throw new Error('No launch and worker proof for iTerm cleanup.');
-        const current = iTermWindow();
-        if (!current.endsWith('|' + worker.tty)) throw new Error('Cannot close a foreign iTerm session.');
-        const count = apple(`tell application "iTerm"
+function closeITerm() {
+    if (!id || !worker) throw new Error('No launch and worker proof for iTerm cleanup.');
+    const current = iTermWindow();
+    if (!current.endsWith('|' + worker.tty)) throw new Error('Cannot close a foreign iTerm session.');
+    const count = apple(`tell application "iTerm"
 close (item 1 of (every window whose id is ${id}))
 return count of (every window whose id is ${id})
 end tell`);
-        if (count !== '0') throw new Error('The iTerm window survived cleanup.');
-    } else if (launch?.spawned) {
-        if (launch.proc.exitCode == null && launch.proc.signalCode == null) {
-            if (!processCommand(pid).includes(runId)) throw new Error('The disposable process marker changed.');
-            launch.proc.kill('SIGTERM');
-        }
-        await pollCommonCore(() => !processCommand(pid), { timeoutMs: 5000, message: 'The app process survived cleanup.' });
-    } else if (!launch?.error) {
-        throw new Error('No process receipt for the attempted app launch.');
+    if (count !== '0') throw new Error('The iTerm window survived cleanup.');
+}
+
+async function closeProcess() {
+    if (launch?.error && !launch.spawned) return;
+    if (!launch?.spawned) throw new Error('No process receipt for the attempted app launch.');
+    if (launch.proc.exitCode == null && launch.proc.signalCode == null) {
+        if (!processCommand(pid).includes(runId)) throw new Error('The disposable process marker changed.');
+        launch.proc.kill('SIGTERM');
     }
+    await pollCommonCore(() => !processCommand(pid), { timeoutMs: 5000, message: 'The app process survived cleanup.' });
+}
+
+async function closeOwnedPane() {
+    if (!attempted) return;
+    if (app === 'iterm2') closeITerm();
+    else await closeProcess();
     if (worker) await pollCommonCore(() => !processCommand(worker.pid).includes(runId), {
         timeoutMs: 15000, message: 'The disposable worker survived cleanup.',
     });
     await lease.verifyCleanup();
+}
+
+function removeITermProfile() {
+    if (!profilePath) return;
+    unlinkSync(profilePath);
+    if (existsSync(profilePath)) throw new Error('The temporary iTerm profile file survived cleanup.');
+    result.profileRemoved = true;
+}
+
+async function finalizeCleanup() {
+    const failures = [];
+    try {
+        await closeOwnedPane();
+    } catch (error) {
+        failures.push(String(error));
+    }
+    try {
+        removeITermProfile();
+    } catch (error) {
+        failures.push(String(error));
+    }
+    if (failures.length) throw new Error(failures.join('; '));
+    lease.release();
 }
 
 try {
@@ -335,7 +371,7 @@ try {
     result.checkout = run('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: root });
     const script = join(directory, 'worker.sh');
     const marker = '--ntilde-terminfo-worker=' + runId;
-    const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+    const quote = (value) => "'" + value.replaceAll("'", String.raw`'\''`) + "'";
     writeFileSync(script, '#!/bin/bash -p\nunset TMUX STY SSH_CONNECTION SSH_TTY\n' +
         `exec /usr/bin/python3 ${quote(join(here, 'worker.py'))} ${quote(directory)} ${marker}\n`, { mode: 0o700 });
     if (app === 'iterm2') {
@@ -419,22 +455,18 @@ end tell`));
     console.error(error);
 } finally {
     try {
-        try {
-            await close();
-        } finally {
-            if (profilePath) {
-                unlinkSync(profilePath);
-                if (existsSync(profilePath)) throw new Error('The temporary iTerm profile file survived cleanup.');
-                result.profileRemoved = true;
-            }
-        }
+        await finalizeCleanup();
         result.cleanup = { leaseReleased: true, launchAttempted: attempted, passed: true };
-        lease.release();
     } catch (error) {
         result.cleanup = { leaseReleased: false, launchAttempted: attempted, passed: false, error: String(error) };
-        lease.retain(String(error));
-        process.exitCode = 1;
         console.error(error);
+        process.exitCode = 1;
+        try {
+            lease.retain(String(error));
+        } catch (leaseError) {
+            result.cleanup.leaseError = String(leaseError);
+            console.error(leaseError);
+        }
     }
     write('run.json', result);
     console.log(directory);
