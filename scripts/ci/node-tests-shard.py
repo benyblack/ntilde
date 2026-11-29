@@ -65,6 +65,7 @@ ELSEWHERE = {
     "caps-grading-collector.test.mjs": REAL_BUNDLE_WORKFLOW,
     "pcl-grading-collector.test.mjs": REAL_BUNDLE_WORKFLOW,
     "dcl-grading-collector.test.mjs": REAL_BUNDLE_WORKFLOW,
+    "column-switch-pinned.test.mjs": REAL_BUNDLE_WORKFLOW,
     "dsl-grading-collector.test.mjs": REAL_BUNDLE_WORKFLOW,
     "unicode-width-grading-collector.test.mjs": REAL_BUNDLE_WORKFLOW,
     "unicode-boundary-grading-collector.test.mjs": REAL_BUNDLE_WORKFLOW,
