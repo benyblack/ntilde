@@ -14,20 +14,22 @@ import {
 } from './protocol.mjs';
 import { inspectImage } from './pixels.mjs';
 import { clampPlan, clampSubject, peerClampPlan, peerClampSubjects } from './clamp-plan.mjs';
+import { clampAndPaint, columnStages, columnSwitchSubject, fence, modeQuery, stageQueries } from './column-switch-plan.mjs';
 import { writeITermDynamicProfile } from './iterm-profile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [subject, outputArg, native, ntilde, ntildeVersion] = process.argv.slice(2);
 const peer = Object.hasOwn(peerClampSubjects, subject) ? peerClampSubjects[subject] : undefined;
-const isClampRun = subject === clampSubject || peer !== undefined;
+const isColumnSwitch = subject === columnSwitchSubject;
+const isClampRun = subject === clampSubject || peer !== undefined || isColumnSwitch;
 const profile = peer ?? subject;
-const app = { [clampSubject]: 'ghostty', 'iterm2-resize-allowed': 'iterm2' }[profile] ?? profile;
+const app = { [clampSubject]: 'ghostty', [columnSwitchSubject]: 'ntilde', 'iterm2-resize-allowed': 'iterm2' }[profile] ?? profile;
 const allowITermResize = profile === 'iterm2-resize-allowed';
 const bundles = { iterm2: '/Applications/iTerm.app', ghostty: '/Applications/Ghostty.app' };
 if (!['ntilde', 'iterm2', 'ghostty'].includes(app) || !outputArg || !native ||
     (app === 'ntilde' && (!ntilde?.startsWith('/') || !ntildeVersion))) {
-    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|<app>-deccolm-clamp> <new-output-base> <native-helper> [<Ntilde> <version>]');
+    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|<app>-deccolm-clamp|ntilde-deccolm-switching> <new-output-base> <native-helper> [<Ntilde> <version>]');
 }
 
 const run = (command, args, options = {}) => execFileSync(command, args, {
@@ -186,10 +188,10 @@ async function focusClampPane() {
     }, { timeoutMs: 8000, message: 'The disposable native window did not become active.' });
 }
 
-async function exchange(payload = '', withQuery = true) {
+async function exchange(payload = '', withQuery = true, queries = query) {
     const index = sequence++;
     const path = join(directory, `reply-${index}.json`);
-    const written = payload + (withQuery ? query : '');
+    const written = payload + (withQuery ? queries : '');
     write(`command-${index}.json`, { written, query: withQuery });
     await pollCommonCore(() => existsSync(path), { timeoutMs: 5000, message: `Missing PTY reply ${index}.` });
     const reply = read(path);
@@ -199,20 +201,22 @@ async function exchange(payload = '', withQuery = true) {
     return reply;
 }
 
-async function frame(name, payload = '', delay = 650) {
+async function frame(name, payload = '', delay = 650, queries = query, fenceWrite = false) {
     const before = custody();
-    const writeReply = payload ? await exchange(payload, false) : null;
+    const writeReply = payload ? await exchange(payload, fenceWrite, fence) : null;
     await pause(delay);
-    const captureStart = custody();
+    const readWindow = isColumnSwitch ? ownedWindow : custody;
+    const snapshot = ({ active, ...bounds }) => isColumnSwitch ? bounds : { active, ...bounds };
+    const captureStart = readWindow();
     const image = `${name}.png`;
     const path = join(directory, image);
     run('/usr/sbin/screencapture', ['-x', '-o', '-l', String(id), path]);
-    const captureEnd = custody();
-    if (JSON.stringify(captureStart) !== JSON.stringify(captureEnd))
+    const captureEnd = readWindow();
+    if (JSON.stringify(snapshot(captureStart)) !== JSON.stringify(snapshot(captureEnd)))
         throw new Error('The native window moved during capture.');
-    const observation = await exchange();
-    const after = custody();
-    if (JSON.stringify(captureEnd) !== JSON.stringify(after))
+    const observation = await exchange('', true, queries);
+    const after = readWindow();
+    if (JSON.stringify(snapshot(captureEnd)) !== JSON.stringify(snapshot(after)))
         throw new Error('The native window moved between capture and readback.');
     const step = {
         name, write: writeReply, observation, before, captureStart, captureEnd, after,
@@ -337,6 +341,27 @@ async function measurePeerClamp() {
     }
 }
 
+async function measureColumnSwitch() {
+    await focusClampPane();
+    await resizeColumns(80);
+    for (const step of columnStages) {
+        if (step.resize) await resizeColumns(step.resize);
+        if (!ownedWindow().active) await focusClampPane();
+        await frame(step.name, step.payload, 350, stageQueries, true);
+        if (step.geometry) {
+            if (!ownedWindow().active) await focusClampPane();
+            await frame(step.name + '-geometry', clampAndPaint, 350, query, true);
+        }
+        if (step.name === 'baseline') {
+            // Preserve the exact commands requested by the two pinned paths.
+            result.pinned = {
+                termless: await exchange(deccolm.set + modeQuery + deccolm.reset, true, fence),
+                terminal: await exchange(modeQuery, true, fence),
+            };
+        }
+    }
+}
+
 async function measure() {
     // Observe delivery after the screenshot, so a subsequent query cannot snap the scored viewport.
     await exchange(bytes('\x1b]0;Legacy protocol QA\x07'));
@@ -444,6 +469,14 @@ try {
         '../pixels-png.mjs', '../desktop-lock.mjs', '../common-core-handshake.mjs',
         '../common-core-poll.mjs', '../common-core-process.mjs',
     ].map(file => [file, hash(file === 'native-helper' ? native : join(here, file))]));
+    if (isColumnSwitch) {
+        result.sources['column-switch-plan.mjs'] = hash(join(here, 'column-switch-plan.mjs'));
+        result.identity.executable = 'private Release/net10.0/Ntilde';
+        result.identity.nativePtySha256 = hash(join(dirname(executable), 'librusty_pty.dylib'));
+        result.identity.vtSha256 = hash(join(dirname(executable), 'Ntilde.VT.dll'));
+        result.identity.ptySha256 = hash(join(dirname(executable), 'Ntilde.Pty.dll'));
+    }
+    if (isColumnSwitch) result.measuredAt = new Date().toISOString();
     result.checkout = run('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: root });
     const script = join(directory, 'worker.sh');
     const marker = '--ntilde-terminfo-worker=' + runId;
@@ -491,10 +524,12 @@ end tell`));
                 CommandAssistShellIntegrationEnabled: false, CommandAssistPowerShellIntegrationEnabled: false,
             };
             result.settings = { privateAppData: true, overrides: settings, profile: 'direct-local worker' };
-            writeFileSync(join(data, 'settings.json'), JSON.stringify({
+            const inputSettings = {
                 ...settings, DefaultProfileId: profileId,
                 Profiles: [{ Id: profileId, Name: 'Legacy QA', Command: script, Arguments: '', Type: 0 }],
-            }), { mode: 0o600 });
+            };
+            writeFileSync(join(data, 'settings.json'), JSON.stringify(inputSettings), { mode: 0o600 });
+            if (isColumnSwitch) write('input-settings.json', inputSettings);
             env.NTILDE_APPDATA_ROOT = data;
             args = [`--ntilde-terminfo-owner=${runId}`];
         }
@@ -519,7 +554,16 @@ end tell`));
     }
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
-    if (peer) {
+    if (isColumnSwitch) {
+        await measureColumnSwitch();
+        const buildLog = readFileSync(join(directory, 'appdata/logs/debug.log'), 'utf8');
+        const build = buildLog.split('\n').find(line => line.includes(' Build: sha='));
+        const appRevision = ntildeVersion.split('+').at(-1);
+        if (!/^[a-f0-9]{40}$/.test(appRevision) || !build?.includes('Build: sha=' + appRevision.slice(0, 9) + ' built='))
+            throw new Error('The App build stamp does not match the supplied App revision.');
+        result.identity.appRevision = appRevision;
+        write('app-build.json', { build });
+    } else if (peer) {
         await measurePeerClamp();
     } else if (isClampRun) {
         await measureClamp();
