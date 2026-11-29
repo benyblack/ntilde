@@ -85,6 +85,17 @@ const flashScope = {
     },
     entry: 'osc-flash-owned.mjs',
 };
+const audioScope = {
+    policy: 'readonly-owned-source-graph-osc440-v1',
+    sources: {
+        oscAudioContractSourceSha256: 'osc-audio-contract.mjs',
+        oscAudioCaptureSourceSha256: 'osc-audio-capture.mjs',
+        oscAudioNativeSourceSha256: 'osc-audio-tap.m',
+        oscAudioOwnedSourceSha256: 'osc-audio-owned.mjs',
+        oscAudioWorkerSourceSha256: 'osc-audio-worker.mjs',
+    },
+    entry: 'osc-audio-owned.mjs',
+};
 const blinkPolicy = 'readonly-owned-source-graph-v75';
 function collectionForScope(suite, selected) {
     if (selected.policy === blinkPolicy) return { scope: suite.scope, workerFile: suite.workerFile, prefix: 'mblink-', Collection: suite.BlinkCollection, completeReceipt: suite.completeBlinkReceipt };
@@ -241,6 +252,7 @@ const requestedScope = process.argv[6] === '--scope' ? process.argv[7] : null;
 const scopes = {
     'modify-other-keys-3': mok3Scope,
     'modify-other-keys-3-baseline': { ...mok3Scope, baseline: true },
+    'osc440': audioScope,
     'osc555': flashScope,
     'osc555-disabled': flashScope,
     'font-ligatures': { policy: 'readonly-owned-source-graph-font-ligatures-v1', sources: fontLigatureSources, entry: fontLigatureSources.fontLigaturesOwnedSourceSha256 },
@@ -339,6 +351,7 @@ async function capture(root) {
     if (inventory.runnerSourceSha256 !== 'terminfo-owned-runner.mjs' || inventory.sourceInventorySha256 !== 'owned-source-inventory.json') throw new Error('Invalid source inventory.');
     for (const [key, file] of Object.entries(inventory)) {
         if (!/^[a-zA-Z][a-zA-Z0-9]*Sha256$/.test(key) || (!/^[a-z][a-z0-9-]*\.(?:mjs|json)$/.test(file)
+            && file !== audioScope.sources.oscAudioNativeSourceSha256
             && file !== blinkSources.modernBlinkWindowSourceSha256 && file !== oscCwdSources.modernOscCwdNativeSourceSha256
             && file !== deviceIdentitySources.deviceIdentityVersionReaderSourceSha256 && file !== osc710Sources.osc710NativeSourceSha256
             && file !== xtwinopsPixelsSources.xtwinopsPixelsFontSourceSha256 && !Object.hasOwn(oscCwdReferencePaths, file)
