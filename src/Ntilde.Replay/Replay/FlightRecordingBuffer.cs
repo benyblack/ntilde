@@ -72,8 +72,8 @@ namespace Ntilde.Replay
 
         /// <param name="maxTotalBytes">
         /// Retention budget: sum of payload bytes plus <see cref="EntryOverheadBytes"/>
-        /// per event. Must be positive. The most recent event is always retained, even
-        /// if it alone exceeds the budget.
+        /// per event. Must be positive. The most recent event or DECCOLM decision and
+        /// its following output are retained even if they exceed the budget.
         /// </param>
         /// <param name="initialCols">Terminal columns when recording starts.</param>
         /// <param name="initialRows">Terminal rows when recording starts.</param>
@@ -247,21 +247,42 @@ namespace Ntilde.Replay
 
         private void TrimLocked()
         {
-            // Always retain the most recent event, even when it alone exceeds the
-            // budget — an oversized final chunk must not silently empty the export.
             while (_entries.Count > 1 && _retainedBytes > _maxTotalBytes)
             {
-                Entry evicted = _entries.Dequeue();
-                _retainedBytes -= (evicted.Payload?.Length ?? 0) + EntryOverheadBytes;
-                _truncatedAtStart = true;
+                int groupLength = OldestGroupLengthLocked();
+                if (groupLength == _entries.Count) return;
+                for (int i = 0; i < groupLength; i++) EvictOldestLocked();
+            }
+        }
 
-                if (evicted.CellSize is { } size) _windowStartCellSize = size;
-                else if (evicted.Payload == null && evicted.Rows > 0)
-                {
-                    // Evicting a resize advances the geometry at the window start.
-                    _windowStartCols = evicted.Cols;
-                    _windowStartRows = evicted.Rows;
-                }
+        private int OldestGroupLengthLocked()
+        {
+            if (_entries.Peek().ColumnModeInitiallyAllowed is null) return 1;
+
+            // A DECCOLM decision precedes a data fragment starting with its CSI
+            // final byte. Multiple parameters can share that byte. Keep the
+            // decision(s) and fragment together so replay never prints it.
+            int groupLength = 0;
+            foreach (Entry entry in _entries)
+            {
+                groupLength++;
+                if (entry.Payload is not null) break;
+            }
+            return groupLength;
+        }
+
+        private void EvictOldestLocked()
+        {
+            Entry evicted = _entries.Dequeue();
+            _retainedBytes -= (evicted.Payload?.Length ?? 0) + EntryOverheadBytes;
+            _truncatedAtStart = true;
+
+            if (evicted.CellSize is { } size) _windowStartCellSize = size;
+            else if (evicted.Payload == null && evicted.Rows > 0)
+            {
+                // Evicting a resize advances the geometry at the window start.
+                _windowStartCols = evicted.Cols;
+                _windowStartRows = evicted.Rows;
             }
         }
 

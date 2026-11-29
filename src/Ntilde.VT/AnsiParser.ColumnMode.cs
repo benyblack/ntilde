@@ -57,13 +57,14 @@ public partial class AnsiParser
         }
 
         _discardRecordedFinal = decision.Columns == WideColumnModeWidth ? 'h' : 'l';
-        if (decision.Rows == 0) return;
-        _buffer.Resize(decision.Columns, decision.Rows);
+        if (decision.Rows > 0) _buffer.Resize(decision.Columns, decision.Rows);
         _buffer.EnterBatchWrite();
         try
         {
+            // Only requests that reach the enabled gate produce a host decision.
+            // Mode 40 may have been enabled by another parameter in the lost CSI.
             _buffer.Modes.AllowsColumnModeSwitch = true;
-            _buffer.ApplyColumnMode(decision.Columns == WideColumnModeWidth);
+            if (decision.Rows > 0) _buffer.ApplyColumnMode(decision.Columns == WideColumnModeWidth);
         }
         finally { _buffer.ExitBatchWrite(); }
     }

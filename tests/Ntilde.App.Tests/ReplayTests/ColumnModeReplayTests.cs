@@ -84,6 +84,60 @@ public sealed class ColumnModeReplayTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_flight_recording_cut_at_a_refusal_restores_the_open_gate(bool initiallyAllowed)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            var ring = new FlightRecordingBuffer(75, 80, 5);
+            var prefix = "the preceding CSI prefix is outside the retained flight recording cut\x1b[?40;3"u8.ToArray();
+            ring.RecordChunk(prefix, prefix.Length);
+            ring.RecordResize(132, 0, initiallyAllowed);
+            ring.RecordChunk("hA"u8.ToArray(), 2);
+            Assert.True(ring.ExportTo(path, "scripted").TruncatedAtStart);
+
+            var (replay, _, decisions) = await ReadAsync(path);
+            Assert.Equal(new RecordedColumnResize(132, 0, initiallyAllowed), Assert.Single(decisions));
+            Assert.Equal(80, replay.Cols);
+            Assert.True(replay.Modes.AllowsColumnModeSwitch);
+            Assert.False(replay.Modes.Is132ColumnMode);
+            Assert.Equal((0, 1), (replay.CursorRow, replay.CursorCol));
+            Assert.StartsWith("A", BufferSnapshot.Capture(replay).Lines[0], StringComparison.Ordinal);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tiny_flight_recording_trims_decisions_and_their_final_byte_together(bool newerOutput)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            var ring = new FlightRecordingBuffer(1, 80, 5);
+            var prefix = "\x1b[?40;3;3"u8.ToArray();
+            ring.RecordChunk(prefix, prefix.Length);
+            ring.RecordResize(132, 0, false);
+            ring.RecordResize(132, 5, false);
+            ring.RecordChunk("hA"u8.ToArray(), 2);
+            if (newerOutput) ring.RecordChunk("B"u8.ToArray(), 1);
+            var info = ring.ExportTo(path, "scripted");
+
+            Assert.True(info.TruncatedAtStart);
+            var (replay, bytes, decisions) = await ReadAsync(path);
+            Assert.Equal(132, replay.Cols);
+            Assert.Equal((0, 1), (replay.CursorRow, replay.CursorCol));
+            Assert.Equal(newerOutput ? 0 : 2, decisions.Count);
+            Assert.Equal(newerOutput ? "B"u8.ToArray() : "hA"u8.ToArray(), bytes);
+            Assert.StartsWith(newerOutput ? "B" : "A", BufferSnapshot.Capture(replay).Lines[0], StringComparison.Ordinal);
+        }
+        finally { File.Delete(path); }
+    }
+
     private static async Task<(TerminalBuffer Buffer, List<byte> Bytes, List<RecordedColumnResize> Decisions)> ReadAsync(string path)
     {
         var buffer = new TerminalBuffer(80, 5);
