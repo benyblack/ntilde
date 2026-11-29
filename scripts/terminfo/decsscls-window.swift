@@ -71,7 +71,9 @@ private final class Observer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     private var previous = Data()
 
     private func saveOrReuse(_ buffer: CVPixelBuffer, width: Int) throws -> String {
-        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
+            throw CaptureFailure("Could not lock the native frame pixels")
+        }
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let pixels = CVPixelBufferGetBaseAddress(buffer) else { throw CaptureFailure("Frame pixels were unavailable") }
         let height = CVPixelBufferGetHeight(buffer)
@@ -167,12 +169,17 @@ struct WindowCapture {
 
     private static func capture(_ pid: pid_t, _ directory: URL) async throws {
         guard CGPreflightScreenCaptureAccess() else { throw CaptureFailure("Screen Recording permission is unavailable") }
-        let initial = try census(pid)
+        let visible = try census(pid)
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        guard let window = content.windows.first(where: { Int($0.windowID) == initial[0] && $0.owningApplication?.processID == pid }) else {
+        guard let window = content.windows.first(where: { Int($0.windowID) == visible[0] && $0.owningApplication?.processID == pid }) else {
             throw CaptureFailure("ScreenCaptureKit did not list the owned terminal window")
         }
+        // Compare the same per-window census at both boundaries, after launch has settled.
+        let initial = try census(pid, knownWindow: window.windowID)
         let filter = SCContentFilter(desktopIndependentWindow: window)
+        guard filter.contentRect.width == CGFloat(initial[4]), filter.contentRect.height == CGFloat(initial[5]) else {
+            throw CaptureFailure("Owned terminal window geometry differs between the census and stream filter")
+        }
         let config = SCStreamConfiguration()
         config.width = Int(filter.contentRect.width * CGFloat(filter.pointPixelScale))
         config.height = Int(filter.contentRect.height * CGFloat(filter.pointPixelScale))
