@@ -550,7 +550,8 @@ test('the generated summary states its baseline and keeps the diagnostic out of 
     // 419 KiB allows the single OSC 702 claim, focused receipt binding and carried stock provenance.
     // 42 KiB of Markdown and 422 KiB of JSON include the OSC 710 claim and its receipt.
     // OSC 440 adds one focused receipt and the timed output-tap layer.
-    assert.ok(lfLength(Buffer.from(text)) < 42 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 426 * 1024, 'the generated files stay reviewable');
+    // OSC 701 adds one claim, a focused receipt, and the reply and stored-cell layers.
+    assert.ok(lfLength(Buffer.from(text)) < 43 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 430 * 1024, 'the generated files stay reviewable');
 });
 
 test('the Core-gaps reconciliation admits exactly text.reverse-index-scroll and reset.method, with the reset() API layer named and no stock or Core movement', () => {
