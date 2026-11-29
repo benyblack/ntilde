@@ -974,6 +974,7 @@ namespace Ntilde.VT
                                         {
                                             _columnFinalByteOffset = byteCount - bytes.Length - 1;
                                             _columnModeInitiallyAllowed = _buffer.Modes.AllowsColumnModeSwitch;
+                                            _columnParametersRecorded = false;
                                         }
                                         HandleCsi(c, _paramBuffer.AsSpan(0, _paramLen));
                                     }

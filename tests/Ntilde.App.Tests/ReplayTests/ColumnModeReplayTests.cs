@@ -42,8 +42,8 @@ public sealed class ColumnModeReplayTests
                         start = offset;
                         if (decision is { } size)
                         {
-                            recorder?.RecordResize(size.Columns, size.Rows, size.InitiallyAllowed);
-                            ring?.RecordResize(size.Columns, size.Rows, size.InitiallyAllowed);
+                            recorder?.RecordResize(size.Columns, size.Rows, size.InitiallyAllowed, size.CsiParameters);
+                            ring?.RecordResize(size.Columns, size.Rows, size.InitiallyAllowed, size.CsiParameters);
                         }
                     });
                 }
@@ -53,7 +53,7 @@ public sealed class ColumnModeReplayTests
             var (replay, replayed, decisions) = await ReadAsync(path);
 
             Assert.Equal(output.SelectMany(chunk => chunk), replayed);
-            Assert.Equal(new RecordedColumnResize[] { new(132, 5, false), new(132, 5, true), new(80, 0, true) }, decisions);
+            Assert.Equal(new RecordedColumnResize[] { new(132, 5, false, "?3;40;3;69"), new(132, 5, true, "?3;69"), new(80, 0, true, "?3") }, decisions);
             Assert.Equal((132, 5), (replay.Cols, replay.Rows));
             Assert.Equal((0, 2), (replay.CursorRow, replay.CursorCol));
             Assert.True(replay.Modes.IsLeftRightMarginMode); // Mode 69 follows mode 3 in the same CSI.
@@ -72,7 +72,7 @@ public sealed class ColumnModeReplayTests
             var ring = new FlightRecordingBuffer(75, 80, 5);
             var prefix = "the preceding CSI prefix is outside the retained flight recording cut\x1b[?40;3"u8.ToArray();
             ring.RecordChunk(prefix, prefix.Length);
-            ring.RecordResize(132, 5, false);
+            ring.RecordResize(132, 5, false, "?40;3");
             ring.RecordChunk("hA"u8.ToArray(), 2);
             Assert.True(ring.ExportTo(path, "scripted").TruncatedAtStart);
 
@@ -95,12 +95,12 @@ public sealed class ColumnModeReplayTests
             var ring = new FlightRecordingBuffer(75, 80, 5);
             var prefix = "the preceding CSI prefix is outside the retained flight recording cut\x1b[?40;3"u8.ToArray();
             ring.RecordChunk(prefix, prefix.Length);
-            ring.RecordResize(132, 0, initiallyAllowed);
+            ring.RecordResize(132, 0, initiallyAllowed, "?40;3");
             ring.RecordChunk("hA"u8.ToArray(), 2);
             Assert.True(ring.ExportTo(path, "scripted").TruncatedAtStart);
 
             var (replay, _, decisions) = await ReadAsync(path);
-            Assert.Equal(new RecordedColumnResize(132, 0, initiallyAllowed), Assert.Single(decisions));
+            Assert.Equal(new RecordedColumnResize(132, 0, initiallyAllowed, "?40;3"), Assert.Single(decisions));
             Assert.Equal(80, replay.Cols);
             Assert.True(replay.Modes.AllowsColumnModeSwitch);
             Assert.False(replay.Modes.Is132ColumnMode);
@@ -121,7 +121,7 @@ public sealed class ColumnModeReplayTests
             var ring = new FlightRecordingBuffer(1, 80, 5);
             var prefix = "\x1b[?40;3;3"u8.ToArray();
             ring.RecordChunk(prefix, prefix.Length);
-            ring.RecordResize(132, 0, false);
+            ring.RecordResize(132, 0, false, "?40;3;3");
             ring.RecordResize(132, 5, false);
             ring.RecordChunk("hA"u8.ToArray(), 2);
             if (newerOutput) ring.RecordChunk("B"u8.ToArray(), 1);
@@ -138,22 +138,61 @@ public sealed class ColumnModeReplayTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task A_cut_inside_a_multi_mode_CSI_preserves_trailing_modes(bool set, bool accepted)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            int initialWidth = set ? 80 : 132;
+            int target = set ? 132 : 80;
+            var live = new TerminalBuffer(initialWidth, 5);
+            var parser = new AnsiParser(live);
+            parser.RequestColumnResize = columns =>
+            {
+                if (!accepted) return false;
+                live.Resize(columns, 5);
+                return true;
+            };
+            if (!set) parser.Process("\x1b[?40h");
+            byte[] output = set ? "\x1b[?40;3;69hA"u8.ToArray() : "\x1b[?3;40lA"u8.ToArray();
+            var ring = new FlightRecordingBuffer(1, initialWidth, 5);
+
+            int written = 0;
+            parser.ProcessBytes(output, (offset, decision) =>
+            {
+                if (offset > written)
+                {
+                    byte[] data = output[written..offset];
+                    ring.RecordChunk(data, data.Length);
+                }
+                written = offset;
+                if (decision is { } size)
+                    ring.RecordResize(size.Columns, size.Rows, size.InitiallyAllowed, size.CsiParameters);
+            });
+            Assert.True(ring.ExportTo(path, "scripted").TruncatedAtStart);
+
+            var (replay, bytes, decisions) = await ReadAsync(path);
+            Assert.Single(decisions);
+            Assert.Equal(output[^2..], bytes);
+            Assert.Equal(accepted ? target : initialWidth, replay.Cols);
+            Assert.Equal(set, replay.Modes.AllowsColumnModeSwitch);
+            Assert.Equal(set, replay.Modes.IsLeftRightMarginMode);
+            Assert.Equal(BufferSnapshot.Capture(live).Lines, BufferSnapshot.Capture(replay).Lines);
+        }
+        finally { File.Delete(path); }
+    }
+
     private static async Task<(TerminalBuffer Buffer, List<byte> Bytes, List<RecordedColumnResize> Decisions)> ReadAsync(string path)
     {
         var buffer = new TerminalBuffer(80, 5);
         var parser = new AnsiParser(buffer);
         var bytes = new List<byte>();
         var decisions = new List<RecordedColumnResize>();
-        await new ReplayRunner(path).RunWithResultAsync(data =>
-        {
-            bytes.AddRange(data);
-            parser.ProcessBytes(data);
-            return Task.CompletedTask;
-        }, onResizeCallback: (cols, rows) =>
-        {
-            buffer.Resize(cols, rows);
-            return Task.CompletedTask;
-        }, options: new ReplayRunOptions
+        var options = new ReplayRunOptions
         {
             PlaybackMode = ReplayPlaybackMode.Virtual,
             OnColumnResize = decision =>
@@ -162,6 +201,16 @@ public sealed class ColumnModeReplayTests
                 parser.QueueRecordedColumnResize(decision);
                 return Task.CompletedTask;
             }
+        };
+        await new ReplayRunner(path).RunAsync(options, data =>
+        {
+            bytes.AddRange(data);
+            parser.ProcessBytes(data);
+            return Task.CompletedTask;
+        }, onResizeCallback: (cols, rows) =>
+        {
+            buffer.Resize(cols, rows);
+            return Task.CompletedTask;
         }, ct: TestContext.Current.CancellationToken);
         return (buffer, bytes, decisions);
     }

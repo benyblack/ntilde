@@ -872,7 +872,7 @@ namespace Ntilde.Controls
                 if (offset > written) session.RecordOutputAtHostBoundary(output[written..offset]);
                 written = offset;
                 if (decision is { } resize)
-                    session.RecordColumnResize(resize.Columns, resize.Rows, resize.InitiallyAllowed);
+                    session.RecordColumnResize(resize.Columns, resize.Rows, resize.InitiallyAllowed, resize.CsiParameters);
             });
         }
 

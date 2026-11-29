@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ntilde.VT;
 
 /// <summary>A host's decision at a recorded DECCOLM request. Zero rows means refusal.</summary>
-public readonly record struct RecordedColumnResize(int Columns, int Rows, bool InitiallyAllowed);
+public readonly record struct RecordedColumnResize(int Columns, int Rows, bool InitiallyAllowed, string? CsiParameters = null);
 
 public partial class AnsiParser
 {
@@ -34,7 +34,7 @@ public partial class AnsiParser
     private int _columnFinalByteOffset;
     private bool _columnModeInitiallyAllowed;
     private Queue<RecordedColumnResize>? _recordedColumnResizes;
-    private char _discardRecordedFinal;
+    private bool _columnParametersRecorded;
 
     private bool RecognizesColumnModes => RequestColumnResize is not null || _recordedColumnResizes is not null;
 
@@ -47,26 +47,28 @@ public partial class AnsiParser
         if (decision.Columns is not (NarrowColumnModeWidth or WideColumnModeWidth) || decision.Rows < 0)
             throw new ArgumentOutOfRangeException(nameof(decision));
 
-        _recordedColumnResizes ??= new();
-        if (_state == State.Csi)
+        if (_state != State.Csi)
         {
-            if (_recordedColumnResizes.Count == 0)
-                _buffer.Modes.AllowsColumnModeSwitch = decision.InitiallyAllowed;
-            _recordedColumnResizes.Enqueue(decision);
-            return;
+            // The leading chunk is outside the retained window. Restore its CSI
+            // parameters so the original final still dispatches the whole mode list.
+            if (decision.CsiParameters is not { Length: > 0 and <= MaxCsiParamChars } parameters ||
+                parameters[0] != '?' || parameters.AsSpan().IndexOfAnyExceptInRange(' ', '?') >= 0 ||
+                !EnsureCsiParamCapacity(parameters.Length))
+                throw new ArgumentException("Missing or invalid recorded DEC private mode parameters.", nameof(decision));
+
+            BeginCsi();
+            parameters.AsSpan().CopyTo(_paramBuffer);
+            _paramLen = parameters.Length;
         }
 
-        _discardRecordedFinal = decision.Columns == WideColumnModeWidth ? 'h' : 'l';
-        if (decision.Rows > 0) _buffer.Resize(decision.Columns, decision.Rows);
-        _buffer.EnterBatchWrite();
-        try
+        _recordedColumnResizes ??= new();
+        if (_recordedColumnResizes.Count == 0)
         {
-            // Only requests that reach the enabled gate produce a host decision.
-            // Mode 40 may have been enabled by another parameter in the lost CSI.
-            _buffer.Modes.AllowsColumnModeSwitch = true;
-            if (decision.Rows > 0) _buffer.ApplyColumnMode(decision.Columns == WideColumnModeWidth);
+            _buffer.EnterBatchWrite();
+            try { _buffer.Modes.AllowsColumnModeSwitch = decision.InitiallyAllowed; }
+            finally { _buffer.ExitBatchWrite(); }
         }
-        finally { _buffer.ExitBatchWrite(); }
+        _recordedColumnResizes.Enqueue(decision);
     }
 
     private void SetColumnMode(bool wide)
@@ -82,8 +84,15 @@ public partial class AnsiParser
 
         accepted &= _buffer.Cols == columns;
         if (accepted) _buffer.ApplyColumnMode(wide);
-        _recordColumnResize?.Invoke(_columnFinalByteOffset,
-            new RecordedColumnResize(columns, accepted ? _buffer.Rows : 0, _columnModeInitiallyAllowed));
+        if (_recordColumnResize is { } record)
+        {
+            // The first decision carries the CSI prefix for a clipped recording.
+            // Repeated mode 3 parameters in the same CSI share this prefix.
+            string? parameters = _columnParametersRecorded ? null : new string(_paramBuffer, 0, _paramLen);
+            _columnParametersRecorded = true;
+            record(_columnFinalByteOffset,
+                new RecordedColumnResize(columns, accepted ? _buffer.Rows : 0, _columnModeInitiallyAllowed, parameters));
+        }
     }
 
     private bool TryColumnResize(int columns)

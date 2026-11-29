@@ -65,6 +65,9 @@ namespace Ntilde.VT
         [JsonPropertyName("deccolm_allowed"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? ColumnModeInitiallyAllowed { get; set; }
 
+        [JsonPropertyName("deccolm_csi_params"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ColumnModeCsiParameters { get; set; }
+
         [JsonPropertyName("n")]
         public string? MarkerName { get; set; }
 

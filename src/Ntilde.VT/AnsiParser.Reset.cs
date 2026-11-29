@@ -51,7 +51,6 @@ namespace Ntilde.VT
         {
             _buffer.Reset();
             _recordedColumnResizes?.Clear();
-            _discardRecordedFinal = '\0';
             ClearVsCodeCommandLine();
             OnKittyClipboardReset?.Invoke();
             OnPointerShapeReset?.Invoke();

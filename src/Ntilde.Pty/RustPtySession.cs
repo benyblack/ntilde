@@ -1450,12 +1450,13 @@ namespace Ntilde.Pty
         }
 
         /// <summary>Records a DECCOLM decision between the CSI prefix and final.</summary>
-        public void RecordColumnResize(int cols, int rows, bool initiallyAllowed) => RecordResize(cols, rows, initiallyAllowed);
+        public void RecordColumnResize(int cols, int rows, bool initiallyAllowed, string? csiParameters) =>
+            RecordResize(cols, rows, initiallyAllowed, csiParameters);
 
-        private void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null)
+        private void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null, string? columnModeCsiParameters = null)
         {
-            _recorder?.RecordResize(cols, rows, columnModeInitiallyAllowed);
-            _flightRecorder?.RecordResize(cols, rows, columnModeInitiallyAllowed);
+            _recorder?.RecordResize(cols, rows, columnModeInitiallyAllowed, columnModeCsiParameters);
+            _flightRecorder?.RecordResize(cols, rows, columnModeInitiallyAllowed, columnModeCsiParameters);
         }
 
         public void Dispose()

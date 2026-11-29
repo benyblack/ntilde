@@ -64,7 +64,7 @@ namespace Ntilde.Replay
             _timeProvider = timeProvider;
         }
 
-        public async Task RunAsync(
+        public Task RunAsync(
             Func<byte[], Task> onDataCallback,
             Func<int, int, Task>? onResizeCallback = null,
             Func<string, Task>? onMarkerCallback = null,
@@ -79,10 +79,28 @@ namespace Ntilde.Replay
             long startOffsetBytes = 0,
             Func<ReplayHeader, Task>? onHeaderCallback = null,
             Func<float, float, Task>? onSixelCellSizeCallback = null,
+            CancellationToken ct = default) =>
+            RunAsync(new ReplayRunOptions { PlaybackMode = realtime ? ReplayPlaybackMode.Realtime : ReplayPlaybackMode.Virtual },
+                onDataCallback, onResizeCallback, onMarkerCallback, onInputCallback, onSnapshotCallback, onTimeUpdate,
+                minTimeMs, fastForwardToMs, playbackSpeed, startOffsetBytes, onHeaderCallback, onSixelCellSizeCallback, ct);
+
+        /// <summary>Streams events with optional replay callbacks, including DECCOLM decisions.</summary>
+        public async Task RunAsync(
+            ReplayRunOptions options,
+            Func<byte[], Task> onDataCallback,
+            Func<int, int, Task>? onResizeCallback = null,
+            Func<string, Task>? onMarkerCallback = null,
+            Func<string, Task>? onInputCallback = null,
+            Func<ReplaySnapshot, Task>? onSnapshotCallback = null,
+            Func<long, Task>? onTimeUpdate = null,
+            long minTimeMs = 0,
+            long fastForwardToMs = 0,
+            double playbackSpeed = 1.0,
+            long startOffsetBytes = 0,
+            Func<ReplayHeader, Task>? onHeaderCallback = null,
+            Func<float, float, Task>? onSixelCellSizeCallback = null,
             CancellationToken ct = default)
         {
-            ReplayPlaybackMode playbackMode = realtime ? ReplayPlaybackMode.Realtime : ReplayPlaybackMode.Virtual;
-            var options = new ReplayRunOptions { PlaybackMode = playbackMode };
             _ = await RunWithResultAsync(
                 onDataCallback,
                 onResizeCallback,
@@ -453,7 +471,7 @@ namespace Ntilde.Replay
                     if (ev.Cols is int cols && ev.Rows is int rows)
                     {
                         if (ev.ColumnModeInitiallyAllowed is bool allowed && onColumnResize is not null)
-                            await onColumnResize(new RecordedColumnResize(cols, rows, allowed));
+                            await onColumnResize(new RecordedColumnResize(cols, rows, allowed, ev.ColumnModeCsiParameters));
                         else if (onResizeCallback is not null && (rows > 0 || ev.ColumnModeInitiallyAllowed is null))
                             await onResizeCallback(cols, rows);
                     }
