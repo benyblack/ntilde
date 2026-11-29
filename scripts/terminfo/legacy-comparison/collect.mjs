@@ -345,6 +345,8 @@ async function measurePeerClamp() {
 async function measureColumnSwitch() {
     await focusClampPane();
     await resizeColumns(80);
+    // Native resizing can leave the overlay scrollbar fading over the rightmost cells.
+    await pause(1600);
     for (const step of columnStages) {
         if (step.resize) await resizeColumns(step.resize);
         if (!ownedWindow().active) await focusClampPane();
