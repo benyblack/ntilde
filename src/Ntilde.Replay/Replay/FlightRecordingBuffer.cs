@@ -207,8 +207,14 @@ namespace Ntilde.Replay
                 else if (entry.Payload is { } data)
                     ev = new ReplayEvent { Type = "data", TimeOffsetMs = rebased, Data = Convert.ToBase64String(data) };
                 else
-                    ev = new ReplayEvent { Type = "resize", TimeOffsetMs = rebased, Cols = entry.Cols, Rows = entry.Rows,
-                        ColumnModeInitiallyAllowed = entry.ColumnModeInitiallyAllowed };
+                    ev = new ReplayEvent
+                    {
+                        Type = "resize",
+                        TimeOffsetMs = rebased,
+                        Cols = entry.Cols,
+                        Rows = entry.Rows,
+                        ColumnModeInitiallyAllowed = entry.ColumnModeInitiallyAllowed
+                    };
                 writer.WriteLine(JsonSerializer.Serialize(ev, ReplayJsonContext.Default.ReplayEvent));
             }
 
