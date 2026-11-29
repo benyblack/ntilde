@@ -27,10 +27,18 @@
     "sourceSnapshotPolicy": "readonly-owned-source-graph-osc702-version-v1",
     "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3"
   },
+  "stockCollectorRunId": "02be5c606e0e7d79ab8e11f142d21ae0",
   "stockCollector": {
     "rerun": false,
+    "counts": {
+      "inconclusive": 168,
+      "supported": 86,
+      "unsupported": 1
+    },
+    "suiteComplete": false,
     "probeHash": "16a690f34c0e",
     "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
-    "note": "Historical stock outcome retained. No fresh stock run for OSC 702."
+    "sourceRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "note": "Stock provenance carried forward from the frozen November 9 baseline. No fresh stock run for OSC 702."
   }
 }

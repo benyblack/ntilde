@@ -5047,8 +5047,8 @@
       ],
       "evidence": {
         "files": 7,
-        "bytes": 4550984,
-        "sha256": "df4e084d0d844cb62c3201af349fa591b81448e9b1b3ce8f5d3d2c02b4b9878e"
+        "bytes": 4551270,
+        "sha256": "8a944907e3c974757658c7a006ce44200d7998254b1eefdc9fe7a668b7aba08d"
       },
       "receipt": {
         "schemaVersion": 1,
@@ -5073,13 +5073,17 @@
       },
       "stock": {
         "basis": "carried-forward",
-        "runId": null,
-        "counts": null,
-        "suiteComplete": null,
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0",
+        "counts": {
+          "inconclusive": 168,
+          "supported": 86,
+          "unsupported": 1
+        },
+        "suiteComplete": false,
         "probeHash": "16a690f34c0e",
         "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
-        "sourceRevision": null,
-        "note": "Historical stock outcome retained. No fresh stock run for OSC 702."
+        "sourceRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+        "note": "Stock provenance carried forward from the frozen November 9 baseline. No fresh stock run for OSC 702."
       },
       "rederivation": {
         "status": "passed",

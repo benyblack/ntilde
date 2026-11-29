@@ -127,8 +127,10 @@ export async function buildPublication() {
             executableSha256: after.context.executableSha256, sourceSnapshotPolicy: after.context.sourceSnapshotPolicy,
             sourceSnapshotManifestSha256: after.context.sourceSnapshotManifestSha256,
         },
-        stockCollector: { rerun: false, probeHash: stock.source.probeHash, rawSha256: stock.source.rawSha256,
-            note: 'Historical stock outcome retained. No fresh stock run for OSC 702.' },
+        stockCollectorRunId: stock.source.stockCollectorRunId,
+        stockCollector: { rerun: false, counts: stock.counts, suiteComplete: stock.source.suiteComplete,
+            probeHash: stock.source.probeHash, rawSha256: stock.source.rawSha256, sourceRevision: stock.source.collectorSourceRevision,
+            note: 'Stock provenance carried forward from the frozen November 9 baseline. No fresh stock run for OSC 702.' },
     };
     const report = {
         suiteId, contractsVersion, scope: 'Fenced replies, stored cells, cursor and pane title in one disposable macOS direct-local pane per App revision.',

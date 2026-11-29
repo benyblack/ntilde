@@ -125,7 +125,7 @@ Stock-unsupported cases with qualified reassessments: `extensions.osc5522-clipbo
 | `prompt-parts` | 1 | v1 | passed | 1 | `55392bbf` | prompt-parts-v1 | 6 | `c5968ba7` |
 | `osc52-read` | 1 | v1 | passed | n/a | `7824244e` | owned-modern-x11-osc52-read-v1 | 7 | `23e435f5` |
 | `osc555` | 1 | v1 | passed | 1 | `373abd87` | osc555-v1 | 11 | `d43d7d56` |
-| `osc702-version` | 1 | v1 | passed | 1 | `7e19ea5f` | osc702-version-v1 | 7 | `df4e084d` |
+| `osc702-version` | 1 | v1 | passed | 1 | `7e19ea5f` | osc702-version-v1 | 7 | `8a944907` |
 
 Each suite is rederived by its publication test (`node --test scripts/terminfo/<suite>-publication.test.mjs`), which rebuilds the retained report from the retained journals through the live grading module and compares it byte for byte. Declarations and unit tests alone are not counted as qualification.
 
@@ -206,7 +206,7 @@ Stock grades are never rewritten by owned evidence. Each publication records its
 | `prompt-parts` | carried-forward | n/a | carried (see note) | n/a |
 | `osc52-read` | carried-forward | `02be5c60` | carried (see note) | n/a |
 | `osc555` | carried-forward | n/a | carried (see note) | n/a |
-| `osc702-version` | carried-forward | raw `c47151de` | carried (see note) | n/a |
+| `osc702-version` | carried-forward | `02be5c60` | 168/86/1 | `cf7d8759` |
 
 The baseline run itself is retained as a case-id to outcome map in [`2026-11-09-stock-baseline.json`](2026-11-09-stock-baseline.json); its raw output is git-ignored and not in the repository (`c47151de0dec…`). Profile: macOS, Ntilde 0.12.0 (identity `unverified`, operator supplied), no outer terminal or mux, default settings.
 The stock collector reports `suiteComplete=false` in every run.
