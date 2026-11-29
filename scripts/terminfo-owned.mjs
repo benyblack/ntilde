@@ -180,6 +180,12 @@ const deviceIdentitySources = {
     deviceIdentityOwnedSourceSha256: 'device-identity-owned.mjs',
     deviceIdentityWorkerSourceSha256: 'device-identity-worker.mjs',
 };
+const osc701Sources = {
+    ...deviceIdentitySources,
+    osc701ContractsSourceSha256: 'osc701-contracts.mjs',
+    osc701OwnedSourceSha256: 'osc701-owned.mjs',
+    osc701WorkerSourceSha256: 'osc701-worker.mjs',
+};
 const osc702Sources = {
     ...deviceIdentitySources,
     osc702ContractsSourceSha256: 'osc702-contracts.mjs',
@@ -275,6 +281,8 @@ const scopes = {
         sources: kittyColorStackSources, entry: kittyColorStackSources.kittyColorStackOwnedSourceSha256 },
     'device-state': { policy: 'readonly-owned-source-graph-device-state-v1',
         sources: deviceStateSources, entry: deviceStateSources.deviceStateOwnedSourceSha256 },
+    'osc701-locale': { policy: 'readonly-owned-source-graph-osc701-locale-v1',
+        sources: osc701Sources, entry: osc701Sources.osc701OwnedSourceSha256 },
     'osc702-version': { policy: 'readonly-owned-source-graph-osc702-version-v1',
         sources: osc702Sources, entry: osc702Sources.osc702OwnedSourceSha256 },
     'device-identity': { policy: 'readonly-owned-source-graph-device-identity-v1',

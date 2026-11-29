@@ -9,11 +9,11 @@
     "sha256": "24756992741d2396786d89f2b093e60b7e73d13ca988ed9b3f69165008bfd10d"
   },
   "reassessment": {
-    "caseId": "modes.decsscls",
+    "caseId": "extensions.osc701-locale",
     "qualification": {
-      "path": "../2026-11-29-decsscls/report.json",
-      "sha256": "73909c9d321086d7c661f6656aae276d9a9a73804b40a2ac5e85d41585634308"
+      "path": "../2026-11-29-osc701-locale/report.json",
+      "sha256": "706fe63ff5f9faf3ba3649de1900334927a5bfd70b09cf528d287a770026fdaf"
     },
-    "doc": "../2026-11-29-decsscls/report.md"
+    "doc": "../2026-11-29-osc701-locale/report.md"
   }
 }

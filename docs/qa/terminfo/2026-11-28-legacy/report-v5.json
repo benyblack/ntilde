@@ -517,7 +517,7 @@
       "name": "Locale query/set (OSC 701)",
       "path": "/extensions/osc-701-locale",
       "ownedSuite": null,
-      "note": "The exact locale query was silent inside complete fences. The retained policy covers parser routing. Locale set and readback evidence for the full effect is missing.",
+      "note": "Both OSC 701 queries completed with zero reply bytes. The ISO-8859-1 setter left the same specimen decoded as UTF-8. An independent control made the same pane decode the identical bytes as Latin-1 before reset.",
       "historicalStock": "inconclusive",
       "pinnedRegistration": {
         "app": true,
@@ -525,14 +525,52 @@
       },
       "pinnedVerdict": "inconclusive",
       "pinnedPaths": {
-        "terminal": null,
-        "termlessReplay": null
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
       },
-      "ownedDefault": "inconclusive",
+      "ownedDefault": "unsupported",
       "queryWitness": {
         "id": "q07.extensions.osc701-locale",
         "commandHex": "1b5d3730313b3f07",
         "observedEvidence": "silence"
+      },
+      "reassessment": {
+        "query": {
+          "outcome": "unsupported",
+          "exchanges": [
+            "completed-silence",
+            "completed-silence"
+          ]
+        },
+        "setter": {
+          "outcome": "unsupported",
+          "reason": "specimen retained its original decoding after the fenced setter"
+        },
+        "measurement": {
+          "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
+          "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+          "scriptsRevision": "0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad",
+          "platform": "macOS 27.0.1 (26A434), arm64",
+          "sourcePolicy": "readonly-owned-source-graph-osc701-locale-v1",
+          "receiptSchema": 1,
+          "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+          "nodeVersion": "v24.22.2",
+          "startedAt": "2026-11-29T08:30:54.549Z",
+          "releasedAt": "2026-11-29T08:30:58.053Z",
+          "geometry": {
+            "rows": 41,
+            "cols": 140
+          },
+          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+          "assemblySha256": "092aa11a69bfc45f01e582ec9f85cb3678a54857db5b51bce22ec6dc05756766",
+          "sourceSnapshotManifestSha256": "7282489846b5899bca752ec7b59bee2e6980161ccb104b93786766392c681d11",
+          "archiveSha256": "4694779bd34e7c8b5257c32b050c0e0b7bc0de3b4593af5810472bdf94134778"
+        },
+        "qualification": {
+          "path": "../2026-11-29-osc701-locale/report.json",
+          "sha256": "706fe63ff5f9faf3ba3649de1900334927a5bfd70b09cf528d287a770026fdaf"
+        },
+        "doc": "../2026-11-29-osc701-locale/report.md"
       }
     },
     {
@@ -686,7 +724,7 @@
       "name": "DECSSCLS — set scroll speed",
       "path": "/modes/decsscls-scroll-speed",
       "ownedSuite": null,
-      "note": "The VT510 smooth requests and explicit jump first showed all twelve rows together. Paced controls resolved 9 and 18 lines per second using the same native window frames.",
+      "note": "The public row has no pinned collector registration or historical stock grade. A timed observation of presentation at an explicit scroll speed with a jump-scroll control is missing.",
       "historicalStock": null,
       "pinnedRegistration": {
         "app": false,
@@ -697,34 +735,8 @@
         "terminal": null,
         "termlessReplay": null
       },
-      "ownedDefault": "unsupported",
-      "queryWitness": null,
-      "reassessment": {
-        "measurement": {
-          "runId": "777eeff9ed914f754d95266765aa5027",
-          "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
-          "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
-          "sourcePolicy": "readonly-owned-source-graph-decsscls-v1",
-          "receiptSchema": 1,
-          "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
-          "nodeVersion": "v24.22.2",
-          "startedAt": "2026-11-29T08:22:05.881Z",
-          "releasedAt": "2026-11-29T08:22:20.357Z",
-          "geometry": {
-            "rows": 41,
-            "cols": 140
-          },
-          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-          "assemblySha256": "5eed413f6308775559cd8da1dd3c7a32134a4961805686f02daabfd21439106d",
-          "sourceSnapshotManifestSha256": "f32a006e98cc8ba60f26c708bd6da7b21cab3d9d0c08d52b507b9aaf76b94fd9",
-          "archiveSha256": "f4f779f6818acbd5071f299ae2dc8f5fe59401cf4c5ccf1d8688cb850cf2f4db"
-        },
-        "qualification": {
-          "path": "../2026-11-29-decsscls/report.json",
-          "sha256": "73909c9d321086d7c661f6656aae276d9a9a73804b40a2ac5e85d41585634308"
-        },
-        "doc": "../2026-11-29-decsscls/report.md"
-      }
+      "ownedDefault": "inconclusive",
+      "queryWitness": null
     },
     {
       "id": "modes.decsclm",
@@ -748,12 +760,12 @@
     }
   ],
   "assessment": {
-    "requirementsSha256": "1e0d3fd203004600d67b50a2b302f0c278ae7c92e778455c3fa6eef4c63d44df",
+    "requirementsSha256": "8085c3de45d64843466e3499fa393a5968ace82aa5eb4ea0adafca2a206f0122",
     "previous": {
       "path": "report-v4.json",
       "sha256": "24756992741d2396786d89f2b093e60b7e73d13ca988ed9b3f69165008bfd10d"
     },
-    "caseId": "modes.decsscls",
+    "caseId": "extensions.osc701-locale",
     "changes": {
       "pinnedDefault": {
         "supported": 0,
