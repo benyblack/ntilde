@@ -20,7 +20,7 @@ export const defaultQaRoot = fileURLToPath(new URL('../../docs/qa/terminfo/', im
 
 export const verdicts = Object.freeze(['supported', 'unsupported', 'inconclusive']);
 /** Every layer an owned suite can measure; a claim naming anything else is refused. */
-export const measuredLayerNames = Object.freeze(['stored-state', 'actual-scrollback', 'app-resolved-color', 'parent-derived-resolution', 'cursor-position-report', 'controlled-pixels', 'generated-input-child-bytes', 'pane-metadata-and-session-status', 'desktop-backend-reset-api', 'app-and-kernel-pty-geometry', 'parent-monotonic-timing']);
+export const measuredLayerNames = Object.freeze(['stored-state', 'actual-scrollback', 'app-resolved-color', 'parent-derived-resolution', 'cursor-position-report', 'timed-default-output-audio', 'controlled-pixels', 'generated-input-child-bytes', 'pane-metadata-and-session-status', 'desktop-backend-reset-api', 'app-and-kernel-pty-geometry', 'parent-monotonic-timing']);
 /** Suites whose ids are terminfo.dev benchmark ids; the two findings are Ntilde-specific and never counted as benchmark ids. */
 const sgrAttrsFile = '2026-11-08-sgr-attributes-qualification.json';
 
@@ -123,6 +123,8 @@ export const benchmarkSuites = Object.freeze([
         module: 'prompt-parts-contracts.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'prompt-parts-publication.test.mjs' },
     { ...directory('osc52-read', '2026-11-27-osc52-read', '2026-11-27-osc52-read/report.md'),
         module: 'osc52-read-results.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc52-read-publication.test.mjs' },
+    { ...directory('osc440', '2026-11-29-osc440-audio', '2026-11-29-osc440-audio/report.md'),
+        module: 'osc-audio-contract.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc-audio-publication.test.mjs' },
     { ...directory('osc555', '2026-11-27-osc555-flash', '2026-11-27-osc555-flash/report.md'),
         module: 'osc-flash-contract.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'], test: 'osc-flash-publication.test.mjs' },
     { ...directory('osc702-version', '2026-11-29-osc702-version', '2026-11-29-osc702-version/report.md'),
@@ -289,6 +291,7 @@ export function measuredLayersOf(evidence, scope) {
     }
     // Retained CPR exchanges and controlled synthetic-phase captures are their own layers, never folded into stored state.
     if (/cpr/.test(text)) layers.push('cursor-position-report');
+    if (/timed-audio-device-tap/.test(text)) layers.push('timed-default-output-audio');
     if (/controlled-pixels/.test(text)) layers.push('controlled-pixels');
     // Declared App events routed through the production input path, measured as the exact bytes an independent child reader received.
     if (/generated-input/.test(text)) layers.push('generated-input-child-bytes');

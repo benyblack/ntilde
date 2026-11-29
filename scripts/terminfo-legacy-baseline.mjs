@@ -10,6 +10,7 @@ import { upstreamBundleSha256, upstreamReceipt } from './terminfo/collector.mjs'
 import { benchmarkSuites, defaultQaRoot, effectVerdictOf, evidenceDigest, loadPublication, pinnedVerdictOf,
     readText, rederive, verdicts } from './terminfo/qualification-inventory.mjs';
 import { extractOwnedArchive } from './terminfo-core-results.mjs';
+import { buildPublication as buildOsc440Publication } from './terminfo/osc-audio-publication.mjs';
 import { buildPublication as buildOsc702Publication } from './terminfo/osc702-publication.mjs';
 import { buildPublication as buildOsc710Publication } from './terminfo/osc710-publication.mjs';
 
@@ -19,6 +20,8 @@ const manifestV2Sha256 = '7cbbcefed7dca51f59b09c76ac7acbdf9e1265d0499b9716fda044
 const manifestV3Sha256 = '555a0d839b4bce12460ea1bcfb4dc1bba7360b49536fb3e18afa672b3eeb930d';
 const osc710Id = 'extensions.osc710-font-normal';
 const osc702Id = 'extensions.osc702-version';
+const manifestV4Sha256 = '3118fb8ca034b65de0af8e650e91b55f83bed160eed4f4fa37963252f1fc105d';
+const osc440Id = 'extensions.osc440-audio';
 const checksumId = 'editing.decrqcra';
 const scrollSpeedId = 'modes.decsscls';
 const queryRequests = {
@@ -281,17 +284,49 @@ export async function buildLegacyReportV3(base) {
         previous: manifest.previousAssessment, caseId: osc710Id, changes }, totals: results, rows };
 }
 
+export async function buildLegacyAudioReport(base) {
+    const version = 4;
+    const directory = join(defaultQaRoot, publication);
+    const manifest = JSON.parse(pinnedBytes(join(directory, 'requirements-v' + version + '.json'), manifestV4Sha256));
+    const verify = pin => JSON.parse(pinnedBytes(join(directory, pin.path), pin.sha256));
+    requireLegacy(manifest.schemaVersion === version && manifest.reassessment.caseId === osc440Id
+        && manifest.baseRequirements.sha256 === base.manifestSha256, 'audio reassessment requirements differ');
+    verify(manifest.baseRequirements);
+    requireLegacy(isDeepStrictEqual(verify(manifest.previousAssessment), base), 'previous assessment differs');
+    const { report: qualification } = await buildOsc440Publication();
+    requireLegacy(isDeepStrictEqual(verify(manifest.reassessment.qualification), qualification), 'OSC 440 qualification differs');
+    const item = exactCase(qualification.cases, osc440Id, 'caseId');
+    const before = exactCase(base.rows, osc440Id, 'id');
+    const pinnedVerdict = pinnedVerdictOf(item), ownedDefault = effectVerdictOf(item);
+    requireLegacy(before.pinnedVerdict === pinnedVerdict && before.historicalStock === item.stock.historical
+        && item.stock.fresh === null, 'OSC 440 pinned or stock scope differs');
+    const replacement = { ...before, pinnedVerdict, ownedDefault,
+        pinnedPaths: { terminal: pinnedVerdict, termlessReplay: null },
+        note: 'The exact bell.wav request completed its fence. The unfiltered output tap detected both playbacks of the same WAV. The baseline and the 10-second post-fence window were silent.',
+        reassessment: { measurement: qualification.measurement, qualification: manifest.reassessment.qualification, doc: manifest.reassessment.doc } };
+    const rows = base.rows.map(row => row.id === osc440Id ? replacement : row);
+    const results = {
+        ...base.totals, pinnedDefault: totals(rows, 'pinnedVerdict'), ownedDefault: totals(rows, 'ownedDefault'),
+        ownedWithChecksumOptIn: totals(rows.map(row => ({ owned: row.optIn?.ownedEffect ?? row.ownedDefault })), 'owned'),
+    };
+    const changes = Object.fromEntries(['pinnedDefault', 'ownedDefault', 'ownedWithChecksumOptIn', 'historicalStock'].map(key =>
+        [key, Object.fromEntries(verdicts.map(verdict => [verdict, results[key][verdict] - base.totals[key][verdict]]))]));
+    return { ...base, schemaVersion: version, assessment: { requirementsSha256: manifestV4Sha256,
+        previous: manifest.previousAssessment, caseId: osc440Id, changes }, totals: results, rows };
+}
+
 export function renderLegacy(report) {
     const display = key => {
         const { supported, unsupported, inconclusive } = report.totals[key];
         return `${supported} supported / ${unsupported} unsupported / ${inconclusive} inconclusive`;
     };
     const version = report.schemaVersion;
-    const v2 = version === 2, v3 = version === 3;
+    const v2 = version === 2, v3 = version === 3, v4 = version === 4;
     const claimNotes = {
         1: 'This publication reuses those runs and adds zero benchmark inventory claims.',
         2: 'The OSC 702 qualification adds one owned claim and uses the existing benchmark ID.',
         3: 'The OSC 710 and OSC 702 qualifications each add one owned claim for an existing benchmark ID.',
+        4: 'This assessment carries forward the OSC 702 and OSC 710 results and adds the OSC 440 playback result.',
     };
     const versionSuffix = version > 1 ? '-v' + version : '';
     const origin = 'https://terminfo.dev';
@@ -299,6 +334,7 @@ export function renderLegacy(report) {
     const revisionLink = 'https://github.com/benyblack/ntilde/blob/' + ref + '/';
     return [
         '# Legacy baseline evidence in Ntilde' + (version > 1 ? ' (v' + version + ')' : ''), '',
+        ...(v4 ? ['This assessment adds OSC 440 to the 17 frozen requirements. [Prior assessment](report-v3.md) · [Version 4 manifest](requirements-v4.json)', ''] : []),
         ...(v3 ? ['This assessment adds OSC 710 to the same 17 frozen requirements and carries forward the OSC 702 qualification. [Prior assessment](report-v2.md) · [Version 3 manifest](requirements-v3.json)', ''] : []),
         ...(v2 ? ['This assessment updates OSC 702 using a new owned run against the same 17 frozen requirements. [Prior assessment](report.md) · [Version 2 manifest](requirements-v2.json)', ''] : []),
         `Both tables on the [Legacy baseline page](${report.upstream.source}) listed the same ${report.totals.denominator} rows on ${report.upstream.retrievedOn}. The [captured membership](upstream-membership.json) preserves both lists. The [frozen manifest](requirements-v1.json) crosswalks the live links to the archived catalogue and \`${report.collector.package}\` (probe hash \`${report.collector.probeHash}\`). DECSSCLS appears in the catalogue and both tables. The pinned collector has no registration for it.`,
@@ -331,13 +367,14 @@ export function renderLegacy(report) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [mode, ...extra] = process.argv.slice(2);
+    const versions = extra.filter(arg => arg === '--v2' || arg === '--v3' || arg === '--v4');
     requireLegacy(['--check', '--write'].includes(mode) && extra.length === new Set(extra).size
-        && extra.every(arg => ['--v2', '--v3', '--rederive'].includes(arg)) && !(extra.includes('--v2') && extra.includes('--v3')),
-        'use (--check | --write) [--v2 | --v3] [--rederive]');
-    const base = buildLegacyReport({ replay: extra.includes('--rederive') });
-    const v3 = extra.includes('--v3'), v2 = extra.includes('--v2') || v3;
-    let report = v2 ? await buildLegacyReportV2(base) : base;
-    if (v3) report = await buildLegacyReportV3(report);
+        && versions.length <= 1 && extra.every(arg => ['--v2', '--v3', '--v4', '--rederive'].includes(arg)),
+    'use (--check | --write) [--v2 | --v3 | --v4] [--rederive]');
+    let report = buildLegacyReport({ replay: extra.includes('--rederive') });
+    if (versions.length) report = await buildLegacyReportV2(report);
+    if (versions[0] === '--v3' || versions[0] === '--v4') report = await buildLegacyReportV3(report);
+    if (versions[0] === '--v4') report = await buildLegacyAudioReport(report);
     const name = report.schemaVersion > 1 ? 'report-v' + report.schemaVersion : 'report';
     for (const [file, derived] of [[name + '.json', json(report)], [name + '.md', renderLegacy(report)]]) {
         const path = join(defaultQaRoot, publication, file);

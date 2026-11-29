@@ -40,8 +40,8 @@
     ]
   },
   "totals": {
-    "uniqueBenchmarkIds": 164,
-    "suiteClaims": 168,
+    "uniqueBenchmarkIds": 165,
+    "suiteClaims": 169,
     "idsWithMultipleClaims": [
       "extensions.osc-633-vscode",
       "extensions.sixel",
@@ -49,7 +49,7 @@
       "sgr.fg.standard"
     ],
     "effectSupportedIds": 155,
-    "effectUnsupportedIds": 7,
+    "effectUnsupportedIds": 8,
     "effectOtherIds": 2,
     "pinnedAndEffectSupportedIds": 98,
     "effectSupportedPinnedInconclusiveIds": [
@@ -114,6 +114,7 @@
     "effectUnsupportedPinnedInconclusiveIds": [
       "extensions.osc113-reset-pointer-fg",
       "extensions.osc114-reset-pointer-bg",
+      "extensions.osc440-audio",
       "extensions.osc52-read",
       "extensions.osc710-font-normal",
       "extensions.osc720-scroll-up",
@@ -121,7 +122,7 @@
       "modes.decsclm"
     ],
     "effectSupportedOfStockInconclusive": 153,
-    "effectUnsupportedOfStockInconclusive": 7,
+    "effectUnsupportedOfStockInconclusive": 8,
     "pinnedSupportedOfStockInconclusive": 96,
     "reassessedStockUnsupportedIds": [
       "extensions.osc5522-clipboard"
@@ -139,9 +140,9 @@
     },
     "remainingAgainstStockInconclusive": {
       "effectUnqualified": 15,
-      "effectMeasuredUnsupported": 7,
+      "effectMeasuredUnsupported": 8,
       "effectMeasuredOther": 2,
-      "effectNotMeasured": 6,
+      "effectNotMeasured": 5,
       "notPinnedSupported": 72
     }
   },
@@ -4983,6 +4984,59 @@
       }
     },
     {
+      "suite": "osc440",
+      "suiteId": "ntilde-owned-osc440-audio-v1",
+      "contractsVersion": 1,
+      "liveContractsVersion": 1,
+      "publication": "2026-11-29-osc440-audio/",
+      "doc": "2026-11-29-osc440-audio/report.md",
+      "caseCount": 1,
+      "caseIds": [
+        "extensions.osc440-audio"
+      ],
+      "evidence": {
+        "files": 5,
+        "bytes": 1866631,
+        "sha256": "b8bf84059d9f3b5c672b456c2252f78a7df9e345ed91a12eb6deb0e797d0c3ba"
+      },
+      "receipt": {
+        "schemaVersion": 1,
+        "runId": "a31f9098dafed7795fe71d1d50b7ad36",
+        "cellReceipt": null,
+        "suiteEvidence": null
+      },
+      "run": {
+        "ownedRunId": "a31f9098dafed7795fe71d1d50b7ad36",
+        "measuredAt": "2026-11-29T01:03:52.007Z",
+        "appRevision": "3803807bb99f86a0e2a9801b6a769dda12516e49",
+        "appVersion": "0.14.0+3803807bb99f86a0e2a9801b6a769dda12516e49",
+        "appVersionSource": "operator supplied; not independently verified",
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "scriptsRevision": "e68185ebd13fa246f217aa568178258efaca9f04",
+        "collectorAdapterId": "ntilde-owned-osc440-audio-v1",
+        "collectorAdapterBundleSha256": null,
+        "gradingAdapterId": null,
+        "gradingAdapterBundleSha256": null,
+        "sourceSnapshotPolicy": "readonly-owned-source-graph-osc440-v1",
+        "sourceSnapshotManifestSha256": "853fb09e7768ace3d74cf0d9bb58d26495661892935eb0bbdc387272751c44a2"
+      },
+      "stock": {
+        "basis": "carried-forward",
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0",
+        "counts": null,
+        "suiteComplete": null,
+        "probeHash": null,
+        "rawSha256": null,
+        "sourceRevision": null,
+        "note": "Outcome carried forward from 2026-11-09-stock-baseline.json."
+      },
+      "rederivation": {
+        "status": "passed",
+        "command": "node --test scripts/terminfo/osc-audio-publication.test.mjs",
+        "testSha256": "31e48bf80f568d82536710d9902252809c12dee347d299bb9de2e344c83d6cf2"
+      }
+    },
+    {
       "suite": "osc555",
       "suiteId": "ntilde-owned-osc555-visual-flash-v1",
       "contractsVersion": 1,
@@ -8655,6 +8709,60 @@
             "pane-metadata-and-session-status"
           ],
           "evidenceTag": "owned-pane-metadata-and-session-status"
+        }
+      ]
+    },
+    {
+      "id": "extensions.osc440-audio",
+      "kind": "benchmark",
+      "stockOutcome": "inconclusive",
+      "pinned": {
+        "best": "inconclusive",
+        "byClaim": [
+          {
+            "suite": "osc440",
+            "verdict": "inconclusive"
+          }
+        ]
+      },
+      "effect": {
+        "verdict": "unsupported",
+        "byClaim": [
+          {
+            "suite": "osc440",
+            "verdict": "unsupported"
+          }
+        ]
+      },
+      "claims": [
+        {
+          "id": "extensions.osc440-audio",
+          "suite": "osc440",
+          "status": "qualified",
+          "pinned": {
+            "verdict": "inconclusive",
+            "note": "Cursor response does not measure OSC 440 audio playback"
+          },
+          "effect": {
+            "verdict": "unsupported"
+          },
+          "reportedConclusion": {
+            "outcome": "inconclusive",
+            "grading": "pinned"
+          },
+          "divergence": {
+            "recordedInReport": true,
+            "kind": "pinned-inconclusive-by-design",
+            "pinned": "inconclusive",
+            "effect": "unsupported",
+            "reason": "Cursor response does not measure OSC 440 audio playback"
+          },
+          "measuredLayers": [
+            "stored-state",
+            "cursor-position-report",
+            "timed-default-output-audio"
+          ],
+          "evidenceTag": "stored-cells-and-cpr-and-timed-audio-device-tap"
         }
       ]
     },

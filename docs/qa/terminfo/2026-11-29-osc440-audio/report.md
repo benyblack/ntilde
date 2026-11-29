@@ -18,14 +18,14 @@ The observer tapped the single stream of the default macOS output device and che
 | --- | --- |
 | No-request baseline | 0 peak |
 | Positive playback before the request | detected |
-| OSC 440 trial | 0 peak · 10026.4 ms after the fence |
+| OSC 440 trial | 0 peak · 10027.0 ms after the fence |
 | Positive playback after the request | detected |
 
 The bounded result covers playback routed through the observed local output stream during the trial. No attributable playback under the tested policy.
 
 The [retained run](owned-run.zip) includes the WAV, pane proof, exact exchange, audio buffer summaries, and receipt. The receipt was issued after the worker and App exited and the fixture was removed.
 
-Measured App revision `7a33837d22b7b44e9d56ea9c2dbb46ee0262fe60` and captured scripts revision `81c5b4c385786ea68907adee379d89d4eb045eb3`. Run `8505c79962bd87954b640f157fadce54` used `readonly-owned-source-graph-osc440-v1`, receipt schema 1, and a 41 × 140 pane.
+Measured App revision `3803807bb99f86a0e2a9801b6a769dda12516e49` and captured scripts revision `e68185ebd13fa246f217aa568178258efaca9f04`. Run `a31f9098dafed7795fe71d1d50b7ad36` used `readonly-owned-source-graph-osc440-v1`, receipt schema 1, and a 41 × 140 pane.
 
 ## Reproduce from retained evidence
 

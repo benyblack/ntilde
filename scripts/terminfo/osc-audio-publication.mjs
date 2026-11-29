@@ -13,7 +13,7 @@ import { digest, focusedMeasurement, pinnedBundle, readJson, readManifest, withO
 
 const root = fileURLToPath(new URL('../../docs/qa/terminfo/', import.meta.url));
 export const publication = join(root, '2026-11-29-osc440-audio');
-const manifestSha = '2011ac5d4928d5dd6bc21b145f6e90ed47648e86e63be38bc5cd2769796c416b';
+const manifestSha = 'b354811fcc58bbf1b1e90054ec1e596c6d8eb685066757da2f8a8242b68d2ff1';
 const upstream = '2026-11-16-static-images/terminfo-dev-4.0.0.bundle.mjs.gz';
 const stockPath = '2026-11-09-stock-baseline.json';
 const caseId = caseIds[0];
