@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
   "measurement": {
-    "runId": "a1daecbabef518a0f853ab38b090c3c6",
+    "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
     "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
-    "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+    "scriptsRevision": "0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad",
     "platform": "macOS 27.0.1 (26A434), arm64",
     "sourcePolicy": "readonly-owned-source-graph-osc701-locale-v1",
     "receiptSchema": 1
   },
   "archives": {
-    "owned-run.zip": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d"
+    "owned-run.zip": "4694779bd34e7c8b5257c32b050c0e0b7bc0de3b4593af5810472bdf94134778"
   },
   "attempts": [
     {
@@ -26,6 +26,13 @@
       "runId": "434cff8d56d6a0cac598732a48082736",
       "scriptsRevision": "b4ab10246b2cf40f19c6455b7c4a76af0b09870d",
       "disposition": "Aborted before OSC 701. The reset advanced the history generation from 2 to 4, which the initial exact-metadata check rejected. Cleanup and lease release passed."
+    },
+    {
+      "file": "attempt-a1daecbabef518a0f853ab38b090c3c6.zip",
+      "sha256": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d",
+      "runId": "a1daecbabef518a0f853ab38b090c3c6",
+      "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+      "disposition": "This run established the same query and setter outcomes with the in-pane decoder control. The measurement was repeated after SonarCloud-driven collector changes."
     }
   ]
 }

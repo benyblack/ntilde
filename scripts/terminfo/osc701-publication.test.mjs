@@ -21,7 +21,7 @@ test('the real OSC 701 run, both grades and the unchanged pinned callbacks reder
     assert.deepEqual([report.owned.decoding.before, report.owned.decoding.after, report.owned.decoding.restored,
         report.owned.decoding.alternateCells], ['é', 'é', 'é', 'Ã©']);
     assert.equal(row.stock.fresh, null);
-    assert.equal(report.attempts.length, 2);
+    assert.equal(report.attempts.length, 3);
     const { historyGeneration } = report.owned.decoding;
     assert.ok(historyGeneration.afterControlReset > historyGeneration.initial);
     assert.equal(historyGeneration.final, historyGeneration.afterControlReset);

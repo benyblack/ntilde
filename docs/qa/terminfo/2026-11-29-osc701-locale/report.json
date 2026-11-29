@@ -4,28 +4,28 @@
   "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
   "probeHash": "16a690f34c0e",
   "measurement": {
-    "runId": "a1daecbabef518a0f853ab38b090c3c6",
+    "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
     "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
-    "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+    "scriptsRevision": "0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad",
     "platform": "macOS 27.0.1 (26A434), arm64",
     "sourcePolicy": "readonly-owned-source-graph-osc701-locale-v1",
     "receiptSchema": 1,
     "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
     "nodeVersion": "v24.22.2",
-    "startedAt": "2026-11-29T08:17:17.900Z",
-    "releasedAt": "2026-11-29T08:17:20.751Z",
+    "startedAt": "2026-11-29T08:30:54.549Z",
+    "releasedAt": "2026-11-29T08:30:58.053Z",
     "geometry": {
       "rows": 41,
       "cols": 140
     },
     "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
     "assemblySha256": "092aa11a69bfc45f01e582ec9f85cb3678a54857db5b51bce22ec6dc05756766",
-    "sourceSnapshotManifestSha256": "08042e7d2e77eb3781bf11f20da4818bcffe3d49e685c31d40a75ebfc903801f",
-    "archiveSha256": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d"
+    "sourceSnapshotManifestSha256": "7282489846b5899bca752ec7b59bee2e6980161ccb104b93786766392c681d11",
+    "archiveSha256": "4694779bd34e7c8b5257c32b050c0e0b7bc0de3b4593af5810472bdf94134778"
   },
   "scope": "Fenced replies and paired stored cells in one disposable macOS direct-local pane.",
   "owned": {
-    "runId": "a1daecbabef518a0f853ab38b090c3c6",
+    "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
     "suite": "ntilde-owned-osc701-locale-v1",
     "metadata": {
       "assembly": "Ntilde.VT.dll",
@@ -40,10 +40,10 @@
         "wireRequestHex": "1b5b3e71",
         "rawHex": "1b503e7c4e74696c646520302e31342e301b5c",
         "replyHex": "1b503e7c4e74696c646520302e31342e301b5c",
-        "fenceHex": "1b5b3f35323531333b3024791b5b3f33383837393b302479",
+        "fenceHex": "1b5b3f35343638363b3024791b5b3f36313433353b302479",
         "nonces": [
-          52513,
-          38879
+          54686,
+          61435
         ],
         "completed": true,
         "kind": "delivery-control"
@@ -53,10 +53,10 @@
         "wireRequestHex": "1b5d3730313b3f071b5b63",
         "rawHex": "1b5b3f36323b343b323263",
         "replyHex": "",
-        "fenceHex": "1b5b3f35313234303b3024791b5b3f34343734313b302479",
+        "fenceHex": "1b5b3f34353835393b3024791b5b3f35353632323b302479",
         "nonces": [
-          51240,
-          44741
+          45859,
+          55622
         ],
         "completed": true,
         "kind": "completed-silence"
@@ -66,10 +66,10 @@
         "wireRequestHex": "1b5d3730313b3f07",
         "rawHex": "",
         "replyHex": "",
-        "fenceHex": "1b5b3f33333532393b3024791b5b3f35333937363b302479",
+        "fenceHex": "1b5b3f34383132383b3024791b5b3f34303138343b302479",
         "nonces": [
-          33529,
-          53976
+          48128,
+          40184
         ],
         "completed": true,
         "kind": "completed-silence"
@@ -79,10 +79,10 @@
         "wireRequestHex": "1b5d3730313b656e5f55532e49534f383835392d3107",
         "rawHex": "",
         "replyHex": "",
-        "fenceHex": "1b5b3f35343734383b3024791b5b3f34353337363b302479",
+        "fenceHex": "1b5b3f33393932313b3024791b5b3f34373730393b302479",
         "nonces": [
-          54748,
-          45376
+          39921,
+          47709
         ],
         "completed": true,
         "kind": "completed-silence"
@@ -92,10 +92,10 @@
         "wireRequestHex": "1b5d3730313b656e5f55532e5554462d3807",
         "rawHex": "",
         "replyHex": "",
-        "fenceHex": "1b5b3f33373539323b3024791b5b3f35363831333b302479",
+        "fenceHex": "1b5b3f35373231323b3024791b5b3f36323230393b302479",
         "nonces": [
-          37592,
-          56813
+          57212,
+          62209
         ],
         "completed": true,
         "kind": "completed-silence"
@@ -105,10 +105,10 @@
         "wireRequestHex": "1b5b3e71",
         "rawHex": "1b503e7c4e74696c646520302e31342e301b5c",
         "replyHex": "1b503e7c4e74696c646520302e31342e301b5c",
-        "fenceHex": "1b5b3f35323230343b3024791b5b3f33373032333b302479",
+        "fenceHex": "1b5b3f35313539363b3024791b5b3f33353039303b302479",
         "nonces": [
-          52204,
-          37023
+          51596,
+          35090
         ],
         "completed": true,
         "kind": "delivery-control"
@@ -145,10 +145,10 @@
         "final": 4
       }
     },
-    "paneId": "549f2385-6cc3-413c-8868-ac9f4a53b31d",
+    "paneId": "73df4ccb-56d0-4b54-8e55-1c147280e948",
     "tty": "/dev/ttys007",
-    "appPid": 53384,
-    "workerPid": 53386,
+    "appPid": 63779,
+    "workerPid": 63781,
     "restored": true
   },
   "attempts": [
@@ -165,6 +165,13 @@
       "runId": "434cff8d56d6a0cac598732a48082736",
       "scriptsRevision": "b4ab10246b2cf40f19c6455b7c4a76af0b09870d",
       "disposition": "Aborted before OSC 701. The reset advanced the history generation from 2 to 4, which the initial exact-metadata check rejected. Cleanup and lease release passed."
+    },
+    {
+      "file": "attempt-a1daecbabef518a0f853ab38b090c3c6.zip",
+      "sha256": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d",
+      "runId": "a1daecbabef518a0f853ab38b090c3c6",
+      "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+      "disposition": "This run established the same query and setter outcomes with the in-pane decoder control. The measurement was repeated after SonarCloud-driven collector changes."
     }
   ],
   "cases": [

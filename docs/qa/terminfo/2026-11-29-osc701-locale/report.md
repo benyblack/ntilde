@@ -17,10 +17,11 @@ The final specimen decoded as `é` after the UTF-8 restore request. The reset ad
 
 ## Reproduce
 
-Run `a1daecbabef518a0f853ab38b090c3c6` used App `559201f44a00f2804dec041cdb2fe04935c2ebb7` and collector `d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3` on macOS 27.0.1 (26A434), arm64. The retained archive includes request bytes, reply bytes, nonce fences, App snapshots, independent decode controls and cleanup proof. [Owned archive](owned-run.zip) · [Machine-readable result](report.json)
+Run `0ad3ac92f61b18f0593d2cdb8d601372` used App `559201f44a00f2804dec041cdb2fe04935c2ebb7` and collector `0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad` on macOS 27.0.1 (26A434), arm64. The retained archive includes request bytes, reply bytes, nonce fences, App snapshots, independent decode controls and cleanup proof. [Owned archive](owned-run.zip) · [Machine-readable result](report.json)
 
 - Superseded by the same-byte pane decoder control. The independent iconv control was written to the pane after transcoding to UTF-8. [Earlier archive](attempt-pretranscoded.zip)
 - Aborted before OSC 701. The reset advanced the history generation from 2 to 4, which the initial exact-metadata check rejected. Cleanup and lease release passed. [Earlier archive](attempt-reset-generation.zip)
+- This run established the same query and setter outcomes with the in-pane decoder control. The measurement was repeated after SonarCloud-driven collector changes. [Earlier archive](attempt-a1daecbabef518a0f853ab38b090c3c6.zip)
 
 From the repository root with Node 24 and Python 3, rederive the retained qualification offline.
 

@@ -17,7 +17,7 @@ export const publication = join(qa, '2026-11-29-osc701-locale');
 export const suiteId = scope.id;
 export const contractsVersion = 1;
 export const caseIds = [caseId];
-const manifestSha = 'f6bfdad3d8b1672bfcc2d7d076a1b1e8541a9ad0fac743702cd741a69b46c27c';
+const manifestSha = '7612b62f811458f0747b05fa671e22a1673fb4d29c2cafc473d7fd4659fe1df9';
 
 function pinnedProbe() {
     const bytes = gunzipSync(readFileSync(join(qa, '2026-11-16-static-images/terminfo-dev-4.0.0.bundle.mjs.gz')), { maxOutputLength: 1_000_000 });

@@ -126,7 +126,7 @@ Stock-unsupported cases with qualified reassessments: `extensions.osc5522-clipbo
 | `osc52-read` | 1 | v1 | passed | n/a | `7824244e` | owned-modern-x11-osc52-read-v1 | 7 | `23e435f5` |
 | `osc440` | 1 | v1 | passed | 1 | `3803807b` | osc440-v1 | 5 | `b8bf8405` |
 | `osc555` | 1 | v1 | passed | 1 | `373abd87` | osc555-v1 | 11 | `d43d7d56` |
-| `osc701-locale` | 1 | v1 | passed | 1 | `559201f4` | osc701-locale-v1 | 7 | `9098b3b2` |
+| `osc701-locale` | 1 | v1 | passed | 1 | `559201f4` | osc701-locale-v1 | 8 | `1cb9ccec` |
 | `osc702-version` | 1 | v1 | passed | 1 | `7e19ea5f` | osc702-version-v1 | 7 | `8a944907` |
 | `osc710-font-normal` | 1 | v1 | passed | 1 | `38c52405` | osc710-font-normal-v1 | 12 | `7a071019` |
 

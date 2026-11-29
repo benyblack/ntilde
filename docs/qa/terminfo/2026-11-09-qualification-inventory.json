@@ -5102,30 +5102,30 @@
         "extensions.osc701-locale"
       ],
       "evidence": {
-        "files": 7,
-        "bytes": 6817119,
-        "sha256": "9098b3b20007ad42128096ce13bca5249ee181630f557ab984ad0e8e17cfacb0"
+        "files": 8,
+        "bytes": 9086655,
+        "sha256": "1cb9ccec6ca43cce79b3393c03abffd7c65a062b2d31e9ce18a3349f128179ee"
       },
       "receipt": {
         "schemaVersion": 1,
-        "runId": "a1daecbabef518a0f853ab38b090c3c6",
+        "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
         "cellReceipt": {},
         "suiteEvidence": null
       },
       "run": {
-        "ownedRunId": "a1daecbabef518a0f853ab38b090c3c6",
-        "measuredAt": "2026-11-29T08:17:17.900Z",
+        "ownedRunId": "0ad3ac92f61b18f0593d2cdb8d601372",
+        "measuredAt": "2026-11-29T08:30:54.549Z",
         "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
         "appVersion": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
         "appVersionSource": "operator supplied; not independently verified",
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+        "scriptsRevision": "0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad",
         "collectorAdapterId": "ntilde-owned-osc701-locale-v1",
         "collectorAdapterBundleSha256": null,
         "gradingAdapterId": null,
         "gradingAdapterBundleSha256": null,
         "sourceSnapshotPolicy": "readonly-owned-source-graph-osc701-locale-v1",
-        "sourceSnapshotManifestSha256": "08042e7d2e77eb3781bf11f20da4818bcffe3d49e685c31d40a75ebfc903801f"
+        "sourceSnapshotManifestSha256": "7282489846b5899bca752ec7b59bee2e6980161ccb104b93786766392c681d11"
       },
       "stock": {
         "basis": "carried-forward",
@@ -5140,7 +5140,7 @@
       "rederivation": {
         "status": "passed",
         "command": "node --test scripts/terminfo/osc701-publication.test.mjs",
-        "testSha256": "dbc6284f372cb5857361bb2137396821dacf041660eeb6f9b56ecc352f119b3d"
+        "testSha256": "d0dc177ce68dd427e4750562c4641214b0df066491dfbaf753339f890fe268a9"
       }
     },
     {

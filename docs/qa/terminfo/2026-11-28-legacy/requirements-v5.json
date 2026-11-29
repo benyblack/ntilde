@@ -12,7 +12,7 @@
     "caseId": "extensions.osc701-locale",
     "qualification": {
       "path": "../2026-11-29-osc701-locale/report.json",
-      "sha256": "97892dae68bea77c5b57ebed4bb1a110dad9bf47b6ba9dd056b778c258c150e1"
+      "sha256": "706fe63ff5f9faf3ba3649de1900334927a5bfd70b09cf528d287a770026fdaf"
     },
     "doc": "../2026-11-29-osc701-locale/report.md"
   }
