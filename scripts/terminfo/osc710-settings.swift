@@ -25,11 +25,6 @@ func labels(_ node: AXUIElement) -> [String] {
     }
 }
 
-func descendants(_ node: AXUIElement, depth: Int = 0) -> [AXUIElement] {
-    guard depth < 12 else { return [node] }
-    return [node] + elements(node, kAXChildrenAttribute).flatMap { descendants($0, depth: depth + 1) }
-}
-
 let deadline = ProcessInfo.processInfo.systemUptime + 2.6
 
 func waitFor<T>(_ description: String, _ predicate: () -> T?) throws -> T {
@@ -40,19 +35,17 @@ func waitFor<T>(_ description: String, _ predicate: () -> T?) throws -> T {
     throw SettingsError("Could not find " + description)
 }
 
-func postKey(_ code: CGKeyCode, _ pid: pid_t, flags: CGEventFlags = []) throws {
+func postKey(_ code: CGKeyCode, _ pid: pid_t, flags: CGEventFlags = [], text: String? = nil) throws {
     for down in [true, false] {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down) else {
             throw SettingsError("Could not create Settings key event")
         }
         event.flags = flags
+        if let text {
+            let chars = Array(text.utf16)
+            event.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
+        }
         event.postToPid(pid)
-    }
-}
-
-func press(_ node: AXUIElement, _ description: String) throws {
-    guard AXUIElementPerformAction(node, kAXPressAction as CFString) == .success else {
-        throw SettingsError("Could not press " + description)
     }
 }
 
@@ -77,43 +70,31 @@ func chooseFont(pid: pid_t, family: String) throws {
     }
     let settings = try waitFor("the owned Settings window", settingsWindow)
     trace("opened Settings")
+    func focused() -> AXUIElement? {
+        let value = attribute(app, kAXFocusedUIElementAttribute) ?? attribute(settings, kAXFocusedUIElementAttribute)
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return unsafeBitCast(value, to: AXUIElement.self)
+    }
     do {
-        let terminal = try waitFor("the Terminal settings page") {
-            descendants(settings).first {
-                labels($0).contains("Terminal") && (attribute($0, kAXRoleAttribute) as? String) != kAXStaticTextRole
-            }
+        try postKey(3, pid, flags: .maskCommand) // Cmd+F
+        _ = try waitFor("Search settings focus") {
+            focused().flatMap { labels($0).contains("Search settings") ? $0 : nil }
         }
-        trace("found Terminal page")
-        try press(terminal, "Terminal page")
-        trace("selected Terminal page")
-        let picker = try waitFor("the Font family selector") {
-            descendants(settings).first { labels($0).contains("Font family") && (attribute($0, kAXRoleAttribute) as? String) != kAXStaticTextRole }
+        try postKey(0, pid, text: "font family")
+        try postKey(36, pid) // Enter opens the result and focuses its control.
+        let picker = try waitFor("Font family focus") {
+            focused().flatMap { labels($0).contains("Font family") ? $0 : nil }
         }
-        trace("found picker")
-        try press(picker, "Font family selector")
-        trace("opened picker")
-        let item = try waitFor("the installed font " + family) {
-            windows().flatMap { descendants($0) }.first {
-                labels($0).contains(family) && (attribute($0, kAXRoleAttribute) as? String) != kAXStaticTextRole
-            }
-        }
-        trace("found family")
-        try press(item, family)
-        trace("selected family")
-        let save = try waitFor("the Settings Save button") {
-            descendants(settings).first { labels($0).contains("Save") && (attribute($0, kAXRoleAttribute) as? String) == kAXButtonRole }
-        }
-        trace("found Save")
-        try press(save, "Save")
+        trace("picker: " + labels(picker).joined(separator: "/"))
+        try postKey(0, pid, text: family)
+        Thread.sleep(forTimeInterval: 0.15)
+        trace("picker after typing: " + labels(picker).joined(separator: "/"))
+        try postKey(1, pid, flags: .maskCommand) // Cmd+S
         _ = try waitFor("Settings to close") { settingsWindow() == nil ? true : nil }
     } catch {
-        let summary = descendants(settings).prefix(45).compactMap { node -> String? in
-            let names = labels(node)
-            guard !names.isEmpty else { return nil }
-            return "\(attribute(node, kAXRoleAttribute) as? String ?? "?")=\(names.joined(separator: "/"))"
-        }.prefix(30).joined(separator: ", ")
+        trace("focus: " + (focused().map { labels($0).joined(separator: "/") } ?? "unavailable"))
         try? postKey(53, pid)
-        throw SettingsError("\(error). Owned Settings accessibility labels: \(summary)")
+        throw error
     }
 }
 
