@@ -13,17 +13,19 @@ import {
     bytes, query, homeClear, deccolm, osc720, decSeed, resetSeed, output, scrollSeed, rightEdge, parseReply,
 } from './protocol.mjs';
 import { inspectImage } from './pixels.mjs';
+import { clampPlan, clampSubject } from './clamp-plan.mjs';
 import { writeITermDynamicProfile } from './iterm-profile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const [subject, outputArg, native, ntilde, ntildeVersion] = process.argv.slice(2);
-const app = subject === 'iterm2-resize-allowed' ? 'iterm2' : subject;
+const isClampRun = subject === clampSubject;
+const app = isClampRun ? 'ghostty' : subject.replace(/^iterm2-resize-allowed$/, 'iterm2');
 const allowITermResize = subject === 'iterm2-resize-allowed';
 const bundles = { iterm2: '/Applications/iTerm.app', ghostty: '/Applications/Ghostty.app' };
 if (!['ntilde', 'iterm2', 'ghostty'].includes(app) || !outputArg || !native ||
     (app === 'ntilde' && (!ntilde?.startsWith('/') || !ntildeVersion))) {
-    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty> <new-output-base> <native-helper> [<Ntilde> <version>]');
+    throw new Error('Usage: node collect.mjs <ntilde|iterm2|iterm2-resize-allowed|ghostty|ghostty-deccolm-clamp> <new-output-base> <native-helper> [<Ntilde> <version>]');
 }
 
 const run = (command, args, options = {}) => execFileSync(command, args, {
@@ -260,6 +262,17 @@ async function measureScroll(form) {
     await frame(`scroll-${form}-restore`);
 }
 
+async function measureClamp() {
+    await exchange(bytes('\x1b]0;Ghostty DECCOLM QA\x07'));
+    await resizeColumns(80);
+    // Each request and its readback must finish before sending the next write.
+    for (const step of clampPlan) {
+        if (step.resize) await resizeColumns(step.resize);
+        const measurement = await frame(step.name, step.payload);
+        console.log(step.name, 'CPR', parseReply(measurement.observation.reply).cursor);
+    }
+}
+
 async function measure() {
     // Observe delivery after the screenshot, so a subsequent query cannot snap the scored viewport.
     await exchange(bytes('\x1b]0;Legacy protocol QA\x07'));
@@ -363,7 +376,7 @@ try {
     };
     if (app === 'ntilde') result.identity.assemblySha256 = hash(join(dirname(executable), 'Ntilde.dll'));
     result.sources = Object.fromEntries([
-        'collect.mjs', 'protocol.mjs', 'pixels.mjs', 'iterm-profile.mjs', 'worker.py', 'native.swift', 'native-helper',
+        'collect.mjs', 'clamp-plan.mjs', 'protocol.mjs', 'pixels.mjs', 'iterm-profile.mjs', 'worker.py', 'native.swift', 'native-helper',
         '../pixels-png.mjs', '../desktop-lock.mjs', '../common-core-handshake.mjs',
         '../common-core-poll.mjs', '../common-core-process.mjs',
     ].map(file => [file, hash(file === 'native-helper' ? native : join(here, file))]));
@@ -443,7 +456,8 @@ end tell`));
     result.owner = { pid, id, session: session?.split('|')[0], worker };
     console.log(app, 'owned run', directory);
     custody();
-    await measure();
+    if (isClampRun) await measureClamp();
+    else await measure();
     for (const [file, digest] of Object.entries(result.sources)) {
         if (hash(file === 'native-helper' ? native : join(here, file)) !== digest)
             throw new Error('Measured harness changed during the run: ' + file);
