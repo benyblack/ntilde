@@ -27,7 +27,9 @@ export function syntheticWav() {
     for (const [start, end] of pulses) {
         for (let frame = start * 48; frame < end * 48; frame++) {
             const phase = frame % 48;
-            const triangle = phase < 12 ? phase : phase < 36 ? 24 - phase : phase - 48;
+            let triangle = 24 - phase;
+            if (phase < 12) triangle = phase;
+            else if (phase >= 36) triangle = phase - 48;
             const envelope = Math.min(240, frame - start * 48, end * 48 - frame);
             samples.writeInt16LE(Math.trunc(triangle * envelope * 32 / 240), frame * 2);
         }

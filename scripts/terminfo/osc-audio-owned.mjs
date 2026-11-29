@@ -32,17 +32,18 @@ export async function withFixture(run, collect) {
     linkSync(relative, soundResource);
     save(run.output, filename, bytes);
     run.audioExecutable = compileTap(run.scratch);
-    let failure;
-    try { return await collect(); }
-    catch (error) { failure = error; throw error; }
-    finally {
-        try {
-            if (run.audioTap) saveJson(run.output, captureFile, await run.audioTap.stop());
-        } catch (error) {
-            if (failure) throw new AggregateError([failure, error], 'Audio collection and cleanup failed');
-            throw error;
-        }
+    let result, failure;
+    try { result = await collect(); }
+    catch (error) { failure = { error }; }
+
+    try {
+        if (run.audioTap) saveJson(run.output, captureFile, await run.audioTap.stop());
+    } catch (error) {
+        if (failure) throw new AggregateError([failure.error, error], 'Audio collection and cleanup failed');
+        throw error;
     }
+    if (failure) throw failure.error;
+    return result;
 }
 
 function appCwd(pid, budget) {
