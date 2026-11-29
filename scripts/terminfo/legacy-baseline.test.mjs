@@ -113,3 +113,21 @@ test('Legacy v3 changes only the OSC 710 row and preserves frozen grades', () =>
         ownedDefault: { supported: 9, unsupported: 5, inconclusive: 3 },
         ownedWithChecksumOptIn: { supported: 10, unsupported: 4, inconclusive: 3 } });
 });
+
+test('the audio reassessment preserves the other 16 rows and all stock grades', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check', '--v4'], { stdio: 'pipe' });
+    const prior = JSON.parse(readFileSync(join(publication, 'report-v3.json')));
+    const updated = JSON.parse(readFileSync(join(publication, 'report-v4.json')));
+    const id = 'extensions.osc440-audio';
+    assert.equal(updated.totals.denominator, prior.totals.denominator);
+    assert.deepEqual(updated.rows.filter(row => row.id !== id), prior.rows.filter(row => row.id !== id));
+    assert.deepEqual(updated.totals.historicalStock, prior.totals.historicalStock);
+    assert.deepEqual(updated.totals.pinnedDefault, prior.totals.pinnedDefault);
+    assert.deepEqual(updated.totals.ownedDefault, { supported: 9, unsupported: 6, inconclusive: 2 });
+    assert.deepEqual(updated.totals.ownedWithChecksumOptIn, { supported: 10, unsupported: 5, inconclusive: 2 });
+    const audio = updated.rows.find(row => row.id === id);
+    assert.equal(audio.historicalStock, 'inconclusive');
+    assert.deepEqual(audio.pinnedPaths, { terminal: 'inconclusive', termlessReplay: null });
+    assert.equal(audio.ownedDefault, 'unsupported');
+});

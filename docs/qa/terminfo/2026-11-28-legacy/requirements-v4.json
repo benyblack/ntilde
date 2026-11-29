@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 4,
+  "baseRequirements": {
+    "path": "requirements-v1.json",
+    "sha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f"
+  },
+  "previousAssessment": {
+    "path": "report-v3.json",
+    "sha256": "b64c5813c2073e2b886b9208ed3f6071282c9f23560fab1afb02824687b36851"
+  },
+  "reassessment": {
+    "caseId": "extensions.osc440-audio",
+    "qualification": {
+      "path": "../2026-11-29-osc440-audio/report.json",
+      "sha256": "edc49b0875e65c8a2e3d85d732e7517cb7e31e843ef2c0a87664b7def84ae775"
+    },
+    "doc": "../2026-11-29-osc440-audio/report.md"
+  }
+}

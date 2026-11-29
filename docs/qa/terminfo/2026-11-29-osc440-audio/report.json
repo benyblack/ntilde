@@ -1,0 +1,119 @@
+{
+  "suiteId": "ntilde-owned-osc440-audio-v1",
+  "contractsVersion": 1,
+  "runId": "a31f9098dafed7795fe71d1d50b7ad36",
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "measurement": {
+    "runId": "a31f9098dafed7795fe71d1d50b7ad36",
+    "appRevision": "3803807bb99f86a0e2a9801b6a769dda12516e49",
+    "scriptsRevision": "e68185ebd13fa246f217aa568178258efaca9f04",
+    "sourcePolicy": "readonly-owned-source-graph-osc440-v1",
+    "receiptSchema": 1,
+    "version": "0.14.0+3803807bb99f86a0e2a9801b6a769dda12516e49",
+    "nodeVersion": "v24.22.2",
+    "startedAt": "2026-11-29T01:03:52.007Z",
+    "releasedAt": "2026-11-29T01:04:11.700Z",
+    "geometry": {
+      "rows": 41,
+      "cols": 140
+    },
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "assemblySha256": "2935f6e65e8a7548bb2ce0fdf1e1da2bb52c8827b193de2593c61a4ebd1989a6",
+    "sourceSnapshotManifestSha256": "853fb09e7768ace3d74cf0d9bb58d26495661892935eb0bbdc387272751c44a2",
+    "archiveSha256": "0409b0496fa50047c2da345b7883633a4150d0e78579a2ee750ac977c9f906c5"
+  },
+  "scope": "Direct-local macOS pane and a default-output CoreAudio device tap.",
+  "capture": {
+    "executableSha256": "9df01a2c77e872af34ded0a34eb25eb0c66e74699b0080fd2555623b68b813a8",
+    "bufferCount": 1609,
+    "route": {
+      "output": 86,
+      "stream": 0,
+      "clockOffsetMs": 1791044609.5494583,
+      "channels": 2,
+      "exclusive": true,
+      "transport": 1651274862,
+      "excludedProcesses": [],
+      "muted": false,
+      "type": "ready",
+      "sampleRate": 48000,
+      "systemOutput": 86
+    },
+    "finalRoute": {
+      "output": 86,
+      "systemOutput": 86
+    },
+    "diagnostic": null
+  },
+  "delivery": {
+    "writesHex": [
+      "1b5b313b31481b5b324b",
+      "1b5d3434303b62656c6c2e77617607"
+    ],
+    "queryHex": "1b5b366e",
+    "replyHex": "1b5b313b3152",
+    "fence": {
+      "hex": "1b5b313b31521b5b3f34333639363b3024791b5b3f35343134363b302479",
+      "nonces": [
+        43696,
+        54146
+      ],
+      "fenceRequested": true,
+      "completed": true,
+      "error": null
+    }
+  },
+  "fixture": {
+    "name": "bell.wav",
+    "resource": "sounds/bell.wav",
+    "sha256": "80652e384104c10f3493d9bd74ea24545cda93ad8035749e371c88c0bdb3968c"
+  },
+  "cases": [
+    {
+      "caseId": "extensions.osc440-audio",
+      "pinned": {
+        "pass": false,
+        "response": "1;1",
+        "note": "Cursor response does not measure OSC 440 audio playback",
+        "observation": {
+          "outcome": "inconclusive",
+          "reason": "insufficient-evidence",
+          "evidence": "query"
+        }
+      },
+      "termless": null,
+      "contractResult": {
+        "outcome": "unsupported",
+        "reason": "No attributable playback under the tested policy",
+        "controls": {
+          "before": true,
+          "after": true
+        },
+        "baselinePeak": 0,
+        "trialPeak": 0,
+        "otherPeak": 0,
+        "observationAfterFenceMs": 10027.002416610718,
+        "sampleRate": 48000,
+        "channels": 2,
+        "transport": 1651274862,
+        "stream": 0,
+        "excludedProcesses": []
+      },
+      "stock": {
+        "historical": "inconclusive",
+        "fresh": null,
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0"
+      },
+      "conclusion": {
+        "outcome": "inconclusive",
+        "grading": "pinned",
+        "evidence": "stored-cells-and-cpr-and-timed-audio-device-tap"
+      },
+      "divergence": {
+        "kind": "pinned-inconclusive-by-design",
+        "pinnedOutcome": "inconclusive",
+        "contractOutcome": "unsupported"
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "ownedRunId": "a31f9098dafed7795fe71d1d50b7ad36",
+  "measuredAt": "2026-11-29T01:03:52.007Z",
+  "appRevision": "3803807bb99f86a0e2a9801b6a769dda12516e49",
+  "scriptsRevision": "e68185ebd13fa246f217aa568178258efaca9f04",
+  "receipt": {
+    "schemaVersion": 1,
+    "runId": "a31f9098dafed7795fe71d1d50b7ad36",
+    "suiteId": "ntilde-owned-osc440-audio-v1",
+    "paneId": "42062aa7-c26e-4eab-b695-cf94d23b7d64",
+    "fixtureRemoved": true,
+    "files": {
+      "audio-actions.jsonl": "ff237b10d16f805f2cfad42c8339b3867c63cf5c7695f6b57b55c6e1bc30b2b6",
+      "audio-capture.json": "dbe35ea6a9c8031fad9a59ec70463f6de900682271bf82eceab626e01465198e",
+      "bell.wav": "80652e384104c10f3493d9bd74ea24545cda93ad8035749e371c88c0bdb3968c",
+      "context.json": "e7c0469d32348dd642a105e43c5020160aee9797f8d99c26c109637a5e395a0e",
+      "source-snapshot.json": "853fb09e7768ace3d74cf0d9bb58d26495661892935eb0bbdc387272751c44a2",
+      "initial-settings.json": "102db913e350d01e7b53cfe022dc96dfc3b1afb64b8163fbd0db77454197ccca",
+      "ownership-proof.json": "70d2c84b5b5c058c4a5a36c56186219a0c1ed84bbf2a30a29c6a7dba94b95f2e"
+    }
+  },
+  "stockCollectorRunId": "02be5c606e0e7d79ab8e11f142d21ae0",
+  "context": {
+    "adapter": "ntilde-owned-osc440-audio-v1",
+    "appVersion": "0.14.0+3803807bb99f86a0e2a9801b6a769dda12516e49",
+    "appVersionSource": "operator supplied; not independently verified",
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "sourceSnapshotPolicy": "readonly-owned-source-graph-osc440-v1",
+    "sourceSnapshotManifestSha256": "853fb09e7768ace3d74cf0d9bb58d26495661892935eb0bbdc387272751c44a2"
+  },
+  "stockCollector": {
+    "rerun": false,
+    "note": "Outcome carried forward from 2026-11-09-stock-baseline.json."
+  }
+}
