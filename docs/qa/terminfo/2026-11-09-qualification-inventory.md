@@ -120,7 +120,7 @@ Stock-unsupported cases with qualified reassessments: `extensions.osc5522-clipbo
 | `caps` | 1 | v1 | passed | 77 | `6d9cac77` | v70 | 4 | `c802644e` |
 | `pcl` | 2 | v1 | passed | 78 | `67675fee` | v71 | 9 | `25323a99` |
 | `dcl` | 1 | v1 | passed | 79 | `cf5d07ed` | v72 | 4 | `66c1a9d8` |
-| `deccolm-switching` | 1 | v1 | passed | 1 | `e7e30197` | n/a | 13 | `d73ef57b` |
+| `deccolm-switching` | 1 | v1 | passed | 1 | `e78ec526` | n/a | 15 | `1f108b48` |
 | `dsl` | 1 | v1 | passed | 82 | `7394fe6d` | v80 | 4 | `18e14e03` |
 | `osc5522-clipboard` | 1 | v1 | passed | n/a | `db411bec` | owned-modern-x11-osc5522-clipboard-v1 | 14 | `287a8a7a` |
 | `prompt-parts` | 1 | v1 | passed | 1 | `55392bbf` | prompt-parts-v1 | 6 | `c5968ba7` |
