@@ -183,7 +183,7 @@ test('stock baseline: retained outcome map, explicit identity, stock counts kept
         assert.equal(suite.stock.suiteComplete ?? false, false);
     }
     const carried = stored.suites.filter(suite => suite.stock?.basis === 'carried-forward');
-    assert.deepEqual(carried.map(suite => suite.suite), ['char-edit', 'attr-rect', 'erase-chars-history', 'selective-erase', 'modify-other-keys-3', 'osc633-metadata', 'osc633-vscode-reassessment', 'osc5522-clipboard', 'prompt-parts', 'osc52-read', 'osc440', 'osc555', 'osc702-version', 'osc710-font-normal']);
+    assert.deepEqual(carried.map(suite => suite.suite), ['char-edit', 'attr-rect', 'erase-chars-history', 'selective-erase', 'modify-other-keys-3', 'osc633-metadata', 'osc633-vscode-reassessment', 'osc5522-clipboard', 'prompt-parts', 'osc52-read', 'osc440', 'osc555', 'osc701-locale', 'osc702-version', 'osc710-font-normal']);
     for (const suite of carried) assert.match(suite.stock.note, /carried, not re-measured|carried forward from/, suite.suite);
     const runIds = stored.suites.filter(suite => suite.stock?.basis !== 'carried-forward').map(suite => suite.stock?.runId).filter(Boolean);
     assert.equal(new Set(runIds).size, runIds.length, 'two suites must not claim the same stock run as freshly collected');
@@ -354,8 +354,8 @@ test('OSC cell-size qualification adds two effect-supported ids while preserving
 test('current effect totals preserve the separate unsupported and measured-other claims without inflating pinned scores', () => {
     const stored = committed(), { totals } = stored;
     // Sixel retains the old unsupported result and the fixed supported result, so its effect roll-up is mixed.
-    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc440-audio', 'extensions.osc52-read', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm']);
-    assert.equal(totals.effectUnsupportedIds, 8);
+    assert.deepEqual(totals.effectUnsupportedPinnedInconclusiveIds, ['extensions.osc113-reset-pointer-fg', 'extensions.osc114-reset-pointer-bg', 'extensions.osc440-audio', 'extensions.osc52-read', 'extensions.osc701-locale', 'extensions.osc710-font-normal', 'extensions.osc720-scroll-up', 'modes.deccolm', 'modes.decsclm']);
+    assert.equal(totals.effectUnsupportedIds, 9);
     assert.equal(totals.effectOtherIds, 2);
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.reflow'));
     assert.ok(totals.effectSupportedPinnedInconclusiveIds.includes('extensions.iterm2-images'));
@@ -367,6 +367,9 @@ test('current effect totals preserve the separate unsupported and measured-other
         assert.equal(font.pinned.best, 'supported');
         assert.equal(font.effect.verdict, 'supported');
     }
+    const locale = row(stored, 'extensions.osc701-locale');
+    assert.deepEqual([locale.stockOutcome, locale.pinned.best, locale.effect.verdict], ['inconclusive', 'inconclusive', 'unsupported']);
+    assert.equal(locale.claims.length, 1);
     const osc710 = row(stored, 'extensions.osc710-font-normal');
     assert.deepEqual([osc710.stockOutcome, osc710.pinned.best, osc710.effect.verdict], ['inconclusive', 'inconclusive', 'unsupported']);
     assert.equal(osc710.claims.length, 1);
@@ -384,7 +387,7 @@ test('current effect totals preserve the separate unsupported and measured-other
     assert.equal(totals.pinnedSupportedOfStockInconclusive, 96);
     assert.deepEqual(stored.stockBaseline.counts, baseline().counts);
     assert.equal(baseline().outcomes['extensions.reflow'], 'inconclusive');
-    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 15, effectMeasuredUnsupported: 8, effectMeasuredOther: 2, effectNotMeasured: 5, notPinnedSupported: 72 });
+    assert.deepEqual(totals.remainingAgainstStockInconclusive, { effectUnqualified: 15, effectMeasuredUnsupported: 9, effectMeasuredOther: 2, effectNotMeasured: 4, notPinnedSupported: 72 });
 });
 
 test('OSC 440 adds one measured unsupported playback effect and preserves the pinned and stock grades', () => {
@@ -518,11 +521,11 @@ test('every publication test is a registered suite or finding, or is explicitly 
 
 test('the generated summary defines unsupported and not-measured separately and lists the unsupported id without counting it as supported', () => {
     const text = renderSummary(committed());
-    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 8 \|/);
-    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`\./);
-    assert.match(text, /\| of which measured, effect unsupported \| 8 \|/);
+    assert.match(text, /\| Effect contract unsupported \(measured, retained, not supported\) \| 9 \|/);
+    assert.match(text, /Effect unsupported, pinned inconclusive \(by design\): `extensions\.osc113-reset-pointer-fg`, `extensions\.osc114-reset-pointer-bg`, `extensions\.osc440-audio`, `extensions\.osc52-read`, `extensions\.osc701-locale`, `extensions\.osc710-font-normal`, `extensions\.osc720-scroll-up`, `modes\.deccolm`, `modes\.decsclm`\./);
+    assert.match(text, /\| of which measured, effect unsupported \| 9 \|/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /`extensions\.osc633-a`.*`extensions\.osc633-d`/);
-    assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 5 \|/);
+    assert.match(text, /\| of which not measured \(no qualified effect evidence\) \| 4 \|/);
     assert.match(text, /is \*\*not\*\* counted as effect-supported, pinned-supported or as any stock, Core or common-harness improvement/);
     assert.match(text.split('Effect supported but pinned inconclusive:')[1].split('\n')[0], /extensions\.reflow/);
     assert.match(text, /\| `extensions\.reflow` \| inconclusive \| inconclusive \| supported \| stored-state \+ actual-scrollback \| ascii-reflow \| ascii-reflow: pinned-inconclusive-by-design \|/);

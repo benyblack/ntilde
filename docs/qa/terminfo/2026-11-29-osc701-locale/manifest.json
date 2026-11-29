@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "measurement": {
+    "runId": "a1daecbabef518a0f853ab38b090c3c6",
+    "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+    "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+    "platform": "macOS 27.0.1 (26A434), arm64",
+    "sourcePolicy": "readonly-owned-source-graph-osc701-locale-v1",
+    "receiptSchema": 1
+  },
+  "archives": {
+    "owned-run.zip": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d"
+  },
+  "attempts": [
+    {
+      "file": "attempt-pretranscoded.zip",
+      "sha256": "82f039da7294da5ab88a0ea9397fc213cd63a375c2c1ff784345f8f744920646",
+      "runId": "013bc2d21fe28360b6c8107f07b1077b",
+      "scriptsRevision": "39ae1b35ce940984792ebdfdc684230a89b6980b",
+      "disposition": "Superseded by the same-byte pane decoder control. The independent iconv control was written to the pane after transcoding to UTF-8."
+    },
+    {
+      "file": "attempt-reset-generation.zip",
+      "sha256": "28867f0c4c2684df27bdcd1c2e79c80d07b0ee50177a82874c1d85d8cf544aec",
+      "runId": "434cff8d56d6a0cac598732a48082736",
+      "scriptsRevision": "b4ab10246b2cf40f19c6455b7c4a76af0b09870d",
+      "disposition": "Aborted before OSC 701. The reset advanced the history generation from 2 to 4, which the initial exact-metadata check rejected. Cleanup and lease release passed."
+    }
+  ]
+}
