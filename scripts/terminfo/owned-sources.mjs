@@ -32,6 +32,7 @@ export const capturedKittyAggregateSourcePolicy = 'readonly-owned-source-graph-k
 export const capturedKittyGraphicsSourcePolicy = 'readonly-owned-source-graph-v83';
 export const capturedUnicodeBoundarySourcePolicy = 'readonly-owned-source-graph-v82';
 export const capturedUnicodeWidthSourcePolicy = 'readonly-owned-source-graph-v81';
+export const capturedScrollSpeedSourcePolicy = 'readonly-owned-source-graph-decsscls-v1';
 export const capturedAudioSourcePolicy = 'readonly-owned-source-graph-osc440-v1';
 export const capturedFlashSourcePolicy = 'readonly-owned-source-graph-osc555-v1';
 export const capturedBlinkSourcePolicy = 'readonly-owned-source-graph-v75';
@@ -46,6 +47,7 @@ const focusedSourcePolicies = [
     ['osc710OwnedSourceSha256', capturedOsc710SourcePolicy],
     ['xtwinopsPixelsOwnedSourceSha256', capturedXtwinopsPixelsSourcePolicy],
     ['mok3OwnedSourceSha256', capturedMok3SourcePolicy],
+    ['scrollSpeedOwnedSourceSha256', capturedScrollSpeedSourcePolicy],
     ['oscAudioOwnedSourceSha256', capturedAudioSourcePolicy],
     ['oscFlashOwnedSourceSha256', capturedFlashSourcePolicy],
     ['unicodeWidthRenderingOwnedSourceSha256', capturedUnicodeWidthRenderingSourcePolicy],
@@ -1201,6 +1203,15 @@ export const capturedUnicodeBoundarySourceFiles = Object.freeze({
     unicodeWidthContractsSourceSha256: 'unicode-width-contracts.mjs',
 });
 
+export const capturedScrollSpeedSourceFiles = Object.freeze({
+    ...capturedSixelReportsSourceFiles,
+    scrollSpeedContractSourceSha256: 'decsscls-contract.mjs',
+    scrollSpeedNativeSourceSha256: 'decsscls-native.mjs',
+    scrollSpeedWindowSourceSha256: 'decsscls-window.swift',
+    scrollSpeedOwnedSourceSha256: 'decsscls-owned.mjs',
+    scrollSpeedWorkerSourceSha256: 'decsscls-worker.mjs',
+});
+
 export const capturedAudioSourceFiles = Object.freeze({
     ...capturedV82SourceFiles,
     oscAudioContractSourceSha256: 'osc-audio-contract.mjs',
@@ -1291,6 +1302,7 @@ export function readSourceSnapshot(root) {
         || dirname(root) !== realpathSync(tmpdir()) || !root.split(/[\\/]/).at(-1).startsWith('ntilde-owned-sources-')) throw new Error('Expected the private captured source tree.');
     const expected = {
         [capturedPromptPartsSourcePolicy]: capturedPromptPartsSourceFiles,
+        [capturedScrollSpeedSourcePolicy]: capturedScrollSpeedSourceFiles,
         [capturedAudioSourcePolicy]: capturedAudioSourceFiles,
         [capturedFlashSourcePolicy]: capturedFlashSourceFiles,
         [capturedOsc633MetadataSourcePolicy]: capturedOsc633MetadataSourceFiles,

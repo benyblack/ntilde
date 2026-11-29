@@ -1,0 +1,382 @@
+{
+  "suiteId": "ntilde-decsscls-presentation-v1",
+  "contractsVersion": 1,
+  "runId": "408a734401b620398a56b14cbd41dbe5",
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "measurement": {
+    "runId": "408a734401b620398a56b14cbd41dbe5",
+    "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+    "scriptsRevision": "c2a3fdd9ce62ad08ded0016deb544f2963d5326c",
+    "sourcePolicy": "readonly-owned-source-graph-decsscls-v1",
+    "receiptSchema": 1,
+    "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+    "nodeVersion": "v24.22.2",
+    "startedAt": "2026-11-29T08:55:51.238Z",
+    "releasedAt": "2026-11-29T08:56:05.236Z",
+    "geometry": {
+      "rows": 41,
+      "cols": 140
+    },
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "assemblySha256": "5eed413f6308775559cd8da1dd3c7a32134a4961805686f02daabfd21439106d",
+    "sourceSnapshotManifestSha256": "d0f4e7f4f2249993d5234d2ddef483c56e70759118fbf5999530c92d3233e668",
+    "archiveSha256": "b8279b6ac5bbab0067417b05299e4eb2452d6b39aa1f1a101deb11637a22d869"
+  },
+  "scope": "Direct-local macOS pane and ScreenCaptureKit window presentation.",
+  "capture": {
+    "executableSha256": "d1d058c257597655dd193f6deb9a44380e85608f62c1541295099aa7192046e5",
+    "window": [
+      125473,
+      79894,
+      156,
+      55,
+      1200,
+      800
+    ],
+    "size": [
+      2400,
+      1600
+    ],
+    "geometry": {
+      "rect": [
+        0,
+        0,
+        1200,
+        800
+      ],
+      "scale": 2
+    },
+    "callbacks": 681,
+    "frames": 677
+  },
+  "attempts": [
+    {
+      "kind": "rejected",
+      "runId": "cedb3ff1669f3a06de3a11cdc1fa3c35",
+      "scriptsRevision": "18f825187e522c54542d48c6405c2a0d7059d3eb",
+      "archive": "rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip",
+      "failure": "Expected exactly one on-screen owned terminal window",
+      "reasons": [
+        "The first capture used different native and PTY clock origins.",
+        "Color management changed the RGB markers, so the decoder missed numbered rows.",
+        "The stream reached its 400-image cap and the final census ran after the window was gone."
+      ]
+    },
+    {
+      "kind": "rejected",
+      "runId": "fb956cc6271c97b888fb9768632e73a6",
+      "scriptsRevision": "b626e83cb3b53239a10fc68e4096cef2cdf96fde",
+      "archive": "rejected-fb956cc6271c97b888fb9768632e73a6.zip",
+      "failure": "Expected exactly one on-screen owned terminal window",
+      "reasons": [
+        "The timestamps and row markers decoded, but the on-screen census after stopping the stream could not establish the final native window identity."
+      ]
+    },
+    {
+      "kind": "rejected",
+      "runId": "4a7107ed677e2a00f9ab8d54da93804f",
+      "archive": "rejected-4a7107ed677e2a00f9ab8d54da93804f.zip",
+      "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125151,\n    55733,\n+   156,\n+   55,\n+   1200,\n+   800\n-   155,\n-   54,\n-   1202,\n-   802\n  ]\n",
+      "reasons": [
+        "The initial and final native window bounds differed by two pixels, so fixed geometry did not verify."
+      ]
+    },
+    {
+      "kind": "rejected",
+      "runId": "531ed8ee4cbf28e13fb9bec16ba41926",
+      "archive": "rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip",
+      "scriptsRevision": "5c533dc432509dc9e82877d4639cc2b82ff7e8db",
+      "failure": "Unexpected input outside the generated-event capture.",
+      "reasons": [
+        "The PTY produced unexpected input outside a fenced exchange."
+      ]
+    },
+    {
+      "kind": "rejected",
+      "runId": "6fcb592ee7d4f363b4a9cb63386733d0",
+      "archive": "rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip",
+      "scriptsRevision": "5c533dc432509dc9e82877d4639cc2b82ff7e8db",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125263,\n    65873,\n+   156,\n-   155,\n    55,\n+   1200,\n-   1202,\n    800\n  ]\n",
+      "reasons": [
+        "The initial and final native window bounds did not match."
+      ]
+    },
+    {
+      "kind": "rejected",
+      "runId": "202d217c8ce0a130271a398e6833c477",
+      "archive": "rejected-202d217c8ce0a130271a398e6833c477.zip",
+      "scriptsRevision": "c702fe05c313cde180046b33a6743d0a918597b3",
+      "failure": "native stream was interrupted or lost its callback clock",
+      "reasons": [
+        "ScreenCaptureKit reported a suspended sample during startup, which this observer revision refused."
+      ]
+    },
+    {
+      "kind": "rejected",
+      "runId": "9a8b1ba3774d00111aed11e0714801a2",
+      "archive": "rejected-9a8b1ba3774d00111aed11e0714801a2.zip",
+      "scriptsRevision": "c702fe05c313cde180046b33a6743d0a918597b3",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125296,\n    67208,\n+   156,\n+   55,\n+   1200,\n+   800\n-   155,\n-   54,\n-   1202,\n-   802\n  ]\n",
+      "reasons": [
+        "The native window outline had not settled when the initial bounds were recorded."
+      ]
+    },
+    {
+      "kind": "superseded",
+      "runId": "c615ae1fb015059238b5878105f98a6f",
+      "archive": "superseded-c615ae1fb015059238b5878105f98a6f.zip",
+      "scriptsRevision": "8cb03a450a173b0174470af265c52d43ca953714",
+      "reasons": [
+        "The native observer cleanup changed, so the final scripts were measured again."
+      ]
+    },
+    {
+      "kind": "superseded",
+      "runId": "777eeff9ed914f754d95266765aa5027",
+      "archive": "superseded-777eeff9ed914f754d95266765aa5027.zip",
+      "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+      "reasons": [
+        "The decoder, native startup checks, and shared runner changed when the batch was stacked on OSC 701."
+      ]
+    },
+    {
+      "kind": "superseded",
+      "runId": "537c58fe0412eba57a8da35799e1a1f2",
+      "archive": "superseded-537c58fe0412eba57a8da35799e1a1f2.zip",
+      "scriptsRevision": "7f9840e83527de49f21431a74122037b0e23f4d9",
+      "reasons": [
+        "The native session and frame validation were split after SonarCloud reported excessive complexity. The measured inputs changed and the complete collection was repeated."
+      ]
+    },
+    {
+      "kind": "superseded",
+      "runId": "badfb5f76d4591e8d403fa1f64e6eeaa",
+      "archive": "superseded-badfb5f76d4591e8d403fa1f64e6eeaa.zip",
+      "scriptsRevision": "65002abc03a2a5aea31260ca03e2c3e1004fd048",
+      "reasons": [
+        "Callback continuity validation was separated from image decoding to address the remaining SonarCloud finding. The measured source changed and the full collection was repeated."
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "modes.decsscls",
+      "pinned": {
+        "termless": null,
+        "terminal": null,
+        "notTested": {
+          "reason": "no-registration"
+        },
+        "note": "The pinned 4.0.0 collector has no DECSSCLS registration."
+      },
+      "contractResult": {
+        "outcome": "unsupported",
+        "reason": "both smooth requests presented with the baseline and jump cadence",
+        "observations": [
+          {
+            "id": "baseline",
+            "ps": null,
+            "requestedRate": null,
+            "firstMs": [
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917,
+              5109450709.580917
+            ],
+            "frames": 86,
+            "stride": 37,
+            "writeStartMs": 5109450679.070375,
+            "writeEndMs": 5109450679.450375,
+            "fenceMs": 5109450680.417333,
+            "writeToFirstMs": 30.510541915893555,
+            "spreadMs": 0,
+            "distinctFrames": 1,
+            "resolvedLinesPerSecond": null,
+            "jumpLike": true,
+            "paced": false,
+            "matchesSmoothRate": false
+          },
+          {
+            "id": "jump",
+            "ps": 9,
+            "requestedRate": null,
+            "firstMs": [
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167,
+              5109452397.132167
+            ],
+            "frames": 49,
+            "stride": 37,
+            "writeStartMs": 5109452365.647625,
+            "writeEndMs": 5109452365.792458,
+            "fenceMs": 5109452373.555083,
+            "writeToFirstMs": 31.48454189300537,
+            "spreadMs": 0,
+            "distinctFrames": 1,
+            "resolvedLinesPerSecond": null,
+            "jumpLike": true,
+            "paced": false,
+            "matchesSmoothRate": false
+          },
+          {
+            "id": "smooth-2",
+            "ps": 0,
+            "requestedRate": 9,
+            "firstMs": [
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208,
+              5109454063.866208
+            ],
+            "frames": 96,
+            "stride": 37,
+            "writeStartMs": 5109454041.266583,
+            "writeEndMs": 5109454041.399125,
+            "fenceMs": 5109454041.994166,
+            "writeToFirstMs": 22.599624633789062,
+            "spreadMs": 0,
+            "distinctFrames": 1,
+            "resolvedLinesPerSecond": null,
+            "jumpLike": true,
+            "paced": false,
+            "matchesSmoothRate": false
+          },
+          {
+            "id": "smooth-4",
+            "ps": 4,
+            "requestedRate": 18,
+            "firstMs": [
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708,
+              5109455763.197708
+            ],
+            "frames": 78,
+            "stride": 37,
+            "writeStartMs": 5109455728.665583,
+            "writeEndMs": 5109455728.829541,
+            "fenceMs": 5109455729.0385,
+            "writeToFirstMs": 34.53212547302246,
+            "spreadMs": 0,
+            "distinctFrames": 1,
+            "resolvedLinesPerSecond": null,
+            "jumpLike": true,
+            "paced": false,
+            "matchesSmoothRate": false
+          },
+          {
+            "id": "paced-9",
+            "ps": null,
+            "requestedRate": 9,
+            "firstMs": [
+              5109457425.216083,
+              5109457533.117417,
+              5109457663.149459,
+              5109457796.501583,
+              5109457892.036833,
+              5109457978.994667,
+              5109458095.799125,
+              5109458225.713833,
+              5109458325.519541,
+              5109458425.997583,
+              5109458539.273667,
+              5109458639.000833
+            ],
+            "frames": 103,
+            "stride": 37,
+            "writeStartMs": 5109457410.550333,
+            "writeEndMs": 5109458633.507583,
+            "fenceMs": 5109458633.7025,
+            "writeToFirstMs": 14.665749549865723,
+            "spreadMs": 1213.7847499847412,
+            "distinctFrames": 12,
+            "resolvedLinesPerSecond": 9.062562369595007,
+            "jumpLike": false,
+            "paced": true,
+            "matchesSmoothRate": false
+          },
+          {
+            "id": "paced-18",
+            "ps": null,
+            "requestedRate": 18,
+            "firstMs": [
+              5109459109.202583,
+              5109459159.634,
+              5109459219.333875,
+              5109459278.818708,
+              5109459321.822708,
+              5109459386.499,
+              5109459442.752208,
+              5109459493.246917,
+              5109459559.61475,
+              5109459625.573833,
+              5109459659.679708,
+              5109459725.98575
+            ],
+            "frames": 120,
+            "stride": 37,
+            "writeStartMs": 5109459093.231625,
+            "writeEndMs": 5109459704.349041,
+            "fenceMs": 5109459704.474125,
+            "writeToFirstMs": 15.970958709716797,
+            "spreadMs": 616.783166885376,
+            "distinctFrames": 12,
+            "resolvedLinesPerSecond": 17.834468562992186,
+            "jumpLike": false,
+            "paced": true,
+            "matchesSmoothRate": false
+          }
+        ]
+      },
+      "stock": {
+        "historical": null,
+        "fresh": null,
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0"
+      },
+      "conclusion": {
+        "outcome": "unsupported",
+        "grading": "owned-contract",
+        "evidence": "native-window-presentation-and-pty-geometry"
+      },
+      "divergence": {
+        "kind": "unregistered-pinned-case",
+        "pinnedOutcome": "inconclusive",
+        "contractOutcome": "unsupported"
+      }
+    }
+  ]
+}

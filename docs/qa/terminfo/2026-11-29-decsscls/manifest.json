@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "archives": {
+    "rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip": "f883b5e6a8079ef65cb6d4b4b7ac97f174571bd7f478e376543782f4ec388a70",
+    "rejected-fb956cc6271c97b888fb9768632e73a6.zip": "6fce5292150b0c2ad6fdc610fe243a455a30e994b525940a8d95d59536d1b1de",
+    "owned-run.zip": "b8279b6ac5bbab0067417b05299e4eb2452d6b39aa1f1a101deb11637a22d869",
+    "rejected-4a7107ed677e2a00f9ab8d54da93804f.zip": "7ac7a8a872404186d15b3690c17a9e9531b85177692537db0cc1a67ca9033157",
+    "superseded-c615ae1fb015059238b5878105f98a6f.zip": "55bf132e4c95e7799becb40f53670166c2bb6e7083b720d6aabb37bc1228d566",
+    "rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip": "bde62b9a9b124951509d40496b63527e17d526911505f67a3cfdc42688f70784",
+    "rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip": "fa6d560c6a9749cdd98bbba550979f1ce1b6d83f5f6c6aa8f2f2e879896d6f7e",
+    "rejected-202d217c8ce0a130271a398e6833c477.zip": "ee0cddc6e312cf362e026171379b0a9924e3bf1e77e22adddf70a38c0ea3fc72",
+    "rejected-9a8b1ba3774d00111aed11e0714801a2.zip": "65f41991c0509347e69f94da657f757d50d0e1690ab1fc9a4f6150c7fdd2a678",
+    "superseded-777eeff9ed914f754d95266765aa5027.zip": "f4f779f6818acbd5071f299ae2dc8f5fe59401cf4c5ccf1d8688cb850cf2f4db",
+    "superseded-537c58fe0412eba57a8da35799e1a1f2.zip": "66f5a1f665f49d327686774670048380bf95e3a4c537bfc9978e68b7fa909653",
+    "superseded-badfb5f76d4591e8d403fa1f64e6eeaa.zip": "b411c0c570dca27577cac37099f6957141b0e1420190eae859c86c06d3f0849f"
+  },
+  "rejected": [
+    {
+      "runId": "cedb3ff1669f3a06de3a11cdc1fa3c35",
+      "scriptsRevision": "18f825187e522c54542d48c6405c2a0d7059d3eb",
+      "archive": "rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip",
+      "failure": "Expected exactly one on-screen owned terminal window",
+      "reasons": [
+        "The first capture used different native and PTY clock origins.",
+        "Color management changed the RGB markers, so the decoder missed numbered rows.",
+        "The stream reached its 400-image cap and the final census ran after the window was gone."
+      ]
+    },
+    {
+      "runId": "fb956cc6271c97b888fb9768632e73a6",
+      "scriptsRevision": "b626e83cb3b53239a10fc68e4096cef2cdf96fde",
+      "archive": "rejected-fb956cc6271c97b888fb9768632e73a6.zip",
+      "failure": "Expected exactly one on-screen owned terminal window",
+      "reasons": [
+        "The timestamps and row markers decoded, but the on-screen census after stopping the stream could not establish the final native window identity."
+      ]
+    },
+    {
+      "runId": "4a7107ed677e2a00f9ab8d54da93804f",
+      "archive": "rejected-4a7107ed677e2a00f9ab8d54da93804f.zip",
+      "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125151,\n    55733,\n+   156,\n+   55,\n+   1200,\n+   800\n-   155,\n-   54,\n-   1202,\n-   802\n  ]\n",
+      "reasons": [
+        "The initial and final native window bounds differed by two pixels, so fixed geometry did not verify."
+      ]
+    },
+    {
+      "runId": "531ed8ee4cbf28e13fb9bec16ba41926",
+      "archive": "rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip",
+      "scriptsRevision": "5c533dc432509dc9e82877d4639cc2b82ff7e8db",
+      "failure": "Unexpected input outside the generated-event capture.",
+      "reasons": [
+        "The PTY produced unexpected input outside a fenced exchange."
+      ]
+    },
+    {
+      "runId": "6fcb592ee7d4f363b4a9cb63386733d0",
+      "archive": "rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip",
+      "scriptsRevision": "5c533dc432509dc9e82877d4639cc2b82ff7e8db",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125263,\n    65873,\n+   156,\n-   155,\n    55,\n+   1200,\n-   1202,\n    800\n  ]\n",
+      "reasons": [
+        "The initial and final native window bounds did not match."
+      ]
+    },
+    {
+      "runId": "202d217c8ce0a130271a398e6833c477",
+      "archive": "rejected-202d217c8ce0a130271a398e6833c477.zip",
+      "scriptsRevision": "c702fe05c313cde180046b33a6743d0a918597b3",
+      "failure": "native stream was interrupted or lost its callback clock",
+      "reasons": [
+        "ScreenCaptureKit reported a suspended sample during startup, which this observer revision refused."
+      ]
+    },
+    {
+      "runId": "9a8b1ba3774d00111aed11e0714801a2",
+      "archive": "rejected-9a8b1ba3774d00111aed11e0714801a2.zip",
+      "scriptsRevision": "c702fe05c313cde180046b33a6743d0a918597b3",
+      "failure": "native window moved, resized or changed identity\n+ actual - expected\n\n  [\n    125296,\n    67208,\n+   156,\n+   55,\n+   1200,\n+   800\n-   155,\n-   54,\n-   1202,\n-   802\n  ]\n",
+      "reasons": [
+        "The native window outline had not settled when the initial bounds were recorded."
+      ]
+    }
+  ],
+  "measurement": {
+    "runId": "408a734401b620398a56b14cbd41dbe5",
+    "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+    "scriptsRevision": "c2a3fdd9ce62ad08ded0016deb544f2963d5326c",
+    "sourcePolicy": "readonly-owned-source-graph-decsscls-v1",
+    "receiptSchema": 1
+  },
+  "superseded": [
+    {
+      "runId": "c615ae1fb015059238b5878105f98a6f",
+      "archive": "superseded-c615ae1fb015059238b5878105f98a6f.zip",
+      "scriptsRevision": "8cb03a450a173b0174470af265c52d43ca953714",
+      "reasons": [
+        "The native observer cleanup changed, so the final scripts were measured again."
+      ]
+    },
+    {
+      "runId": "777eeff9ed914f754d95266765aa5027",
+      "archive": "superseded-777eeff9ed914f754d95266765aa5027.zip",
+      "scriptsRevision": "91b53878f24147ddfd04de2a1603e1d2a80ea387",
+      "reasons": [
+        "The decoder, native startup checks, and shared runner changed when the batch was stacked on OSC 701."
+      ]
+    },
+    {
+      "runId": "537c58fe0412eba57a8da35799e1a1f2",
+      "archive": "superseded-537c58fe0412eba57a8da35799e1a1f2.zip",
+      "scriptsRevision": "7f9840e83527de49f21431a74122037b0e23f4d9",
+      "reasons": [
+        "The native session and frame validation were split after SonarCloud reported excessive complexity. The measured inputs changed and the complete collection was repeated."
+      ]
+    },
+    {
+      "runId": "badfb5f76d4591e8d403fa1f64e6eeaa",
+      "archive": "superseded-badfb5f76d4591e8d403fa1f64e6eeaa.zip",
+      "scriptsRevision": "65002abc03a2a5aea31260ca03e2c3e1004fd048",
+      "reasons": [
+        "Callback continuity validation was separated from image decoding to address the remaining SonarCloud finding. The measured source changed and the full collection was repeated."
+      ]
+    }
+  ]
+}

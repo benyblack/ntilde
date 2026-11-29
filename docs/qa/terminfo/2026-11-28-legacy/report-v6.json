@@ -1,0 +1,818 @@
+{
+  "schemaVersion": 6,
+  "baseline": "legacy",
+  "upstream": {
+    "source": "https://terminfo.dev/baseline/legacy",
+    "retrievedOn": "2026-11-28",
+    "rowCount": 17,
+    "membership": "The Terminal Applications and Headless Backends tables listed the same 17 links in the same order.",
+    "snapshot": {
+      "path": "upstream-membership.json",
+      "sha256": "391b8a8e3dc5a6afb17e891a218685569cdb09da27edc3009e21e401dacb2e6b"
+    }
+  },
+  "manifestSha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f",
+  "inventory": {
+    "path": "2026-11-09-qualification-inventory.json",
+    "sha256": "0a6899b31b1e58b5cd729ee28a06df32f4bd4aee00b414aa36732fc4ea64ed90",
+    "revision": "2653de739c5d3eb63a1935b5f2ce741901babaac"
+  },
+  "collector": {
+    "package": "terminfo.dev@4.0.0",
+    "bundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+    "probeHash": "16a690f34c0e",
+    "collectorRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "bundlePath": "2026-11-18-kitty-animation-compose/terminfo-dev-4.0.0.bundle.mjs.gz"
+  },
+  "inputs": {
+    "catalogue": {
+      "path": "2026-11-15-modern-results/upstream-snapshot.zip",
+      "sha256": "1eda08a977546832b740b9b7606412e69a062f0e3915011994e18ae01ddfd5a8"
+    },
+    "stock": {
+      "path": "2026-11-09-stock-baseline.json",
+      "sha256": "d4418484f935ac1a534eaf0b0368d2e5bb174974ae92f2c9c9a4ff2f8905a82b"
+    },
+    "queries": {
+      "path": "2026-11-05-query-observations.json",
+      "sha256": "37c023b1b554b23aa7f18b0b1bcf1b0126c3863cfa4b75224f11de01d7cc0d7d"
+    },
+    "queryArchive": {
+      "path": "2026-11-05-query-observations-evidence.zip",
+      "sha256": "38b81ecf9592e5eed3df554f4a5a750eb4711e2a994ea443d9a04e90849ffc5b"
+    }
+  },
+  "historicalStockRun": {
+    "runId": "02be5c606e0e7d79ab8e11f142d21ae0",
+    "measuredAt": "2026-11-09T11:45:25.187Z",
+    "identity": "unverified",
+    "suiteComplete": false,
+    "collectorRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
+    "fullRunCounts": {
+      "inconclusive": 168,
+      "supported": 86,
+      "unsupported": 1
+    }
+  },
+  "ownedSources": {
+    "rect-edit": {
+      "publication": "2026-11-09-rectangle-editing/",
+      "doc": "2026-11-09-rectangle-editing-qualification.md",
+      "evidence": {
+        "files": 59,
+        "bytes": 702805,
+        "sha256": "153391f0bca7f3123c51fc60ea2e0b002db43f41d158a56f2d24d6487f4d0403"
+      },
+      "runId": "fe38a66e3836aa36359af7487a413029",
+      "measuredAt": "2026-11-09T21:26:00.503Z",
+      "appRevision": "4a2c55ce305c2e3aa91a484ecb169c5aed018f57",
+      "scriptsRevision": "3f43fa0ac0cc50ba50dab1c18463c599f4a71aaa",
+      "appVersion": "0.13.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "14a92b8ceb1c57b07b6a0cbd3b17a29082b442c7b7b51cd01c517d7c94fc27ed",
+      "receiptSchema": 37,
+      "rederive": "node --test scripts/terminfo/rect-edit-publication.test.mjs"
+    },
+    "selective-erase": {
+      "publication": "2026-11-09-selective-erase/",
+      "doc": "2026-11-09-selective-erase-qualification.md",
+      "evidence": {
+        "files": 49,
+        "bytes": 697520,
+        "sha256": "de1acb1fafc9d14112a40466374d990bc6fd9cc4b63d3d01bfecfb67d6cd7f2f"
+      },
+      "runId": "9cbce8ece66991681e2ccf76551b8881",
+      "measuredAt": "2026-11-09T20:12:48.041Z",
+      "appRevision": "4a2c55ce305c2e3aa91a484ecb169c5aed018f57",
+      "scriptsRevision": "32b776ff1e6bdcaa1a33ee987ef1650fefc52d4f",
+      "appVersion": "0.13.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "ab3e495a90d0eccdcb41b6b9f6e47f13665ac919401a785f346acf7718d984d4",
+      "receiptSchema": 36,
+      "rederive": "node --test scripts/terminfo/selective-erase-publication.test.mjs"
+    },
+    "attr-rect": {
+      "publication": "2026-11-09-attr-rect/",
+      "doc": "2026-11-09-attr-rect-qualification.md",
+      "evidence": {
+        "files": 50,
+        "bytes": 807225,
+        "sha256": "ef5af927a695626c78c7019c861f0e612431de193419f367e8bbeaa5fe5dc742"
+      },
+      "runId": "6af895fbcdedae19c5682fee92717d57",
+      "measuredAt": "2026-11-09T16:32:16.193Z",
+      "appRevision": "9ee16b381337241c2fa2575eae8c63b76a50f932",
+      "scriptsRevision": "9ee16b381337241c2fa2575eae8c63b76a50f932",
+      "appVersion": "0.12.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "d636e2ab758db783d1e23a4db6b6dd531115b88d9b49b827b0fd217b99b849c2",
+      "receiptSchema": 33,
+      "rederive": "node --test scripts/terminfo/attr-rect-publication.test.mjs"
+    },
+    "rect-checksum": {
+      "publication": "2026-11-10-rectangle-checksum/",
+      "doc": "2026-11-10-rectangle-checksum-qualification.md",
+      "evidence": {
+        "files": 38,
+        "bytes": 559328,
+        "sha256": "47b075119f905b9236dd2ac90052a61043c573405a67265cd3f7ef154be35ac5"
+      },
+      "runId": "8df25c8c0f658a7a9d8b9ed996763709",
+      "measuredAt": "2026-11-10T20:00:15.171Z",
+      "appRevision": "7fbffce766c4eb2fbe6fb7065c3549d56e9aac68",
+      "scriptsRevision": "a9dc35f707a0e5902a7d60fd62326f1f0a108fb2",
+      "appVersion": "0.13.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "a5fe128157267fbcd07afa3b26909f7b322317b0f67d4cde98182a460479e9fa",
+      "receiptSchema": 39,
+      "rederive": "node --test scripts/terminfo/rect-checksum-publication.test.mjs"
+    },
+    "dcl": {
+      "publication": "2026-11-23-deccolm/",
+      "doc": "2026-11-23-deccolm-qualification.md",
+      "evidence": {
+        "files": 4,
+        "bytes": 17493120,
+        "sha256": "66c1a9d86e80dbdf46bababdbe3ffe84e3484b9e3e9080efaff5155aa68e971b"
+      },
+      "archiveSha256": "3cff30d876c7ad1cbcbf707f7b2d4077a3a4ca0bb55801d7c880c868cc1bf852",
+      "runId": "31af6e012dd85f4e939799d78fbb20da",
+      "measuredAt": "2026-11-23T20:10:14.662Z",
+      "appRevision": "cf5d07ed39ae739fbf7592c519e850b711353484",
+      "scriptsRevision": "3ec330061f2722b1adf1c9373eda82cddcff7461",
+      "appVersion": "0.14.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "b54ea1344a9edbfaad8231b277949995a4f55b2276819504763604922074a93d",
+      "receiptSchema": 79,
+      "rederive": "node --test scripts/terminfo/dcl-publication.test.mjs"
+    },
+    "osc720": {
+      "publication": "2026-11-17-osc720/",
+      "doc": "2026-11-17-osc720-qualification.md",
+      "evidence": {
+        "files": 16,
+        "bytes": 165603625,
+        "sha256": "4ab8f61d94eb6b8dab7e19518eb66cefe9c65bb2343ac3917e8c4345585baacb"
+      },
+      "archiveSha256": "3c4dc50c75e317fa4e6004f63164d0cb0dd17b91c412b45ba446b20ced89d707",
+      "runId": "7924727037ace6f3cce045ca63697c17",
+      "measuredAt": "2026-11-17T16:05:44.381Z",
+      "appRevision": "06ee7177a8ae6fff17b88bcf437c686f17e1bf91",
+      "scriptsRevision": "06ee7177a8ae6fff17b88bcf437c686f17e1bf91",
+      "appVersion": "0.14.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "b438a6f94d3c84610380f77308732f374474be45e7a9542db822a3e54923a9fc",
+      "receiptSchema": 74,
+      "rederive": "node --test scripts/terminfo/osc720-publication.test.mjs"
+    },
+    "cell-size": {
+      "publication": "2026-11-17-osc-cell-size-integrated/",
+      "doc": "2026-11-17-osc-cell-size-integrated-qualification.md",
+      "evidence": {
+        "files": 5,
+        "bytes": 16289014,
+        "sha256": "09930f53a7d8ab62a7a2bfac573987f14dbaef85789f035c39f875e4a6ec2d00"
+      },
+      "archiveSha256": "a65e50a9bab7c4243090b69319d19ddd2528241e32d19288e8942a3f5566c359",
+      "runId": "4b63f57a61d3905acb38ac6a8738696f",
+      "measuredAt": "2026-11-17T08:49:04.096Z",
+      "appRevision": "8da07482a849946cf213d1d4b6781759bde1c56f",
+      "scriptsRevision": "8da07482a849946cf213d1d4b6781759bde1c56f",
+      "appVersion": "0.14.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "3dd54258c3c6405c70b0809f7a5d0ebd9a9b4d0d2dfb6294b74908bcaf2429da",
+      "receiptSchema": 71,
+      "rederive": "node --test scripts/terminfo/cell-size-integrated-publication.test.mjs"
+    },
+    "dsl": {
+      "publication": "2026-11-25-decsclm/",
+      "doc": "2026-11-25-decsclm-qualification.md",
+      "evidence": {
+        "files": 4,
+        "bytes": 17593979,
+        "sha256": "18e14e03753e430d597b16c8b659e1a83129d1ded6ca6e8daad4074896d0c6c4"
+      },
+      "archiveSha256": "dfb854dcccf3dc5a55ef0b1a7bf1c69c10ac225b7c789c23aca130b68bc8cc8f",
+      "runId": "2f1fd55bc310836bb65d0fa51f0bc450",
+      "measuredAt": "2026-11-25T16:20:18.404Z",
+      "appRevision": "7394fe6d707803f022999e834f58e88a17a3d703",
+      "scriptsRevision": "7394fe6d707803f022999e834f58e88a17a3d703",
+      "appVersion": "0.14.0",
+      "appVersionSource": "operator supplied; not independently verified",
+      "initialSettingsSha256": "0a22533663b45221e3d8e69298688ff2701b755b6b4cad4c7fe2d6a9d5c71723",
+      "receiptSchema": 82,
+      "rederive": "node --test scripts/terminfo/dsl-publication.test.mjs"
+    }
+  },
+  "querySource": {
+    "runId": "34412a050e77b76da29514b3f483246f",
+    "appRevision": "630fe12606f24a0cf482b8756da32cf02c46ae72",
+    "scriptsRevision": "630fe12606f24a0cf482b8756da32cf02c46ae72",
+    "measuredAt": "2026-11-05T08:09:17.725Z",
+    "receiptSchema": 11,
+    "initialSettingsSha256": "8b433eab321f72a91cfa0c208a5f0bb340afbf98e826eaba170e78bb457db6a7",
+    "checksumSettingInArchive": null,
+    "witnesses": {
+      "editing.decrqcra": {
+        "id": "q07.editing.decrqcra",
+        "commandHex": "1b5b313b313b313b313b313b312a79",
+        "observedEvidence": "silence"
+      },
+      "extensions.osc701-locale": {
+        "id": "q07.extensions.osc701-locale",
+        "commandHex": "1b5d3730313b3f07",
+        "observedEvidence": "silence"
+      },
+      "extensions.osc702-version": {
+        "id": "q07.extensions.osc702-version",
+        "commandHex": "1b5d37303207",
+        "observedEvidence": "silence"
+      }
+    }
+  },
+  "totals": {
+    "denominator": 17,
+    "historicalStock": {
+      "supported": 0,
+      "unsupported": 0,
+      "inconclusive": 16
+    },
+    "historicalStockUngraded": 1,
+    "pinnedDefault": {
+      "supported": 4,
+      "unsupported": 0,
+      "inconclusive": 13
+    },
+    "ownedDefault": {
+      "supported": 9,
+      "unsupported": 8,
+      "inconclusive": 0
+    },
+    "ownedWithChecksumOptIn": {
+      "supported": 10,
+      "unsupported": 7,
+      "inconclusive": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "editing.decfra",
+      "control": "DECFRA",
+      "name": "DECFRA — fill rectangular area",
+      "path": "/editing/decfra-fill-rectangle",
+      "ownedSuite": "rect-edit",
+      "note": "Stored cells show the fill and preserve the right flank. The terminal pixel path has no retained grade.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "supported",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "supported"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null
+    },
+    {
+      "id": "editing.decera",
+      "control": "DECERA",
+      "name": "DECERA — erase rectangular area",
+      "path": "/editing/decera-erase-rectangle",
+      "ownedSuite": "rect-edit",
+      "note": "Stored cells show the erase and preserve the right flank. The terminal pixel path has no retained grade.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "supported",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "supported"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null
+    },
+    {
+      "id": "editing.decsera",
+      "control": "DECSERA",
+      "name": "DECSERA — selective erase rectangular area",
+      "path": "/editing/decsera-selective-erase-rectangle",
+      "ownedSuite": "selective-erase",
+      "note": "Protected cells and the right flank survive while unprotected target cells are erased. The terminal pixel path has no retained grade.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "supported",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "supported"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null
+    },
+    {
+      "id": "editing.deccra",
+      "control": "DECCRA",
+      "name": "DECCRA — copy rectangular area",
+      "path": "/editing/deccra-copy-rectangle",
+      "ownedSuite": "rect-edit",
+      "note": "The destination receives the 2×5 source and leaves the source intact. The terminal pixel path has no retained grade.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "supported",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "supported"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null
+    },
+    {
+      "id": "editing.deccara",
+      "control": "DECCARA",
+      "name": "DECCARA — change attrs in rectangle",
+      "path": "/editing/deccara-change-attrs-rectangle",
+      "ownedSuite": "attr-rect",
+      "note": "Default stream extent changes the flank, which makes the pinned check inconclusive. Selecting rectangle extent with CSI 2 * x confines the change to the rectangle.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null,
+      "rectangleExperiment": {
+        "selection": "CSI 2 * x",
+        "pinnedReplay": "supported",
+        "basis": "Labeled experiment after explicit DECSACE selection."
+      }
+    },
+    {
+      "id": "editing.decrara",
+      "control": "DECRARA",
+      "name": "DECRARA — reverse attrs in rectangle",
+      "path": "/editing/decrara-reverse-attrs-rectangle",
+      "ownedSuite": "attr-rect",
+      "note": "Default stream extent changes the flank, which makes the pinned check inconclusive. Selecting rectangle extent with CSI 2 * x confines the reversal to the rectangle.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null,
+      "rectangleExperiment": {
+        "selection": "CSI 2 * x",
+        "pinnedReplay": "supported",
+        "basis": "Labeled experiment after explicit DECSACE selection."
+      }
+    },
+    {
+      "id": "editing.decsace",
+      "control": "DECSACE",
+      "name": "DECSACE — select attribute-change extent",
+      "path": "/editing/decsace-select-attribute-change-extent",
+      "ownedSuite": "attr-rect",
+      "note": "Stored-cell witnesses distinguish default stream extent and explicit rectangle extent. The pinned probe does not observe the extent.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null
+    },
+    {
+      "id": "editing.decrqcra",
+      "control": "DECRQCRA",
+      "name": "DECRQCRA — checksum rectangular area",
+      "path": "/editing/decrqcra-checksum-rectangle",
+      "ownedSuite": "rect-checksum",
+      "note": "The reply is disabled by default. With AllowRectangleChecksumReport enabled in a direct-local pane, the pinned probe checks framing and request ID. The owned contract also verifies arithmetic over the retained cells.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": null
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": {
+        "id": "q07.editing.decrqcra",
+        "commandHex": "1b5b313b313b313b313b313b312a79",
+        "observedEvidence": "silence"
+      },
+      "defaultBasis": "Off-by-default App setting and parser gate, corroborated by historical exact-query silence.",
+      "optIn": {
+        "setting": "AllowRectangleChecksumReport",
+        "value": true,
+        "scope": "direct-local pane",
+        "pinnedVerdict": "supported",
+        "pinnedPaths": {
+          "terminal": null,
+          "termlessReplay": "supported"
+        },
+        "ownedEffect": "supported",
+        "separatelyMeasuredStock": "supported",
+        "stockRunId": "ca33e124f4136171261dcf2f8a1e86cd",
+        "ownedWitnessReplyHex": "1b5031217e464642321b5c"
+      }
+    },
+    {
+      "id": "modes.deccolm",
+      "control": "DECCOLM",
+      "name": "DECCOLM 80/132 column switch (?3)",
+      "path": "/modes/deccolm-80-132-column",
+      "ownedSuite": "dcl",
+      "note": "Modes 3 and 40 stayed unrecognized. The App and kernel PTY remained at 40×140 while the same-pane resize control moved both.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": null
+    },
+    {
+      "id": "extensions.osc440-audio",
+      "control": "OSC 440",
+      "name": "Audio sound (OSC 440)",
+      "path": "/extensions/osc-440-audio",
+      "ownedSuite": null,
+      "note": "The exact bell.wav request completed its fence. The unfiltered output tap detected both playbacks of the same WAV. The baseline and the 10-second post-fence window were silent.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": false
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": null
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": null,
+      "reassessment": {
+        "measurement": {
+          "runId": "a31f9098dafed7795fe71d1d50b7ad36",
+          "appRevision": "3803807bb99f86a0e2a9801b6a769dda12516e49",
+          "scriptsRevision": "e68185ebd13fa246f217aa568178258efaca9f04",
+          "sourcePolicy": "readonly-owned-source-graph-osc440-v1",
+          "receiptSchema": 1,
+          "version": "0.14.0+3803807bb99f86a0e2a9801b6a769dda12516e49",
+          "nodeVersion": "v24.22.2",
+          "startedAt": "2026-11-29T01:03:52.007Z",
+          "releasedAt": "2026-11-29T01:04:11.700Z",
+          "geometry": {
+            "rows": 41,
+            "cols": 140
+          },
+          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+          "assemblySha256": "2935f6e65e8a7548bb2ce0fdf1e1da2bb52c8827b193de2593c61a4ebd1989a6",
+          "sourceSnapshotManifestSha256": "853fb09e7768ace3d74cf0d9bb58d26495661892935eb0bbdc387272751c44a2",
+          "archiveSha256": "0409b0496fa50047c2da345b7883633a4150d0e78579a2ee750ac977c9f906c5"
+        },
+        "qualification": {
+          "path": "../2026-11-29-osc440-audio/report.json",
+          "sha256": "edc49b0875e65c8a2e3d85d732e7517cb7e31e843ef2c0a87664b7def84ae775"
+        },
+        "doc": "../2026-11-29-osc440-audio/report.md"
+      }
+    },
+    {
+      "id": "extensions.osc701-locale",
+      "control": "OSC 701",
+      "name": "Locale query/set (OSC 701)",
+      "path": "/extensions/osc-701-locale",
+      "ownedSuite": null,
+      "note": "Both OSC 701 queries completed with zero reply bytes. The ISO-8859-1 setter left the same specimen decoded as UTF-8. An independent control made the same pane decode the identical bytes as Latin-1 before reset.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": {
+        "id": "q07.extensions.osc701-locale",
+        "commandHex": "1b5d3730313b3f07",
+        "observedEvidence": "silence"
+      },
+      "reassessment": {
+        "query": {
+          "outcome": "unsupported",
+          "exchanges": [
+            "completed-silence",
+            "completed-silence"
+          ]
+        },
+        "setter": {
+          "outcome": "unsupported",
+          "reason": "specimen retained its original decoding after the fenced setter"
+        },
+        "measurement": {
+          "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
+          "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+          "scriptsRevision": "0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad",
+          "platform": "macOS 27.0.1 (26A434), arm64",
+          "sourcePolicy": "readonly-owned-source-graph-osc701-locale-v1",
+          "receiptSchema": 1,
+          "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+          "nodeVersion": "v24.22.2",
+          "startedAt": "2026-11-29T08:30:54.549Z",
+          "releasedAt": "2026-11-29T08:30:58.053Z",
+          "geometry": {
+            "rows": 41,
+            "cols": 140
+          },
+          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+          "assemblySha256": "092aa11a69bfc45f01e582ec9f85cb3678a54857db5b51bce22ec6dc05756766",
+          "sourceSnapshotManifestSha256": "7282489846b5899bca752ec7b59bee2e6980161ccb104b93786766392c681d11",
+          "archiveSha256": "4694779bd34e7c8b5257c32b050c0e0b7bc0de3b4593af5810472bdf94134778"
+        },
+        "qualification": {
+          "path": "../2026-11-29-osc701-locale/report.json",
+          "sha256": "706fe63ff5f9faf3ba3649de1900334927a5bfd70b09cf528d287a770026fdaf"
+        },
+        "doc": "../2026-11-29-osc701-locale/report.md"
+      }
+    },
+    {
+      "id": "extensions.osc702-version",
+      "control": "OSC 702",
+      "name": "Version query (OSC 702)",
+      "path": "/extensions/osc-702-version",
+      "ownedSuite": null,
+      "note": "The bare BEL request completed with zero reply bytes. The explicit ;? request returned one Ntilde version frame with matching BEL or ST.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": {
+        "id": "q07.extensions.osc702-version",
+        "commandHex": "1b5d37303207",
+        "observedEvidence": "silence"
+      },
+      "reassessment": {
+        "spellings": {
+          "bare": "unsupported",
+          "explicit-bel": "supported",
+          "explicit-st": "supported"
+        },
+        "measurement": {
+          "runId": "def76ae5d3b7c6bf23796455bbb57b73",
+          "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+          "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
+          "platform": "macOS 27.0.1 (26A434), arm64",
+          "sourcePolicy": "readonly-owned-source-graph-osc702-version-v1",
+          "receiptSchema": 1,
+          "version": "0.14.0+7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+          "nodeVersion": "v24.22.2",
+          "startedAt": "2026-11-28T23:57:18.468Z",
+          "releasedAt": "2026-11-28T23:57:21.153Z",
+          "geometry": {
+            "rows": 41,
+            "cols": 140
+          },
+          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+          "assemblySha256": "7164a9d9a07527b89cda0bdaab166fdd90fac5be357e2b2887edea59340fb847",
+          "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3",
+          "archiveSha256": "59e7bddc098d9c0b74bce8e07d2c3a1bd8d81ce4a0aebb03afb8b1199c1be1fb"
+        },
+        "qualification": {
+          "path": "../2026-11-29-osc702-version/report.json",
+          "sha256": "06ce5ca00a458a9a99be7825bdbf96a0bf4f95901e561bc84d519c7fa71acfff"
+        },
+        "doc": "../2026-11-29-osc702-version/report.md"
+      }
+    },
+    {
+      "id": "extensions.osc710-font-normal",
+      "control": "OSC 710",
+      "name": "Set normal font (OSC 710)",
+      "path": "/extensions/osc-710-font-normal",
+      "ownedSuite": null,
+      "note": "The BEL and ST queries completed with zero reply bytes. The named setter left the configured and resolved face unchanged. Settings selected Monaco in the same pane, then restored Menlo.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": false
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": null
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": null,
+      "reassessment": {
+        "query": "unsupported",
+        "setter": "unsupported",
+        "measurement": {
+          "runId": "f2a6b152f9a4dad50ea3ec3f76c3e62b",
+          "appRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+          "scriptsRevision": "38c524057c00d84e9a05eefe593abeb2745101e9",
+          "sourcePolicy": "readonly-owned-source-graph-osc710-font-normal-v1",
+          "receiptSchema": 1,
+          "platform": "macOS arm64",
+          "version": "0.14.0+38c524057c00d84e9a05eefe593abeb2745101e9",
+          "nodeVersion": "v24.22.2",
+          "startedAt": "2026-11-29T00:42:12.724Z",
+          "releasedAt": "2026-11-29T00:42:18.071Z",
+          "geometry": {
+            "rows": 40,
+            "cols": 119
+          },
+          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+          "assemblySha256": "97d3fd26254a462bf0921283bc2cbae9c46ebadffbcd205ec88d4d875975043c",
+          "sourceSnapshotManifestSha256": "5e6d320951e004494a274cf3efac0c57a6fc5f48298ae281b3243fef2de3768c",
+          "archiveSha256": "6adf6289626f837b61bb954f794d33c05aff4d2d1ab65d17a06aa9aff8447e93"
+        },
+        "qualification": {
+          "path": "../2026-11-29-osc710-font-normal/report.json",
+          "sha256": "799ee4eef20e6fb5e563be086e1603195331d9c95309490e82b09f414f4fecce"
+        },
+        "doc": "../2026-11-29-osc710-font-normal/report.md"
+      }
+    },
+    {
+      "id": "extensions.osc720-scroll-up",
+      "control": "OSC 720",
+      "name": "Scroll view up (OSC 720)",
+      "path": "/extensions/osc-720-scroll-up",
+      "ownedSuite": "osc720",
+      "note": "Bare OSC 720 left the viewport unchanged in the Termless-shaped replay. The terminal path checks cursor responsiveness. The owned viewport/history contract had working wheel and ED 3 controls and found no effect for the tested count and erase forms.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "unsupported"
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": null
+    },
+    {
+      "id": "extensions.osc776-cell-size",
+      "control": "OSC 776",
+      "name": "Cell size report (OSC 776)",
+      "path": "/extensions/osc-776-cell-size",
+      "ownedSuite": "cell-size",
+      "note": "The bare pinned request was silent. The documented OSC 776 ; ? request returned 17;37;29 (physical pixel width, height and ascent) with both tested terminators.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "supported",
+      "queryWitness": null
+    },
+    {
+      "id": "modes.decsscls",
+      "control": "DECSSCLS",
+      "name": "DECSSCLS — set scroll speed",
+      "path": "/modes/decsscls-scroll-speed",
+      "ownedSuite": null,
+      "note": "The VT510 smooth requests and explicit jump first showed all twelve rows together. Paced controls resolved 9 and 18 lines per second using the same native window frames.",
+      "historicalStock": null,
+      "pinnedRegistration": {
+        "app": false,
+        "headless": false
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": null,
+        "termlessReplay": null
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": null,
+      "reassessment": {
+        "measurement": {
+          "runId": "408a734401b620398a56b14cbd41dbe5",
+          "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+          "scriptsRevision": "c2a3fdd9ce62ad08ded0016deb544f2963d5326c",
+          "sourcePolicy": "readonly-owned-source-graph-decsscls-v1",
+          "receiptSchema": 1,
+          "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+          "nodeVersion": "v24.22.2",
+          "startedAt": "2026-11-29T08:55:51.238Z",
+          "releasedAt": "2026-11-29T08:56:05.236Z",
+          "geometry": {
+            "rows": 41,
+            "cols": 140
+          },
+          "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+          "assemblySha256": "5eed413f6308775559cd8da1dd3c7a32134a4961805686f02daabfd21439106d",
+          "sourceSnapshotManifestSha256": "d0f4e7f4f2249993d5234d2ddef483c56e70759118fbf5999530c92d3233e668",
+          "archiveSha256": "b8279b6ac5bbab0067417b05299e4eb2452d6b39aa1f1a101deb11637a22d869"
+        },
+        "qualification": {
+          "path": "../2026-11-29-decsscls/report.json",
+          "sha256": "9853174b93d0471861f38335c99ffe37028bd865b57fc30efe4410978ccbeb26"
+        },
+        "doc": "../2026-11-29-decsscls/report.md"
+      }
+    },
+    {
+      "id": "modes.decsclm",
+      "control": "DECSCLM",
+      "name": "DECSCLM — smooth scroll mode",
+      "path": "/modes/decsclm-smooth-scroll",
+      "ownedSuite": "dsl",
+      "note": "Mode 4 stayed unrecognized. Fenced scroll bursts completed within the jump-scrolling bound with and without mode 4, and the timing control detected a deliberate delay. Presentation frames were outside this receipt.",
+      "historicalStock": "inconclusive",
+      "pinnedRegistration": {
+        "app": true,
+        "headless": true
+      },
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
+      },
+      "ownedDefault": "unsupported",
+      "queryWitness": null
+    }
+  ],
+  "assessment": {
+    "requirementsSha256": "7ee016152bd284d5f88a3a4ef88c077d1c44b408dcc0b42602c3dd28546d8428",
+    "previous": {
+      "path": "report-v5.json",
+      "sha256": "e1419590d2809258365a8ce0e3a7fae6e34588ff83816e18c22b94245b9c9f22"
+    },
+    "caseId": "modes.decsscls",
+    "changes": {
+      "pinnedDefault": {
+        "supported": 0,
+        "unsupported": 0,
+        "inconclusive": 0
+      },
+      "ownedDefault": {
+        "supported": 0,
+        "unsupported": 1,
+        "inconclusive": -1
+      },
+      "ownedWithChecksumOptIn": {
+        "supported": 0,
+        "unsupported": 1,
+        "inconclusive": -1
+      },
+      "historicalStock": {
+        "supported": 0,
+        "unsupported": 0,
+        "inconclusive": 0
+      }
+    }
+  }
+}
