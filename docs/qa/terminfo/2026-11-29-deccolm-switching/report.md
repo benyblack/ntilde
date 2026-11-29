@@ -20,7 +20,7 @@ Every stage stayed at 41 rows. The harness separately read the clamp after `CSI 
 
 The child enables switching with `CSI ? 40 h` and can disable it with `CSI ? 40 l`. This is a protocol gate that starts off. The measured App has no separate user setting for enabling this sequence. The App permits the resize in an active, resizable, single-pane direct-local window when the requested grid fits. VT waits for the App layout and native PTY acknowledgment, then resets both margin pairs and DECLRMM, clears the active page, and homes the cursor before consuming more output. Host refusals preserve the page and committed mode. [DEC VT510 manual](https://vt100.net/docs/vt510-rm/DECCOLM.html) · [xterm mode 40](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) · [xterm implementation](https://github.com/ThomasDickey/xterm-snapshots/blob/xterm-411a/charproc.c#L7559-L7580)
 
-The trials use two distinguishable screen seeds and margins 2–6 vertically and 2–55 horizontally. On the accepted set and reset, the seeds disappeared, both margin pairs returned to the page edges, and the print witness sent in the same write appeared at row 1, column 1. The resulting CPR was row 1, column 18. Both transitions returned the mode 3 state implied by the accepted request. Unit tests also cover repeated acceptance, refusal, ordinary resize, state transfer, DECSTR and RIS. An accepted request at the current width still clears and homes. DECSTR keeps the gate and geometry. RIS closes the gate and resets the mode latch while keeping the current window width. Manual and flight recordings preserve the resize decision at the original CSI byte boundary for playback.
+The trials use two distinguishable screen seeds and margins 2–6 vertically and 2–55 horizontally. On the accepted set and reset, the seeds disappeared, both margin pairs returned to the page edges, and the print witness sent in the same write appeared at row 1, column 1. The resulting CPR was row 1, column 18. Both transitions returned the mode 3 state implied by the accepted request. Unit tests also cover repeated acceptance, refusal, ordinary resize, state transfer, DECSTR and RIS. An accepted request at the current width still clears and homes. DECSTR keeps the gate and geometry. RIS closes the gate and resets the mode latch while keeping the current window width. Manual and flight recordings preserve the resize decision at the original CSI byte boundary for playback. A truncated flight recording retains each decision with its final byte and restores the open gate when it starts at a refusal.
 
 ## Pinned probes
 
@@ -30,7 +30,7 @@ The earlier Ntilde negative qualification and the three-terminal comparison rema
 
 ## Reproduction
 
-The archive identifies the App revision `e78ec5268a129c386d7abfa75332893cfea33bbb`, collector revision `e78ec5268a129c386d7abfa75332893cfea33bbb`, and run `808a556f08b322bea3ca54ec31dc7bc0`. It includes exact commands and replies, painted captures, trusted resize readbacks, private settings, build stamp, source bytes and hashes, and the cleanup receipt. The final 80-column pane was cleared with mode 40 off. The App and its worker exited before the shared desktop lease was released. Earlier attempts preserve four focus losses, the diagnostic round trip on a development build, and one startup capture with the scrollbar overlay, and successful runs before the session-retirement, static-analysis, attachment, replay and formatting fixes. [Manifest](manifest.json)
+The archive identifies the App revision `9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb`, collector revision `9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb`, and run `63893ef10ab3be3f1f879d04cb0b6574`. It includes exact commands and replies, painted captures, trusted resize readbacks, private settings, build stamp, source bytes and hashes, and the cleanup receipt. The final 80-column pane was cleared with mode 40 off. The App and its worker exited before the shared desktop lease was released. Earlier attempts preserve four focus losses, the diagnostic round trip on a development build, and one startup capture with the scrollbar overlay, and successful runs before the session-retirement, static-analysis, attachment, replay, formatting and flight retention fixes. [Manifest](manifest.json)
 
 Run with Node 24 and Python 3 from the repository root. The first command verifies the archived bytes, re-decodes captures and rederives the report. The second executes the pinned probe code from a fresh integrity-checked install.
 
@@ -43,10 +43,10 @@ node scripts/terminfo-legacy-baseline.mjs --check --v7
 For a fresh native run, build the recorded App revision in a disposable worktree and invoke the collector from the recorded scripts revision. The collector takes the shared desktop lock before preflight or launch.
 
 ```sh
-git worktree add --detach /tmp/deccolm-app e78ec5268a129c386d7abfa75332893cfea33bbb
+git worktree add --detach /tmp/deccolm-app 9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb
 (cd /tmp/deccolm-app && scripts/build.sh restore src/Ntilde.Cli &&
   scripts/run-sidecar.sh -c Release --skip-mcp-server --no-launch --sidecar-root /tmp/deccolm-sidecar)
 xcrun swiftc scripts/terminfo/legacy-comparison/native.swift -o /tmp/deccolm-native
 node scripts/terminfo/legacy-comparison/collect.mjs ntilde-deccolm-switching /tmp/deccolm-runs \
-  /tmp/deccolm-native /tmp/deccolm-sidecar/Release/net10.0/Ntilde 0.14.0+e78ec5268a129c386d7abfa75332893cfea33bbb
+  /tmp/deccolm-native /tmp/deccolm-sidecar/Release/net10.0/Ntilde 0.14.0+9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb
 ```

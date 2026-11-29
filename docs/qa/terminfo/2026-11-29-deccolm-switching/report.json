@@ -3,21 +3,21 @@
   "contractsVersion": 1,
   "scope": "Direct-local macOS window: native presentation, CPR cursor clamp and independent kernel PTY.",
   "measurement": {
-    "runId": "808a556f08b322bea3ca54ec31dc7bc0",
-    "measuredAt": "2026-11-29T18:50:27.716Z",
+    "runId": "63893ef10ab3be3f1f879d04cb0b6574",
+    "measuredAt": "2026-11-29T19:05:09.612Z",
     "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
     "identity": {
-      "version": "0.14.0+e78ec5268a129c386d7abfa75332893cfea33bbb",
-      "build": "0.14.0+e78ec5268a129c386d7abfa75332893cfea33bbb",
+      "version": "0.14.0+9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
+      "build": "0.14.0+9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
       "executable": "private Release/net10.0/Ntilde",
       "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-      "assemblySha256": "6b6ee23acf8e50879085ab911d6c0a53242bb493b651655b1d8eb7523e507340",
+      "assemblySha256": "53915b2ca4208eaf58dd3f86e5f7c1c82728dd9a2047c1c87ad93bbf180fa6fc",
       "nativePtySha256": "879c172c7dd94dd779f8de3867e20c5d750cfde9f1f400e47b62ee7003202ce0",
-      "vtSha256": "c53a8198e41218188dbb3bd9767cde8dc584789b0fa803f7ca49b3fcfe4eab42",
-      "ptySha256": "bde03bb8f0a46f19b4a783f9b20836d1ce5657c981f02a72c4d9eef46c097375",
-      "appRevision": "e78ec5268a129c386d7abfa75332893cfea33bbb"
+      "vtSha256": "756da41cd13a4b6bffead34a5fe2b00722ab8f6026c514f0632576fab596686f",
+      "ptySha256": "902fe8f4cf14a49b64579b88a33152b71615c51b74cccc1e6fe4896fc77c1985",
+      "appRevision": "9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb"
     },
-    "scriptsRevision": "e78ec5268a129c386d7abfa75332893cfea33bbb",
+    "scriptsRevision": "9ab7d9e47a8e28c73f0484cebc9cfc83d48681bb",
     "sources": {
       "collect.mjs": "a8b72cd47ecd135c6555d3733dc2baab3c208ffa7f1e9d5d860992474c4656aa",
       "clamp-plan.mjs": "f84b3e67f6736db0a1afe1d64b23a0674e39586d40685dd590cd22a0c0c2c44a",
@@ -53,8 +53,8 @@
     "schemaVersion": 1,
     "suiteId": "ntilde-deccolm-width-switch-v1",
     "file": "owned-run.zip",
-    "sha256": "f7ca455431608ee70fd1b4471086a71eea93dbe56b6ec26464d76b488c0f7617",
-    "runId": "808a556f08b322bea3ca54ec31dc7bc0",
+    "sha256": "c8f76f75f23722ab2f4ee061303c178f5d90a310c087e9ee21ff9109f0aaba81",
+    "runId": "63893ef10ab3be3f1f879d04cb0b6574",
     "cleanup": {
       "leaseReleased": true,
       "launchAttempted": true,
