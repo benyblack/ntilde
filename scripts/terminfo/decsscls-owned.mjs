@@ -125,22 +125,35 @@ export class Collection {
     }
 }
 
-function readNative(output, context, entries) {
-    const capture = json(output, nativeFile);
+function verifyNativeSession(capture, ownerPid, startMs, sealMs) {
     const [ready, stopped, ...extra] = capture.stdout.trimEnd().split('\n').map(line => JSON.parse(line));
     assert.ok(!extra.length && ready.stage === 'ready' && stopped.stage === 'stopped'
         && /^[a-f\d]{64}$/.test(capture.executableSha256) && capture.exit?.code === 0 && !capture.stderr && !capture.spawnError
-        && ready.window.length === 6 && ready.window.every(Number.isSafeInteger) && ready.window[1] === context.ownerPid
+        && ready.window.length === 6 && ready.window.every(Number.isSafeInteger) && ready.window[1] === ownerPid
         && ready.window[0] > 0 && ready.window[4] > 0 && ready.window[5] > 0
         && ready.configuredSize.length === 2 && ready.configuredSize.every(value => Number.isSafeInteger(value) && value > 0 && value <= 8192),
     'native capture identity is incomplete');
     assert.deepEqual(stopped.window, ready.window, 'native window moved, resized or changed identity');
-    const timeline = [capture.requestedMs, ready.nowMs, capture.readyMs, entries[0].atMs, entries.at(-1).atMs,
+    const timeline = [capture.requestedMs, ready.nowMs, capture.readyMs, startMs, sealMs,
         capture.stopRequestedMs, stopped.nowMs, capture.stoppedMs];
     assert.ok(timeline.every((time, index) => Number.isFinite(time) && (!index || time >= timeline[index - 1])),
         'native and PTY clocks do not share the required monotonic timebase');
     assert.ok([ready.clockOffsetMs, stopped.clockOffsetMs].every(Number.isFinite)
         && Math.abs(stopped.clockOffsetMs - ready.clockOffsetMs) < 2, 'native timebase changed during the measurement');
+    return { ready, stopped };
+}
+
+function verifyFrameClock(record, clockOffsetMs, priorDisplayMs) {
+    assert.ok(Number.isFinite(record.displayAbsoluteMs) && Number.isFinite(record.displayMs)
+        && Math.abs(record.displayMs - record.displayAbsoluteMs - clockOffsetMs) < 0.01
+        && record.displayMs > priorDisplayMs
+        && record.displayMs <= record.callbackMs + 5 && record.callbackMs - record.displayMs <= 65,
+    'presentation time was stale, nonmonotonic or delayed');
+}
+
+function readNative(output, context, entries) {
+    const capture = json(output, nativeFile);
+    const { ready, stopped } = verifyNativeSession(capture, context.ownerPid, entries[0].atMs, entries.at(-1).atMs);
     const records = journal(output, nativeJournal), pngs = [], complete = [];
     assert.ok(records.length === stopped.callbacks && records.length <= 1800 && stopped.images <= 400, 'native journal is incomplete');
     let geometry, bands, startupSuspensionMs = -Infinity;
@@ -156,11 +169,7 @@ function readNative(output, context, entries) {
             continue;
         }
         const file = 'frame-' + String(pngs.length).padStart(4, '0') + '.png';
-        assert.ok(Number.isFinite(record.displayAbsoluteMs) && Number.isFinite(record.displayMs)
-            && Math.abs(record.displayMs - record.displayAbsoluteMs - ready.clockOffsetMs) < 0.01
-            && record.displayMs > (complete.at(-1)?.displayMs ?? capture.requestedMs - 50)
-            && record.displayMs <= record.callbackMs + 5 && record.callbackMs - record.displayMs <= 65,
-        'presentation time was stale, nonmonotonic or delayed');
+        verifyFrameClock(record, ready.clockOffsetMs, complete.at(-1)?.displayMs ?? capture.requestedMs - 50);
         assert.deepEqual(record.size, ready.configuredSize, 'native frame size changed');
         assert.ok(record.content.length === 4 && record.content.every(Number.isFinite)
             && record.content[2] > 0 && record.content[3] > 0 && record.scale > 0 && record.scale <= 4, 'native content geometry is invalid');
