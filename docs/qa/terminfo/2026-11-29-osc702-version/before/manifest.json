@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "measurement": {
+    "runId": "c4d9c179a158115a8c710ba4f6b08b6b",
+    "appRevision": "7a33837d22b7b44e9d56ea9c2dbb46ee0262fe60",
+    "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
+    "platform": "macOS 27.0.1 (26A434), arm64",
+    "sourcePolicy": "readonly-owned-source-graph-osc702-version-v1",
+    "receiptSchema": 1
+  },
+  "archives": {
+    "owned-run.zip": "cf6089ade98c34677f8790ca71ec198b3ecc0550a56a506a02bfb5765eb54bb1"
+  },
+  "superseded": {
+    "runId": "09f05084033dcf435551e373b66da87d",
+    "scriptsRevision": "7aee145e4bc943c757f4a9c635b653c83155486d",
+    "archiveSha256": "219b069d1a574e13ff7db63572f9de894125d86a4d63dbdb24259ab377455b7c",
+    "archiveUrl": "https://github.com/benyblack/ntilde/blob/be50d1dd2a29dfaafd6a0aabc610864bc66e01ac/docs/qa/terminfo/2026-11-29-osc702-version/before/owned-run.zip"
+  }
+}

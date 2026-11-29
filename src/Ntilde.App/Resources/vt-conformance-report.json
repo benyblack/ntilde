@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "matrixPath": "docs/vt_coverage_matrix.md",
-  "matrixSha256": "c3ac45ba4830983d430b1de947700d0ff0f430054d824ab498b1e55da22a3ffd",
+  "matrixSha256": "30ed7b5edb3a3a4bf4d62f8db52a96475c0552e9cada200f8ae2a39efc29ae98",
   "summary": {
     "totalRows": 159,
     "supportedCount": 76,
-    "partialCount": 74,
+    "partialCount": 75,
     "experimentalCount": 1,
-    "notSupportedCount": 8,
+    "notSupportedCount": 7,
     "wontSupportCount": 0,
     "rowsWithLinkedEvidence": 154,
     "supportedRowsWithLinkedEvidence": 76,
@@ -3629,7 +3629,7 @@
     {
       "section": "8) OSC sequences",
       "feature": "OSC 176 / 666 / 701 / 702 (identity, locale, property)",
-      "status": "\u274C Not supported",
+      "status": "\u26A0 Partial",
       "specOrNotes": "",
       "evidenceText": "Unit: \u0060tests/Ntilde.VT.Tests/IdentityPropertyOscPolicyTests.cs\u0060, \u0060tests/Ntilde.VT.Tests/QueryVariantAuditTests.cs\u0060",
       "evidenceKinds": [
@@ -3648,7 +3648,7 @@
       "hasAutomatedEvidenceSignal": true,
       "hasLinkedEvidence": true,
       "ownership": "Parser\u002BBuffer",
-      "knownDeviations": "Deliberately ignored whole (policy, #996): there is no honest value to report (no Wayland app-id on every platform, no locale of the child process, no property store), so a query is never answered and a set, unset or reset changes nothing: no terminal state, colors, title, working directory, notification, progress, clipboard, pointer or prompt event. Version is reported only by XTVERSION (\u0060CSI \u003E q\u0060), which is independent of \u0060OSC 702\u0060. Parser and buffer tests only; the running App has not been measured for these codes. Any later implementation needs its own contract for the value\u0027s source, platform applicability and restoration.",
+      "knownDeviations": "OSC 702 answers the explicit \u0060;?\u0060 query with \u0060OSC 702;Ntilde \u003Cversion\u003E\u0060 and mirrors BEL or ST. It reports the same product and version as XTVERSION, omitting build metadata. Bare OSC 702 and other parameters stay silent. OSC 176, 666 and 701 remain deliberately unsupported (#996).",
       "sourceLine": 234
     },
     {

@@ -17,6 +17,7 @@ export const capturedPromptPartsSourcePolicy = 'readonly-owned-source-graph-prom
 export const capturedOsc633MetadataSourcePolicy = 'readonly-owned-source-graph-v86';
 export const capturedKittyColorStackSourcePolicy = 'readonly-owned-source-graph-kitty-color-stack-v1';
 export const capturedDeviceStateSourcePolicy = 'readonly-owned-source-graph-device-state-v1';
+export const capturedOsc702SourcePolicy = 'readonly-owned-source-graph-osc702-version-v1';
 export const capturedDeviceIdentitySourcePolicy = 'readonly-owned-source-graph-device-identity-v1';
 export const capturedXtwinopsPixelsSourcePolicy = 'readonly-owned-source-graph-xtwinops-pixels-v1';
 export const capturedSixelReportsSourcePolicy = 'readonly-owned-source-graph-v85';
@@ -36,6 +37,7 @@ export const capturedMok3SourcePolicy = 'readonly-owned-source-graph-modify-othe
 const focusedSourcePolicies = [
     ['kittyColorStackOwnedSourceSha256', capturedKittyColorStackSourcePolicy],
     ['deviceStateOwnedSourceSha256', capturedDeviceStateSourcePolicy],
+    ['osc702OwnedSourceSha256', capturedOsc702SourcePolicy],
     ['deviceIdentityOwnedSourceSha256', capturedDeviceIdentitySourcePolicy],
     ['xtwinopsPixelsOwnedSourceSha256', capturedXtwinopsPixelsSourcePolicy],
     ['mok3OwnedSourceSha256', capturedMok3SourcePolicy],
@@ -1082,6 +1084,13 @@ export const capturedDeviceIdentitySourceFiles = Object.freeze({
     deviceIdentityWorkerSourceSha256: 'device-identity-worker.mjs',
 });
 
+export const capturedOsc702SourceFiles = Object.freeze({
+    ...capturedDeviceIdentitySourceFiles,
+    osc702ContractsSourceSha256: 'osc702-contracts.mjs',
+    osc702OwnedSourceSha256: 'osc702-owned.mjs',
+    osc702WorkerSourceSha256: 'osc702-worker.mjs',
+});
+
 export const capturedKittyColorStackSourceFiles = Object.freeze({
     ...capturedSixelReportsSourceFiles,
     kittyColorStackContractsSourceSha256: 'kitty-color-stack-contracts.mjs',
@@ -1256,6 +1265,7 @@ export function readSourceSnapshot(root) {
         [capturedOsc633MetadataSourcePolicy]: capturedOsc633MetadataSourceFiles,
         [capturedKittyColorStackSourcePolicy]: capturedKittyColorStackSourceFiles,
         [capturedDeviceStateSourcePolicy]: capturedDeviceStateSourceFiles,
+        [capturedOsc702SourcePolicy]: capturedOsc702SourceFiles,
         [capturedDeviceIdentitySourcePolicy]: capturedDeviceIdentitySourceFiles,
         [capturedXtwinopsPixelsSourcePolicy]: capturedXtwinopsPixelsSourceFiles,
         [capturedSixelReportsSourcePolicy]: capturedSixelReportsSourceFiles,

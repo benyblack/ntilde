@@ -1,0 +1,44 @@
+{
+  "ownedRunId": "def76ae5d3b7c6bf23796455bbb57b73",
+  "measuredAt": "2026-11-28T23:57:18.468Z",
+  "appRevision": "7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+  "scriptsRevision": "9b20e1787f5197c6fdb5f0780c6f1633aac5d179",
+  "receipt": {
+    "schemaVersion": 1,
+    "suite": "ntilde-owned-osc702-version-v1",
+    "runId": "def76ae5d3b7c6bf23796455bbb57b73",
+    "fixtureRemoved": true,
+    "files": {
+      "osc702-frames.jsonl": "c8383c5a1157336cbb137c2c882de7667059e71b448af20601d27511e1b3a1ee",
+      "Ntilde.VT.dll": "6910d0bb8c92113e2a0dbb26f3b7cc3ce0a15d191f9feb8ca78fec62c04e16c1",
+      "vt-metadata.json": "a7d5e26378f750660402ce94a1c4a318a10a60e34c861e681a6001c5831d192f",
+      "context.json": "65739fe7747b34ede71d27003855b88ddcea6a07fa5cedf6a8fa63b7bd517f32",
+      "ownership-proof.json": "d1ac37b9e192d87bd67d7549fa8ffad97517dff74eaa1cfe364cf31084d15919",
+      "source-snapshot.json": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3",
+      "initial-settings.json": "069d1fc6175ba782403059ea648cc560a02a2b50356d830dc57f678847db8644"
+    },
+    "suiteId": "ntilde-owned-osc702-version-v1"
+  },
+  "context": {
+    "adapter": "ntilde-owned-osc702-version-v1",
+    "appVersion": "0.14.0+7e19ea5fd6e89e78adec5671db31188d3e66abd0",
+    "appVersionSource": "operator supplied; not independently verified",
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "sourceSnapshotPolicy": "readonly-owned-source-graph-osc702-version-v1",
+    "sourceSnapshotManifestSha256": "f851dda21390269e4f4ed1442b1a352463833e678a64aac1f99724fff228e2b3"
+  },
+  "stockCollectorRunId": "02be5c606e0e7d79ab8e11f142d21ae0",
+  "stockCollector": {
+    "rerun": false,
+    "counts": {
+      "inconclusive": 168,
+      "supported": 86,
+      "unsupported": 1
+    },
+    "suiteComplete": false,
+    "probeHash": "16a690f34c0e",
+    "rawSha256": "c47151de0decfeb07ec77f86819a97f595170bda9705b3cdf47ed18d89eba70d",
+    "sourceRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "note": "Stock provenance carried forward from the frozen November 9 baseline. No fresh stock run for OSC 702."
+  }
+}

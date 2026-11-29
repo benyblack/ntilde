@@ -4,10 +4,8 @@ using Ntilde.VT.Tests.StateTransfer;
 namespace Ntilde.VT.Tests;
 
 /// <summary>
-/// The terminal identity, locale and property OSCs (#996): foot's app-id (OSC 176), the terminal-property carrier (OSC 666), and the locale and version
-/// queries (OSC 701, OSC 702). Ntilde has no honest value to report for any of them (no Wayland app-id on every platform, no locale of the child, no
-/// property store) and nothing to mutate, so all four are deliberately unsupported: every form is ignored whole, never answered, and changes neither the
-/// terminal state nor anything the host is told. These are parser and buffer tests of that policy, not a measurement of the running App.
+/// Tests the reply and state policy for the OSC 176, 666, 701 and 702 identity, locale and property sequences.
+/// OSC 702 answers the explicit version query. The other families are consumed silently.
 /// </summary>
 public sealed class IdentityPropertyOscPolicyTests
 {
@@ -82,8 +80,8 @@ public sealed class IdentityPropertyOscPolicyTests
                 "666;test-prop=value", "666;app-id=?", "666;app-id", "666;?", "666;", "666",
                 // OSC 701 (locale): the pinned query, a set, an unset and the bare code.
                 "701;?", "701;en_US.UTF-8", "701;", "701",
-                // OSC 702 (version): the pinned bare form, a query, a value.
-                "702", "702;?", "702;1.2.3",
+                // OSC 702 (version): the pinned bare form and invalid parameters.
+                "702", "702;", "702;1.2.3", "702;?;extra", "7020;?",
             };
             foreach (string terminator in new[] { "\u0007", Esc + "\\" })
                 foreach (string payload in payloads)
@@ -127,17 +125,32 @@ public sealed class IdentityPropertyOscPolicyTests
         Assert.Empty(run.Events);
     }
 
-    [Fact]
-    public void XTVERSION_still_identifies_the_terminal_independently_of_the_unanswered_version_query()
+    [Theory]
+    [InlineData("\u0007")]
+    [InlineData(Esc + "\\")]
+    public void Explicit_version_query_answers_once_with_the_xtversion_identity_and_mirrors_the_terminator(string terminator)
     {
-        // Positive control for 702: the version the terminal does report is XTVERSION's, a DCS reply of its own, not an OSC 702 frame.
+        var without = Start();
         var run = Start();
-        run.Parser.Process(Osc("702", "\u0007") + Esc + "[>q");
+        run.Parser.Process(Osc("702;?;extra", terminator));
+        Assert.Empty(run.Replies);
 
+        string request = Osc("702;?", terminator);
+        foreach (char c in request[..^1])
+            run.Parser.Process(c.ToString());
+        Assert.Empty(run.Replies);
+        run.Parser.Process(request[^1..]);
         string reply = Assert.Single(run.Replies);
-        Assert.StartsWith(Esc + "P>|", reply);
-        Assert.EndsWith(Esc + "\\", reply);
-        Assert.DoesNotContain("]702", reply);
+
+        var xtversion = Start();
+        xtversion.Parser.Process(Esc + "[>q");
+        string identity = Assert.Single(xtversion.Replies)[4..^2];
+        Assert.StartsWith("Ntilde ", identity);
+        Assert.DoesNotContain('+', identity);
+        Assert.Equal(Osc("702;" + identity, terminator), reply);
+        Assert.Empty(run.Events);
+        TerminalStateAssert.AssertEquivalent("OSC 702 query", without.Buffer, without.Parser, run.Buffer, run.Parser);
+        Assert.Equal(Colors(without.Buffer), Colors(run.Buffer));
     }
 
     [Fact]

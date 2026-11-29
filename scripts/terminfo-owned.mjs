@@ -157,6 +157,12 @@ const deviceIdentitySources = {
     deviceIdentityOwnedSourceSha256: 'device-identity-owned.mjs',
     deviceIdentityWorkerSourceSha256: 'device-identity-worker.mjs',
 };
+const osc702Sources = {
+    ...deviceIdentitySources,
+    osc702ContractsSourceSha256: 'osc702-contracts.mjs',
+    osc702OwnedSourceSha256: 'osc702-owned.mjs',
+    osc702WorkerSourceSha256: 'osc702-worker.mjs',
+};
 const deviceStateSources = {
     ...sixelReportsSources,
     deviceStateContractsSourceSha256: 'device-state-contracts.mjs',
@@ -237,6 +243,8 @@ const scopes = {
         sources: kittyColorStackSources, entry: kittyColorStackSources.kittyColorStackOwnedSourceSha256 },
     'device-state': { policy: 'readonly-owned-source-graph-device-state-v1',
         sources: deviceStateSources, entry: deviceStateSources.deviceStateOwnedSourceSha256 },
+    'osc702-version': { policy: 'readonly-owned-source-graph-osc702-version-v1',
+        sources: osc702Sources, entry: osc702Sources.osc702OwnedSourceSha256 },
     'device-identity': { policy: 'readonly-owned-source-graph-device-identity-v1',
         sources: deviceIdentitySources, entry: deviceIdentitySources.deviceIdentityOwnedSourceSha256 },
     'xtwinops-pixels': { policy: 'readonly-owned-source-graph-xtwinops-pixels-v1',

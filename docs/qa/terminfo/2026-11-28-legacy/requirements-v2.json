@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "baseRequirements": {
+    "path": "requirements-v1.json",
+    "sha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f"
+  },
+  "previousAssessment": {
+    "path": "report.json",
+    "sha256": "e324bb6551b15e509c93779d4c35b84a6769264c3edb0377c3cea21aaf85af80"
+  },
+  "reassessment": {
+    "caseId": "extensions.osc702-version",
+    "qualification": {
+      "path": "../2026-11-29-osc702-version/report.json",
+      "sha256": "06ce5ca00a458a9a99be7825bdbf96a0bf4f95901e561bc84d519c7fa71acfff"
+    },
+    "doc": "../2026-11-29-osc702-version/report.md"
+  }
+}

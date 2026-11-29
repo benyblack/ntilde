@@ -39,6 +39,21 @@ test('both frozen Legacy views rederive from the verified publications', () => {
     assert.equal(speed.historicalStock, null);
 });
 
+test('Legacy v2 changes only OSC 702 and derives both one-row owned deltas', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check', '--v2'], { stdio: 'pipe' });
+    const next = JSON.parse(readFileSync(join(publication, 'report-v2.json')));
+    const id = 'extensions.osc702-version';
+    assert.equal(next.totals.denominator, 17);
+    assert.deepEqual(next.rows.filter(row => row.id !== id), report.rows.filter(row => row.id !== id));
+    assert.equal(next.rows.find(row => row.id === id).ownedDefault, 'supported');
+    const moved = { supported: 1, unsupported: 0, inconclusive: -1 };
+    const none = { supported: 0, unsupported: 0, inconclusive: 0 };
+    assert.deepEqual(next.assessment.changes, {
+        pinnedDefault: none, ownedDefault: moved, ownedWithChecksumOptIn: moved, historicalStock: none,
+    });
+});
+
 test('the public crosswalk refuses missing, duplicate and swapped mappings', () => {
     const { rows } = manifest;
     const catalogue = Object.fromEntries(rows.map(row => [row.id, {
