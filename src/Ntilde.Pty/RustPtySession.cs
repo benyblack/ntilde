@@ -924,6 +924,7 @@ namespace Ntilde.Pty
         public Guid RecordingId => _recorder?.Id ?? Guid.Empty;
 
         public bool IsFlightRecording => _flightRecorder != null;
+        public bool RecordsOutput => _recorder is { IsAccepting: true } || IsFlightRecording;
 
         public void EnableFlightRecording(long maxTotalBytes) => AtDecodedRecordingBoundary(() => { EnableFlightRecordingCore(maxTotalBytes); return 0; }, allowStopped: false);
 
@@ -1430,7 +1431,7 @@ namespace Ntilde.Pty
         public CancellationToken StoppingToken => _cts.Token;
 
         /// <summary>Report whether the native session accepted the size.</summary>
-        public bool TryResize(int cols, int rows)
+        public bool TryResize(int cols, int rows, bool recordResize = true)
         {
             if (_handle.IsClosed || _handle.IsInvalid || cols is <= 0 or > short.MaxValue || rows is <= 0 or > short.MaxValue)
                 return false;
@@ -1444,9 +1445,17 @@ namespace Ntilde.Pty
 
             _cols = cols;
             _rows = rows;
-            _recorder?.RecordResize(cols, rows);
-            _flightRecorder?.RecordResize(cols, rows);
+            if (recordResize) RecordResize(cols, rows);
             return true;
+        }
+
+        /// <summary>Records a DECCOLM decision between the CSI prefix and final.</summary>
+        public void RecordColumnResize(int cols, int rows, bool initiallyAllowed) => RecordResize(cols, rows, initiallyAllowed);
+
+        private void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null)
+        {
+            _recorder?.RecordResize(cols, rows, columnModeInitiallyAllowed);
+            _flightRecorder?.RecordResize(cols, rows, columnModeInitiallyAllowed);
         }
 
         public void Dispose()

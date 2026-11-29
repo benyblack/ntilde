@@ -75,10 +75,15 @@ function checkFrame(frame, { name, payload, queries, writeReply }, run, read, se
 
 function marginsOf(hex) {
     const text = decode(hex);
-    const margin = pattern => pattern.exec(text)?.slice(1).map(Number);
-    return { vertical: margin(/\x1bP1\$r(\d+);(\d+)r\x1b\\/),
-        horizontal: margin(/\x1bP1\$r(\d+);(\d+)s\x1b\\/),
-        leftRightMode: /\x1b\[\?69;([12])\$y/.exec(text)?.[1] };
+    const prefix = '\x1bP1$r';
+    const [vertical, horizontal, tail] = text.split('\x1b\\', 3);
+    assert.ok(tail, 'Both margin replies must be framed');
+    const margin = (frame, final) => {
+        if (!frame.startsWith(prefix) || !frame.endsWith(final)) return undefined;
+        return /^(\d+);(\d+)$/.exec(frame.slice(prefix.length, -1))?.slice(1).map(Number);
+    };
+    return { vertical: margin(vertical, 'r'), horizontal: margin(horizontal, 's'),
+        leftRightMode: /^([12])\$y/.exec(tail.split('\x1b[?69;')[1] ?? '')?.[1] };
 }
 
 function paintedCols(pixels) {

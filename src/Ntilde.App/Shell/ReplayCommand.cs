@@ -73,7 +73,15 @@ internal static class ReplayCommand
                     if (legacyTail is not null) parser.RestoreOutputTail(legacyTail);
                     return System.Threading.Tasks.Task.CompletedTask;
                 },
-                options: new ReplayRunOptions { PlaybackMode = ReplayPlaybackMode.Virtual },
+                options: new ReplayRunOptions
+                {
+                    PlaybackMode = ReplayPlaybackMode.Virtual,
+                    OnColumnResize = decision =>
+                    {
+                        parser.QueueRecordedColumnResize(decision);
+                        return System.Threading.Tasks.Task.CompletedTask;
+                    }
+                },
                 onHeaderCallback: header =>
                 {
                     if (header.RequiredSixelRasterPolicy != 0)

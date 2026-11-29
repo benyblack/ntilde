@@ -32,7 +32,19 @@ public partial class AnsiParser
 
     /// <summary>Parses original terminal output, using UTF-8 unless legacy coding or a graphic shift applies.</summary>
     /// <returns>Whether a character or control was delivered to the parser.</returns>
-    public bool ProcessBytes(ReadOnlySpan<byte> bytes) => !bytes.IsEmpty && ProcessOutput(default, bytes, fromBytes: true);
+    public bool ProcessBytes(ReadOnlySpan<byte> bytes)
+    {
+        if (_discardRecordedFinal != '\0' && !bytes.IsEmpty)
+        {
+            if (bytes[0] == _discardRecordedFinal) bytes = bytes[1..];
+            _discardRecordedFinal = '\0';
+        }
+        return !bytes.IsEmpty && ProcessOutput(default, bytes, fromBytes: true);
+    }
+
+    /// <summary>Observe the raw byte cut before each decision and the end of the processed chunk.</summary>
+    public bool ProcessBytes(ReadOnlySpan<byte> bytes, Action<int, RecordedColumnResize?> record) =>
+        !bytes.IsEmpty && ProcessOutput(default, bytes, fromBytes: true, record);
 
     private bool TryReadOutputByte(ref ReadOnlySpan<byte> bytes, ref char lowSurrogate, out char c, out bool rawGraphic)
     {

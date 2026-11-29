@@ -62,6 +62,9 @@ namespace Ntilde.VT
         [JsonPropertyName("rows")]
         public int? Rows { get; set; }
 
+        [JsonPropertyName("deccolm_allowed"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? ColumnModeInitiallyAllowed { get; set; }
+
         [JsonPropertyName("n")]
         public string? MarkerName { get; set; }
 

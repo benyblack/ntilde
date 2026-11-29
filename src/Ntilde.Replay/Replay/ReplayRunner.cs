@@ -38,6 +38,8 @@ namespace Ntilde.Replay
         public Func<CancellationToken, Task<bool>>? OnValidatedStart { get; init; }
         /// <summary>Prepares a policy-specific host from the validated header of the active reader.</summary>
         public Func<ReplayHeader?, CancellationToken, Task<bool>>? OnValidatedHeader { get; init; }
+        /// <summary>Provide a recorded DECCOLM decision to the parser before it reads the CSI final.</summary>
+        public Func<RecordedColumnResize, Task>? OnColumnResize { get; init; }
     }
 
     public sealed class ReplayRunResult
@@ -206,7 +208,7 @@ namespace Ntilde.Replay
                         {
                             if (IsPastStopTime(line, options?.StopAtTimeMs)) break;
                             ProcessedLine processedLine = isV2
-                                ? await ProcessV2Line(line, onDataCallback, onResizeCallback, onMarkerCallback, onInputCallback, onSnapshotCallback, onSixelCellSizeCallback, sixelPolicy,
+                                ? await ProcessV2Line(line, onDataCallback, onResizeCallback, onMarkerCallback, onInputCallback, onSnapshotCallback, onSixelCellSizeCallback, options?.OnColumnResize, sixelPolicy,
                                     playbackMode, lastOffset, minTimeMs, fastForwardToMs, playbackSpeed, ct)
                                 : await ProcessV1Line(line, onDataCallback, playbackMode, lastOffset, minTimeMs, fastForwardToMs, playbackSpeed, ct);
 
@@ -414,6 +416,7 @@ namespace Ntilde.Replay
             Func<string, Task>? onInputCallback,
             Func<ReplaySnapshot, Task>? onSnapshotCallback,
             Func<float, float, Task>? onSixelCellSizeCallback,
+            Func<RecordedColumnResize, Task>? onColumnResize,
             int sixelPolicy,
             ReplayPlaybackMode playbackMode,
             long lastOffset,
@@ -447,9 +450,12 @@ namespace Ntilde.Replay
                     if (onSixelCellSizeCallback is not null) await onSixelCellSizeCallback(cellSize.WidthPx, cellSize.HeightPx);
                     break;
                 case "resize":
-                    if (ev.Cols.HasValue && ev.Rows.HasValue && onResizeCallback != null)
+                    if (ev.Cols is int cols && ev.Rows is int rows)
                     {
-                        await onResizeCallback(ev.Cols.Value, ev.Rows.Value);
+                        if (ev.ColumnModeInitiallyAllowed is bool allowed && onColumnResize is not null)
+                            await onColumnResize(new RecordedColumnResize(cols, rows, allowed));
+                        else if (onResizeCallback is not null && (rows > 0 || ev.ColumnModeInitiallyAllowed is null))
+                            await onResizeCallback(cols, rows);
                     }
                     break;
                 case "marker":

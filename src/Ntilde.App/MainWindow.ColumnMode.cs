@@ -34,7 +34,7 @@ public partial class MainWindow
                 UpdateLayout();
             }
 
-            if (view.Cols != cols || view.Rows != rows || !session.TryResize(cols, rows)) return false;
+            if (view.Cols != cols || view.Rows != rows || !session.TryResize(cols, rows, recordResize: false)) return false;
             buffer.Resize(cols, rows);
             view.CompleteColumnResize(cols, rows);
             if (windowChanged) pane.ReportInBandResize(cols, rows);

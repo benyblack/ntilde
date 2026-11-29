@@ -29,7 +29,8 @@ test('foreign geometry, changed native captures, and failed cleanup cannot quali
         assert.throws(() => deriveColumnSwitch(changed, read), assert.AssertionError);
         assert.throws(() => deriveColumnSwitch(raw, name =>
             read(name === 'set-geometry.png' ? 'baseline-geometry.png' : name)), assert.AssertionError);
-        changed.cleanup.passed = false;
-        assert.throws(() => deriveColumnSwitch(changed, read), assert.AssertionError);
+        const failedCleanup = structuredClone(raw);
+        failedCleanup.cleanup.passed = false;
+        assert.throws(() => deriveColumnSwitch(failedCleanup, read), assert.AssertionError);
     });
 });

@@ -133,13 +133,13 @@ namespace Ntilde.Replay
         }
 
         /// <summary>Records a terminal resize.</summary>
-        public void RecordResize(int cols, int rows)
+        public void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null)
         {
-            if (cols <= 0 || rows <= 0) return;
+            if (cols <= 0 || rows < 0 || (rows == 0 && columnModeInitiallyAllowed is null)) return;
 
             lock (_gate)
             {
-                _entries.Enqueue(Entry.Resize(NowMs(), cols, rows));
+                _entries.Enqueue(Entry.Resize(NowMs(), cols, rows, columnModeInitiallyAllowed));
                 _retainedBytes += EntryOverheadBytes;
                 TrimLocked();
             }
@@ -207,7 +207,8 @@ namespace Ntilde.Replay
                 else if (entry.Payload is { } data)
                     ev = new ReplayEvent { Type = "data", TimeOffsetMs = rebased, Data = Convert.ToBase64String(data) };
                 else
-                    ev = new ReplayEvent { Type = "resize", TimeOffsetMs = rebased, Cols = entry.Cols, Rows = entry.Rows };
+                    ev = new ReplayEvent { Type = "resize", TimeOffsetMs = rebased, Cols = entry.Cols, Rows = entry.Rows,
+                        ColumnModeInitiallyAllowed = entry.ColumnModeInitiallyAllowed };
                 writer.WriteLine(JsonSerializer.Serialize(ev, ReplayJsonContext.Default.ReplayEvent));
             }
 
@@ -249,7 +250,7 @@ namespace Ntilde.Replay
                 _truncatedAtStart = true;
 
                 if (evicted.CellSize is { } size) _windowStartCellSize = size;
-                else if (evicted.Payload == null)
+                else if (evicted.Payload == null && evicted.Rows > 0)
                 {
                     // Evicting a resize advances the geometry at the window start.
                     _windowStartCols = evicted.Cols;
@@ -260,9 +261,11 @@ namespace Ntilde.Replay
 
         private readonly struct Entry
         {
-            private Entry(long timeMs, byte[]? payload, int cols, int rows, RecordingCellMetrics? cellSize = null)
+            private Entry(long timeMs, byte[]? payload, int cols, int rows, RecordingCellMetrics? cellSize = null,
+                bool? columnModeInitiallyAllowed = null)
             {
                 CellSize = cellSize;
+                ColumnModeInitiallyAllowed = columnModeInitiallyAllowed;
                 TimeMs = timeMs;
                 Payload = payload;
                 Cols = cols;
@@ -271,7 +274,10 @@ namespace Ntilde.Replay
 
             public static Entry Chunk(long timeMs, byte[] payload) => new Entry(timeMs, payload, 0, 0);
 
-            public static Entry Resize(long timeMs, int cols, int rows) => new Entry(timeMs, null, cols, rows);
+            public static Entry Resize(long timeMs, int cols, int rows, bool? columnModeInitiallyAllowed) =>
+                new Entry(timeMs, null, cols, rows, columnModeInitiallyAllowed: columnModeInitiallyAllowed);
+
+            public bool? ColumnModeInitiallyAllowed { get; }
 
             public RecordingCellMetrics? CellSize { get; }
 

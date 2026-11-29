@@ -125,18 +125,18 @@ namespace Ntilde.Replay
             }
         }
 
-        public void RecordResize(int cols, int rows)
+        public void RecordResize(int cols, int rows, bool? columnModeInitiallyAllowed = null)
         {
-            RecordResizeAt(GetTimestamp(), cols, rows);
+            RecordResizeAt(GetTimestamp(), cols, rows, columnModeInitiallyAllowed);
         }
 
         /// <summary>
         /// Records a resize with an explicit time offset. See <see cref="RecordChunkAt"/>.
         /// </summary>
-        public void RecordResizeAt(long timeOffsetMs, int cols, int rows)
+        public void RecordResizeAt(long timeOffsetMs, int cols, int rows, bool? columnModeInitiallyAllowed = null)
         {
             if (timeOffsetMs < 0) throw new ArgumentOutOfRangeException(nameof(timeOffsetMs), timeOffsetMs, "Time offset must be non-negative.");
-            if (cols <= 0 || rows <= 0) return;
+            if (cols <= 0 || rows < 0 || (rows == 0 && columnModeInitiallyAllowed is null)) return;
             if (!IsAccepting) return;
 
             TryEnqueue(new ReplayEvent
@@ -144,7 +144,8 @@ namespace Ntilde.Replay
                 TimeOffsetMs = timeOffsetMs,
                 Type = "resize",
                 Cols = cols,
-                Rows = rows
+                Rows = rows,
+                ColumnModeInitiallyAllowed = columnModeInitiallyAllowed
             });
         }
 
