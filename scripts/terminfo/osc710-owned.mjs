@@ -71,54 +71,64 @@ function usesFamily(frame, family) {
     return frame.savedFamily === family && configuredFamily === family && primaryFamily === family;
 }
 
-export function deriveStages(frames, runId, output) {
-    const plan = planFor(runId), first = frames[0], used = new Set(), exchanges = [];
-    check(/^[a-f\d]{32}$/.test(runId) && frames.length === plan.length, 'incomplete pane journal');
-    let bind, finish, changed, restored, lastTime = 0, pixelTotal = 0;
-    for (const [index, step] of plan.entries()) {
-        const frame = frames[index], previous = frames[index - 1] ?? first;
-        const at = Date.parse(frame.ownership.at);
-        check(frame.stage === step.stage && !Object.hasOwn(frame, 'error') && lastTime <= at, 'error or out-of-order observation');
-        validateImageOwnership(frame.ownership, first.ownership, previous.screen);
-        if (step.stage === 'seal') {
-            verifySeal(frame, finish);
-            continue;
-        }
-        pixelTotal += verifyPane(frame, first, index, output);
-        check(pixelTotal <= totalPixelLimit, 'render capture budget exceeded');
-        lastTime = Date.parse(frame.settledOwnership.at);
-        if (step.write) {
-            check(frame.requestBytes === step.write, 'fixture write changed');
-            verifyControl(frame.sample, used);
-        }
-        if (step.stage === 'start')
-            check(pristineImageBaseline(frame.screen) && usesFamily(frame, baselineFamily), 'prepared main screen or normal font differs');
-        if (step.stage === 'bind') {
-            bind = frame;
-            check(frame.screen.bufferState.alternateScreen && frame.screen.lines[0] === marker(runId)
-                && frame.screen.cursorRow === 2 && frame.screen.cursorCol === 3 && sameFont(frame, first)
-                && same(frame.metadata.cellGeometry, first.metadata.cellGeometry), 'alternate-screen marker or prepared font differs');
-        }
-        if (step.kind) exchanges.push({ ...exchangeResult(step, frame, used), fontUnchanged: sameFont(bind, frame)
-            && frame.savedFamily === bind.savedFamily, stateUnchanged: samePane(bind, frame) });
-        if (step.stage === 'finish') finish = frame;
-        if (step.family) {
-            check(frame.action?.pid === first.ownership.app.pid && frame.action?.family === step.family,
-                'font control was not directed to the owned App');
-            if (step.stage === 'change') changed = frame;
-            else restored = frame;
-        }
+function verifyFixture(frame, step, first, runId, used) {
+    if (step.write) {
+        check(frame.requestBytes === step.write, 'fixture write changed');
+        verifyControl(frame.sample, used);
     }
-    const selected = (frame, from, to) => !frame.action.error && Array.isArray(frame.action.selections)
-        && frame.action.selections[0] === from && frame.action.selections.at(-1) === to && frame.action.selections.length >= 2
-        && frame.action.selections.length <= 17 && usesFamily(frame, to);
-    const fontChanged = selected(changed, baselineFamily, targetFamily)
+    if (step.stage === 'start') {
+        check(pristineImageBaseline(frame.screen) && usesFamily(frame, baselineFamily), 'prepared main screen or normal font differs');
+    }
+    if (step.stage === 'bind') {
+        check(frame.screen.bufferState.alternateScreen && frame.screen.lines[0] === marker(runId)
+            && frame.screen.cursorRow === 2 && frame.screen.cursorCol === 3 && sameFont(frame, first)
+            && same(frame.metadata.cellGeometry, first.metadata.cellGeometry), 'alternate-screen marker or prepared font differs');
+    }
+    if (step.family) {
+        check(frame.action?.pid === first.ownership.app.pid && frame.action?.family === step.family,
+            'font control was not directed to the owned App');
+    }
+}
+
+function controlResult(first, finish, changed, restored, exchanges) {
+    const selections = changed.action.selections;
+    const fontChanged = !changed.action.error && Array.isArray(selections) && selections.length >= 2
+        && selections.length <= 17 && selections[0] === baselineFamily && selections.at(-1) === targetFamily
+        && usesFamily(changed, targetFamily)
         && changed.pixel.renderDetails.font.primarySha256 !== first.pixel.renderDetails.font.primarySha256;
     const restoredSelection = !restored.action.error && restored.action.selections?.at(-1) === baselineFamily;
     const baselineRestored = restoredSelection && sameFont(first, restored) && restoredPane(first, restored) && usesFamily(restored, baselineFamily);
     const statePreserved = samePane(first, finish) && sameFont(first, finish) && usesFamily(finish, baselineFamily)
         && exchanges.every(row => row.stateUnchanged && row.fontUnchanged);
     return { exchanges, grades: grades(exchanges, { fontChanged, restored: baselineRestored, statePreserved }), statePreserved };
+}
+
+export function deriveStages(frames, runId, output) {
+    const plan = planFor(runId), first = frames[0], used = new Set(), exchanges = [];
+    check(/^[a-f\d]{32}$/.test(runId) && frames.length === plan.length, 'incomplete pane journal');
+    const byStage = new Map();
+    let lastTime = 0, pixelTotal = 0;
+    for (const [index, step] of plan.entries()) {
+        const frame = frames[index], previous = frames[index - 1] ?? first;
+        const at = Date.parse(frame.ownership.at);
+        check(frame.stage === step.stage && !Object.hasOwn(frame, 'error') && lastTime <= at, 'error or out-of-order observation');
+        validateImageOwnership(frame.ownership, first.ownership, previous.screen);
+        if (step.stage === 'seal') {
+            verifySeal(frame, byStage.get('finish'));
+            continue;
+        }
+        pixelTotal += verifyPane(frame, first, index, output);
+        check(pixelTotal <= totalPixelLimit, 'render capture budget exceeded');
+        lastTime = Date.parse(frame.settledOwnership.at);
+        verifyFixture(frame, step, first, runId, used);
+        if (step.kind) {
+            const bind = byStage.get('bind');
+            exchanges.push({ ...exchangeResult(step, frame, used),
+                fontUnchanged: sameFont(bind, frame) && frame.savedFamily === bind.savedFamily, stateUnchanged: samePane(bind, frame) });
+        }
+        byStage.set(step.stage, frame);
+    }
+    return controlResult(first, byStage.get('finish'), byStage.get('change'), byStage.get('restore'), exchanges);
 }
 
 export class Collection extends DirectCollection {
@@ -133,7 +143,7 @@ export class Collection extends DirectCollection {
         check(this.run.app.pid === pid && !this.run.stopping && this.run.app.exitCode === null && this.run.app.signalCode === null,
             'private App identity changed');
         const result = execFileSync(this.run.fontHelper, [String(pid), family],
-            { encoding: 'utf8', timeout: Math.min(3500, budget()), maxBuffer: 8192 }).trim();
+            { encoding: 'utf8', stdio: 'pipe', timeout: Math.min(3500, budget()), maxBuffer: 8192 }).trim();
         const selections = JSON.parse(result);
         check(Array.isArray(selections) && selections.length > 0 && selections.length <= 17 && selections.at(-1) === family,
             'Settings did not acknowledge the selected face');
