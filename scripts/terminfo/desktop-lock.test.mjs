@@ -442,5 +442,5 @@ test('only approved collection entrypoints and lock tooling reference the deskto
         .map(url => url.pathname.slice(scripts.pathname.length)).toSorted();
     assert.deepEqual(referencing, ['terminfo-desktop-lock.mjs', 'terminfo-modern-x11-owned.mjs', 'terminfo-owned-runner.mjs',
         'terminfo-owned.mjs', 'terminfo-rich-identity-owned.mjs', 'terminfo/common-core-driver.ts',
-        'terminfo/desktop-lock.mjs', 'terminfo/fixtures/desktop-lock-fixture.mjs']);
+        'terminfo/desktop-lock.mjs', 'terminfo/fixtures/desktop-lock-fixture.mjs', 'terminfo/legacy-comparison/collect.mjs']);
 });
