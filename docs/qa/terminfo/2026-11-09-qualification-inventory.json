@@ -4780,24 +4780,24 @@
         "modes.deccolm"
       ],
       "evidence": {
-        "files": 11,
-        "bytes": 3029709,
-        "sha256": "820d3a4edf1ba210dad3462dd9e2137e17577605164f9c752dfdeb66e7c2b3f6"
+        "files": 13,
+        "bytes": 3865183,
+        "sha256": "d73ef57b3f311cb5a5df901f28ba3fd108937c2612465a2a4247d89746f5a02d"
       },
       "receipt": {
         "schemaVersion": 1,
-        "runId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
+        "runId": "554abdd47f7302c541c4a0e31fd0905d",
         "cellReceipt": null,
         "suiteEvidence": null
       },
       "run": {
-        "ownedRunId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
-        "measuredAt": "2026-11-29T18:25:26.414Z",
-        "appRevision": "ddf31edea8251c4df14d27e185efed1570a6b78a",
-        "appVersion": "0.14.0+ddf31edea8251c4df14d27e185efed1570a6b78a",
+        "ownedRunId": "554abdd47f7302c541c4a0e31fd0905d",
+        "measuredAt": "2026-11-29T18:42:06.737Z",
+        "appRevision": "e7e301975a081d947eac1b52028082faffe5b292",
+        "appVersion": "0.14.0+e7e301975a081d947eac1b52028082faffe5b292",
         "appVersionSource": null,
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "scriptsRevision": "ddf31edea8251c4df14d27e185efed1570a6b78a",
+        "scriptsRevision": "e7e301975a081d947eac1b52028082faffe5b292",
         "collectorAdapterId": null,
         "collectorAdapterBundleSha256": null,
         "gradingAdapterId": null,
@@ -4809,7 +4809,7 @@
       "rederivation": {
         "status": "passed",
         "command": "node --test scripts/terminfo/column-switch-publication.test.mjs",
-        "testSha256": "830e2701e69b685303290d7f0a3f77d13b898e80bd08a61cbfe2cead04a74294"
+        "testSha256": "b1ac8bf63fe55334496251c541f7842ec6bf5bfd71d2efa4ea2733f69a19dcae"
       }
     },
     {

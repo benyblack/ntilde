@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "runId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
-  "appRevision": "ddf31edea8251c4df14d27e185efed1570a6b78a",
-  "scriptsRevision": "ddf31edea8251c4df14d27e185efed1570a6b78a",
+  "runId": "554abdd47f7302c541c4a0e31fd0905d",
+  "appRevision": "e7e301975a081d947eac1b52028082faffe5b292",
+  "scriptsRevision": "e7e301975a081d947eac1b52028082faffe5b292",
   "evidence": {
     "path": "owned-run.zip",
-    "sha256": "494baef62dcf26fef76a18bcddc23558f016ed46bd0fe4583eb1a0a74d73acf8"
+    "sha256": "4b2b6fcfefa0fd07724f8f4647ca2d693b554093dcce7811244be3ce27b229b5"
   },
   "attempts": [
     {
@@ -42,6 +42,18 @@
       "path": "attempts/before-static-analysis-fixes.zip",
       "sha256": "40f1459d14bf5111fc0ab4eec2f35c54b583571b0487e8789def29d88f22290d",
       "runId": "ff5ecf89d918f79b0f52636b2ffef9dc",
+      "error": null
+    },
+    {
+      "path": "attempts/attachment-focus-loss.zip",
+      "sha256": "eac0829c85f707e158350c54ec3f915a888d14ccbde7f7070a06a129bc043e8a",
+      "runId": "ca4f331ab217d1834d0b075f910c3050",
+      "error": "Error: The same owned native window is no longer active."
+    },
+    {
+      "path": "attempts/before-attachment-and-replay-fixes.zip",
+      "sha256": "494baef62dcf26fef76a18bcddc23558f016ed46bd0fe4583eb1a0a74d73acf8",
+      "runId": "f1220cf4a19c1cea4b5329ae8fbd5ec1",
       "error": null
     }
   ],

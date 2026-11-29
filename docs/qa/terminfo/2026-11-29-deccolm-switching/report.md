@@ -30,7 +30,7 @@ The earlier Ntilde negative qualification and the three-terminal comparison rema
 
 ## Reproduction
 
-The archive identifies the App revision `ddf31edea8251c4df14d27e185efed1570a6b78a`, collector revision `ddf31edea8251c4df14d27e185efed1570a6b78a`, and run `f1220cf4a19c1cea4b5329ae8fbd5ec1`. It includes exact commands and replies, painted captures, trusted resize readbacks, private settings, build stamp, source bytes and hashes, and the cleanup receipt. The final 80-column pane was cleared with mode 40 off. The App and its worker exited before the shared desktop lease was released. Earlier attempts preserve two focus losses, the diagnostic round trip on a development build, and one startup capture with the scrollbar overlay, and successful runs before the session-retirement guard and the static-analysis fixes. [Manifest](manifest.json)
+The archive identifies the App revision `e7e301975a081d947eac1b52028082faffe5b292`, collector revision `e7e301975a081d947eac1b52028082faffe5b292`, and run `554abdd47f7302c541c4a0e31fd0905d`. It includes exact commands and replies, painted captures, trusted resize readbacks, private settings, build stamp, source bytes and hashes, and the cleanup receipt. The final 80-column pane was cleared with mode 40 off. The App and its worker exited before the shared desktop lease was released. Earlier attempts preserve three focus losses, the diagnostic round trip on a development build, and one startup capture with the scrollbar overlay, and successful runs before the session-retirement, static-analysis, attachment and replay fixes. [Manifest](manifest.json)
 
 Run with Node 24 and Python 3 from the repository root. The first command verifies the archived bytes, re-decodes captures and rederives the report. The second executes the pinned probe code from a fresh integrity-checked install.
 
@@ -43,10 +43,10 @@ node scripts/terminfo-legacy-baseline.mjs --check --v7
 For a fresh native run, build the recorded App revision in a disposable worktree and invoke the collector from the recorded scripts revision. The collector takes the shared desktop lock before preflight or launch.
 
 ```sh
-git worktree add --detach /tmp/deccolm-app ddf31edea8251c4df14d27e185efed1570a6b78a
+git worktree add --detach /tmp/deccolm-app e7e301975a081d947eac1b52028082faffe5b292
 (cd /tmp/deccolm-app && scripts/build.sh restore src/Ntilde.Cli &&
   scripts/run-sidecar.sh -c Release --skip-mcp-server --no-launch --sidecar-root /tmp/deccolm-sidecar)
 xcrun swiftc scripts/terminfo/legacy-comparison/native.swift -o /tmp/deccolm-native
 node scripts/terminfo/legacy-comparison/collect.mjs ntilde-deccolm-switching /tmp/deccolm-runs \
-  /tmp/deccolm-native /tmp/deccolm-sidecar/Release/net10.0/Ntilde 0.14.0+ddf31edea8251c4df14d27e185efed1570a6b78a
+  /tmp/deccolm-native /tmp/deccolm-sidecar/Release/net10.0/Ntilde 0.14.0+e7e301975a081d947eac1b52028082faffe5b292
 ```
