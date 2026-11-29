@@ -1,0 +1,86 @@
+[
+  {
+    "path": "attempts/iterm2-tab-id.zip",
+    "sha256": "7a07cfce21cdc26090fd73fe59391d94569796695e99be55dfe400b022056eda",
+    "runId": "9970e52f451808461646269b2690f79f",
+    "reason": "The tab offered no readable ID. Verified the newly created window, single session and worker TTY during recovery, closed the pane and recovered this lease after the marked worker exited."
+  },
+  {
+    "path": "attempts/iterm2-vision.zip",
+    "sha256": "6337d9941aeee1f5407b45056fa8f15aed3788e02b474187080cae77497551bb",
+    "runId": "81d44c1e5b28bbc017a19f80e118f6b1",
+    "reason": "Vision text recognition exceeded its deadline on the first screenshot. The owned pane and worker were cleaned up."
+  },
+  {
+    "path": "attempts/iterm2-color-preflight.zip",
+    "sha256": "f24a658dd0414baaf7fc388f37336f9402894c82981e11d6515f6aaf21c23edb",
+    "runId": "d3c083fa7165e5f8c88d4b8efdc3dfb1",
+    "reason": "Color witnesses and both native controls worked in this preflight. This observer used ImageMagick, the counted request used BEL, and the retained replies lacked the mode-state readbacks."
+  },
+  {
+    "path": "attempts/ntilde-color-preflight.zip",
+    "sha256": "1e230ce5ee8c065b0e6dea6d860b07f0bcc83fd0f3a8798eae45bcf0d3a834a2",
+    "runId": "82de8722a8b1e202a53754f476742917",
+    "reason": "The counted request used BEL and the initial swatch reader could not group simultaneous marks. Superseded by the ST form and the corrected reader."
+  },
+  {
+    "path": "attempts/ghostty-color-preflight.zip",
+    "sha256": "ecf95ecdebe2eee93f07ba3dca20528bb8e2755ae20b2f1491c2e4076f323b42",
+    "runId": "dcdcace8651fc7bc40f1bf8616ca9057",
+    "reason": "The first pixel observer rejected saturated Ghostty capture colors whose low channel exceeded its threshold. The original images of numbered rows are present."
+  },
+  {
+    "path": "attempts/iterm2-focus.zip",
+    "sha256": "2eb9d6a44df1b980df686728771a2f75660f9daebbd5743fc24217d92047c256",
+    "runId": "df05582e04c7697069d132ab577594d4",
+    "reason": "The pane lost foreground custody while the allow-trial reset was in flight. Cleanup completed and the same measured inputs were retried."
+  },
+  {
+    "path": "attempts/ghostty-initial-cursor.zip",
+    "sha256": "4c9b6d5b8efdd48e6db6ddf38f944342eaeaad879e77d388981f47decf501b73",
+    "runId": "029698e274748e68bb0bd9765d03483d",
+    "reason": "The launch left the cursor at row 2 and the restoration cleared and homed to row 1. The selected retry explicitly prepares the Ghostty baseline before the first capture."
+  },
+  {
+    "path": "attempts/ntilde-before-review.zip",
+    "sha256": "42f705f8db2109252a53a59a3d50000c44da6dea7ce844329d733f931558991f",
+    "runId": "e5908f1a3ad0c33e88ec0295df01aaf8",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/iterm2-before-review.zip",
+    "sha256": "a1208cca1e62f6ebcf466cf3592e0702bd38de881c9d6a15eb1273d146bdd27e",
+    "runId": "dd34020deb5e272e69f4ab74b8fd7898",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/iterm2-resize-allowed-before-review.zip",
+    "sha256": "5541e4ab6baa8ebfce7c7bdbfd7ca299957b7c5f4d80db368dc79c1ce27d01e6",
+    "runId": "69b0d250a5a8471248425ed3bb40f237",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/ghostty-before-review.zip",
+    "sha256": "96aa32715086d14caecd9943007a9ae52e7bbe41a61ca07ebe2e4be475261086",
+    "runId": "b59843b4369778f3509ce37fa8a6490e",
+    "reason": "Complete collection retained after the reviewed observer and cleanup refactor was measured again."
+  },
+  {
+    "path": "attempts/iterm2-resize-allowed-before-profile-fix.zip",
+    "sha256": "33de32bf40a9ea173f3b06f99bcd663b37fe9ce3e93a1edc16e1742098fec1fb",
+    "runId": "a6fda59b1c3b06d3b7bae9053465d545",
+    "reason": "Complete collection retained after the fresh-install DynamicProfiles setup fix and permission-enabled retest."
+  },
+  {
+    "path": "attempts/iterm2-profile-retest-focus-1.zip",
+    "sha256": "b0c3e7c60bc787985dec9f419d4d05488c86c5b5ef9e249e0f34a4c39b4daa62",
+    "runId": "4a12937a37a035f338dd9d88b425b94e",
+    "reason": "Foreground custody changed between the initial capture and readback. The owned pane, worker and profile were cleaned up."
+  },
+  {
+    "path": "attempts/iterm2-profile-retest-focus-2.zip",
+    "sha256": "04dbda0687613cd427ed309cc7748c3603dd413e6855a72cca3163610d571bfc",
+    "runId": "43267b3dc26018204a40360aff05e9ac",
+    "reason": "Foreground custody changed before the initial capture. The owned pane, worker and profile were cleaned up."
+  }
+]
