@@ -20,6 +20,13 @@ private func milliseconds(_ ticks: UInt64) -> Double {
     Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000
 }
 
+private func clockOffset() -> UInt64 {
+    let absolute = mach_absolute_time()
+    return mach_continuous_time() - absolute
+}
+
+private let offset = clockOffset()
+
 private func census(_ pid: pid_t) throws -> [Int] {
     let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         as? [[String: Any]] ?? []
@@ -36,8 +43,6 @@ private func census(_ pid: pid_t) throws -> [Int] {
 }
 
 private func encodeFrame(_ buffer: CVPixelBuffer, at path: URL, width: Int) throws {
-    CVPixelBufferLockBaseAddress(buffer, .readOnly)
-    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
     let height = CVPixelBufferGetHeight(buffer)
     let stride = CVPixelBufferGetBytesPerRow(buffer)
     guard let pixels = CVPixelBufferGetBaseAddress(buffer),
@@ -60,7 +65,33 @@ private final class Observer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     let journal: FileHandle
     private(set) var failure: String?
     private(set) var callbacks = 0
-    private(set) var frames = 0
+    private(set) var images = 0
+    private(set) var completeFrames = 0
+    private var previous = Data()
+
+    private func saveOrReuse(_ buffer: CVPixelBuffer, width: Int) throws -> String {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let pixels = CVPixelBufferGetBaseAddress(buffer) else { throw CaptureFailure("Frame pixels were unavailable") }
+        let height = CVPixelBufferGetHeight(buffer)
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        let rowSize = width * 4
+        let equal = previous.count == rowSize * height && previous.withUnsafeBytes { cached in
+            (0..<height).allSatisfy { y in
+                memcmp(cached.baseAddress!.advanced(by: y * rowSize), pixels.advanced(by: y * stride), rowSize) == 0
+            }
+        }
+        if equal { return String(format: "frame-%04d.png", images - 1) }
+        guard images < 400 else { throw CaptureFailure("Unique presentation image budget exhausted") }
+        let file = String(format: "frame-%04d.png", images)
+        try encodeFrame(buffer, at: directory.appendingPathComponent(file), width: width)
+        previous = Data(capacity: rowSize * height)
+        for y in 0..<height {
+            previous.append(pixels.advanced(by: y * stride).assumingMemoryBound(to: UInt8.self), count: rowSize)
+        }
+        images += 1
+        return file
+    }
 
     init(_ directory: URL) throws {
         self.directory = directory
@@ -76,10 +107,10 @@ private final class Observer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
-        let callbackMs = milliseconds(mach_absolute_time())
+        let callbackMs = milliseconds(mach_continuous_time())
         guard type == .screen, failure == nil else { return }
         do {
-            guard callbacks < 1800, frames < 400,
+            guard callbacks < 1800,
                   let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                     as? [[SCStreamFrameInfo: Any]], let info = attachments.first,
                   let status = info[.status] as? Int else {
@@ -93,16 +124,15 @@ private final class Observer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
                       let x = rect["X"], let y = rect["Y"], let width = rect["Width"], let height = rect["Height"] else {
                     throw CaptureFailure("Incomplete native frame geometry or display time")
                 }
-                let file = String(format: "frame-%04d.png", frames)
                 let size = [CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer)]
                 let cropWidth = min(512, size[0])
-                try encodeFrame(buffer, at: directory.appendingPathComponent(file), width: cropWidth)
-                record["file"] = file
-                record["displayMs"] = milliseconds(clock)
+                record["file"] = try saveOrReuse(buffer, width: cropWidth)
+                record["displayAbsoluteMs"] = milliseconds(clock)
+                record["displayMs"] = milliseconds(clock + offset)
                 record["size"] = size
                 record["content"] = [x, y, width, height]
                 record["scale"] = scale
-                frames += 1
+                completeFrames += 1
             }
             var bytes = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys])
             bytes.append(10)
@@ -155,7 +185,8 @@ struct WindowCapture {
         let stream = SCStream(filter: filter, configuration: config, delegate: observer)
         try stream.addStreamOutput(observer, type: .screen, sampleHandlerQueue: observer.queue)
         try await stream.startCapture()
-        try emit(["stage": "ready", "window": initial, "nowMs": milliseconds(mach_absolute_time()),
+        try emit(["stage": "ready", "window": initial, "nowMs": milliseconds(mach_continuous_time()),
+                  "clockOffsetMs": milliseconds(offset),
                   "configuredSize": [config.width, config.height]])
         _ = readLine()
         try await stream.stopCapture()
@@ -163,8 +194,9 @@ struct WindowCapture {
         try observer.queue.sync {
             try observer.journal.close()
             if let failure = observer.failure { throw CaptureFailure(failure) }
-            try emit(["stage": "stopped", "window": end, "nowMs": milliseconds(mach_absolute_time()),
-                      "callbacks": observer.callbacks, "frames": observer.frames])
+            try emit(["stage": "stopped", "window": end, "nowMs": milliseconds(mach_continuous_time()),
+                      "clockOffsetMs": milliseconds(clockOffset()), "callbacks": observer.callbacks,
+                      "frames": observer.completeFrames, "images": observer.images])
         }
     }
 }

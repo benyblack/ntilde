@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OwnedCellObserver, screenSnapshot } from './agent-observer.mjs';
-import { clockMs, expectedLines, gradePresentation, groups, hash, prefix, prepare, readBands, restore, scope, verifyTrialTiming } from './decsscls-contract.mjs';
+import { clockMs, expectedLines, finalCursorColumn, gradePresentation, groups, hash, prefix, prepare, readBands, restore, scope, verifyTrialTiming } from './decsscls-contract.mjs';
 import { compileWindowObserver, frameDirectory, nativeFile, startWindowObserver } from './decsscls-native.mjs';
 import { verifyControl } from './sixel-reports-contracts.mjs';
 import { verifyDirectReportCleanup, verifySeal } from './sixel-reports-owned.mjs';
@@ -23,7 +23,7 @@ export async function withFixture(run, collect) {
     let value, failure;
     try { value = await collect(); }
     catch (error) { failure = { error }; }
-    try { await run.windowCapture?.stop(); }
+    try { await stopWindow(run); }
     catch (error) {
         if (failure) throw new AggregateError([failure.error, error], 'Presentation collection and native observer cleanup failed');
         throw error;
@@ -32,12 +32,18 @@ export async function withFixture(run, collect) {
     return value;
 }
 
+async function stopWindow(run) {
+    const capture = run.windowCapture;
+    run.windowCapture = undefined;
+    await capture?.stop();
+}
+
 const stages = ['start', ...groups.flatMap(({ id }) => ['arm:' + id, 'trial:' + id]), 'seal'];
 function expectFixture(screen, index, written, initial) {
     assert.deepEqual(screen.lines, expectedLines(initial.rows, index, written), 'fixture lines missing, duplicated or out of order');
     const { cursorRow, cursorCol, cursorVisible, bufferState } = screen;
     assert.ok(screen.rows === initial.rows && screen.cols === initial.cols && cursorRow === initial.rows - 2
-        && cursorCol === (written ? 14 : 0) && !cursorVisible && bufferState.scrollTop === 1
+        && cursorCol === (written ? finalCursorColumn : 0) && !cursorVisible && bufferState.scrollTop === 1
         && bufferState.scrollBottom === initial.rows - 2 && bufferState.alternateScreen && bufferState.scrollbackLines === 0
         && !bufferState.pendingWrap && !bufferState.originMode && !bufferState.insertMode && bufferState.autoWrap,
     'fixture geometry, cursor or mode changed');
@@ -104,6 +110,7 @@ export class Collection {
             if (kind === 'trial') entry.trial = request.trial;
             if (kind === 'seal') Object.assign(entry, { restoration: request.restoration, attempt: request.attempt });
             verifyStage(entry, stage, this.entries, this.used);
+            if (kind === 'seal') await stopWindow(this.run);
             this.entries.push(entry);
             return stage === 'start' ? { rows: entry.screen.rows, cursorVisible: entry.screen.cursorVisible } : {};
         } catch (error) {
@@ -130,9 +137,11 @@ function readNative(output, context, entries) {
         capture.stopRequestedMs, stopped.nowMs, capture.stoppedMs];
     assert.ok(timeline.every((time, index) => Number.isFinite(time) && (!index || time >= timeline[index - 1])),
         'native and PTY clocks do not share the required monotonic timebase');
+    assert.ok([ready.clockOffsetMs, stopped.clockOffsetMs].every(Number.isFinite)
+        && Math.abs(stopped.clockOffsetMs - ready.clockOffsetMs) < 2, 'native timebase changed during the measurement');
     const records = journal(output, nativeJournal), pngs = [], complete = [];
-    assert.ok(records.length === stopped.callbacks && records.length <= 1800 && stopped.frames <= 400, 'native journal is incomplete');
-    let geometry;
+    assert.ok(records.length === stopped.callbacks && records.length <= 1800 && stopped.images <= 400, 'native journal is incomplete');
+    let geometry, bands;
     for (const [index, record] of records.entries()) {
         assert.ok(record.index === index && Number.isInteger(record.status) && [0, 1, 4, 5].includes(record.status)
             && Number.isFinite(record.callbackMs) && record.callbackMs >= (records[index - 1]?.callbackMs ?? capture.requestedMs)
@@ -142,7 +151,9 @@ function readNative(output, context, entries) {
             continue;
         }
         const file = 'frame-' + String(pngs.length).padStart(4, '0') + '.png';
-        assert.ok(record.file === file && Number.isFinite(record.displayMs) && record.displayMs > (complete.at(-1)?.displayMs ?? capture.requestedMs - 50)
+        assert.ok(Number.isFinite(record.displayAbsoluteMs) && Number.isFinite(record.displayMs)
+            && Math.abs(record.displayMs - record.displayAbsoluteMs - ready.clockOffsetMs) < 0.01
+            && record.displayMs > (complete.at(-1)?.displayMs ?? capture.requestedMs - 50)
             && record.displayMs <= record.callbackMs + 5 && record.callbackMs - record.displayMs <= 65,
         'presentation time was stale, nonmonotonic or delayed');
         assert.deepEqual(record.size, ready.configuredSize, 'native frame size changed');
@@ -151,11 +162,14 @@ function readNative(output, context, entries) {
         const current = { rect: record.content, scale: record.scale };
         geometry ??= current;
         assert.deepEqual(current, geometry, 'native content geometry changed');
-        const path = frameDirectory + '/' + file;
-        pngs.push(path);
-        complete.push({ displayMs: record.displayMs, bands: readBands(read(output, path), record.size) });
+        const path = frameDirectory + '/' + record.file;
+        if (record.file === file) {
+            pngs.push(path);
+            bands = readBands(read(output, path), record.size);
+        } else assert.equal(path, pngs.at(-1), 'unexpected presentation image reference');
+        complete.push({ displayMs: record.displayMs, bands });
     }
-    assert.equal(complete.length, stopped.frames, 'native complete frame count differs');
+    assert.ok(complete.length === stopped.frames && pngs.length === stopped.images, 'native frame or image count differs');
     assert.deepEqual(new Set(readdirSync(join(output, frameDirectory))), new Set(['native-frames.jsonl', ...pngs.map(file => file.split('/')[1])]),
         'unaccounted or missing presentation frames');
     const first = complete.find(frame => frame.displayMs < entries[1].setup.startMs);

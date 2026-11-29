@@ -18,18 +18,25 @@ export const groups = Object.freeze([
 
 const lineCount = 12;
 export const holdMs = 1500;
-const palette = Array.from({ length: lineCount }, (_, index) => [48 + 64 * (index % 4), 72 + 80 * Math.floor(index / 4), 192]);
-const anchors = groups.map((_, index) => [48 + 64 * (index % 3), 72 + 80 * Math.floor(index / 3), 64]);
-const paint = rgb => '\x1b[48;2;' + rgb.join(';') + 'm        \x1b[0m';
+const rowNumbers = Array.from({ length: lineCount }, (_, index) => index + 1);
+const white = '\x1b[48;2;255;255;255m', black = '\x1b[48;2;0;0;0m';
+const codeCells = 12;
+function paint(id) {
+    const bits = id.toString(2).padStart(5, '0');
+    const parity = [...bits].filter(bit => bit === '1').length % 2;
+    return [...('110' + bits + parity + '011')].map(bit => (bit === '1' ? white : black) + ' ').join('') + '\x1b[0m';
+}
 const label = number => 'ROW-' + String(number).padStart(2, '0');
-const lines = Array.from({ length: lineCount }, (_, index) => label(index + 1));
-export const numberedWrites = Object.freeze(palette.map((rgb, index) => '\r\n' + paint(rgb) + lines[index]));
+const lines = rowNumbers.map(label);
+export const numberedWrites = Object.freeze(rowNumbers.map(number => '\r\n' + paint(number) + label(number)));
 export const burst = numberedWrites.join('');
+const indentation = ' '.repeat(codeCells);
+export const finalCursorColumn = codeCells + label(1).length;
 const anchorLabel = index => 'ANCHOR-' + groups[index].id;
 
 export function prepare(rows, index) {
     const command = groups[index].ps === undefined ? '' : '\x1b[' + groups[index].ps + ' p';
-    return '\x1b[?1049h\x1b[?25l\x1b[0m\x1b[2J\x1b[H' + paint(anchors[index]) + anchorLabel(index)
+    return '\x1b[?1049h\x1b[?25l\x1b[0m\x1b[2J\x1b[H' + paint(17 + index) + anchorLabel(index)
         + '\x1b[2;' + (rows - 1) + 'r\x1b[' + (rows - 1) + ';1H' + command;
 }
 
@@ -37,8 +44,8 @@ export const restore = visible => '\x1bc\x1b[?25' + (visible ? 'h' : 'l');
 
 export function expectedLines(rows, index, written) {
     const expected = Array(rows).fill('');
-    expected[0] = '        ' + anchorLabel(index);
-    if (written) lines.forEach((line, i) => { expected[rows - 2 - lineCount + 1 + i] = '        ' + line; });
+    expected[0] = indentation + anchorLabel(index);
+    if (written) lines.forEach((line, i) => { expected[rows - 2 - lineCount + 1 + i] = indentation + line; });
     return expected;
 }
 
@@ -59,24 +66,39 @@ export function verifyTrialTiming(trial, group, armed, recorded) {
     return writes[0].startMs;
 }
 
-function matchingColor(r, g, b) {
-    const isRow = Math.abs(b - 192) <= 8;
-    if (!isRow && Math.abs(b - 64) > 8) return null;
-    const col = Math.round((r - 48) / 64), row = Math.round((g - 72) / 80);
-    if (col < 0 || col >= (isRow ? 4 : 3) || row < 0 || row >= (isRow ? 3 : 2)
-        || Math.abs(r - 48 - 64 * col) > 8 || Math.abs(g - 72 - 80 * row) > 8) return null;
-    return isRow ? 1 + col + 4 * row : -(1 + col + 3 * row);
+const whitePixel = (pixels, i) => pixels[i] >= 245 && pixels[i + 1] >= 245 && pixels[i + 2] >= 245;
+const blackPixel = (pixels, i) => pixels[i] <= 10 && pixels[i + 1] <= 10 && pixels[i + 2] <= 10;
+
+function decodeBandAt(pixels, rowOffset, width, start, end) {
+    const cell = (end - start) / 2;
+    if (cell < 6 || cell > 64 || start + cell * codeCells > width) return 0;
+    let id = 0, parity = 0;
+    for (let i = 2; i < codeCells; i++) {
+        const offset = rowOffset + 4 * Math.floor(start + cell * (i + 0.5));
+        const on = whitePixel(pixels, offset);
+        if (!(on || blackPixel(pixels, offset))) return 0;
+        if (i === 2 || i === 9) { if (on) return 0; }
+        else if (i >= 10) { if (!on) return 0; }
+        else if (i === 8) { if (Number(on) !== parity) return 0; }
+        else { id = 2 * id + Number(on); parity ^= Number(on); }
+    }
+    return id >= 17 && id < 17 + groups.length ? 16 - id : id > 0 && id <= lineCount ? id : 0;
 }
 
-/** Read stable-color bands in the lossless native stripe. A three-pixel-high band is visible. */
+/** Read duplicate-aware row and anchor marks directly from the lossless native stripe. */
 export function readBands(bytes, size) {
     const { width, height, pixels } = decodeCapturePng(bytes);
     assert.deepEqual([width, height], [Math.min(512, size[0]), size[1]], 'presentation crop geometry differs');
     const bands = [], previous = new Map();
     for (let y = 0; y < height; y++) {
-        let color = null, start = 0;
-        const record = (end) => {
-            if (color === null || end - start < 18) return;
+        const rowOffset = width * y * 4;
+        let x = 0;
+        while (x < width) {
+            if (!whitePixel(pixels, rowOffset + 4 * x)) { x++; continue; }
+            const start = x++;
+            while (x < width && whitePixel(pixels, rowOffset + 4 * x)) x++;
+            const color = decodeBandAt(pixels, rowOffset, width, start, x);
+            if (!color) continue;
             const key = color + ',' + start;
             const band = previous.get(key);
             if (band?.end === y - 1) band.end = y;
@@ -85,16 +107,8 @@ export function readBands(bytes, size) {
                 previous.set(key, next);
                 bands.push(next);
             }
-        };
-        for (let x = 0; x < width; x += 3) {
-            const offset = (y * width + x) * 4;
-            const next = matchingColor(pixels[offset], pixels[offset + 1], pixels[offset + 2]);
-            if (color === next) continue;
-            record(x);
-            color = next;
-            start = x;
+            x = Math.ceil(start + (x - start) * codeCells / 2);
         }
-        record(width);
     }
     return bands.filter(band => band.end - band.y >= 2);
 }
