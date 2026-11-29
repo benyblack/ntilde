@@ -85,17 +85,6 @@ const flashScope = {
     },
     entry: 'osc-flash-owned.mjs',
 };
-const scrollSpeedScope = {
-    policy: 'readonly-owned-source-graph-decsscls-v1',
-    sources: {
-        scrollSpeedContractSourceSha256: 'decsscls-contract.mjs',
-        scrollSpeedNativeSourceSha256: 'decsscls-native.mjs',
-        scrollSpeedWindowSourceSha256: 'decsscls-window.swift',
-        scrollSpeedOwnedSourceSha256: 'decsscls-owned.mjs',
-        scrollSpeedWorkerSourceSha256: 'decsscls-worker.mjs',
-    },
-    entry: 'decsscls-owned.mjs',
-};
 const audioScope = {
     policy: 'readonly-owned-source-graph-osc440-v1',
     sources: {
@@ -170,6 +159,18 @@ const sixelReportsSources = {
     sixelReportsContractsSourceSha256: 'sixel-reports-contracts.mjs',
     sixelReportsOwnedSourceSha256: 'sixel-reports-owned.mjs',
     sixelReportsWorkerSourceSha256: 'sixel-reports-worker.mjs',
+};
+const scrollSpeedScope = {
+    policy: 'readonly-owned-source-graph-decsscls-v1',
+    sources: {
+        ...sixelReportsSources,
+        scrollSpeedContractSourceSha256: 'decsscls-contract.mjs',
+        scrollSpeedNativeSourceSha256: 'decsscls-native.mjs',
+        scrollSpeedWindowSourceSha256: 'decsscls-window.swift',
+        scrollSpeedOwnedSourceSha256: 'decsscls-owned.mjs',
+        scrollSpeedWorkerSourceSha256: 'decsscls-worker.mjs',
+    },
+    entry: 'decsscls-owned.mjs',
 };
 const deviceIdentitySources = {
     ...sixelReportsSources,

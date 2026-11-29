@@ -1195,7 +1195,7 @@ export const capturedUnicodeBoundarySourceFiles = Object.freeze({
 });
 
 export const capturedScrollSpeedSourceFiles = Object.freeze({
-    ...capturedV82SourceFiles,
+    ...capturedSixelReportsSourceFiles,
     scrollSpeedContractSourceSha256: 'decsscls-contract.mjs',
     scrollSpeedNativeSourceSha256: 'decsscls-native.mjs',
     scrollSpeedWindowSourceSha256: 'decsscls-window.swift',
