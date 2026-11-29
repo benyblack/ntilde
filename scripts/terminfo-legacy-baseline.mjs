@@ -11,6 +11,7 @@ import { benchmarkSuites, defaultQaRoot, effectVerdictOf, evidenceDigest, loadPu
     readText, rederive, verdicts } from './terminfo/qualification-inventory.mjs';
 import { extractOwnedArchive } from './terminfo-core-results.mjs';
 import { buildPublication as buildOsc440Publication } from './terminfo/osc-audio-publication.mjs';
+import { buildPublication as buildOsc701Publication } from './terminfo/osc701-publication.mjs';
 import { buildPublication as buildOsc702Publication } from './terminfo/osc702-publication.mjs';
 import { buildPublication as buildOsc710Publication } from './terminfo/osc710-publication.mjs';
 
@@ -22,11 +23,13 @@ const osc710Id = 'extensions.osc710-font-normal';
 const osc702Id = 'extensions.osc702-version';
 const manifestV4Sha256 = '3118fb8ca034b65de0af8e650e91b55f83bed160eed4f4fa37963252f1fc105d';
 const osc440Id = 'extensions.osc440-audio';
+const manifestV5Sha256 = '8085c3de45d64843466e3499fa393a5968ace82aa5eb4ea0adafca2a206f0122';
+const osc701Id = 'extensions.osc701-locale';
 const checksumId = 'editing.decrqcra';
 const scrollSpeedId = 'modes.decsscls';
 const queryRequests = {
     [checksumId]: '1b5b313b313b313b313b313b312a79',
-    'extensions.osc701-locale': '1b5d3730313b3f07',
+    [osc701Id]: '1b5d3730313b3f07',
     'extensions.osc702-version': '1b5d37303207',
 };
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -315,18 +318,51 @@ export async function buildLegacyAudioReport(base) {
         previous: manifest.previousAssessment, caseId: osc440Id, changes }, totals: results, rows };
 }
 
+export async function buildLegacyLocaleReport(base) {
+    const version = 5;
+    const directory = join(defaultQaRoot, publication);
+    const manifest = JSON.parse(pinnedBytes(join(directory, 'requirements-v' + version + '.json'), manifestV5Sha256));
+    const verify = pin => JSON.parse(pinnedBytes(join(directory, pin.path), pin.sha256));
+    requireLegacy(manifest.schemaVersion === version && manifest.reassessment.caseId === osc701Id
+        && manifest.baseRequirements.sha256 === base.manifestSha256, 'locale reassessment requirements differ');
+    verify(manifest.baseRequirements);
+    requireLegacy(isDeepStrictEqual(verify(manifest.previousAssessment), base), 'previous assessment differs');
+    const { report: qualification } = await buildOsc701Publication();
+    requireLegacy(isDeepStrictEqual(verify(manifest.reassessment.qualification), qualification), 'OSC 701 qualification differs');
+    const item = exactCase(qualification.cases, osc701Id, 'caseId');
+    const before = exactCase(base.rows, osc701Id, 'id');
+    const pinnedVerdict = pinnedVerdictOf(item), ownedDefault = effectVerdictOf(item);
+    requireLegacy(before.pinnedVerdict === pinnedVerdict && before.historicalStock === item.stock.historical
+        && item.stock.fresh === null, 'OSC 701 pinned or stock scope differs');
+    const replacement = { ...before, pinnedVerdict, ownedDefault,
+        pinnedPaths: { terminal: item.pinned.terminal.observation.outcome, termlessReplay: pinnedVerdict },
+        note: 'Both OSC 701 queries completed with zero reply bytes. The ISO-8859-1 setter left the same specimen decoded as UTF-8. An independent control made the same pane decode the identical bytes as Latin-1 before reset.',
+        reassessment: { query: item.contractResult.query, setter: item.contractResult.setter,
+            measurement: qualification.measurement, qualification: manifest.reassessment.qualification, doc: manifest.reassessment.doc } };
+    const rows = base.rows.map(row => row.id === osc701Id ? replacement : row);
+    const results = {
+        ...base.totals, pinnedDefault: totals(rows, 'pinnedVerdict'), ownedDefault: totals(rows, 'ownedDefault'),
+        ownedWithChecksumOptIn: totals(rows.map(row => ({ owned: row.optIn?.ownedEffect ?? row.ownedDefault })), 'owned'),
+    };
+    const changes = Object.fromEntries(['pinnedDefault', 'ownedDefault', 'ownedWithChecksumOptIn', 'historicalStock'].map(key =>
+        [key, Object.fromEntries(verdicts.map(verdict => [verdict, results[key][verdict] - base.totals[key][verdict]]))]));
+    return { ...base, schemaVersion: version, assessment: { requirementsSha256: manifestV5Sha256,
+        previous: manifest.previousAssessment, caseId: osc701Id, changes }, totals: results, rows };
+}
+
 export function renderLegacy(report) {
     const display = key => {
         const { supported, unsupported, inconclusive } = report.totals[key];
         return `${supported} supported / ${unsupported} unsupported / ${inconclusive} inconclusive`;
     };
     const version = report.schemaVersion;
-    const v2 = version === 2, v3 = version === 3, v4 = version === 4;
+    const v2 = version === 2, v3 = version === 3, v4 = version === 4, v5 = version === 5;
     const claimNotes = {
         1: 'This publication reuses those runs and adds zero benchmark inventory claims.',
         2: 'The OSC 702 qualification adds one owned claim and uses the existing benchmark ID.',
         3: 'The OSC 710 and OSC 702 qualifications each add one owned claim for an existing benchmark ID.',
         4: 'This assessment carries forward the OSC 702 and OSC 710 results and adds the OSC 440 playback result.',
+        5: 'This assessment carries forward the OSC 702, OSC 710 and OSC 440 results and adds the independently graded OSC 701 query and setter.',
     };
     const versionSuffix = version > 1 ? '-v' + version : '';
     const origin = 'https://terminfo.dev';
@@ -334,6 +370,7 @@ export function renderLegacy(report) {
     const revisionLink = 'https://github.com/benyblack/ntilde/blob/' + ref + '/';
     return [
         '# Legacy baseline evidence in Ntilde' + (version > 1 ? ' (v' + version + ')' : ''), '',
+        ...(v5 ? ['This assessment adds OSC 701 to the 17 frozen requirements. [Prior assessment](report-v4.md) · [Version 5 manifest](requirements-v5.json)', ''] : []),
         ...(v4 ? ['This assessment adds OSC 440 to the 17 frozen requirements. [Prior assessment](report-v3.md) · [Version 4 manifest](requirements-v4.json)', ''] : []),
         ...(v3 ? ['This assessment adds OSC 710 to the same 17 frozen requirements and carries forward the OSC 702 qualification. [Prior assessment](report-v2.md) · [Version 3 manifest](requirements-v3.json)', ''] : []),
         ...(v2 ? ['This assessment updates OSC 702 using a new owned run against the same 17 frozen requirements. [Prior assessment](report.md) · [Version 2 manifest](requirements-v2.json)', ''] : []),
@@ -367,14 +404,21 @@ export function renderLegacy(report) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [mode, ...extra] = process.argv.slice(2);
-    const versions = extra.filter(arg => arg === '--v2' || arg === '--v3' || arg === '--v4');
+    const reassessments = new Map([
+        ['--v2', buildLegacyReportV2], ['--v3', buildLegacyReportV3],
+        ['--v4', buildLegacyAudioReport], ['--v5', buildLegacyLocaleReport],
+    ]);
+    const versions = extra.filter(arg => reassessments.has(arg));
     requireLegacy(['--check', '--write'].includes(mode) && extra.length === new Set(extra).size
-        && versions.length <= 1 && extra.every(arg => ['--v2', '--v3', '--v4', '--rederive'].includes(arg)),
-    'use (--check | --write) [--v2 | --v3 | --v4] [--rederive]');
+        && versions.length <= 1 && extra.every(arg => reassessments.has(arg) || arg === '--rederive'),
+    'use (--check | --write) [--v2 | --v3 | --v4 | --v5] [--rederive]');
     let report = buildLegacyReport({ replay: extra.includes('--rederive') });
-    if (versions.length) report = await buildLegacyReportV2(report);
-    if (versions[0] === '--v3' || versions[0] === '--v4') report = await buildLegacyReportV3(report);
-    if (versions[0] === '--v4') report = await buildLegacyAudioReport(report);
+    if (versions.length) {
+        for (const [version, reassess] of reassessments) {
+            report = await reassess(report); // NOSONAR: each reassessment verifies its predecessor.
+            if (version === versions[0]) break;
+        }
+    }
     const name = report.schemaVersion > 1 ? 'report-v' + report.schemaVersion : 'report';
     for (const [file, derived] of [[name + '.json', json(report)], [name + '.md', renderLegacy(report)]]) {
         const path = join(defaultQaRoot, publication, file);

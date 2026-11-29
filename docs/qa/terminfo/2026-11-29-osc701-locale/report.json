@@ -1,0 +1,233 @@
+{
+  "suiteId": "ntilde-owned-osc701-locale-v1",
+  "contractsVersion": 1,
+  "pinnedBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+  "probeHash": "16a690f34c0e",
+  "measurement": {
+    "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
+    "appRevision": "559201f44a00f2804dec041cdb2fe04935c2ebb7",
+    "scriptsRevision": "0dcfe7f4f0bbe75c48c0d437e210eae9802fb4ad",
+    "platform": "macOS 27.0.1 (26A434), arm64",
+    "sourcePolicy": "readonly-owned-source-graph-osc701-locale-v1",
+    "receiptSchema": 1,
+    "version": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+    "nodeVersion": "v24.22.2",
+    "startedAt": "2026-11-29T08:30:54.549Z",
+    "releasedAt": "2026-11-29T08:30:58.053Z",
+    "geometry": {
+      "rows": 41,
+      "cols": 140
+    },
+    "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+    "assemblySha256": "092aa11a69bfc45f01e582ec9f85cb3678a54857db5b51bce22ec6dc05756766",
+    "sourceSnapshotManifestSha256": "7282489846b5899bca752ec7b59bee2e6980161ccb104b93786766392c681d11",
+    "archiveSha256": "4694779bd34e7c8b5257c32b050c0e0b7bc0de3b4593af5810472bdf94134778"
+  },
+  "scope": "Fenced replies and paired stored cells in one disposable macOS direct-local pane.",
+  "owned": {
+    "runId": "0ad3ac92f61b18f0593d2cdb8d601372",
+    "suite": "ntilde-owned-osc701-locale-v1",
+    "metadata": {
+      "assembly": "Ntilde.VT.dll",
+      "attribute": "System.Reflection.AssemblyInformationalVersionAttribute",
+      "sha256": "bb9cdcab8bbf828a93d1fb52d613247ffc60990c2bdbac48c21a387008187d33",
+      "informationalVersion": "0.14.0+559201f44a00f2804dec041cdb2fe04935c2ebb7",
+      "version": "0.14.0"
+    },
+    "exchanges": [
+      {
+        "stage": "delivery-before",
+        "wireRequestHex": "1b5b3e71",
+        "rawHex": "1b503e7c4e74696c646520302e31342e301b5c",
+        "replyHex": "1b503e7c4e74696c646520302e31342e301b5c",
+        "fenceHex": "1b5b3f35343638363b3024791b5b3f36313433353b302479",
+        "nonces": [
+          54686,
+          61435
+        ],
+        "completed": true,
+        "kind": "delivery-control"
+      },
+      {
+        "stage": "pinned-terminal",
+        "wireRequestHex": "1b5d3730313b3f071b5b63",
+        "rawHex": "1b5b3f36323b343b323263",
+        "replyHex": "",
+        "fenceHex": "1b5b3f34353835393b3024791b5b3f35353632323b302479",
+        "nonces": [
+          45859,
+          55622
+        ],
+        "completed": true,
+        "kind": "completed-silence"
+      },
+      {
+        "stage": "explicit",
+        "wireRequestHex": "1b5d3730313b3f07",
+        "rawHex": "",
+        "replyHex": "",
+        "fenceHex": "1b5b3f34383132383b3024791b5b3f34303138343b302479",
+        "nonces": [
+          48128,
+          40184
+        ],
+        "completed": true,
+        "kind": "completed-silence"
+      },
+      {
+        "stage": "setter",
+        "wireRequestHex": "1b5d3730313b656e5f55532e49534f383835392d3107",
+        "rawHex": "",
+        "replyHex": "",
+        "fenceHex": "1b5b3f33393932313b3024791b5b3f34373730393b302479",
+        "nonces": [
+          39921,
+          47709
+        ],
+        "completed": true,
+        "kind": "completed-silence"
+      },
+      {
+        "stage": "restore-request",
+        "wireRequestHex": "1b5d3730313b656e5f55532e5554462d3807",
+        "rawHex": "",
+        "replyHex": "",
+        "fenceHex": "1b5b3f35373231323b3024791b5b3f36323230393b302479",
+        "nonces": [
+          57212,
+          62209
+        ],
+        "completed": true,
+        "kind": "completed-silence"
+      },
+      {
+        "stage": "delivery-after",
+        "wireRequestHex": "1b5b3e71",
+        "rawHex": "1b503e7c4e74696c646520302e31342e301b5c",
+        "replyHex": "1b503e7c4e74696c646520302e31342e301b5c",
+        "fenceHex": "1b5b3f35313539363b3024791b5b3f33353039303b302479",
+        "nonces": [
+          51596,
+          35090
+        ],
+        "completed": true,
+        "kind": "delivery-control"
+      }
+    ],
+    "query": "unsupported",
+    "setter": {
+      "outcome": "unsupported",
+      "reason": "specimen retained its original decoding after the fenced setter"
+    },
+    "decoding": {
+      "specimenHex": "c3a9",
+      "before": "é",
+      "after": "é",
+      "restored": "é",
+      "alternateCells": "Ã©",
+      "localeControls": [
+        {
+          "locale": "en_US.UTF-8",
+          "inputHex": "c3a9",
+          "charmapHex": "5554462d380a",
+          "outputHex": "c3a9"
+        },
+        {
+          "locale": "en_US.ISO8859-1",
+          "inputHex": "c3a9",
+          "charmapHex": "49534f383835392d310a",
+          "outputHex": "c383c2a9"
+        }
+      ],
+      "historyGeneration": {
+        "initial": 2,
+        "afterControlReset": 4,
+        "final": 4
+      }
+    },
+    "paneId": "73df4ccb-56d0-4b54-8e55-1c147280e948",
+    "tty": "/dev/ttys007",
+    "appPid": 63779,
+    "workerPid": 63781,
+    "restored": true
+  },
+  "attempts": [
+    {
+      "file": "attempt-pretranscoded.zip",
+      "sha256": "82f039da7294da5ab88a0ea9397fc213cd63a375c2c1ff784345f8f744920646",
+      "runId": "013bc2d21fe28360b6c8107f07b1077b",
+      "scriptsRevision": "39ae1b35ce940984792ebdfdc684230a89b6980b",
+      "disposition": "Superseded by the same-byte pane decoder control. The independent iconv control was written to the pane after transcoding to UTF-8."
+    },
+    {
+      "file": "attempt-reset-generation.zip",
+      "sha256": "28867f0c4c2684df27bdcd1c2e79c80d07b0ee50177a82874c1d85d8cf544aec",
+      "runId": "434cff8d56d6a0cac598732a48082736",
+      "scriptsRevision": "b4ab10246b2cf40f19c6455b7c4a76af0b09870d",
+      "disposition": "Aborted before OSC 701. The reset advanced the history generation from 2 to 4, which the initial exact-metadata check rejected. Cleanup and lease release passed."
+    },
+    {
+      "file": "attempt-a1daecbabef518a0f853ab38b090c3c6.zip",
+      "sha256": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d",
+      "runId": "a1daecbabef518a0f853ab38b090c3c6",
+      "scriptsRevision": "d2bc30282a0d2701b5c5d77d6b32e4ac10a2ecc3",
+      "disposition": "This run established the same query and setter outcomes with the in-pane decoder control. The measurement was repeated after SonarCloud-driven collector changes."
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "extensions.osc701-locale",
+      "pinned": {
+        "terminal": {
+          "pass": false,
+          "response": "\u001b[?62;4;22c",
+          "observation": {
+            "outcome": "inconclusive",
+            "reason": "no-response",
+            "evidence": "query"
+          }
+        },
+        "termless": {
+          "pass": false,
+          "response": "",
+          "observation": {
+            "outcome": "inconclusive",
+            "reason": "no-response",
+            "evidence": "query"
+          }
+        },
+        "setter": null
+      },
+      "contractResult": {
+        "outcome": "unsupported",
+        "query": {
+          "outcome": "unsupported",
+          "exchanges": [
+            "completed-silence",
+            "completed-silence"
+          ]
+        },
+        "setter": {
+          "outcome": "unsupported",
+          "reason": "specimen retained its original decoding after the fenced setter"
+        }
+      },
+      "stock": {
+        "historical": "inconclusive",
+        "fresh": null,
+        "runId": "02be5c606e0e7d79ab8e11f142d21ae0"
+      },
+      "conclusion": {
+        "outcome": "unsupported",
+        "grading": "owned-effect",
+        "evidence": "query-bytes-and-stored-cells",
+        "note": "The pinned query requires a locale payload and leaves completed silence inconclusive. The owned setter grades the observable decoding transition."
+      },
+      "divergence": {
+        "kind": "completed-silence-and-independent-decoder-effect",
+        "pinnedOutcome": "inconclusive",
+        "contractOutcome": "unsupported"
+      }
+    }
+  ]
+}

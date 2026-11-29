@@ -9,14 +9,14 @@ Pinned collector: `terminfo.dev@4.0.0`, bundle SHA-256 `aa5f2bf9…`, probeHash 
 
 | Measure | Value |
 |---|---:|
-| Unique benchmark ids with qualified retained effect evidence (any decided verdict) | 165 |
-| Suite claims (an id covered by two suites has two claims) | 169 |
+| Unique benchmark ids with qualified retained effect evidence (any decided verdict) | 166 |
+| Suite claims (an id covered by two suites has two claims) | 170 |
 | Ids with more than one claim | 4 (`extensions.osc-633-vscode`, `extensions.sixel`, `sgr.bg.standard`, `sgr.fg.standard`) |
 | Effect contract supported | 155 |
-| Effect contract unsupported (measured, retained, not supported) | 8 |
+| Effect contract unsupported (measured, retained, not supported) | 9 |
 | Supported by both the pinned probe and the effect contract | 98 |
 | Effect supported, pinned verdict inconclusive | 57 |
-| Effect unsupported, pinned verdict inconclusive | 8 |
+| Effect unsupported, pinned verdict inconclusive | 9 |
 
 The pinned and effect verdicts are different measurements and stay separate fields. Where the effect contract decides what the pinned probe cannot, the divergence is recorded, never absorbed into one grade. An id whose suites disagree is rolled up as pinned-supported when any claim's pinned probe decided supported (`pinned.best`) and keeps every per-claim verdict.
 
@@ -26,7 +26,7 @@ An unsupported effect verdict is a measured result: the id is counted among the 
 
 Effect supported but pinned inconclusive: `device.xtgettcap`, `device.xtreportcolors`, `editing.deccara`, `editing.decrara`, `editing.decsace`, `extensions.iterm2-images`, `extensions.kitty-graphics.animation`, `extensions.kitty-graphics.unicode-placeholders`, `extensions.notifications`, `extensions.osc-633-vscode`, `extensions.osc0-icon-title`, `extensions.osc1-icon`, `extensions.osc117-reset-highlight-bg`, `extensions.osc119-reset-highlight-fg`, `extensions.osc133-a`, `extensions.osc133-b`, `extensions.osc133-c`, `extensions.osc133-d`, `extensions.osc133-p`, `extensions.osc1337-cellsize`, `extensions.osc17-highlight-bg`, `extensions.osc19-highlight-fg`, `extensions.osc22-pointer`, `extensions.osc3008-context`, `extensions.osc633-a`, `extensions.osc633-b`, `extensions.osc633-c`, `extensions.osc633-d`, `extensions.osc633-e`, `extensions.osc633-p`, `extensions.osc7-cwd`, `extensions.osc702-version`, `extensions.osc776-cell-size`, `extensions.osc777-notify`, `extensions.osc9-progress`, `extensions.reflow`, `extensions.semantic-prompts`, `input.button-event-mouse`, `input.modify-other-keys`, `input.modify-other-keys-3`, `input.pixel-mouse`, `input.urxvt-mouse`, `input.x10-mouse`, `modes.altscreen-1047`, `modes.altscreen-47`, `modes.application-keypad`, `modes.left-right-margin`, `modes.utf8-mouse-1005`, `modes.xtpopcolors`, `modes.xtpopsgr`, `modes.xtpushcolors`, `modes.xtpushsgr`, `modes.xtrestore`, `modes.xtsave`, `scrollback.alt-screen`, `scrollback.decstbm-reset`, `scrollback.set-region`.
 
-Effect unsupported, pinned inconclusive (by design): `extensions.osc113-reset-pointer-fg`, `extensions.osc114-reset-pointer-bg`, `extensions.osc440-audio`, `extensions.osc52-read`, `extensions.osc710-font-normal`, `extensions.osc720-scroll-up`, `modes.deccolm`, `modes.decsclm`.
+Effect unsupported, pinned inconclusive (by design): `extensions.osc113-reset-pointer-fg`, `extensions.osc114-reset-pointer-bg`, `extensions.osc440-audio`, `extensions.osc52-read`, `extensions.osc701-locale`, `extensions.osc710-font-normal`, `extensions.osc720-scroll-up`, `modes.deccolm`, `modes.decsclm`.
 
 ## Remaining cases against an explicit baseline
 
@@ -35,9 +35,9 @@ Baseline: stock run `02be5c606e0e7d79ab8e11f142d21ae0` (2026-11-09T11:45:25.187Z
 | Remaining | Count |
 |---|---:|
 | Not effect-supported, `effectUnqualified` (168 − 153) | 15 |
-| of which measured, effect unsupported | 8 |
+| of which measured, effect unsupported | 9 |
 | of which measured, another non-supported verdict | 2 |
-| of which not measured (no qualified effect evidence) | 5 |
+| of which not measured (no qualified effect evidence) | 4 |
 | Not pinned-supported (168 − 96) | 72 |
 
 `effectUnqualified` is every stock-inconclusive id without a supported effect verdict. It splits into exactly three states that must not be conflated: *measured and unsupported* (retained evidence says the behavior is absent or diverges), *measured with another non-supported verdict*, and *not measured* (no qualified evidence at all). Only the last is "not yet qualified".
@@ -126,6 +126,7 @@ Stock-unsupported cases with qualified reassessments: `extensions.osc5522-clipbo
 | `osc52-read` | 1 | v1 | passed | n/a | `7824244e` | owned-modern-x11-osc52-read-v1 | 7 | `23e435f5` |
 | `osc440` | 1 | v1 | passed | 1 | `3803807b` | osc440-v1 | 5 | `b8bf8405` |
 | `osc555` | 1 | v1 | passed | 1 | `373abd87` | osc555-v1 | 11 | `d43d7d56` |
+| `osc701-locale` | 1 | v1 | passed | 1 | `559201f4` | osc701-locale-v1 | 8 | `1cb9ccec` |
 | `osc702-version` | 1 | v1 | passed | 1 | `7e19ea5f` | osc702-version-v1 | 7 | `8a944907` |
 | `osc710-font-normal` | 1 | v1 | passed | 1 | `38c52405` | osc710-font-normal-v1 | 12 | `7a071019` |
 
@@ -209,6 +210,7 @@ Stock grades are never rewritten by owned evidence. Each publication records its
 | `osc52-read` | carried-forward | `02be5c60` | carried (see note) | n/a |
 | `osc440` | carried-forward | `02be5c60` | carried (see note) | n/a |
 | `osc555` | carried-forward | n/a | carried (see note) | n/a |
+| `osc701-locale` | carried-forward | `02be5c60` | carried (see note) | n/a |
 | `osc702-version` | carried-forward | `02be5c60` | 168/86/1 | `cf7d8759` |
 | `osc710-font-normal` | carried-forward | raw `c47151de` | carried (see note) | n/a |
 
@@ -302,6 +304,7 @@ The stock collector reports `suiteComplete=false` in every run.
 | `extensions.osc633-e` | inconclusive | inconclusive | supported | pane-metadata-and-session-status | osc633-metadata | osc633-metadata: pinned-inconclusive-by-design |
 | `extensions.osc633-p` | inconclusive | inconclusive | supported | pane-metadata-and-session-status | osc633-metadata | osc633-metadata: pinned-inconclusive-by-design |
 | `extensions.osc7-cwd` | inconclusive | inconclusive | supported | pane-metadata-and-session-status | osc78 | osc78: pinned-inconclusive-by-design |
+| `extensions.osc701-locale` | inconclusive | inconclusive | unsupported | stored-state | osc701-locale | osc701-locale: completed-silence-and-independent-decoder-effect |
 | `extensions.osc702-version` | inconclusive | inconclusive | supported | stored-state + pane-metadata-and-session-status | osc702-version | osc702-version: pinned-request-differs-from-documented-query |
 | `extensions.osc710-font-normal` | inconclusive | inconclusive | unsupported | controlled-pixels + pane-metadata-and-session-status + stored-state + app-and-kernel-pty-geometry | osc710-font-normal | osc710-font-normal: pinned-probe-has-no-effect-readback |
 | `extensions.osc720-scroll-up` | inconclusive | inconclusive | unsupported | stored-state + pane-metadata-and-session-status | osc720 | osc720: pinned-inconclusive-by-design |
