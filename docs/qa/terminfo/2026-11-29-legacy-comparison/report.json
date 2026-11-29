@@ -1,0 +1,2341 @@
+{
+  "schemaVersion": 1,
+  "requests": {
+    "deccolm": {
+      "allow": "1b5b3f343068",
+      "set": "1b5b3f3368",
+      "reset": "1b5b3f336c",
+      "disallow": "1b5b3f34306c"
+    },
+    "osc720": {
+      "bare": "1b5d37323007",
+      "count": "1b5d3732303b371b5c"
+    }
+  },
+  "collector": {
+    "package": "terminfo.dev@4.0.0",
+    "bundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
+    "probeHash": "16a690f34c0e",
+    "collectorRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+    "bundlePath": "2026-11-18-kitty-animation-compose/terminfo-dev-4.0.0.bundle.mjs.gz"
+  },
+  "pinned": [
+    {
+      "id": "modes.deccolm",
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "inconclusive"
+      },
+      "historicalStock": "inconclusive"
+    },
+    {
+      "id": "extensions.osc720-scroll-up",
+      "pinnedVerdict": "inconclusive",
+      "pinnedPaths": {
+        "terminal": "inconclusive",
+        "termlessReplay": "unsupported"
+      },
+      "historicalStock": "inconclusive"
+    }
+  ],
+  "runs": [
+    {
+      "archive": "ntilde.zip",
+      "runId": "e5908f1a3ad0c33e88ec0295df01aaf8",
+      "app": "ntilde",
+      "subject": "ntilde",
+      "checkout": "b4cf199011d9ff54085a24e883b9ef209946e2ad",
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "displayScale": 2,
+      "identity": {
+        "version": "0.14.0+20d41e7f27ac25772c3dee6061aa2af976271e3e",
+        "build": "0.14.0+20d41e7f27ac25772c3dee6061aa2af976271e3e",
+        "executable": "private Debug/net10.0/Ntilde",
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "assemblySha256": "5c2aa752e9a4be8014179f56778a76645176f0e182527a54ce149fc0fef88021"
+      },
+      "settings": {
+        "privateAppData": true,
+        "overrides": {
+          "SessionPersistence": "Off",
+          "ShellExitPolicy": "Always",
+          "PaneClosePolicy": "Always",
+          "AutomaticUpdateChecks": false,
+          "QuakeModeEnabled": false,
+          "CommandAssistEnabled": false,
+          "CommandAssistShellIntegrationEnabled": false,
+          "CommandAssistPowerShellIntegrationEnabled": false
+        },
+        "profile": "direct-local worker"
+      },
+      "controls": {
+        "initial": [
+          41,
+          80
+        ],
+        "restored": true,
+        "clear": true,
+        "resize": true,
+        "scroll": true,
+        "wheel": {
+          "before": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "up": [
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153
+          ],
+          "restored": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      },
+      "deccolm": {
+        "default": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 0,
+              "mode40": 0
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 0,
+              "mode40": 0
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                41,
+                132
+              ],
+              [
+                41,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                41,
+                132
+              ],
+              [
+                41,
+                132
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 0,
+              "mode40": 0
+            }
+          }
+        },
+        "allow": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 0,
+              "mode40": 0
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                41,
+                80
+              ],
+              [
+                41,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 0,
+              "mode40": 0
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                41,
+                132
+              ],
+              [
+                41,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                41,
+                132
+              ],
+              [
+                41,
+                132
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 0,
+              "mode40": 0
+            }
+          }
+        }
+      },
+      "osc720": {
+        "bare": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        },
+        "count": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      }
+    },
+    {
+      "archive": "iterm2.zip",
+      "runId": "dd34020deb5e272e69f4ab74b8fd7898",
+      "app": "iterm2",
+      "subject": "iterm2",
+      "checkout": "b4cf199011d9ff54085a24e883b9ef209946e2ad",
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "displayScale": 2,
+      "identity": {
+        "version": "3.7.9",
+        "build": "3.7.9",
+        "executable": "/Applications/iTerm.app/Contents/MacOS/iTerm2",
+        "executableSha256": "8d7926c217330d89bbf33828eb6b66dd06e80fd49e68555b897684241407099a"
+      },
+      "settings": {
+        "profile": "current default profile",
+        "fields": {
+          "Disable Window Resizing": true,
+          "Disable Unfocused Window Resizing": null,
+          "Normal Font": "NotoMonoForPowerline 12",
+          "Non Ascii Font": "Monaco 12",
+          "Use Non-ASCII Font": false,
+          "Horizontal Spacing": 1,
+          "Vertical Spacing": 1,
+          "Columns": 80,
+          "Rows": 25,
+          "Scrollback Lines": 1000,
+          "Unlimited Scrollback": false,
+          "Transparency": 0,
+          "Blinking Cursor": false,
+          "Terminal Type": "xterm-256color"
+        }
+      },
+      "controls": {
+        "initial": [
+          25,
+          80
+        ],
+        "restored": true,
+        "clear": true,
+        "resize": true,
+        "scroll": true,
+        "wheel": {
+          "before": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "up": [
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148
+          ],
+          "restored": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      },
+      "deccolm": {
+        "default": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          }
+        },
+        "allow": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 1,
+              "mode40": 1
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 1
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 1
+            }
+          }
+        }
+      },
+      "osc720": {
+        "bare": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        },
+        "count": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      }
+    },
+    {
+      "archive": "iterm2-resize-allowed.zip",
+      "runId": "69b0d250a5a8471248425ed3bb40f237",
+      "app": "iterm2",
+      "subject": "iterm2-resize-allowed",
+      "checkout": "b4cf199011d9ff54085a24e883b9ef209946e2ad",
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "displayScale": 2,
+      "identity": {
+        "version": "3.7.9",
+        "build": "3.7.9",
+        "executable": "/Applications/iTerm.app/Contents/MacOS/iTerm2",
+        "executableSha256": "8d7926c217330d89bbf33828eb6b66dd06e80fd49e68555b897684241407099a"
+      },
+      "settings": {
+        "profile": "disposable dynamic profile inheriting the current default",
+        "fields": {
+          "Disable Window Resizing": false,
+          "Disable Unfocused Window Resizing": null,
+          "Normal Font": "NotoMonoForPowerline 12",
+          "Non Ascii Font": "Monaco 12",
+          "Use Non-ASCII Font": false,
+          "Horizontal Spacing": 1,
+          "Vertical Spacing": 1,
+          "Columns": 80,
+          "Rows": 25,
+          "Scrollback Lines": 1000,
+          "Unlimited Scrollback": false,
+          "Transparency": 0,
+          "Blinking Cursor": false,
+          "Terminal Type": "xterm-256color"
+        },
+        "overrides": {
+          "Disable Window Resizing": false
+        }
+      },
+      "controls": {
+        "initial": [
+          25,
+          80
+        ],
+        "restored": true,
+        "clear": true,
+        "resize": true,
+        "scroll": true,
+        "wheel": {
+          "before": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "up": [
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148
+          ],
+          "restored": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      },
+      "deccolm": {
+        "default": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          }
+        },
+        "allow": {
+          "set": {
+            "outcome": "supported",
+            "blocker": null,
+            "size": "changed to target",
+            "grid": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                80
+              ],
+              [
+                25,
+                132
+              ]
+            ],
+            "cleared": true,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 1,
+              "mode40": 1
+            }
+          },
+          "reset": {
+            "outcome": "supported",
+            "blocker": null,
+            "size": "changed to target",
+            "grid": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                25,
+                132
+              ],
+              [
+                25,
+                80
+              ]
+            ],
+            "cleared": true,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 1
+            }
+          },
+          "wideReset": null
+        }
+      },
+      "osc720": {
+        "bare": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        },
+        "count": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      }
+    },
+    {
+      "archive": "ghostty.zip",
+      "runId": "b59843b4369778f3509ce37fa8a6490e",
+      "app": "ghostty",
+      "subject": "ghostty",
+      "checkout": "a4b4a3daa281e02fa2f68771158c3e5bcde95f97",
+      "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+      "displayScale": 2,
+      "identity": {
+        "version": "1.4.0",
+        "build": "18457",
+        "executable": "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+        "executableSha256": "4b30ac9b049cdf9eb75b6d8c7764856c2b882de97c688dce8a1b80916b55271b"
+      },
+      "settings": {
+        "defaultConfigFiles": false,
+        "config": [
+          "confirm-close-surface = false",
+          "quit-after-last-window-closed = true",
+          "window-save-state = never",
+          "window-width = 80",
+          "window-height = 24"
+        ]
+      },
+      "controls": {
+        "initial": [
+          24,
+          80
+        ],
+        "restored": true,
+        "clear": true,
+        "resize": true,
+        "scroll": true,
+        "wheel": {
+          "before": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "up": [
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124
+          ],
+          "restored": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      },
+      "deccolm": {
+        "default": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                24,
+                132
+              ],
+              [
+                24,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                24,
+                132
+              ],
+              [
+                24,
+                132
+              ]
+            ],
+            "cleared": false,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 2
+            }
+          }
+        },
+        "allow": {
+          "set": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "cleared": true,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 1,
+              "mode40": 1
+            }
+          },
+          "reset": {
+            "outcome": "inconclusive",
+            "blocker": "already at target",
+            "size": "already at target",
+            "grid": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "pty": [
+              [
+                24,
+                80
+              ],
+              [
+                24,
+                80
+              ]
+            ],
+            "cleared": true,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 1
+            }
+          },
+          "wideReset": {
+            "outcome": "unsupported",
+            "blocker": null,
+            "size": "unchanged",
+            "grid": [
+              [
+                24,
+                132
+              ],
+              [
+                24,
+                132
+              ]
+            ],
+            "pty": [
+              [
+                24,
+                132
+              ],
+              [
+                24,
+                132
+              ]
+            ],
+            "cleared": true,
+            "cursor": [
+              [
+                4,
+                7
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "outputPainted": true,
+            "modes": {
+              "mode3": 2,
+              "mode40": 1
+            }
+          }
+        }
+      },
+      "osc720": {
+        "bare": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        },
+        "count": {
+          "outcome": "unsupported",
+          "blocker": null,
+          "moved": 0,
+          "before": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "after": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ],
+          "restored": [
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160
+          ]
+        }
+      }
+    }
+  ]
+}

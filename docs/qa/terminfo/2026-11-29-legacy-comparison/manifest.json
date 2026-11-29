@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pinnedSha256": "eed736fd003c919771e6848504fedc76c9373df42e492ba1b203f612bd61afca",
+  "measuredSources": {
+    "b4cf199011d9ff54085a24e883b9ef209946e2ad": {
+      "collect.mjs": "ec150baeb41c981423d3b1618b5aaf15eb8d4dafda3548e48c492192679791e3",
+      "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+      "pixels.mjs": "3dea6f1adeeeda26635fb56fd2350e85178c76f3aae8304251905942e64d2634",
+      "worker.py": "49e0017dd986a7880fa74c09cbde24d562ba430ad9dd1ebd5b6ce249bc7ebb0a",
+      "native.swift": "08c1e601c0f2a4b67035a23859c3a914a6ae5067f85d3670e1f6f86948722b67",
+      "native-helper": "a9dd08d27ccc1285ba80125c86ce24b1678722e1e3b121efa04c22695050bd39",
+      "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+      "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+      "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+      "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+      "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
+    },
+    "a4b4a3daa281e02fa2f68771158c3e5bcde95f97": {
+      "collect.mjs": "15ac18efe1df2ec30b2b85dedf22fc9f52f24ef459607c3de2ad74e94d6468a3",
+      "protocol.mjs": "8df8639bd571a68b8b952b54ab140f03b5fddc3cd922529144b0d8880793626d",
+      "pixels.mjs": "3dea6f1adeeeda26635fb56fd2350e85178c76f3aae8304251905942e64d2634",
+      "worker.py": "49e0017dd986a7880fa74c09cbde24d562ba430ad9dd1ebd5b6ce249bc7ebb0a",
+      "native.swift": "08c1e601c0f2a4b67035a23859c3a914a6ae5067f85d3670e1f6f86948722b67",
+      "native-helper": "a9dd08d27ccc1285ba80125c86ce24b1678722e1e3b121efa04c22695050bd39",
+      "../pixels-png.mjs": "ed4fb474b0838d606f8fb60220db87def1aacf0e6d0550db9eec1f776c417d63",
+      "../desktop-lock.mjs": "96076ef3a4afb7cc5c1bef8c6ac6f22ee86745270637e40b4792d58ce34dd9cf",
+      "../common-core-handshake.mjs": "40d1d0563849dd58f43f4c895100455e9859070aeaea816c02554d9c5f0e1b3f",
+      "../common-core-poll.mjs": "b58e4fb52e5666ea5c121721608b7b9bf2983707efa40702a5c9d2b4330fb458",
+      "../common-core-process.mjs": "7d07ce527dee1aca38f33b4ca8453b44721317dc7eabdb25584dfc194604ec6f"
+    }
+  },
+  "runs": {
+    "ntilde": {
+      "path": "ntilde.zip",
+      "sha256": "42f705f8db2109252a53a59a3d50000c44da6dea7ce844329d733f931558991f",
+      "harnessRevision": "b4cf199011d9ff54085a24e883b9ef209946e2ad"
+    },
+    "iterm2": {
+      "path": "iterm2.zip",
+      "sha256": "a1208cca1e62f6ebcf466cf3592e0702bd38de881c9d6a15eb1273d146bdd27e",
+      "harnessRevision": "b4cf199011d9ff54085a24e883b9ef209946e2ad"
+    },
+    "iterm2-resize-allowed": {
+      "path": "iterm2-resize-allowed.zip",
+      "sha256": "5541e4ab6baa8ebfce7c7bdbfd7ca299957b7c5f4d80db368dc79c1ce27d01e6",
+      "harnessRevision": "b4cf199011d9ff54085a24e883b9ef209946e2ad"
+    },
+    "ghostty": {
+      "path": "ghostty.zip",
+      "sha256": "96aa32715086d14caecd9943007a9ae52e7bbe41a61ca07ebe2e4be475261086",
+      "harnessRevision": "a4b4a3daa281e02fa2f68771158c3e5bcde95f97"
+    }
+  }
+}
