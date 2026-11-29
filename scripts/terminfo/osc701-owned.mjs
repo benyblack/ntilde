@@ -66,12 +66,22 @@ function verifyScreen(frame, stage, initial, previous, runId) {
             return null;
         }
         case 'control-reset':
-        case 'finish':
-            requireLocale(frame.sha256 === initial.sha256 && same(metadata, initial.metadata), 'original pane state did not restore');
+        case 'finish': {
+            // RIS clears history and advances its monotonic generation. The
+            // empty history and all other pane state must still match exactly.
+            const historyGeneration = metadata.buffer.historyGeneration;
+            const expected = { ...initial.metadata, buffer: { ...initial.metadata.buffer, historyGeneration } };
+            const priorGeneration = previous.metadata.buffer.historyGeneration;
+            const generationMatches = stage === 'control-reset' ? historyGeneration > priorGeneration : historyGeneration === priorGeneration;
+            requireLocale(frame.sha256 === initial.sha256 && same(metadata, expected) && generationMatches,
+                'original pane state or history generation did not restore as expected');
             return null;
+        }
         default:
             break;
     }
+    requireLocale(metadata.buffer.historyGeneration === previous.metadata.buffer.historyGeneration,
+        'history generation changed outside the reset control');
     if (!specimens.has(stage)) {
         requireLocale(frame.sha256 === previous.sha256 && same(metadata, previous.metadata), 'request changed existing pane state');
         return null;
@@ -153,7 +163,10 @@ export function deriveRun(output) {
         : explicit.kind === 'locale-reply' ? 'supported' : 'unsupported';
     const decoding = { specimenHex: hex(specimen), before: stages.get('before-setter').decoded,
         after: stages.get('after-setter').decoded, restored: stages.get('after-restore').decoded,
-        alternateCells: stages.get('alternate-control').decoded, localeControls: frames[0].localeControls };
+        alternateCells: stages.get('alternate-control').decoded, localeControls: frames[0].localeControls,
+        historyGeneration: { initial: frames[0].metadata.buffer.historyGeneration,
+            afterControlReset: frames.find(frame => frame.stage === 'control-reset').metadata.buffer.historyGeneration,
+            final: frames.find(frame => frame.stage === 'finish').metadata.buffer.historyGeneration } };
     const setter = gradeSetter(decoding, stages.get('setter').exchange);
     const report = { runId: context.runId, suite: scope.id, metadata, exchanges, query, setter, decoding,
         paneId: frames[0].paneId, tty: worker.tty, appPid: worker.app.pid, workerPid: worker.worker.pid, restored: true };
