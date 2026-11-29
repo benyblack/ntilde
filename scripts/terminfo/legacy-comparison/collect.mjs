@@ -13,6 +13,7 @@ import {
     bytes, query, homeClear, deccolm, osc720, decSeed, resetSeed, output, scrollSeed, rightEdge, parseReply,
 } from './protocol.mjs';
 import { inspectImage } from './pixels.mjs';
+import { writeITermDynamicProfile } from './iterm-profile.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
@@ -103,9 +104,7 @@ async function prepareITermProfile() {
         'Disable Window Resizing': false,
     };
     const profiles = join(homedir(), 'Library/Application Support/iTerm2/DynamicProfiles');
-    const path = join(profiles, `legacy-qa-${runId}.json`);
-    writeFileSync(path, JSON.stringify({ Profiles: [profile] }), { flag: 'wx', mode: 0o600 });
-    profilePath = path;
+    profilePath = writeITermDynamicProfile(profiles, runId, profile);
     result.settings = {
         profile: 'disposable dynamic profile inheriting the current default',
         fields: { ...defaults, 'Disable Window Resizing': false },
@@ -364,7 +363,7 @@ try {
     };
     if (app === 'ntilde') result.identity.assemblySha256 = hash(join(dirname(executable), 'Ntilde.dll'));
     result.sources = Object.fromEntries([
-        'collect.mjs', 'protocol.mjs', 'pixels.mjs', 'worker.py', 'native.swift', 'native-helper',
+        'collect.mjs', 'protocol.mjs', 'pixels.mjs', 'iterm-profile.mjs', 'worker.py', 'native.swift', 'native-helper',
         '../pixels-png.mjs', '../desktop-lock.mjs', '../common-core-handshake.mjs',
         '../common-core-poll.mjs', '../common-core-process.mjs',
     ].map(file => [file, hash(file === 'native-helper' ? native : join(here, file))]));

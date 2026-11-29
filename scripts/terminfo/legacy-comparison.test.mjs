@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveRun } from './legacy-comparison/grade.mjs';
 import { publicationFiles, withArchive } from './legacy-comparison/publication.mjs';
 import { deccolm, osc720 } from './legacy-comparison/protocol.mjs';
+import { writeITermDynamicProfile } from './legacy-comparison/iterm-profile.mjs';
 
 const directory = new URL('../../docs/qa/terminfo/2026-11-29-legacy-comparison/', import.meta.url);
 
@@ -62,4 +65,21 @@ test('an absent positive control or an unrestored pane cannot qualify a negative
         assert.match(unrestored.deccolm.default.set.blocker, /final restoration/);
         assert.match(unrestored.osc720.count.blocker, /final restoration/);
     });
+});
+
+test('the permission profile can be provisioned in a fresh iTerm2 directory', () => {
+    const root = mkdtempSync(join(tmpdir(), 'legacy-profile-'));
+    try {
+        const directory = join(root, 'iTerm2', 'DynamicProfiles');
+        const profile = { Name: 'Disposable QA', 'Disable Window Resizing': false };
+        const path = writeITermDynamicProfile(directory, 'test', profile);
+        assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { Profiles: [profile] });
+        assert.throws(() => writeITermDynamicProfile(directory, 'test', { Name: 'other' }), { code: 'EEXIST' });
+        if (process.platform !== 'win32') {
+            assert.equal(statSync(directory).mode & 0o077, 0);
+            assert.equal(statSync(path).mode & 0o077, 0);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
 });
