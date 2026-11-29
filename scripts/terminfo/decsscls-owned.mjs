@@ -151,23 +151,29 @@ function verifyFrameClock(record, clockOffsetMs, priorDisplayMs) {
     'presentation time was stale, nonmonotonic or delayed');
 }
 
+function verifyCallbackJournal(records, requestedMs, readyMs, stoppedMs) {
+    let startupSuspensionMs = -Infinity, previousMs = requestedMs;
+    for (const [index, record] of records.entries()) {
+        const startupSuspension = record.status === 3 && record.callbackMs < readyMs;
+        assert.ok(record.index === index && (startupSuspension || [0, 1, 4, 5].includes(record.status))
+            && Number.isFinite(record.callbackMs) && record.callbackMs >= previousMs
+            && record.callbackMs <= stoppedMs, 'native stream was interrupted or lost its callback clock');
+        if (record.status !== 0) assert.equal(Object.keys(record).length, 3, 'non-frame sample contains pixels');
+        if (startupSuspension) startupSuspensionMs = record.callbackMs;
+        previousMs = record.callbackMs;
+    }
+    return startupSuspensionMs;
+}
+
 function readNative(output, context, entries) {
     const capture = json(output, nativeFile);
     const { ready, stopped } = verifyNativeSession(capture, context.ownerPid, entries[0].atMs, entries.at(-1).atMs);
     const records = journal(output, nativeJournal), pngs = [], complete = [];
     assert.ok(records.length === stopped.callbacks && records.length <= 1800 && stopped.images <= 400, 'native journal is incomplete');
-    let geometry, bands, startupSuspensionMs = -Infinity;
-    const firstSetupMs = entries[1].setup.startMs;
-    for (const [index, record] of records.entries()) {
-        const startupSuspension = record.status === 3 && record.callbackMs < ready.nowMs;
-        assert.ok(record.index === index && (startupSuspension || [0, 1, 4, 5].includes(record.status))
-            && Number.isFinite(record.callbackMs) && record.callbackMs >= (records[index - 1]?.callbackMs ?? capture.requestedMs)
-            && record.callbackMs <= stopped.nowMs, 'native stream was interrupted or lost its callback clock');
-        if (record.status !== 0) {
-            if (startupSuspension) startupSuspensionMs = record.callbackMs;
-            assert.deepEqual(Object.keys(record).length, 3, 'non-frame sample contains pixels');
-            continue;
-        }
+    const startupSuspensionMs = verifyCallbackJournal(records, capture.requestedMs, ready.nowMs, stopped.nowMs);
+    let geometry, bands;
+    for (const record of records) {
+        if (record.status !== 0) continue;
         const file = 'frame-' + String(pngs.length).padStart(4, '0') + '.png';
         verifyFrameClock(record, ready.clockOffsetMs, complete.at(-1)?.displayMs ?? capture.requestedMs - 50);
         assert.deepEqual(record.size, ready.configuredSize, 'native frame size changed');
@@ -186,7 +192,7 @@ function readNative(output, context, entries) {
     assert.ok(complete.length === stopped.frames && pngs.length === stopped.images, 'native frame or image count differs');
     assert.deepEqual(new Set(readdirSync(join(output, frameDirectory))), new Set(['native-frames.jsonl', ...pngs.map(file => file.split('/')[1])]),
         'unaccounted or missing presentation frames');
-    const first = complete.findLast(frame => frame.displayMs > startupSuspensionMs && frame.displayMs < firstSetupMs);
+    const first = complete.findLast(frame => frame.displayMs > startupSuspensionMs && frame.displayMs < entries[1].setup.startMs);
     const last = complete.at(-1);
     assert.ok(first && !first.bands.length && last?.displayMs >= entries.at(-1).restoration.startMs && !last.bands.length,
         'original native fixture area or its restoration was not observed');
