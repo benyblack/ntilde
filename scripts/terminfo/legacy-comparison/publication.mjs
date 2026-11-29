@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { pythonCommand, sha256, verifiedEvidenceFile } from '../common-core-evidence.mjs';
 import { deccolm, osc720 } from './protocol.mjs';
 import { deriveRun } from './grade.mjs';
+import { deriveClamp } from './clamp-grade.mjs';
 
 const directory = new URL('../../../docs/qa/terminfo/2026-11-29-legacy-comparison/', import.meta.url);
 const pinnedReport = new URL('../../../docs/qa/terminfo/2026-11-28-legacy/report-v6.json', import.meta.url);
@@ -75,7 +76,7 @@ function controlsRow(run) {
 }
 
 function deccolmRows(runs, cells) {
-    return runs.flatMap(run => Object.entries(run.deccolm).map(([trial, results]) => {
+    return runs.flatMap(run => Object.entries(run.deccolmPaneResize).map(([trial, results]) => {
         const mode = trial === 'allow' ? 'Sent' : 'Default';
         return `| ${subjectNames[run.subject]} | ${mode} | ${cells(results).join(' | ')} |`;
     }));
@@ -91,6 +92,25 @@ function screenCells(results) {
     return [screenCell(results.set), screenCell(results.reset) + extra];
 }
 
+function clampSection(retest) {
+    const sizes = ({ cursor: position, reportedPane, pty }) =>
+        `| ${position.join(',')} | ${reportedPane.join(' × ')} | ${pty.join(' × ')} |`;
+    return [
+        '',
+        '### Ghostty internal grid retest',
+        '',
+        'Ghostty 1.4.0 reports the layout-derived pane size for `CSI 18 t`. For the internal width, the follow-up disables origin and left/right margin modes, moves the cursor to row 2, column 500 with `CSI 2;500 H`, and reads the cursor position with `CSI 6 n`. With origin mode off, Ghostty clamps CUP against its internal column count. An in-range move to column 73 and a native 80→132→80 round trip check the observer.',
+        '',
+        'The internal width stayed at 80 with mode 40 disabled. With mode 40 enabled, set and reset moved the clamp **80→132→80** inside the same 80-column pane and PTY. The extra reset inside a native 132-column pane moved the clamp **132→80** while the layout and PTY stayed at 132. Disabling mode 40 restored the internal width to 132, and the native resize and final home restored the prepared baseline.',
+        '',
+        `This focused retest uses the same Ghostty executable, macOS build, and private settings as the full run. The window stayed fixed across each protocol request. The original screenshots supply the clear and home evidence, and the retest supplies the far-right cursor observations. [Retest archive](${retest.archive}). [Ghostty CUP clamp](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/terminal/Terminal.zig#L2607-L2637). [DECCOLM handler](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/terminal/Terminal.zig#L4076-L4099). [Pane size report](https://github.com/ghostty-org/ghostty/blob/v1.4.0/src/termio/Termio.zig#L573-L592).`,
+        '',
+        '| Step | Cursor (row,column) | Reported pane | Kernel PTY |',
+        '| --- | --- | --- | --- |',
+        ...retest.observations.map(row => `| \`${row.name}\` ${sizes(row)}`),
+    ];
+}
+
 function render(report) {
     const lines = [
         '# DECCOLM and OSC 720 on macOS',
@@ -99,7 +119,7 @@ function render(report) {
         '',
         '## Applications and controls',
         '',
-        '| Application | Version | Starting grid (rows × columns) | Trusted width round trip | Clear and home | Wheel up and restore | Final pane restoration | Evidence |',
+        '| Application | Version | Starting pane (rows × columns) | Trusted width round trip | Clear and home | Wheel up and restore | Final pane restoration | Evidence |',
         '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ];
     lines.push(...report.runs.map(controlsRow));
@@ -108,21 +128,23 @@ function render(report) {
         '',
         '## DECCOLM',
         '',
-        'Each trial starts at 80 confirmed columns. Set is `ESC [ ? 3 h` and reset is `ESC [ ? 3 l`. The second trial enables mode 40 with `ESC [ ? 40 h`. The reset gets a fresh screen seed before it runs. If set left the grid at 80, the sequential reset starts at its target width. The additional reset from a trusted 132-column baseline tests whether the reset can actually shrink the pane. [DEC VT510 reference](https://vt100.net/docs/vt510-rm/DECCOLM.html). [xterm control sequences](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html).',
+        '### Pane and PTY resizing',
         '',
-        '| Application and settings | Mode 40 request | Set | Sequential reset | Extra reset from 132 |',
+        'Each trial starts at 80 confirmed columns. Set is `ESC [ ? 3 h` and reset is `ESC [ ? 3 l`. The second trial enables mode 40 with `ESC [ ? 40 h`. The reset gets a fresh screen seed before it runs. If set left the pane at 80 columns, the sequential reset starts at the requested pane width. The additional reset from a trusted 132-column baseline tests whether reset shrinks the pane and PTY. [DEC VT510 reference](https://vt100.net/docs/vt510-rm/DECCOLM.html). [xterm control sequences](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html).',
+        '',
+        '| Application and settings | Mode 40 request | Set pane and PTY | Sequential reset | Extra reset from 132 |',
         '| --- | --- | --- | --- | --- |',
     );
     lines.push(...deccolmRows(report.runs, geometryCells));
     lines.push('',
-        'With mode 40 enabled, Ghostty erased the seed and homed the cursor while each request left the grid at its starting width. iTerm2 resized and erased the seed with the app permission enabled, and kept its cursor at row 4, column 7. With its default profile, iTerm2 reported modes 3 and 40 set after the enabled set request while both width readers stayed at 80. Ntilde reported both modes unrecognized and preserved the seeded rows and cursor.',
+        'With mode 40 enabled, Ghostty erased the seed and homed the cursor while its pane and kernel PTY kept their starting widths. iTerm2 resized and erased the seed with the app permission enabled, and kept its cursor at row 4, column 7. With its default profile, iTerm2 reported modes 3 and 40 set after the enabled set request while the reported pane and PTY stayed at 80 columns. Ntilde reported both modes unrecognized and preserved the seeded rows and cursor.',
         '',
-        'The columns above come from the kernel PTY. Every credited value also agrees with the independent terminal grid response to `CSI 18 t`. A trusted same-pane window resize verifies 80→132→80 in both readers and reveals a farther right-edge swatch in the wider native capture. Each request has a native screenshot, a cursor position report (row,column), and a follow-up print witness. Clear is judged from two seeded rows.',
+        'The table grades pane and PTY resizing. The widths come from the kernel PTY and agree with the reported pane size from `CSI 18 t`. A trusted same-pane window resize verifies 80→132→80 in both readers and reveals a farther right-edge swatch in the wider native capture. Each original request has a native screenshot, a cursor position report (row,column), and a follow-up print witness. Clear is judged from two seeded rows.',
         '',
         '| Application and settings | Mode 40 request | Set screen, cursor and output | Reset screen, cursor and output |',
         '| --- | --- | --- | --- |',
     );
-    lines.push(...deccolmRows(report.runs, screenCells));
+    lines.push(...deccolmRows(report.runs, screenCells), ...clampSection(report.ghosttyDeccolmInternalGrid));
     lines.push('',
         '## OSC 720',
         '',
@@ -138,7 +160,7 @@ function render(report) {
         '',
         'The frozen `terminfo.dev@4.0.0` bundle has probe hash `16a690f34c0e` and SHA-256 `aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6`. Its terminal DECCOLM path queries DECRPM for mode 3. The Termless path sends set, queries mode 3, then resets and always returns inconclusive for width. Its terminal OSC 720 path clears the line at home, sends the bare OSC, and checks cursor responsiveness. The Termless path seeds 30 lines and compares viewport offsets if available. Legacy v6 records both primary pinned verdicts as **inconclusive**. The live mode replies and viewport effects in this comparison are supplemental measurements. [Legacy report v6](../2026-11-28-legacy/report-v6.md). [Three-terminal Core harness report](../2026-11-25-common-core-comparison/report.md).',
         '',
-        'The measurements cover the settled visible grid, cursor readback and seeded cells in windowed panes on this macOS build. Margin resets, transient resize frames, OSC 720 zero-count erase, other terminators and other platforms are outside this measurement.',
+        "The measurements cover settled pane and PTY dimensions, Ghostty's internal cursor clamp, cursor readback and seeded cells in windowed panes on this macOS build. Margin resets, transient resize frames, OSC 720 zero-count erase, other terminators and other platforms are outside this measurement.",
         '',
         '## Reproduce',
         '',
@@ -159,6 +181,7 @@ function render(report) {
         'for app in iterm2 ghostty iterm2-resize-allowed; do',
         '  node scripts/terminfo/legacy-comparison/collect.mjs "$app" /tmp/legacy-runs /tmp/legacy-native || break',
         'done',
+        'node scripts/terminfo/legacy-comparison/collect.mjs ghostty-deccolm-clamp /tmp/legacy-runs /tmp/legacy-native',
         '```',
         '',
         'The [attempts index](attempts.json) links the retained setup and observer trials, including an iTerm2 focus loss and a Ghostty launch with the cursor at row 2. The selected Ghostty run clears and homes during setup before recording its initial baseline. The permission-enabled iTerm2 measurement was repeated after adding support for a missing DynamicProfiles directory.',
@@ -169,33 +192,42 @@ function render(report) {
 
 export function buildPublication() {
     const manifest = JSON.parse(readFileSync(new URL('manifest.json', directory)));
-    assert.equal(manifest.schemaVersion, 1);
+    assert.equal(manifest.schemaVersion, 2);
     const pinned = readFileSync(pinnedReport);
     assert.equal(sha256(pinned), manifest.pinnedSha256);
     const legacy = JSON.parse(pinned);
     assert.equal(legacy.schemaVersion, 6);
     const bundle = new URL('../2026-11-18-kitty-animation-compose/terminfo-dev-4.0.0.bundle.mjs.gz', pinnedReport);
     assert.equal(sha256(gunzipSync(readFileSync(bundle))), legacy.collector.bundleSha256);
-    const runs = Object.keys(subjectNames).map(subject => {
-        const entry = manifest.runs[subject];
+    const load = (entry, derive) => {
         const proof = verifiedEvidenceFile(fileURLToPath(directory), entry);
         return withArchive(proof.path, (raw, read) => {
-            assert.equal(raw.subject, subject);
             assert.equal(raw.checkout, entry.harnessRevision);
             assert.deepEqual(raw.sources, manifest.measuredSources[entry.harnessRevision]);
-            return { archive: entry.path, ...deriveRun(raw, read) };
+            return { archive: entry.path, ...derive(raw, read) };
         });
+    };
+    const runs = Object.keys(subjectNames).map(subject => {
+        const run = load(manifest.runs[subject], deriveRun);
+        assert.equal(run.subject, subject);
+        return run;
     });
+    const ghostty = runs.find(run => run.subject === 'ghostty');
+    const retest = load(manifest.ghosttyClamp, deriveClamp);
+    assert.notEqual(retest.runId, ghostty.runId);
+    assert.deepEqual(retest.identity, ghostty.identity);
+    assert.deepEqual(retest.settings, ghostty.settings);
+    assert.equal(retest.os, ghostty.os);
     const attempts = JSON.parse(readFileSync(new URL('attempts.json', directory)));
     for (const attempt of attempts) verifiedEvidenceFile(fileURLToPath(directory), attempt);
     return {
-        schemaVersion: 1, requests: { deccolm, osc720 },
+        schemaVersion: 2, requests: { deccolm, osc720 },
         collector: legacy.collector,
         pinned: caseIds.map(id => {
             const { pinnedVerdict, pinnedPaths, historicalStock } = legacy.rows.find(row => row.id === id);
             return { id, pinnedVerdict, pinnedPaths, historicalStock };
         }),
-        runs,
+        runs, ghosttyDeccolmInternalGrid: retest,
     };
 }
 

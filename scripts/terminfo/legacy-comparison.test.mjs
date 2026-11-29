@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveRun } from './legacy-comparison/grade.mjs';
+import { deriveClamp } from './legacy-comparison/clamp-grade.mjs';
 import { checkPublication, withArchive } from './legacy-comparison/publication.mjs';
 import { deccolm, osc720 } from './legacy-comparison/protocol.mjs';
 import { writeITermDynamicProfile } from './legacy-comparison/iterm-profile.mjs';
@@ -17,21 +18,34 @@ test('recreates the comparison from original application captures and PTY observ
         if (name === 'report.md') return text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
         return text;
     });
-    const results = JSON.parse(files['report.json']).runs;
+    const report = JSON.parse(files['report.json']);
+    const results = report.runs;
+    const retest = report.ghosttyDeccolmInternalGrid;
+    assert.equal(retest.outcome, 'supported');
+    const columns = name => {
+        const row = retest.observations.find(step => step.name === name);
+        return [row.cursor[1], row.reportedPane[1], row.pty[1]];
+    };
+    assert.deepEqual(columns('disabled-set'), [80, 80, 80]);
+    assert.deepEqual(columns('set'), [132, 80, 80]);
+    assert.deepEqual(columns('reset'), [80, 80, 80]);
+    assert.deepEqual(columns('native-wide'), [132, 132, 132]);
+    assert.deepEqual(columns('wide-reset'), [80, 132, 132]);
+    assert.equal(retest.observations.find(step => step.name === 'set').request, '1b5b3f33681b5b323b35303048');
     assert.deepEqual(results.map(run => [run.subject, run.controls.resize, run.controls.scroll]), [
         ['ntilde', true, true], ['iterm2', true, true], ['iterm2-resize-allowed', true, true], ['ghostty', true, true],
     ]);
     for (const run of results) {
         const effect = run.subject === 'iterm2-resize-allowed' ? 'supported' : 'unsupported';
-        assert.equal(run.deccolm.default.set.outcome, 'unsupported');
-        assert.equal(run.deccolm.allow.set.outcome, effect);
-        assert.equal((run.deccolm.allow.wideReset ?? run.deccolm.allow.reset).outcome, effect);
+        assert.equal(run.deccolmPaneResize.default.set.outcome, 'unsupported');
+        assert.equal(run.deccolmPaneResize.allow.set.outcome, effect);
+        assert.equal((run.deccolmPaneResize.allow.wideReset ?? run.deccolmPaneResize.allow.reset).outcome, effect);
         assert.equal(run.osc720.bare.outcome, 'unsupported');
         assert.equal(run.osc720.count.outcome, 'unsupported');
         const changedScreen = run.subject === 'iterm2-resize-allowed' || run.subject === 'ghostty';
-        assert.equal(run.deccolm.allow.set.cleared, changedScreen);
-        assert.deepEqual(run.deccolm.allow.set.cursor[1], run.subject === 'ghostty' ? [1, 1] : [4, 7]);
-        assert.equal(run.deccolm.allow.set.outputPainted, true);
+        assert.equal(run.deccolmPaneResize.allow.set.cleared, changedScreen);
+        assert.deepEqual(run.deccolmPaneResize.allow.set.cursor[1], run.subject === 'ghostty' ? [1, 1] : [4, 7]);
+        assert.equal(run.deccolmPaneResize.allow.set.outputPainted, true);
     }
 });
 
@@ -57,14 +71,14 @@ test('an absent positive control or an unrestored pane cannot qualify a negative
     withArchive(fileURLToPath(new URL('ntilde.zip', directory)), (raw, read) => {
         raw.steps = raw.steps.filter(step => step.name !== 'resize-wide' && step.name !== 'scroll-wheel-up');
         const result = deriveRun(raw, read);
-        assert.equal(result.deccolm.default.set.outcome, 'inconclusive');
-        assert.match(result.deccolm.default.set.blocker, /trusted resize control/);
+        assert.equal(result.deccolmPaneResize.default.set.outcome, 'inconclusive');
+        assert.match(result.deccolmPaneResize.default.set.blocker, /trusted resize control/);
         assert.equal(result.osc720.count.outcome, 'inconclusive');
         assert.match(result.osc720.count.blocker, /wheel control/);
 
         raw.steps = raw.steps.filter(step => step.name !== 'final');
         const unrestored = deriveRun(raw, read);
-        assert.match(unrestored.deccolm.default.set.blocker, /final restoration/);
+        assert.match(unrestored.deccolmPaneResize.default.set.blocker, /final restoration/);
         assert.match(unrestored.osc720.count.blocker, /final restoration/);
     });
 });
@@ -84,4 +98,15 @@ test('the permission profile can be provisioned in a fresh iTerm2 directory', ()
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
+});
+
+test('a pane-width reply cannot substitute for the internal cursor clamp', () => {
+    withArchive(fileURLToPath(new URL('ghostty-deccolm-clamp.zip', directory)), (raw, read) => {
+        const { observation } = raw.steps.find(step => step.name === 'set');
+        const reply = Buffer.from(observation.reply, 'hex').toString('ascii');
+        observation.reply = Buffer.from(reply.replace('\x1b[2;132R', '\x1b[2;80R'), 'ascii').toString('hex');
+        const replaced = path => path === `reply-${observation.sequence}.json`
+            ? JSON.stringify(observation) : read(path);
+        assert.throws(() => deriveClamp(raw, replaced), /set cursor clamp/);
+    });
 });

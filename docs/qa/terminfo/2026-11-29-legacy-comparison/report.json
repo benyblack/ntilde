@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "requests": {
     "deccolm": {
       "allow": "1b5b3f343068",
@@ -210,13 +210,13 @@
           ]
         }
       },
-      "deccolm": {
+      "deccolmPaneResize": {
         "default": {
           "set": {
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 41,
                 80
@@ -257,7 +257,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 41,
                 80
@@ -298,7 +298,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 41,
                 132
@@ -341,7 +341,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 41,
                 80
@@ -382,7 +382,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 41,
                 80
@@ -423,7 +423,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 41,
                 132
@@ -859,13 +859,13 @@
           ]
         }
       },
-      "deccolm": {
+      "deccolmPaneResize": {
         "default": {
           "set": {
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -906,7 +906,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -947,7 +947,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 132
@@ -990,7 +990,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -1031,7 +1031,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -1072,7 +1072,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 132
@@ -1415,13 +1415,13 @@
           ]
         }
       },
-      "deccolm": {
+      "deccolmPaneResize": {
         "default": {
           "set": {
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -1462,7 +1462,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -1503,7 +1503,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 132
@@ -1546,7 +1546,7 @@
             "outcome": "supported",
             "blocker": null,
             "size": "changed to target",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 80
@@ -1587,7 +1587,7 @@
             "outcome": "supported",
             "blocker": null,
             "size": "changed to target",
-            "grid": [
+            "reportedSize": [
               [
                 25,
                 132
@@ -1916,13 +1916,13 @@
           ]
         }
       },
-      "deccolm": {
+      "deccolmPaneResize": {
         "default": {
           "set": {
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 24,
                 80
@@ -1963,7 +1963,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 24,
                 80
@@ -2004,7 +2004,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 24,
                 132
@@ -2047,7 +2047,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 24,
                 80
@@ -2088,7 +2088,7 @@
             "outcome": "inconclusive",
             "blocker": "already at target",
             "size": "already at target",
-            "grid": [
+            "reportedSize": [
               [
                 24,
                 80
@@ -2129,7 +2129,7 @@
             "outcome": "unsupported",
             "blocker": null,
             "size": "unchanged",
-            "grid": [
+            "reportedSize": [
               [
                 24,
                 132
@@ -2337,5 +2337,437 @@
         }
       }
     }
-  ]
+  ],
+  "ghosttyDeccolmInternalGrid": {
+    "archive": "ghostty-deccolm-clamp.zip",
+    "outcome": "supported",
+    "runId": "9cad829b0c3c24bb9af6077a2c755977",
+    "checkout": "f264fce9b0f65f6acea35ca1dc5a1c4e38a96f59",
+    "identity": {
+      "version": "1.4.0",
+      "build": "18457",
+      "executable": "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+      "executableSha256": "4b30ac9b049cdf9eb75b6d8c7764856c2b882de97c688dce8a1b80916b55271b"
+    },
+    "os": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+    "settings": {
+      "defaultConfigFiles": false,
+      "config": [
+        "confirm-close-surface = false",
+        "quit-after-last-window-closed = true",
+        "window-save-state = never",
+        "window-width = 80",
+        "window-height = 24"
+      ]
+    },
+    "query": "1b5b366e1b5b3138741b5b3136741b5b3f3324701b5b3f343024701b5b63",
+    "observations": [
+      {
+        "name": "prepared",
+        "request": "1b5b3f366c1b5b3f36396c1b5b721b5b324a1b5b48",
+        "cursor": [
+          1,
+          1
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "in-range",
+        "request": "1b5b323b373348",
+        "cursor": [
+          2,
+          73
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "baseline-clamp",
+        "request": "1b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "disabled-set",
+        "request": "1b5b3f33681b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "enable",
+        "request": "1b5b3f3430681b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 1
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "set",
+        "request": "1b5b3f33681b5b323b35303048",
+        "cursor": [
+          2,
+          132
+        ],
+        "modes": {
+          "mode3": 1,
+          "mode40": 1
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "reset",
+        "request": "1b5b3f336c1b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 1
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "disallow",
+        "request": "1b5b3f34306c1b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "native-wide",
+        "request": "1b5b323b35303048",
+        "cursor": [
+          2,
+          132
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          132
+        ],
+        "pty": [
+          24,
+          132
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 1064,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "wide-enable",
+        "request": "1b5b3f3430681b5b323b35303048",
+        "cursor": [
+          2,
+          132
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 1
+        },
+        "reportedPane": [
+          24,
+          132
+        ],
+        "pty": [
+          24,
+          132
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 1064,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "wide-reset",
+        "request": "1b5b3f336c1b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 1
+        },
+        "reportedPane": [
+          24,
+          132
+        ],
+        "pty": [
+          24,
+          132
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 1064,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "wide-disallow",
+        "request": "1b5b3f34306c1b5b323b35303048",
+        "cursor": [
+          2,
+          132
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          132
+        ],
+        "pty": [
+          24,
+          132
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 1064,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "native-restored",
+        "request": "1b5b323b35303048",
+        "cursor": [
+          2,
+          80
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      },
+      {
+        "name": "final",
+        "request": "1b5b324a1b5b48",
+        "cursor": [
+          1,
+          1
+        ],
+        "modes": {
+          "mode3": 2,
+          "mode40": 2
+        },
+        "reportedPane": [
+          24,
+          80
+        ],
+        "pty": [
+          24,
+          80
+        ],
+        "nativeWindow": {
+          "active": true,
+          "height": 448,
+          "id": 127459,
+          "pid": 28638,
+          "width": 648,
+          "x": 0,
+          "y": 426
+        }
+      }
+    ]
+  }
 }

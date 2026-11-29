@@ -56,15 +56,16 @@ function validateOwner(run) {
     }
 }
 
-function validateWindow(window, owner) {
+export function validateWindow(window, owner, foreground = true) {
     assert.equal(window.id, owner.id, 'Foreign native window');
     assert.equal(window.pid, owner.pid, 'Foreign native owner');
-    assert.equal(window.active, true, 'Native window was inactive');
+    assert.equal(typeof window.active, 'boolean');
+    if (foreground) assert.equal(window.active, true, 'Native window was inactive');
     assert.ok([window.x, window.y, window.width, window.height].every(Number.isFinite));
     assert.ok(window.width > 0 && window.height > 0);
 }
 
-function validateExchange(raw, expected, run, read) {
+export function validateExchange(raw, expected, run, read, withQuery = expected === query) {
     const { sequence, pid, tty, pty } = raw;
     assert.ok(Number.isSafeInteger(sequence) && sequence >= 0);
     assert.equal(raw.runId, run.runId);
@@ -74,7 +75,7 @@ function validateExchange(raw, expected, run, read) {
     assert.match(raw.reply, /^(?:[\da-f]{2})*$/);
     assert.ok(pty.length === 2 && pty.every(n => Number.isSafeInteger(n) && n > 0));
     assert.deepEqual(JSON.parse(read(`reply-${sequence}.json`)), raw);
-    assert.deepEqual(JSON.parse(read(`command-${sequence}.json`)), { written: expected, query: expected === query });
+    assert.deepEqual(JSON.parse(read(`command-${sequence}.json`)), { written: expected, query: withQuery });
 }
 
 function validateFrame(step, run, read, priorSequence) {
@@ -208,7 +209,7 @@ function observeResize(before, after, printed, start, target, checks) {
         else blocker = size;
     }
     return {
-        outcome, blocker, size, grid: [before?.grid ?? null, after?.grid ?? null],
+        outcome, blocker, size, reportedSize: [before?.grid ?? null, after?.grid ?? null],
         pty: [before?.pty ?? null, after?.pty ?? null],
         cleared: seeded && captured(after) ? red(after).length === 0 : null,
         cursor: [before?.cursor ?? null, after?.cursor ?? null],
@@ -246,11 +247,15 @@ function observeScroll(frames, form, checks, actions) {
         moved: Number.isFinite(moved) ? moved : null, before: first, after: second, restored };
 }
 
-export function deriveRun(run, read) {
+export function validateRunOwner(run) {
     assert.equal(run.error, undefined, 'Selected run contains a capture or launch failure');
     assert.equal(run.cleanup.passed, true);
     assert.equal(run.cleanup.leaseReleased, true);
     validateOwner(run);
+}
+
+export function deriveRun(run, read) {
+    validateRunOwner(run);
     validateActions(run, read);
     const frames = new Map();
     let previousSequence = -1;
@@ -277,7 +282,7 @@ export function deriveRun(run, read) {
     return {
         runId: run.runId, app: run.app, subject: run.subject, checkout: run.checkout,
         os: run.os, displayScale: run.displayScale, identity: run.identity, settings: run.settings,
-        controls: checks, deccolm: trials,
+        controls: checks, deccolmPaneResize: trials,
         osc720: Object.fromEntries(['bare', 'count'].map(form => [form, observeScroll(frames, form, checks, run.actions)])),
     };
 }
