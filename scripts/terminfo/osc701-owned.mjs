@@ -159,8 +159,8 @@ export function deriveRun(output) {
         verifyStage(frames[index], step, frames[0], frames[index - 1], context.runId, used, metadata.version)]));
     const exchanges = [...stages.values()].flatMap(stage => stage.exchange ? [stage.exchange] : []);
     const explicit = stages.get('explicit').exchange, terminal = stages.get('pinned-terminal').exchange;
-    const query = explicit.replyHex !== terminal.replyHex ? 'inconclusive'
-        : explicit.kind === 'locale-reply' ? 'supported' : 'unsupported';
+    const explicitOutcome = explicit.kind === 'locale-reply' ? 'supported' : 'unsupported';
+    const query = explicit.replyHex === terminal.replyHex ? explicitOutcome : 'inconclusive';
     const decoding = { specimenHex: hex(specimen), before: stages.get('before-setter').decoded,
         after: stages.get('after-setter').decoded, restored: stages.get('after-restore').decoded,
         alternateCells: stages.get('alternate-control').decoded, localeControls: frames[0].localeControls,

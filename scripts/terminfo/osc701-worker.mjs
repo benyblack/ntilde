@@ -23,9 +23,9 @@ async function collect(runId, request) {
         capture.dispose();
         const failures = [error];
         // Restore inside the disposable pane even when the capture can no longer fence.
-        await write(process.stdout, restore).catch(failure => failures.push(failure));
+        await write(process.stdout, restore).catch(error_ => failures.push(error_));
         await send('abort', { attempt: capture.lastAttempt, stage: active?.stage,
-            requestHex: active ? hex(active.write) : null }).catch(failure => failures.push(failure));
+            requestHex: active ? hex(active.write) : null }).catch(error_ => failures.push(error_));
         if (failures.length > 1) throw new AggregateError(failures, 'OSC 701 capture and cleanup failed.');
         throw error;
     } finally { capture.dispose(); }
