@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, existsSync, openSync, closeSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireDesktopLease, desktopLockWaitMs } from '../desktop-lock.mjs';
 import { pollCommonCore } from '../common-core-poll.mjs';
@@ -234,6 +234,7 @@ async function resizeColumns(target, remaining = 5) {
     const window = observeWindow();
     const current = await exchange();
     const vt = parseReply(current.reply);
+    if (isColumnSwitch) (result.resizeChecks ??= []).push({ target, before: window, observation: current });
     if (current.pty[1] === target && vt.grid?.[1] === target) return;
     if (remaining === 0) throw new Error(`Could not obtain exactly ${target} columns with the trusted resize.`);
     if (!vt.cell || !vt.grid) throw new Error('The terminal supplied no cell pitch or grid for native resize.');
@@ -572,8 +573,10 @@ end tell`));
         await measure();
     }
     for (const [file, digest] of Object.entries(result.sources)) {
-        if (hash(file === 'native-helper' ? native : join(here, file)) !== digest)
+        const source = readFileSync(file === 'native-helper' ? native : join(here, file));
+        if (createHash('sha256').update(source).digest('hex') !== digest)
             throw new Error('Measured harness changed during the run: ' + file);
+        if (isColumnSwitch) writeFileSync(join(directory, 'source-' + basename(file)), source, { mode: 0o600 });
     }
 } catch (error) {
     result.error = String(error);
