@@ -305,19 +305,31 @@ function peerClampWindow(modeRequest) {
     return window;
 }
 
+async function focusPeerMutation() {
+    const window = ownedWindow();
+    if (!window.active) {
+        iTermWindow('activate');
+        await pollCommonCore(() => ownedWindow().active, {
+            timeoutMs: 8000, message: 'The measured iTerm2 window did not become active.',
+        });
+    }
+}
+
 async function measurePeerClamp() {
     await exchange(bytes('\x1b]0;Legacy DECCOLM QA\x07'));
     await resizeColumns(80);
     // Each protocol write and its readback must finish before the next.
     for (const step of peerClampPlan) {
         if (step.resize) await resizeColumns(step.resize);
+        if (app === 'iterm2' && step.modeRequest) await focusPeerMutation();
         const before = peerClampWindow(step.modeRequest);
         const mutation = step.modeRequest ? await exchange(step.modeRequest) : null;
+        const afterMutation = mutation ? peerClampWindow(step.modeRequest) : null;
         if (mutation) await pause(1100);
-        const beforeClamp = peerClampWindow(step.modeRequest);
+        const beforeClamp = ownedWindow();
         const observation = await exchange(step.payload);
-        const after = peerClampWindow(step.modeRequest);
-        result.steps.push({ name: step.name, before, mutation, beforeClamp, observation, after });
+        const after = ownedWindow();
+        result.steps.push({ name: step.name, before, mutation, afterMutation, beforeClamp, observation, after });
         const replies = parseReply(observation.reply);
         console.log(step.name, 'CPR', replies.cursor, 'pane', replies.grid, 'PTY', observation.pty);
     }
