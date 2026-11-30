@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import {
-    EvidenceError, INDEX_PATH, adoptEvidence, auditEvidence, fetchEvidence, indexText, loadIndex, planPublish, releaseTagFor, trackedArchives, validateIndex, verifyEvidence, writeIndex,
+    EvidenceError, INDEX_PATH, adoptEvidence, auditEvidence, fetchEvidence, ghExecutable, gitExecutable, indexText, loadIndex, planPublish, releaseTagFor, trackedArchives, validateIndex, verifyEvidence, writeIndex,
 } from './evidence-store.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -60,7 +60,7 @@ function repo({ git = false } = {}) {
     writeIndex(root, { schemaVersion: 1, repository: 'example/repo', files });
     if (git) {
         for (const args of [['init', '-q'], ['config', 'user.email', 't@example.invalid'], ['config', 'user.name', 't'], ['config', 'commit.gpgsign', 'false']]) {
-            assert.equal(spawnSync('git', args, { cwd: root, windowsHide: true }).status, 0);
+            assert.equal(spawnSync(gitExecutable(), args, { cwd: root, windowsHide: true }).status, 0);
         }
     }
     return root;
@@ -171,7 +171,7 @@ test('publishing plans only new untracked archives and never re-pins a changed o
         await assert.rejects(planPublish({ root, files: ['README.zip'], release: RELEASE }), /under docs\/qa/);
         await assert.rejects(planPublish({ root, files: [fresh], release: 'latest' }), /qa-evidence-YYYY-MM/);
 
-        assert.equal(spawnSync('git', ['add', fresh], { cwd: root, windowsHide: true }).status, 0);
+        assert.equal(spawnSync(gitExecutable(), ['add', fresh], { cwd: root, windowsHide: true }).status, 0);
         assert.deepEqual(trackedArchives(root), [fresh]);
         await assert.rejects(planPublish({ root, files: [fresh], release: RELEASE }), /git tracks this archive/);
     } finally { rmSync(root, { recursive: true, force: true }); }
@@ -182,7 +182,7 @@ test('adopt untracks the branch\'s archives, hands them to publish and fetches w
     try {
         const own = 'docs/qa/terminfo/batch-c/owned-run.zip', fromMain = 'docs/qa/terminfo/batch-b/owned-run.zip';
         put(root, own, Buffer.from('owned run C'));
-        assert.equal(spawnSync('git', ['add', own], { cwd: root, windowsHide: true }).status, 0);
+        assert.equal(spawnSync(gitExecutable(), ['add', own], { cwd: root, windowsHide: true }).status, 0);
         const calls = [];
         const publish = async ({ files, release }) => { calls.push({ files, release, tracked: trackedArchives(root) }); return { uploaded: 1, pinned: 1 }; };
         const result = await adoptEvidence({ root, release: 'qa-evidence-2026-12', publish, fetch: options => fetchEvidence({ ...options, baseUrl }) });
@@ -197,8 +197,22 @@ test('adopt untracks the branch\'s archives, hands them to publish and fetches w
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('git and gh run from absolute paths only, never a PATH lookup', () => {
+    const on = (...present) => path => present.includes(path);
+    assert.equal(gitExecutable({}, 'linux', on('/usr/bin/git')), '/usr/bin/git');
+    assert.equal(gitExecutable({}, 'win32', on('C:\\Program Files\\Git\\cmd\\git.exe')), 'C:\\Program Files\\Git\\cmd\\git.exe');
+    assert.equal(gitExecutable({ NTILDE_TERMINFO_GIT_EXECUTABLE: '/opt/git/bin/git' }, 'darwin', on('/opt/git/bin/git')), '/opt/git/bin/git');
+    assert.throws(() => gitExecutable({ NTILDE_TERMINFO_GIT_EXECUTABLE: 'git' }, 'linux', () => true), /must be an absolute/);
+    assert.throws(() => gitExecutable({}, 'linux', () => false), /no git at \/usr\/bin\/git; set NTILDE_TERMINFO_GIT_EXECUTABLE/);
+    assert.equal(ghExecutable({}, 'darwin', on('/usr/local/bin/gh', '/usr/bin/gh')), '/usr/local/bin/gh', 'the first present default wins');
+    assert.equal(ghExecutable({}, 'win32', on('C:\\Program Files\\GitHub CLI\\gh.exe')), 'C:\\Program Files\\GitHub CLI\\gh.exe');
+    assert.throws(() => ghExecutable({ NTILDE_QA_EVIDENCE_GH_EXECUTABLE: 'gh.exe' }, 'win32', () => true), /must be an absolute/);
+    assert.throws(() => ghExecutable({}, 'linux', () => false), /no gh at .*NTILDE_QA_EVIDENCE_GH_EXECUTABLE/);
+});
+
 test('the repository index is valid and git tracks no archive it pins', () => {
     const index = loadIndex();
     assert.ok(Object.keys(index.files).length > 0);
+    assert.equal(readFileSync(join(dirname(dirname(import.meta.dirname)), INDEX_PATH), 'utf8').replaceAll('\r\n', '\n'), indexText(index), 'the index is in its canonical, locale-independent order');
     assert.deepEqual(trackedArchives(), [], `git tracks archives under docs/qa; see ${INDEX_PATH}`);
 });

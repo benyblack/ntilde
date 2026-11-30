@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep, win32 } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,8 @@ export const MAX_ASSETS_PER_RELEASE = 950;
 const SHA256 = /^[0-9a-f]{64}$/;
 const RELEASE_TAG = /^qa-evidence-\d{4}-\d{2}$/;
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// Code-unit order: the index's key order must not depend on the machine's locale.
+const byCodeUnit = (a, b) => (a < b ? -1 : Number(a > b));
 
 export class EvidenceError extends Error {}
 const check = (condition, message) => { if (!condition) throw new EvidenceError(message); };
@@ -69,7 +71,7 @@ export function loadIndex(root = DEFAULT_ROOT) {
 }
 
 export function indexText(index) {
-    const files = Object.fromEntries(Object.keys(index.files).sort().map(path => {
+    const files = Object.fromEntries(Object.keys(index.files).sort(byCodeUnit).map(path => {
         const { sha256, size, release } = index.files[path];
         return [path, { sha256, size, release }];
     }));
@@ -126,10 +128,10 @@ async function downloadOne({ root, path, entry, baseUrl, fetchImpl }) {
 
 async function withRetries(attempts, action) {
     for (let attempt = 1; ; attempt++) {
-        try { return await action(); } catch (error) {
+        try { return await action(); } catch (error) { // NOSONAR - a retry must wait for the attempt before it
             // A digest or size mismatch is the asset itself, not the network: retrying would only repeat it.
             if (attempt >= attempts || (error instanceof EvidenceError && !/download failed/.test(error.message))) throw error;
-            await new Promise(done => setTimeout(done, 500 * 2 ** (attempt - 1)));
+            await new Promise(done => setTimeout(done, 500 * 2 ** (attempt - 1))); // NOSONAR - backoff between attempts
         }
     }
 }
@@ -142,8 +144,9 @@ export async function fetchEvidence({ root = DEFAULT_ROOT, prefixes = [], baseUr
     async function worker() {
         while (next < queue.length) {
             const [path, entry] = queue[next++];
-            if (await localState(root, path, entry) === 'ok') { result.present++; continue; }
-            await withRetries(attempts, () => downloadOne({ root, path, entry, baseUrl: base, fetchImpl }));
+            // NOSONAR below: each worker takes one archive at a time; the parallelism is across workers.
+            if (await localState(root, path, entry) === 'ok') { result.present++; continue; } // NOSONAR
+            await withRetries(attempts, () => downloadOne({ root, path, entry, baseUrl: base, fetchImpl })); // NOSONAR
             result.downloaded++; result.bytes += entry.size;
             log(`fetched ${path}`);
         }
@@ -156,7 +159,7 @@ export async function verifyEvidence({ root = DEFAULT_ROOT, prefixes = [], requi
     const index = loadIndex(root), problems = [];
     let ok = 0, missing = 0;
     for (const [path, entry] of selected(index, prefixes)) {
-        const state = await localState(root, path, entry);
+        const state = await localState(root, path, entry); // NOSONAR - one archive hashed at a time keeps disk reads bounded
         if (state === 'ok') ok++;
         else if (state === 'missing') { missing++; if (requireAll) problems.push(`${path}: missing`); }
         else problems.push(`${path}: differs from its pinned sha256 ${entry.sha256}`);
@@ -195,7 +198,7 @@ async function listReleaseAssets({ apiUrl, repository, release, fetchImpl, token
 export async function auditEvidence({ root = DEFAULT_ROOT, apiUrl = defaultApiUrl(), fetchImpl = globalThis.fetch, token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN } = {}) {
     const index = loadIndex(root), problems = [], releases = new Map();
     for (const entry of Object.values(index.files)) {
-        if (!releases.has(entry.release)) releases.set(entry.release, await listReleaseAssets({ apiUrl, repository: index.repository, release: entry.release, fetchImpl, token }));
+        if (!releases.has(entry.release)) releases.set(entry.release, await listReleaseAssets({ apiUrl, repository: index.repository, release: entry.release, fetchImpl, token })); // NOSONAR - one listing per distinct release
     }
     let ok = 0;
     for (const [path, entry] of Object.entries(index.files)) {
@@ -211,8 +214,34 @@ export async function auditEvidence({ root = DEFAULT_ROOT, apiUrl = defaultApiUr
     return { ok, problems };
 }
 
+/**
+ * Absolute executables, so no PATH lookup decides what runs (the repository's convention, see
+ * scripts/terminfo/runtime.mjs). NTILDE_TERMINFO_GIT_EXECUTABLE and NTILDE_QA_EVIDENCE_GH_EXECUTABLE
+ * override the default locations.
+ */
+const DEFAULT_GIT = { win32: ['C:\\Program Files\\Git\\cmd\\git.exe'], other: ['/usr/bin/git'] };
+const DEFAULT_GH = { win32: ['C:\\Program Files\\GitHub CLI\\gh.exe'], other: ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh'] };
+
+function absoluteExecutable(name, variable, defaults, environment, platform, exists) {
+    const configured = environment[variable];
+    const candidates = configured === undefined ? defaults[platform === 'win32' ? 'win32' : 'other'] : [configured];
+    const paths = platform === 'win32' ? win32 : posix;
+    check(candidates.every(path => paths.isAbsolute(path)), `${variable} must be an absolute executable path`);
+    const found = candidates.find(path => exists(path));
+    check(found !== undefined, `no ${name} at ${candidates.join(' or ')}; set ${variable} to an absolute ${name} executable`);
+    return found;
+}
+
+export function gitExecutable(environment = process.env, platform = process.platform, exists = existsSync) {
+    return absoluteExecutable('git', 'NTILDE_TERMINFO_GIT_EXECUTABLE', DEFAULT_GIT, environment, platform, exists);
+}
+
+export function ghExecutable(environment = process.env, platform = process.platform, exists = existsSync) {
+    return absoluteExecutable('gh', 'NTILDE_QA_EVIDENCE_GH_EXECUTABLE', DEFAULT_GH, environment, platform, exists);
+}
+
 function git(root, args) {
-    const run = spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    const run = spawnSync(gitExecutable(), args, { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
     check(run.status === 0, `git ${args.join(' ')} failed: ${run.stderr || run.error}`);
     return run.stdout;
 }
@@ -220,7 +249,7 @@ function git(root, args) {
 export function trackedArchives(root = DEFAULT_ROOT) {
     // A plain git pathspec's `*` also matches `/`, so this one pattern covers every depth.
     return git(root, ['ls-files', '-z', '--', `${EVIDENCE_ROOT}*.zip`])
-        .split('\0').filter(Boolean).sort();
+        .split('\0').filter(Boolean).sort(byCodeUnit);
 }
 
 /**
@@ -235,7 +264,7 @@ export async function planPublish({ root = DEFAULT_ROOT, files, release, index =
         check(path.startsWith(EVIDENCE_ROOT) && path.endsWith('.zip'), `${file}: only .zip archives under ${EVIDENCE_ROOT} are published`);
         check(existsSync(absolute), `${path}: no such file`);
         check(!tracked.has(path), `${path}: git tracks this archive; untrack it (git rm --cached) before publishing`);
-        const sha256 = await digestFile(absolute), size = statSync(absolute).size, pinned = index.files[path];
+        const sha256 = await digestFile(absolute), size = statSync(absolute).size, pinned = index.files[path]; // NOSONAR - one archive hashed at a time
         if (pinned) {
             check(pinned.sha256 === sha256, `${path}: already pinned to ${pinned.sha256}; a retained run is immutable, publish a new path instead`);
             continue;
@@ -246,7 +275,7 @@ export async function planPublish({ root = DEFAULT_ROOT, files, release, index =
 }
 
 function gh(args, { allowFailure = false } = {}) {
-    const run = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    const run = spawnSync(ghExecutable(), args, { encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
     if (!allowFailure) check(run.status === 0, `gh ${args.join(' ')} failed: ${run.stderr || run.error}`);
     return run;
 }
@@ -342,8 +371,10 @@ async function main(argv) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    main(process.argv.slice(2)).catch(error => {
+    try {
+        await main(process.argv.slice(2));
+    } catch (error) {
         console.error(error instanceof EvidenceError ? error.message : error);
         process.exitCode = 1;
-    });
+    }
 }
