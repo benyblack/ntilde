@@ -25,6 +25,7 @@ const maxOwnerBytes = 4096;
 const maxFieldBytes = 1024;
 const maxWaitMs = 3600 * 1000;
 const partialGraceMs = 3000;
+const vanishedRereads = 3;
 const cleanupScanBudgetMs = 3000;
 const auditLimitBytes = 512 * 1024;
 const leasePattern = /^[a-f0-9]{32}$/;
@@ -68,6 +69,8 @@ export const defaultDesktopLockDeps = Object.freeze({
     sleep,
     /** Test seam: called with the staged record's path after it is written and before it is renamed onto `owner`. */
     ownerStaged: () => {},
+    /** Test seam: called with the owner record's path after a listing found it, inside its read (a throw fails that read). */
+    ownerRead: () => {},
     processAlive(pid) {
         try { process.kill(pid, 0); return true; }
         catch (error) {
@@ -183,8 +186,25 @@ function parseOwnedFields(fields) {
 // ---------------------------------------------------------------------------------------------------------------
 // State inspection (read-only).
 
-/** Classify what currently occupies the lock path without ever treating unreadable state as idle. */
-export function readDesktopLockState(lockPath) {
+/**
+ * Classify what currently occupies the lock path without ever treating unreadable state as idle.
+ *
+ * A release claims `owner` out of the directory and then renames the directory to its tombstone, so the directory lstat
+ * found, or the owner record a listing named, can be gone by the time it is read. That ENOENT is a lock in motion, not an
+ * unreadable one: the whole read starts again and sees an absent lock, an ownerless (partial) one or the next lease. A
+ * record that keeps vanishing reads as partial, which is still held but gets the contention grace. Every other read
+ * failure stays `unreadable`, i.e. held.
+ */
+export function readDesktopLockState(lockPath, depsInput) {
+    const deps = withDeps(depsInput);
+    for (let attempt = 0; ; attempt++) {
+        const state = readDesktopLockStateOnce(lockPath, deps);
+        if (state.kind !== 'vanished') return state;
+        if (attempt >= vanishedRereads) return { kind: 'partial', reason: 'owner-vanished', entries: state.entries };
+    }
+}
+
+function readDesktopLockStateOnce(lockPath, deps) {
     let info;
     try { info = lstatSync(lockPath); }
     catch (error) { return error.code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable', reason: bounded(error.code ?? error.message) }; }
@@ -201,14 +221,17 @@ export function readDesktopLockState(lockPath) {
     if (!info.isDirectory()) return { kind: 'foreign', reason: 'not-a-directory-or-file' };
     let entries;
     try { entries = readdirSync(lockPath); }
-    catch (error) { return { kind: 'unreadable', reason: bounded(error.code ?? error.message) }; }
-    if (!entries.includes(ownerFile)) return { kind: 'partial', entries: entries.slice(0, 8).map(entry => bounded(entry, 64)) };
+    catch (error) { return error.code === 'ENOENT' ? { kind: 'vanished', entries: [] } : { kind: 'unreadable', reason: bounded(error.code ?? error.message) }; }
+    const listed = entries.slice(0, 8).map(entry => bounded(entry, 64));
+    if (!entries.includes(ownerFile)) return { kind: 'partial', entries: listed };
     let text;
     try {
-        const ownerPath = join(lockPath, ownerFile), ownerInfo = lstatSync(ownerPath);
+        const ownerPath = join(lockPath, ownerFile);
+        deps.ownerRead(ownerPath);
+        const ownerInfo = lstatSync(ownerPath);
         if (!ownerInfo.isFile() || ownerInfo.size > maxOwnerBytes) return { kind: 'malformed', reason: 'owner-not-a-small-regular-file' };
         text = readFileSync(ownerPath, 'utf8');
-    } catch (error) { return { kind: 'unreadable', reason: bounded(error.code ?? error.message) }; }
+    } catch (error) { return error.code === 'ENOENT' ? { kind: 'vanished', entries: listed.filter(entry => entry !== ownerFile) } : { kind: 'unreadable', reason: bounded(error.code ?? error.message) }; }
     const parsed = parseOwnerRecord(text);
     return { ...parsed, extraEntries: entries.length - 1 };
 }
@@ -249,7 +272,7 @@ const summarizeRecord = record => ({
 /** Bounded, offline-safe diagnostic. Never mutates; the recovery advice never guesses ownership. */
 export function inspectDesktopLock(lockPathInput, depsInput) {
     const lockPath = lockPathInput ?? canonicalDesktopLockPath();
-    const state = readDesktopLockState(lockPath);
+    const state = readDesktopLockState(lockPath, depsInput);
     if (state.kind === 'absent') return { state: 'idle', lockPath, advice: 'No lock directory exists. Live validation of idleness still needs the coordinating sessions, because legacy collectors may not use the lock.' };
     if (state.kind === 'owned') {
         const assessment = assessDesktopHolder(state.record, depsInput);
@@ -318,7 +341,7 @@ export class DesktopLease {
     /** Re-read the lock and require that it is still exactly this lease held by this process. */
     assertHeld() {
         if (this.released) throw new Error('Desktop lease was already released.');
-        const state = readDesktopLockState(this.#lockPath);
+        const state = readDesktopLockState(this.#lockPath, this.#deps);
         if (state.kind !== 'owned' || state.record.lease !== this.#record.lease || state.record.pid !== this.#record.pid || state.record.birth !== this.#record.birth)
             throw new Error('Desktop collection lock ownership changed; this process no longer holds it.');
         return state.record;
@@ -449,7 +472,7 @@ function publishLease(lockPath, options, deps, start) {
 /** One contention decision: retry after a pause, or refuse. A partial directory first gets a short grace for a mid-acquisition peer. */
 function decideContention(context) {
     const { lockPath, deps, waitMs, pollMs, start } = context;
-    const state = readDesktopLockState(lockPath);
+    const state = readDesktopLockState(lockPath, deps);
     if (state.kind === 'absent') return { retryAfterMs: 0 }; // released between mkdir and the read
     const now = deps.now();
     if (state.kind === 'partial') {
@@ -537,7 +560,7 @@ export function recoverDesktopLease(options) {
     const deps = withDeps(options.deps);
     const lockPath = options.lockPath ?? canonicalDesktopLockPath();
     if (!leasePattern.test(options.leaseId ?? '')) throw new Error('Supply the exact 32-hex lease id from the lock status.');
-    const state = readDesktopLockState(lockPath);
+    const state = readDesktopLockState(lockPath, deps);
     if (state.kind !== 'owned') throw new Error('Recovery only handles a well-formed v1 lease; this lock is ' + state.kind + '. Resolve it with its owning session or manually.');
     if (state.record.lease !== options.leaseId) throw new Error('The lock now belongs to a different lease; refusing to recover it.');
     if (state.extraEntries > 0) throw new Error('The lock directory holds unexpected extra entries; refusing automatic recovery.');

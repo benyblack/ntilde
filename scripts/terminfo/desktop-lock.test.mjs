@@ -235,6 +235,49 @@ test('the owner record appears whole: mid-publication the lock reads partial, ne
     assert.throws(() => recoverDesktopLease({ lockPath, leaseId: lease32, confirmDesktopIdle: true, deps: goneDeps() }), /this lock is partial/);
 }));
 
+test('a lock released between listing and reading its owner reads as what replaced it, never as unreadable', () => sandboxAsync(async ({ root, lockPath }) => {
+    // A release claims `owner`, then renames the directory away. A reader that listed `owner` just before reads again.
+    let holder = await acquireDesktopLease({ lockPath, entrypoint: 'rel.mjs', worktree: root });
+    const releaseHolder = { ownerRead: () => { if (!holder.released) holder.release(); } };
+    assert.deepEqual(readDesktopLockState(lockPath, releaseHolder), { kind: 'absent' });
+
+    // Only the claim has happened: the directory is still there without an owner record, i.e. partial (held, with the grace).
+    plant(lockPath);
+    const claimOnly = { ownerRead: path => { if (existsSync(path)) renameSync(path, path + '.release-' + lease32); } };
+    assert.deepEqual(readDesktopLockState(lockPath, claimOnly), { kind: 'partial', entries: ['owner.release-' + lease32] });
+    rmSync(lockPath, { recursive: true });
+
+    // The next lease already took the path: the reader reports that lease, not the one it listed.
+    holder = await acquireDesktopLease({ lockPath, entrypoint: 'rel.mjs', worktree: root });
+    const handOver = { ownerRead: () => { if (!holder.released) { holder.release(); plant(lockPath, { lease: 'b'.repeat(32) }); } } };
+    const next = readDesktopLockState(lockPath, handOver);
+    assert.equal(next.kind, 'owned'); assert.equal(next.record.lease, 'b'.repeat(32));
+
+    // A record that keeps vanishing is re-read a bounded number of times, then stays held as partial.
+    let reads = 0;
+    const vanishing = { ownerRead: () => { reads++; throw Object.assign(new Error('gone'), { code: 'ENOENT' }); } };
+    assert.deepEqual(readDesktopLockState(lockPath, vanishing), { kind: 'partial', reason: 'owner-vanished', entries: [] });
+    assert.equal(reads, 4);
+    assert.equal(inspectDesktopLock(lockPath, vanishing).state, 'partial');
+
+    // Any other read failure is not re-read and stays unreadable, which refuses a contender.
+    reads = 0;
+    const denied = { ownerRead: () => { reads++; throw Object.assign(new Error('denied'), { code: 'EACCES' }); } };
+    assert.deepEqual(readDesktopLockState(lockPath, denied), { kind: 'unreadable', reason: 'EACCES' });
+    assert.equal(reads, 1);
+    await assert.rejects(acquireDesktopLease({ lockPath, entrypoint: 'x.mjs', worktree: root, deps: { ...fakeTime(), ...liveDeps(), ...denied } }),
+        error => error.diagnostic.state === 'unreadable');
+    rmSync(lockPath, { recursive: true });
+
+    // A contender that meets the release window takes the freed lock instead of being refused, even with no wait.
+    holder = await acquireDesktopLease({ lockPath, entrypoint: 'rel.mjs', worktree: root });
+    const time = fakeTime();
+    const contender = await acquireDesktopLease({ lockPath, entrypoint: 'next.mjs', worktree: root, deps: { now: time.now, sleep: time.sleep, ...releaseHolder } });
+    assert.equal(readDesktopLockState(lockPath).record.lease, contender.leaseId);
+    contender.release();
+    assert.equal(existsSync(lockPath), false);
+}));
+
 test('only a verified live healthy holder is waited for: legacy, unhealthy and unverifiable states refuse at once even with a long wait', () => sandboxAsync(async ({ root, lockPath }) => {
     const time = fakeTime();
     const refusedAtOnce = async setup => {
