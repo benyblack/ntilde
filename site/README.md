@@ -43,7 +43,10 @@ identity field comes from that publication's `report.json`.
   moved).
 - [`scripts/qualification-data.mjs`](./scripts/qualification-data.mjs) builds the page data and
   refuses a changed, missing or malformed source; `scripts/sync-qualification.mjs` writes it to the
-  git-ignored `src/data/ntilde-qualification.json` before every dev server, build and check.
+  git-ignored `src/data/ntilde-qualification.json` before every dev server, build and check. It
+  reads the publication's retained `owned-run.zip`, which is not in git: run
+  `node scripts/terminfo/evidence-store.mjs fetch` from the repository root first (see
+  [Retained evidence archives](../docs/qa/QA_TERMINFO.md#retained-evidence-archives)).
 - `npm run build` ends by checking the built page (`npm run check:build` repeats that on an existing
   `dist/`): the pinned rows and totals, the claim, that links resolve and that nothing
   machine-specific is in the HTML. The Pages workflow builds with it, so a bad page is not deployed.

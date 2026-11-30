@@ -169,6 +169,51 @@ The [collector completeness diagnosis](terminfo/collector-completeness.md)
 reproduces the pinned reverse-wrap geometry-declaration error offline and explains
 why the retained stock run remains partial even when supplemental suites finish.
 
+## Retained evidence archives
+
+The raw-run archives under `docs/qa/` (`owned-run.zip`, superseded and rejected
+attempts, comparison runs) are not in git. Each one is a GitHub Release asset
+named by its SHA-256 on a monthly `qa-evidence-YYYY-MM` prerelease, and
+[`evidence-index.json`](evidence-index.json) pins its path, digest, size and
+release. Before rederiving a publication or running the terminfo self-tests,
+download them; every byte is checked against the pin before it lands:
+
+```bash
+node scripts/terminfo/evidence-store.mjs fetch            # all of them, about 2 GB
+node scripts/terminfo/evidence-store.mjs fetch docs/qa/terminfo/2026-11-16-osc633/
+```
+
+A new batch publishes its archives instead of committing them, which needs an
+authenticated `gh` with write access:
+
+```bash
+node scripts/terminfo/evidence-store.mjs publish docs/qa/terminfo/<batch>/owned-run.zip docs/qa/terminfo/<batch>/superseded/*.zip
+```
+
+A branch that started before the move, and still commits archives, needs one
+step after it merges `main` (the merge also deletes the archives `main` stopped
+tracking from disk). This publishes and untracks the branch's own archives, then
+fetches every pinned archive that is missing; commit what it changes:
+
+```bash
+node scripts/terminfo/evidence-store.mjs adopt
+```
+
+Commit the updated index with the batch. A pinned path never changes digest; a
+retained run is immutable, so a new run takes a new path. `.gitignore` keeps the
+archives out of commits, and `scripts/terminfo/evidence-store.test.mjs` fails CI
+if one is tracked again.
+
+The index is a fingerprint, not a copy: it proves an archive unchanged but cannot
+bring back a deleted one, and forks do not carry release assets. Archives
+committed before the move are still in git history; for newer ones the
+release is the only public copy. So never delete a `qa-evidence-*` release or
+asset, and keep the publishing working tree's archives (or another backup)
+until the daily [QA evidence audit](../../.github/workflows/qa-evidence-audit.yml)
+has passed with them. It runs `node scripts/terminfo/evidence-store.mjs audit`,
+which checks every indexed asset's presence, size and GitHub-reported SHA-256
+without downloading anything.
+
 ## Run
 
 Requirements: Node 24+, an npm installation (or a prepared collector cache),

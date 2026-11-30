@@ -21,6 +21,17 @@ first PR. Get it building, pick something small, and we will help from there.
 - **Rust toolchain** (`cargo`, `rustc`) — the PTY and SSH backends are native
   crates under `src/Ntilde.App/native/`.
 
+A plain clone is about 1.2 GB, mostly retained QA archives from history that no
+build needs. A partial clone downloads files only as they are checked out:
+
+```bash
+git clone --filter=blob:none https://github.com/benyblack/ntilde.git
+```
+
+The terminfo QA archives themselves are not in the tree; see
+[Retained evidence archives](docs/qa/QA_TERMINFO.md#retained-evidence-archives)
+if you work on `scripts/terminfo/` or the site's `/qualification/` page.
+
 ### 2. Build and test
 
 **Always use the wrapper scripts, never raw `dotnet build`:**
