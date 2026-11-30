@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
@@ -404,27 +405,42 @@ test('a really dead holder process (not a fake) is classified gone and still ref
     assert.equal(readDesktopLockState(lockPath).record.pid, dead.pid);
 }));
 
-test('a real marked process is found by the scan and clears once it exits', { skip: !posix && 'needs ps' }, () => sandboxAsync(async ({ root, lockPath }) => {
+/**
+ * A real process that never exits by itself and carries `args` on its command line. It is SIGKILLed and its exit awaited when
+ * the test ends, pass or fail: a live child handle keeps this file's process running, so a failed assertion that skipped the
+ * kill would otherwise hang the whole file (and its CI shard) forever instead of failing.
+ */
+async function spawnMarked(t, args) {
+    const child = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)', '--', ...args], { stdio: 'ignore' });
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    t.after(async () => {
+        if (child.pid === undefined) return; // never started: there is no process and no exit to wait for
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        await exited;
+    });
+    await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+    return { child, kill: async () => { child.kill('SIGKILL'); await exited; } };
+}
+
+test('a real marked process is found by the scan and clears once it exits', { skip: !posix && 'needs ps' }, t => sandboxAsync(async ({ root, lockPath }) => {
     const lease = await acquireDesktopLease({ lockPath, entrypoint: 'p.mjs', worktree: root });
     lease.noteLaunchAttempt();
-    const child = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)', '--', lease.record.markers[0]], { stdio: 'ignore' });
-    await new Promise(resolve => child.once('spawn', resolve));
-    await assert.rejects(lease.verifyCleanup(), /survive cleanup/); // real ps; bounded 3 s scan budget
-    child.kill('SIGKILL');
-    await new Promise(resolve => child.once('exit', resolve));
+    const { child, kill } = await spawnMarked(t, [lease.record.markers[0]]);
+    await assert.rejects(lease.verifyCleanup(), new RegExp(`survive cleanup \\(pids ${child.pid}\\)`)); // real ps; bounded 3 s scan budget
+    await kill();
     await lease.verifyCleanup();
     lease.release();
     assert.equal(existsSync(lockPath), false);
 }));
 
-test('the survivor scan sees a marker at the end of a long command line even when the caller exports a narrow COLUMNS', { skip: !posix && 'needs ps' }, () => sandboxAsync(async () => {
-    const marker = '--ntilde-terminfo-worker=' + 'e'.repeat(32);
-    const child = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)', '--', ...Array.from({ length: 30 }, (_, index) => 'padding-argument-' + index), marker], { stdio: 'ignore' });
-    await new Promise(resolve => child.once('spawn', resolve));
+test('the survivor scan sees a marker at the end of a long command line even when the caller exports a narrow COLUMNS', { skip: !posix && 'needs ps' }, t => sandboxAsync(async () => {
+    // A fresh lease id: a fixed one would also match the same test's child in a concurrent run on this machine.
+    const marker = '--ntilde-terminfo-worker=' + randomBytes(16).toString('hex');
+    const { child } = await spawnMarked(t, [...Array.from({ length: 30 }, (_, index) => 'padding-argument-' + index), marker]);
     const before = process.env.COLUMNS;
     process.env.COLUMNS = '40';
     try { assert.deepEqual(findMarkedProcesses([marker]), [child.pid]); }
-    finally { if (before === undefined) delete process.env.COLUMNS; else process.env.COLUMNS = before; child.kill('SIGKILL'); }
+    finally { if (before === undefined) delete process.env.COLUMNS; else process.env.COLUMNS = before; }
 }));
 
 test('only approved collection entrypoints and lock tooling reference the desktop lock', () => {
