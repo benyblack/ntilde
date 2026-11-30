@@ -1,0 +1,2306 @@
+{
+  "schemaVersion": 1,
+  "repository": "benyblack/ntilde",
+  "files": {
+    "docs/qa/terminfo/2026-11-03-metadata-evidence.zip": {
+      "sha256": "21fb61ba9c21dd59480a026a7391a37ec97821bd26ef8f62b3ae2d3ffdc1b675",
+      "size": 597703,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-image-observations-evidence.zip": {
+      "sha256": "9416be18cb059e379d49e287a4b8e85c2d7ded6a5325754fb096bd8307add451",
+      "size": 996321,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-image-preparation-1-failed-restoration-evidence.zip": {
+      "sha256": "0a4ea679d91d2c29de92140e857fb7c155c550f761cf3e3dda34195e7768358c",
+      "size": 827901,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-image-preparation-2-uncalibrated-evidence.zip": {
+      "sha256": "8342a25beca8297675d9b0e32412f9fcbb8a19ef4ddebc8bf67f59087fd8e5c5",
+      "size": 1004416,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-input-attempt-1-failure-evidence.zip": {
+      "sha256": "425c747ba17b4fca7df7c2d677663bbf9afc8764a3ea4dbdc55c11cf08e45cb8",
+      "size": 500953,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-input-observations-evidence.zip": {
+      "sha256": "d967c6553d985d5722ed1274dc6e66b4cdf5c8a59c54fddbc786356c2d650541",
+      "size": 642621,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-metadata-snapshot-evidence.zip": {
+      "sha256": "688361762a0c99cbb95ac92527c11d3b7d2e0947f8bf0e637edf305334204863",
+      "size": 602025,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-04-reset-observations-evidence.zip": {
+      "sha256": "d3d85d29f5d90c17ef8dfb62739d94b29ce46018b258534c0c038e9fa3a7992d",
+      "size": 602443,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-05-query-observations-evidence.zip": {
+      "sha256": "38b81ecf9592e5eed3df554f4a5a750eb4711e2a994ea443d9a04e90849ffc5b",
+      "size": 1055814,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ghostty-attempt1.zip": {
+      "sha256": "e6d8cdf1c7c1bdb5e18afa40a4cc48a13ac0f02fcdc80519c8c8526ed6c74b16",
+      "size": 20604,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ghostty-attempt2.zip": {
+      "sha256": "d338bf2c8eb6227a15f6903bfe7866413655b3e15fad8af8f0c89a6d027ba736",
+      "size": 26765,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ghostty-attempt3.zip": {
+      "sha256": "f629ad9372a7fee43202c5b031c3492f2f43b97214e872738fc7745f737dceec",
+      "size": 5449053,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ghostty-final1.zip": {
+      "sha256": "404615b5905ec020987e22b63cfb5bd46f20da4a8c837c0015d568765805c6b0",
+      "size": 43374,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ghostty-preflight4.zip": {
+      "sha256": "31b3c6bbab72af30e700f3e0844aaa68ea7c3c4eafe9c75466b8efbd7a168382",
+      "size": 88713,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-final1.zip": {
+      "sha256": "fed55d547d858539fb5f2dd39cb6abc3d0a83d23393d5beb67d75fc0306a1d14",
+      "size": 149308,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-preflight1.zip": {
+      "sha256": "6894c603976a11224e4975ddd9f8f13eb525485f17c63faa8212093b25cc161c",
+      "size": 20754,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-preflight2.zip": {
+      "sha256": "ab09e771abe261d6c94e99115e39092d295f393c36bd4781779f72400b7db7da",
+      "size": 35718,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-preflight3.zip": {
+      "sha256": "882e5ef031a5d1cafd0263602b74a2eeee84baf6027f9d42f57bd2315b56a21f",
+      "size": 24587,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-preflight4.zip": {
+      "sha256": "2054dda701b23902827b4af7315c3fcfd880c289e80645e33f008ac37bd347f3",
+      "size": 19765,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-preflight5.zip": {
+      "sha256": "4c5a07cec24a634ca18e1303a64619aef18e44f92468a05c1f87fff262092a9d",
+      "size": 98686,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-iterm-preflight6.zip": {
+      "sha256": "bb1709a18e2edbd6db818b5fd54c4bf28dceecfb4635e15f06995f0fbe721cb5",
+      "size": 110789,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ntilde-final1.zip": {
+      "sha256": "e3c981353c2a25c56898316f37f9214a61afe0854a596eeb206caad9a970caad",
+      "size": 407628,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ntilde-final2.zip": {
+      "sha256": "9e6097c495dc37d5d4eac681ae8e9c468847295b89c62bf907358911e700b5af",
+      "size": 103095,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ntilde-preflight1.zip": {
+      "sha256": "6ababb6c71253d77b1f23ef29cb8fa4c1c4168411fbf2c05614a5f8971260874",
+      "size": 132255,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/attempts/common-core-ntilde-preflight2.zip": {
+      "sha256": "9c0befdfb6ef05afee5d0e9081becbfc8579d7adf72b275e006987f5bb9790e5",
+      "size": 134676,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/ghostty/owned-run.zip": {
+      "sha256": "da522d29a127b0d58a71fac6a68215cae70351573238f54329ab6903bbc2a5d9",
+      "size": 6204927,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/iterm2/owned-run.zip": {
+      "sha256": "1192c03536ab8fc80b8e81666be9e50832299fea8e4b14431fe6b678f114f8ad",
+      "size": 171665,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/ntilde/movement-retest/owned-run.zip": {
+      "sha256": "f395b54fb16127f4c5a4f421f1e476b6747f20dd284f13aaad02dc4b5fbfddbb",
+      "size": 1698856,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/ntilde/owned-run.zip": {
+      "sha256": "0ab33fe8d54c81374e94b4021ca0b429491211f028b282167c113f70f7a580ca",
+      "size": 7112323,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/source-proof.zip": {
+      "sha256": "757708112d0854d836fa695f4aa7a61c083040123f6569277bd45da4d84d5cfc",
+      "size": 1203747,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-common-core-comparison/upstream-source.zip": {
+      "sha256": "d46a93d84e3a43c0bcf1d4b8fc7363b3285fd83a8a4c9d71d7396df4f2f83d9c",
+      "size": 11724374,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-erase-results/attempt-1-failed.zip": {
+      "sha256": "917476cdf484d2d7c365fded042333b80916c41abd7de75c4404a057a8dfe1ff",
+      "size": 3626425,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-erase-results/attempt-2-superseded.zip": {
+      "sha256": "e650212b0873e27762cfa8ef77b20557150d2188f2f979d4a16ba7944ac4647e",
+      "size": 5467178,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-erase-results/attempt-3-superseded.zip": {
+      "sha256": "7d6dda88965b2cd47e9c0fc73a020db3710b885462825d7144c2991483c3312b",
+      "size": 5625377,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-erase-results/attempt-4-superseded.zip": {
+      "sha256": "e96f41050e36b78b9e52e5adb60bed1e9ebe7b1bb7dd1d7044a24906e8eb734a",
+      "size": 5631955,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-erase-results/attempt-5-superseded.zip": {
+      "sha256": "1e67bafdcd888e755d161bb1dcf29c51446c9b10a5a2960b87da06168d08f9c0",
+      "size": 5607464,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-erase-results/owned-run.zip": {
+      "sha256": "d7d3eb1cb432a2d908ea103f76b985d601a9c7beee9b850edc2254c73ff7ef78",
+      "size": 5616560,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-results/attempt-1-refused.zip": {
+      "sha256": "2ea9281b9d6133e97afa1487e23beeea62f7a927989f7dcddb0e2107b8591eee",
+      "size": 4567597,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-results/attempt-2-superseded.zip": {
+      "sha256": "cfb6301d19311525c0df236ba1e8ca21ddd7f7e5039ff82b26facdf9f1aaa669",
+      "size": 4742355,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-results/attempt-3-superseded.zip": {
+      "sha256": "20aae066fe7619b35990e39df3140c07c3208bf1a103341857524b4d9d6c0a87",
+      "size": 4732526,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-results/attempt-4-invalid-input.zip": {
+      "sha256": "dc7fa18234f3edcbd0207d3d28adef1a71f71a1d655341d3bab7b0a7bdf34f6d",
+      "size": 3396040,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-results/catalogue-sources.zip": {
+      "sha256": "157a59cf685f8e7779ada3ebef3c074a8c511111aa0935a6d082f68a84996a56",
+      "size": 2339668,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-results/owned-run.zip": {
+      "sha256": "5b6e5bc880d0680f5ba87c6af6dd4593cdf6b40869c97f3dc2d4299b373eae8a",
+      "size": 4737927,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-reverse-wide-results/attempt-1-superseded.zip": {
+      "sha256": "27a2cd1a669223410a7096e4483452948883692caa319e084938cecea32ea8ca",
+      "size": 4557594,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-reverse-wide-results/attempt-2-superseded.zip": {
+      "sha256": "9e8bfb7c51a87e9587947f9c09e715fc5fa3cce825020d90fb47b581c2ba5404",
+      "size": 5668824,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-reverse-wide-results/attempt-3-superseded.zip": {
+      "sha256": "9c833fc3d43a6a1b4862a7f0c4ed51280c6b73228a2d4d46e4f172387317c805",
+      "size": 5682260,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-reverse-wide-results/attempt-4-superseded.zip": {
+      "sha256": "3c90ede8b7c74ce64f5ecc4f7c2330c33fd291d8c95c86d8951b2e71210cec0c",
+      "size": 5689764,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-reverse-wide-results/attempt-5-superseded.zip": {
+      "sha256": "46d1b4f7d1e7f04b89182aa196ec1fce005fa169c87d793dd63177cca0a86a23",
+      "size": 5681603,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-reverse-wide-results/owned-run.zip": {
+      "sha256": "84163592e1570ac0ee370fe3f199b2a96814d45f1054fbedfecd519f0b015c61",
+      "size": 5821199,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-sgr-raster-results/attempt-1-superseded.zip": {
+      "sha256": "a480eafc89f46425a56c8cefd1187a12065226692829468adfc5a1f4e86004e3",
+      "size": 5667841,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-sgr-raster-results/attempt-2-superseded.zip": {
+      "sha256": "2fe948c460fc447616ef27e5800b082fa7115c9a1878a011239376c1790ed096",
+      "size": 5662199,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-sgr-raster-results/attempt-3-aborted.zip": {
+      "sha256": "ff532a4da22aa54eb2b83cb1b65609190d8546a9d50780b61cc924745a7a228b",
+      "size": 3733694,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-sgr-raster-results/attempt-4-aborted.zip": {
+      "sha256": "5c785996c832c79c94cd8d99df4df5f7f0fd23ba87dd5eaf5bc3555291b92f1d",
+      "size": 3733398,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-sgr-raster-results/owned-run.zip": {
+      "sha256": "9c65273c7846d7a9f05f263493c3c3543f59658f7383df9036c10853606f96f0",
+      "size": 5679070,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-tab-stops-results/attempt-1-superseded.zip": {
+      "sha256": "92f06c62789b24be96f96e10f2b7398f8d3e44e737613678b08f8d18ac222d17",
+      "size": 5633764,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-tab-stops-results/attempt-2-superseded.zip": {
+      "sha256": "b2bd397e3696ec389db609a80fc139717ad196cd28fcd6c2b47554d103ad4893",
+      "size": 5636883,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-tab-stops-results/owned-run.zip": {
+      "sha256": "2596ba502d18535de479cbe1060d3e5bcc9f908093a4105478097490accdb198",
+      "size": 5638470,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-text-cursor-results/attempt-1-superseded.zip": {
+      "sha256": "16a4947b0263dafdc04647d3d685ad26a47450fbac1e624946bf082d22281856",
+      "size": 4794860,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-text-cursor-results/attempt-2-superseded.zip": {
+      "sha256": "ffb001e3f205ed955de231570fd7c1a9327e6a05e4a611eac106251d7be8a476",
+      "size": 4770287,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-text-cursor-results/attempt-3-superseded.zip": {
+      "sha256": "1a938a71799dd5a998cdd45e7aa2ec0b5a1bb0467031d6c188843f48b2c92aa2",
+      "size": 4780925,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-text-cursor-results/owned-run.zip": {
+      "sha256": "d0349e41047588e0246be88986a50d26eed96c4dd277c6c20c467ed2571f281e",
+      "size": 5324452,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-wrap-results/attempt-1-superseded.zip": {
+      "sha256": "7f51688d277cda7f7bb01986c29228ee77ec534b02b1e9b7bf37a3238acb9069",
+      "size": 5529459,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-core-wrap-results/owned-run.zip": {
+      "sha256": "f8ba1df1f68752faf0616886a2ae51efe42c973319ec001b8d081954f0ac21d8",
+      "size": 5541885,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc133/superseded/attempt-1-superseded.zip": {
+      "sha256": "a81bf81f3099cd9231decee8ba83b624b57ac6eef79e0b1b17389365fde3b1a5",
+      "size": 69846,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc133/superseded/attempt-2-superseded.zip": {
+      "sha256": "d7f0a8efe5caa45bb5fe6a21d654255a24392722f83405990c78e05bb33acbba",
+      "size": 75286,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc133/superseded/attempt-3-superseded.zip": {
+      "sha256": "0084807d17f3fd6a2b554f5f8f43bdc822a49201a5e1af4aea6252d2882ca94d",
+      "size": 75274,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc7-osc8/superseded/attempt-1-aborted.zip": {
+      "sha256": "63fe2c06aca5561a12f1fcc89a8155827624a18b9a53b7fd53fa9520a0601b37",
+      "size": 3888481,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc7-osc8/superseded/attempt-2-superseded.zip": {
+      "sha256": "f7c98afcb10f3c8260bcce25237ff65ad675686604ab18513f53ff108f74bc5a",
+      "size": 5982975,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc7-osc8/superseded/attempt-3-superseded.zip": {
+      "sha256": "3c6c99082597eefa336c39af6deb254374d3e7d93fc4ffa655c03d14e3c9f24c",
+      "size": 5969602,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-osc7-osc8/superseded/attempt-4-superseded.zip": {
+      "sha256": "b7effac36cd6364b7936be3f85a48f2f3a02a98d7cf2754972dd84aab389a46e",
+      "size": 5951346,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-title-stack/superseded/attempt-1-superseded.zip": {
+      "sha256": "d9d70ef0b4581adb08ae4f1b9d1e18ddb15d1ab7c3647c5cd822fc4664fa30b8",
+      "size": 121690,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-title-stack/superseded/attempt-2-superseded.zip": {
+      "sha256": "9ca0035805ab430f48b7bb8b5b091aa1229bff8ca1171f8685b23a7c3c04689b",
+      "size": 160631,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-title-stack/superseded/attempt-3-superseded.zip": {
+      "sha256": "44ab8befaae68f030525bde32486e1ab4d94ebfe9c7e89be04ec7f145d1f2709",
+      "size": 160669,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-title-stack/superseded/attempt-4-superseded.zip": {
+      "sha256": "c62cec39f29764cfc27695c44a4a0deaf68f82ac070c30318ff3d2b73a288d56",
+      "size": 159151,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-title-stack/superseded/attempt-5-superseded.zip": {
+      "sha256": "9f47727e54d74e185906af31684f2105a2c8eaa4dc5a6035d79c20f6a8ad6e75",
+      "size": 159491,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-11-title-stack/superseded/attempt-6-superseded.zip": {
+      "sha256": "3ac2b080fec24a61cf51dc147f462928af07a6a7698c71f4988d8b16937d6b8a",
+      "size": 159834,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/owned-run.zip": {
+      "sha256": "051d3e0346ef7899c0e059357b4e13e2328993e95eaf9d4bddd41bd1e88b9259",
+      "size": 6905384,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-1.zip": {
+      "sha256": "0ad2bc657f4824d5add85e76a2c0638bf61278075645b8d9881063a43925173c",
+      "size": 4196382,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-10.zip": {
+      "sha256": "1b2981f563edd39908b7a3c204fad9694dcc1581d831e8c0d8b5f5e25bd40944",
+      "size": 4589150,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-11.zip": {
+      "sha256": "e71a1c1abe899a70b966f0e0de088594d032499c7143bc80f1d73835d0e9c233",
+      "size": 6605900,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-12.zip": {
+      "sha256": "de825983cf698a7ed62c400a088fb5c7be9fdf6ca51159deb2a1700dbf7c3f3f",
+      "size": 6915137,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-13.zip": {
+      "sha256": "0381e87c0f2ae17364a862cb0756b67c5083e8a2a8ffc2055f0828fbead3adb2",
+      "size": 6891647,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-14.zip": {
+      "sha256": "c49db0c97cf9d518ed8bc1d4364b281989be2f17c11f4b41cb76aba46ce301a4",
+      "size": 6878809,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-15.zip": {
+      "sha256": "4dc211b41fadcc38f4fffcc8ad283a2489e1ac3ff28a992fb42a2f821811c779",
+      "size": 4635539,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-2.zip": {
+      "sha256": "eb4f20cae6030e926d6a7670d026577a59b5065e68a6c6e37084fa3a6605497b",
+      "size": 4164224,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-3.zip": {
+      "sha256": "44a4ec8c1f29ddda7770db70e59a1e655166f72b78986a0eec5ce3036d2e4044",
+      "size": 2827456,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-4.zip": {
+      "sha256": "0e9301c079474b400e72163da8f5810383ffbf5b4ba3114f50a7210413996636",
+      "size": 6344093,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-5.zip": {
+      "sha256": "dfbe7a400314ac438100cbc8659cda5b30029f33439961fe798556e08f68d7dc",
+      "size": 5498738,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-6.zip": {
+      "sha256": "b30cbb3b5cb33ca74335e90e2e8dcf9e2ae4c42e738d237e7ffdc71503992b79",
+      "size": 6371669,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-7.zip": {
+      "sha256": "d84b7b006f4f0f1f08aa408ec25d586dcb7b63b2ed0c33356aecbafa1c2f7d78",
+      "size": 6358240,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-8.zip": {
+      "sha256": "20692ba8cf8092301a5ac8204f174243586dcb1a8718b81cfc93b58593201389",
+      "size": 6476059,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-ascii-reflow/superseded/attempt-9.zip": {
+      "sha256": "ebb89f4e402ee7df4ef803a5016f77de8f36279c4a6565e836b2bd556b75f2d4",
+      "size": 6476534,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-insert-replace/owned-run.zip": {
+      "sha256": "2d547ceaeda5b1fc1323ab1228a87af87182b4bc86f4fc6890bc4478006845b3",
+      "size": 6260427,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-insert-replace/superseded/attempt-1.zip": {
+      "sha256": "2586db7aa1549ea6780543898c5099a3118ea9fbe19ea7a2885591a8e8c248da",
+      "size": 6244038,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-insert-replace/superseded/attempt-2.zip": {
+      "sha256": "0d8faa5b0836b5c718cb67a0a8a28bd1f86ef861120d9ca39c21be290d8be0d6",
+      "size": 6259022,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/owned-run.zip": {
+      "sha256": "e8ae755e8b9ab1c776fe2e81bc03418e62822bb904be711ffbe2e698960980ec",
+      "size": 6272821,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-1.zip": {
+      "sha256": "45ec47c77117c854f18d8588a61a70f5aeee31da066e9b8817124739c937609d",
+      "size": 5072615,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-10.zip": {
+      "sha256": "518af9aea5ccd5640e185f7d211d3c8e1e4f84e00943a3fe1c979e283af6ad10",
+      "size": 6275680,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-2.zip": {
+      "sha256": "5bc73e5bea05682002bd7fcf94d4ec72c0aa784d5233504c9c62d485ec03f5ab",
+      "size": 6302581,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-3.zip": {
+      "sha256": "fb1d5de7005afd5cf448043f6fb471c431485eea88ef17b790376018910171fb",
+      "size": 6265158,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-4.zip": {
+      "sha256": "70f53a295045ce0b56c78f7ba6c40a5e13309d1b2b75098f0117d4d0f8d92d30",
+      "size": 6296901,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-5.zip": {
+      "sha256": "620955535241374b614d0617d59f931453e19d655dbd13794a4d2660524e22ef",
+      "size": 6294028,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-6.zip": {
+      "sha256": "b31cea5065ae8233581226d20499ea634afd848cd860e02356dac4794ecd09ac",
+      "size": 6272940,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-7.zip": {
+      "sha256": "6422ecc4fde4e4046f78a648e7f157118d55e5bda96ea212447f72f7a89c4e90",
+      "size": 6295178,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-8.zip": {
+      "sha256": "14f90da01e60d0ba0a66986131f6f62b36239ebfbc130481beaa1434c15d2e91",
+      "size": 6285606,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-osc-title/superseded/attempt-9.zip": {
+      "sha256": "2ef609d56c65f422e5c5d5c59961ec31dd4a41f23433e9ba538dc6e4d99478c9",
+      "size": 6287370,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/owned-run.zip": {
+      "sha256": "79837c866233ab9029dac38533cfabe4ab0bc5dc457a1f478eee6629c3182ea6",
+      "size": 7429730,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-25.zip": {
+      "sha256": "a834bc3d57b82ea5acea0c976a1451d6aa4f50285a9c993072c0f8a113751b9b",
+      "size": 7107577,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-26.zip": {
+      "sha256": "9a7aed51a18dd2da58e589d6b59f320a47487f091e0eaa9e0cc5295d519b65f6",
+      "size": 7091514,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-27.zip": {
+      "sha256": "5e6394f6edefe0d85d519f1e9ea025420c9ed7713a598f6395418859a08523bb",
+      "size": 7191118,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-28.zip": {
+      "sha256": "6270e2285097b78d1771a1cd5668b71d11eb689c31e0f760b4369614c1026006",
+      "size": 7191946,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-29.zip": {
+      "sha256": "c53b9c9902c9f2e0a0dd111fa7a0175530daccf8935e06a2e41987b5c4d71c81",
+      "size": 7205552,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-32.zip": {
+      "sha256": "cdca2ffdce64c405285abbe8f261fa9bc890abed383c546547ae7345a60782fc",
+      "size": 7187554,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-33.zip": {
+      "sha256": "02b3cb61c8a370fdd93eac8728ded7293827cdf97d91085dda427a85e235d37f",
+      "size": 7314425,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-35.zip": {
+      "sha256": "f9b572d4f7e7c49edbdb49f8e5bca7a53fe85abf11055001cf1755c087e7775b",
+      "size": 7453518,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-36.zip": {
+      "sha256": "ef077f47e8a259e2c01e68abfb7191cb80d1437a411ee53590a18c357df91992",
+      "size": 7451006,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt-37.zip": {
+      "sha256": "5ff13c662c5df38eb90d98581807d067fac577de7ffb26cf7e0a2f07e225fbb3",
+      "size": 7443570,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-selection-colors/superseded/attempt12-pre-v52-infrastructure.zip": {
+      "sha256": "dbba67650840c110b453926acc2b577faf93d21755d5578b090bee9cb33c2211",
+      "size": 6804549,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-1-superseded.zip": {
+      "sha256": "2e1c63d4c230f28a2baae4fd1e4306cbe281c91d0edaac5adb2b5783bce36b1b",
+      "size": 131339,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-10-superseded.zip": {
+      "sha256": "8c4e9583801571545987986e85c1297dff99dfca147aaf337fcff32ca348553a",
+      "size": 139061,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-11-superseded.zip": {
+      "sha256": "743c8666280c400d6028d1e07cb0cc4064a60f9b9bac282dbd8f984991654121",
+      "size": 140699,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-2-superseded.zip": {
+      "sha256": "47edd4628c47b670061bc6ad907b3adca27505771a5eb84d8be5bb022bf25e4b",
+      "size": 139095,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-3-superseded.zip": {
+      "sha256": "d59f82052b59e5aa534bb35e3076eb97b385df4e08ce147d871040d6e61dd973",
+      "size": 138775,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-4-superseded.zip": {
+      "sha256": "2bd2014760ff304301219436f52b83c3a9990bab8dc5010870db4967e6a9143b",
+      "size": 138685,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-5-superseded.zip": {
+      "sha256": "cc08289832703006adf57adce0ab02eef4e923db67051eb06fe9589fc0e500d6",
+      "size": 138683,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-6-superseded.zip": {
+      "sha256": "85e864dbbeb8af2c5adea5c1adc1b432ae89a4dc30c50afb096f95ce8feb28e2",
+      "size": 138685,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-7-superseded.zip": {
+      "sha256": "5b5c7eda19201792f12a57437f3d1971603bd14d9299ab422ebdd4c4bf46113c",
+      "size": 138765,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-8-superseded.zip": {
+      "sha256": "81cf29e9f190893ea2329ad436d3bac385f67604cb31e876e92ed6d6bd56b670",
+      "size": 138742,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-12-xtgettcap/superseded/attempt-9-superseded.zip": {
+      "sha256": "c7b6bf85ae8f217b07e5ea211f1086bc37811ecb03524636a49a5f625fa06a26",
+      "size": 138967,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/owned-run.zip": {
+      "sha256": "67ddec81c4d1c2a27dd3117b92b881fa4c6f7349668e41074ef5b5f4b75550d7",
+      "size": 6795805,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-1.zip": {
+      "sha256": "7bf76ac64f2e5b204af21ff8ad31e811acfdf6eced64f7f0c4032070e6f7ab48",
+      "size": 5405158,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-10.zip": {
+      "sha256": "0c7474a923adac9b078984e0a743816e2331c92af6588a19b4d0ebda7c76676f",
+      "size": 6646629,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-11.zip": {
+      "sha256": "e7a67f15f9650374caaa21017c05a065e4d18d371390ceb69b0730e652c7f7f2",
+      "size": 6655678,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-12.zip": {
+      "sha256": "6e557a6918dd8fbf3d3fd660a4c15d011d843dcd3c681fd646a10d8bd59964eb",
+      "size": 6806902,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-13.zip": {
+      "sha256": "c410a27e6dc9b7b21b41df5225ebdb0b99e6cd5623c64b38b4a0a8262fe00ed9",
+      "size": 6792971,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-2.zip": {
+      "sha256": "2c4447115340d148bd7a075a918c9c05d4aba5cf54f9aee2ef94e82f2e114078",
+      "size": 5404338,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-3.zip": {
+      "sha256": "5b59be90178d75cf93b69d88b860930fb07a9e77b577d46382382153b1c29b91",
+      "size": 6541448,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-4.zip": {
+      "sha256": "b44ddf5d79bc95d4d7a56ade11fbbea20c3852c109b7f5a9b28e54d0ce033a39",
+      "size": 6654421,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-5.zip": {
+      "sha256": "4321fe01eca6282ca0c982efcbfc7cfd30b85a1839f44f0d5b8729842d070e79",
+      "size": 6655571,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-6.zip": {
+      "sha256": "bd2e49b450b4bc0f92e171021de1f7a90d514a27f2cd433dc9578b1c91f54d35",
+      "size": 6638229,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-7.zip": {
+      "sha256": "3c4d8299d84c295f790a53eb63287ea4a6f7ad7f5624b76df5e28386516953cc",
+      "size": 6657684,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-8.zip": {
+      "sha256": "30214fa45f89f97f11d391eeb13ca52e99e0d2f0a8c9fe4a4e5161b78060eea3",
+      "size": 6643888,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-13-osc9/superseded/attempt-9.zip": {
+      "sha256": "79d9171222930b8a3a94bfffc2e515e2a0d609090adbf9b1eabbb0ac88cea637",
+      "size": 6667094,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/owned-run.zip": {
+      "sha256": "ffe154839a68c8f22423b8b23272de55a580683c472ed257c17d7d626698e58a",
+      "size": 7047366,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/superseded/attempt-1.zip": {
+      "sha256": "b6f15daf78358ba4462e88c6463efb3af162a9ca907242c9d7f247a8fa895d7d",
+      "size": 6939710,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/superseded/attempt-2.zip": {
+      "sha256": "38f118895b63ed31bfcccb4574cffe317512bbc1b2846b09494ac8d4304c417e",
+      "size": 7057631,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/superseded/attempt-3.zip": {
+      "sha256": "200b5fb8c884587e6dc09c86e4df7c9b1d8f1907cb0c7ba2e8c8ecc41008e39f",
+      "size": 7053376,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/superseded/attempt-4.zip": {
+      "sha256": "a40ed9495d26c4447e09ae5bf39942dd949e529c752bbeefd9ea29f60f0a5343",
+      "size": 7044158,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/superseded/attempt-5.zip": {
+      "sha256": "9efdecc080645b21e400772d20ec20f8ecb1a36da859b6226a0bc68f5778e5c2",
+      "size": 7048269,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-14-notify/superseded/attempt-6.zip": {
+      "sha256": "d348e88fb22d1bc06989d3fc2d0436e468e30f86b876f51a51759b43fa026a52",
+      "size": 7046402,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/owned-run.zip": {
+      "sha256": "590c15c816cea167c6af7864f5664644ab68fb8a7c24c3880dc51512b9466e55",
+      "size": 7599346,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/superseded/attempt-1.zip": {
+      "sha256": "7a62428db45d8df3a6eeb62e54322172231b79f57d6d342f8a7c00cfdee93cf3",
+      "size": 5856596,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/superseded/attempt-2.zip": {
+      "sha256": "1d1f83b89fd73f926b743121868a18eabb11baaec5548dc2f0ab108a886d4bba",
+      "size": 7055457,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/superseded/attempt-3.zip": {
+      "sha256": "3b5f966ba8c7789712b477c91261b6bb6ab14fbe71c4d4fc56113fed2429da2e",
+      "size": 7162624,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/superseded/attempt-4.zip": {
+      "sha256": "5b6540468b33dbc8db41795247904f2b83627d9dfb7b649b2dede96d7f4dc0e6",
+      "size": 7180122,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/superseded/attempt-5.zip": {
+      "sha256": "62a17b0b2c6fd3bd01c8ec25bf5adccaf9a0cc9f0d087741a316cf41b45b7175",
+      "size": 6170177,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-device-queries/superseded/attempt-6.zip": {
+      "sha256": "adcf52b60e20ce701e004867049f18c9abba077e70ec6eb214f6117effbd4d60",
+      "size": 7565154,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-kitty-color-control/owned-run.zip": {
+      "sha256": "5531e5b1f110db1dc4b4db0d99d1a1b1f9e66700b916e49850cf19f403fe7833",
+      "size": 8263563,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-modern-results/upstream-snapshot.zip": {
+      "sha256": "1eda08a977546832b740b9b7606412e69a062f0e3915011994e18ae01ddfd5a8",
+      "size": 109068,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-mouse-extended/owned-run.zip": {
+      "sha256": "fa0704e372ae41946af6b4b9197a9b474e573b9e2f03afc8bbf82f15c9bac13d",
+      "size": 7971185,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-mouse-extended/superseded/attempt-1.zip": {
+      "sha256": "dac6cb1b75f48bb696a2f1b4e80b0a2dbb2da0cdbc99d7087ff5cb4b4f92d86f",
+      "size": 5289987,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/owned-run.zip": {
+      "sha256": "8d16b2fcf4d7c994bc736a531f902a6cb3d461c6d67ee077584bf41c7d41d20f",
+      "size": 7715441,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/superseded/attempt-1.zip": {
+      "sha256": "576120909a76d3473fc76d75717966dde2905f275b830aba588aca59bec20b0e",
+      "size": 6672542,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/superseded/attempt-2.zip": {
+      "sha256": "c428f9cb98afbc6c0e55ccfa4ad247d87ab94d9574fdb95772e4f3cda022007e",
+      "size": 7728406,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/superseded/attempt-3.zip": {
+      "sha256": "8f337c4786095761f20154ea4105c17490c34211c45aaba3ef4fa54ba57da243",
+      "size": 7720630,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/superseded/attempt-4.zip": {
+      "sha256": "67d471bf6f213ee31b3c2310f43db93fedf5b4cfd9fe248665fca4af99bc7a2a",
+      "size": 7719068,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/superseded/attempt-5.zip": {
+      "sha256": "1f00c0daa34d023bc816181eb5f4d00243bf4aff712fc72dbdc79098a251f717",
+      "size": 5078131,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-color-stack/superseded/attempt-6.zip": {
+      "sha256": "0895edab1c088b59e83168a6f8ec96b35e13a29cbdfb8db9afa7ff5f311da036",
+      "size": 7712286,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-sgr-stack/owned-run.zip": {
+      "sha256": "94e61f1b47811e5d8726416068af8325cf29d483048bf7a4c8f592bdb28285a4",
+      "size": 7874734,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-sgr-stack/superseded/attempt-1.zip": {
+      "sha256": "b57aa43cab0bc2284f349275734afc55b8b1b641337ee884d1d9894861c2d730",
+      "size": 6411109,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-sgr-stack/superseded/attempt-2.zip": {
+      "sha256": "83cdb16b7141325e458dd7e570f60daf37b31e062cc2ba04c46e82f4fe40dc1c",
+      "size": 6798922,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-sgr-stack/superseded/attempt-3.zip": {
+      "sha256": "38cb3272d60284ca18aaeced03ca09000580202be44f5f4bc634e80511ff73ab",
+      "size": 7850279,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-15-xterm-sgr-stack/superseded/attempt-4.zip": {
+      "sha256": "d600c483e2a702f3a6991520deca2ef5b44ece60597af396a13dbaafef141f85",
+      "size": 7855461,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-ascii-reflow-fix/attempts/attempt-1-timeout.zip": {
+      "sha256": "2826da50245254ba4e66250eff26782fb8894fadb59d677933ef718cb1aa315d",
+      "size": 7165736,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-ascii-reflow-fix/attempts/attempt-3-unexpected-input.zip": {
+      "sha256": "5c5f7a12d042f19a8a2a050ff29d428c15b0ec5442763405f60e37da269cbf3a",
+      "size": 6763551,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-ascii-reflow-fix/attempts/attempt-4-timeout.zip": {
+      "sha256": "5c0ac96fb07314693385d9f7bae4e4f7720a2092c1a43814b790a53450f08cc5",
+      "size": 7143220,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-ascii-reflow-fix/before-fix.zip": {
+      "sha256": "8c46be5faa72b137e93a628a6aa558c50927f6f53a8ec097602da4baf1bdeb8e",
+      "size": 8211591,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-ascii-reflow-fix/owned-run.zip": {
+      "sha256": "04e2bd9b394955edf61614ae7213c3cd20a76f80c700ff8b530f1e13c5be7feb",
+      "size": 15710256,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-ascii-reflow-fix/production-sources.zip": {
+      "sha256": "3ee54ff7f7bd1770317c41f9f5ecda64b9201051bf82bc6599325a8323adf769",
+      "size": 24590,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-kitty-animation/owned-run.zip": {
+      "sha256": "1ba5b196f988e85e73e56b78f3d90d9faa280e7135c821e8168b5c0085027c61",
+      "size": 16420679,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633-implementation/owned-run.zip": {
+      "sha256": "009129be83a1560af7bb11870399cc19e643f486900bae4886a57231aa7c6217",
+      "size": 15936379,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/default-validation/owned-run.zip": {
+      "sha256": "630d5707a0201aa43bec30c0ac31eb8ac8c9b4c734e27359c11630fcb8aca2f9",
+      "size": 8284450,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/owned-run.zip": {
+      "sha256": "1a09480374a13cabe7a40a9794dde29bab07b06ec1b30e0e04372b8ef3874c5b",
+      "size": 16856620,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/superseded/attempt-1-deadline.zip": {
+      "sha256": "4bcf5a27a3dd3ece0c0d157c5c2fb7e0d9678115e74048b1be4285d81cd0666f",
+      "size": 6809114,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/superseded/attempt-2-scoped.zip": {
+      "sha256": "057c890413745426c839130210f7339e9d43e74ca9ccb6ed157863d1182abb0c",
+      "size": 16595881,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/superseded/attempt-3-scoped.zip": {
+      "sha256": "6cda4e625e970c60bd6047ac785689a825077d622184c0bac14c378aefa48153",
+      "size": 16612351,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/superseded/attempt-4-scoped.zip": {
+      "sha256": "1e977075db333ae8631df3ed31ee6d0751ebd8320248b4ff1f2433b9a028c8ea",
+      "size": 16845802,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/superseded/default-validation-interrupted-2.zip": {
+      "sha256": "6178045eca73e8eef22657ea471319cd6d04ff5d87d1c2cf8cdcafcc82636391",
+      "size": 5525281,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-osc633/superseded/default-validation-interrupted.zip": {
+      "sha256": "d5f13f6fc40f9e553c09bf8a21234187993e5bbb445f513cf0eed15470c10547",
+      "size": 6711430,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-sgr-pixel-mouse/owned-run.zip": {
+      "sha256": "a3ef48571fc95de3e7c54f8c3d4d924d85b4ead8c7f8f6b959b11414a9d8e820",
+      "size": 8396972,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-static-images/owned-run.zip": {
+      "sha256": "7d5ab79451faad63090f8ab29cffee27f6af94a7032a0a3ce0841811d18e3eed",
+      "size": 15910336,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-xterm-saved-modes/owned-run.zip": {
+      "sha256": "c0ae365569ac9fa1520f554afe516a2cadaeadaf29a50ed75acec47f9e21bf48",
+      "size": 8134061,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-xterm-saved-modes/superseded/attempt-1.zip": {
+      "sha256": "24e6f2e8104f69b23bbcb5bb79529a5fb2a5e82c61c163e346c020ea30966d5c",
+      "size": 6598937,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-16-xterm-saved-modes/superseded/attempt-2.zip": {
+      "sha256": "fb89c8449b5a3002d269165e7524db4723d04b5e8d8ae56be43fa7c029fce106",
+      "size": 6598532,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-kitty-animation-persistent/owned-run.zip": {
+      "sha256": "049cd15e21f4e540400d009f059697ef94c5cfa60b7046c94b285eb4fbb153a9",
+      "size": 1993233,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-kitty-animation-restore/owned-run.zip": {
+      "sha256": "bb9c4509305a250e1d3a6ad12b35fef8abdfd990ff11b9624b40914c50bbeaa0",
+      "size": 1980595,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc-cell-size-integrated/owned-run.zip": {
+      "sha256": "a65e50a9bab7c4243090b69319d19ddd2528241e32d19288e8942a3f5566c359",
+      "size": 16135859,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc-cell-size/attempts/attempt-1-display-asleep.zip": {
+      "sha256": "41ee11c8bd2e679b61a70e8bb77d9637412f83b85d229d5d44589468beeb6c75",
+      "size": 13224403,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc-cell-size/attempts/attempt-2-display-asleep.zip": {
+      "sha256": "8b81ac7eee8f935480a05308b7487573f859666189edbb57da22927b0958c3f1",
+      "size": 13224483,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc-cell-size/attempts/attempt-3-metadata-geometry.zip": {
+      "sha256": "c9d32e675b865cd3824d922bcb595a944a1993c8a106fd7ab33533f5b333ab33",
+      "size": 13482573,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc-cell-size/owned-run.zip": {
+      "sha256": "80c494832ac7af76c9b6c3fdb2469e1b6c62c8b6098142c8b1cbba964b467564",
+      "size": 15865103,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc1337-capabilities/owned-run.zip": {
+      "sha256": "56d1af19834e083e15342c3b2e323a3a030e21295f928adb963915e5a34fc4d4",
+      "size": 9585805,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/collection-logs.zip": {
+      "sha256": "690f83afd5bc892222c686698b0a7755933fc98792562e2a48d71d5635ecc766",
+      "size": 67479,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/owned-run.zip": {
+      "sha256": "faf6ac8c15b16f51ecec898a352962e96e551e15e1960ac6d7d1d698fcc2063d",
+      "size": 16723189,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-1.zip": {
+      "sha256": "ec8c1b8a6898d8574362549f4ddc48a33befc655b4eccdf624922c68f41d2214",
+      "size": 14906734,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-2-pre-hover-fix.zip": {
+      "sha256": "45fe400971397c22c98e400dfbe8eb387591358b53624a120423c6b593000c92",
+      "size": 16720206,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-3-before-corrected-predecessor.zip": {
+      "sha256": "37234c769654851c3ec8bccdd73b78b3f5d92c8b3363927c66b23bacfc8d2ab3",
+      "size": 16724271,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-4-animation-rpc-failure.zip": {
+      "sha256": "41b41fa8ad3e2f39453ec9515f7b6015602133b046b2c962b96b0738c6768951",
+      "size": 15596363,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-5-before-ci-script-cleanup.zip": {
+      "sha256": "b0ea6c53eacf4ccce08223cd5e7f7a9af7edd32f53d200868993a193b5a0c955",
+      "size": 16716254,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-6-before-session-lifecycle-fix.zip": {
+      "sha256": "ed29a0f74272e1dfec474043d8e7305187efd2157c7da93df9f98079b8604818",
+      "size": 16769160,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc22/superseded/attempt-7-before-persistent-integration.zip": {
+      "sha256": "8d97ed84c6ad67af0e125bd7581bd113b82a566c8c55cb33f94af1c025836b37",
+      "size": 16652552,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc3008/owned-run.zip": {
+      "sha256": "7a52b5aeaa913208a6532c969c7adc39bbc7c264093479cfe3d09d327d9e3360",
+      "size": 16700687,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc3008/superseded/attempt-1-pre-merge.zip": {
+      "sha256": "abae5ca0c63badf8616baa8231f20c4bd3e633f364a7293ac3e0f9edaff5fbf8",
+      "size": 16553167,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc5-special-colors-integrated/owned-run.zip": {
+      "sha256": "c071cc5075dca62f1f289c3a2421d221046fb116e518c62b47cad29abb696c05",
+      "size": 8743909,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc5-special-colors-reviewed/owned-run.zip": {
+      "sha256": "8877e6e311268de14858895f11b66d124945a4b7d86038d9b9acef6330f1ca0e",
+      "size": 8660582,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc5-special-colors-stack-isolation/owned-run.zip": {
+      "sha256": "6095804cad3b95a3dd0ff49c8b0b98746cbf38d2564506b028c9099a8125acdc",
+      "size": 8664941,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc5-special-colors-stack-isolation/refused-render-timer.zip": {
+      "sha256": "9e6af752f2a2b6fe17b185a4460c95a71fc85219f2e5acf1f3351bd9181344a1",
+      "size": 5706619,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc5-special-colors/owned-run.zip": {
+      "sha256": "ce463eb88e6497b6b2d20dbaf71880d601059acc516d69862f84b490057e4d23",
+      "size": 8578562,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/owned-run.zip": {
+      "sha256": "3c4dc50c75e317fa4e6004f63164d0cb0dd17b91c412b45ba446b20ced89d707",
+      "size": 16590612,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-1.zip": {
+      "sha256": "9eabe06c90e7e965593fcfa6a71b6ff7a8f5dd00086659f9e4df20529173a862",
+      "size": 7161767,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-10.zip": {
+      "sha256": "4c7dcc82b82da1b723c343df1ebb0421c64d8ec8bf35aa7333fe995d3ea3f0ae",
+      "size": 16649486,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-11.zip": {
+      "sha256": "c706a1c693617e446b15816c755c8ab700841c85bba013a7d2f18075acc3b847",
+      "size": 16601200,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-2.zip": {
+      "sha256": "9bcbf6b2f39b535a72200e5d03e22912152245350545eb0dfbb2b3bd0347feff",
+      "size": 7168899,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-3.zip": {
+      "sha256": "5e3d7895c8741ab81079853c88cb5643929ca2896224822237de675f01fbe168",
+      "size": 7093032,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-4.zip": {
+      "sha256": "acbe6d1ab87daddfc8e3cfb0cd3dee75408bab3a45be27717d242a7ab70da375",
+      "size": 14691441,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-5.zip": {
+      "sha256": "57dc1d2f0fb0d953b46a9bd5e68ea8751efcef6665391a630cca4f15cb48be10",
+      "size": 13457787,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-6.zip": {
+      "sha256": "3858d85662bceefef663865165eec883b4eca05133f9501b5af0f5b96af70a4c",
+      "size": 16391618,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-7.zip": {
+      "sha256": "d2a1de45084f6ec7c19d33f2740e2ad7b2536efb5534a7facc75127c651a1a98",
+      "size": 16508408,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-8.zip": {
+      "sha256": "92dce809de460b179320a799b9c0e4dc569b1dee1990fac91483032c6c103991",
+      "size": 16471467,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-17-osc720/superseded/attempt-9.zip": {
+      "sha256": "c188b557f287cee3103505b9552cd07d6a38fe691aabafc4accc59ed3349e5a6",
+      "size": 16631548,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-18-kitty-animation-compose-direct/owned-run.zip": {
+      "sha256": "dca56cb01158cce5b9cd7b76c3eeb234c4186c92133b041395cd583e145cd7e7",
+      "size": 1845839,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-18-kitty-animation-compose/owned-run.zip": {
+      "sha256": "320fc010030b267105f019e9dd08d4982c0055d8ab4522d2dbcde97f188ac556",
+      "size": 1838060,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-18-osc-font-queries/failed/attempt-1.zip": {
+      "sha256": "eae939cf70e555eddf7de7d62e237864e308e6e13a6c86eafa312707a9d2a81b",
+      "size": 6834345,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-18-osc-font-queries/failed/attempt-2.zip": {
+      "sha256": "21b8beca65d89322eaa6d36d9da8523bad1a279e39db0edca815958e7eea2df5",
+      "size": 14900955,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-18-osc-font-queries/owned-run.zip": {
+      "sha256": "289c1088cd58116f6063214656388983cc29c79e6bf84e7fd74413f4b88103aa",
+      "size": 16916706,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-19-kitty-placeholder-grid-direct/owned-run.zip": {
+      "sha256": "c134ac32191f4cae97f96c18d25564eee3aa103134efe50bfc068c08036f7bab",
+      "size": 1933870,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-19-kitty-placeholder-grid/owned-run.zip": {
+      "sha256": "f1399d5ce978cdf51d18dad879f95ac2ebb3b7276812afc7646dc99f210ff593",
+      "size": 1934500,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-19-kitty-placeholders-direct/owned-run.zip": {
+      "sha256": "70b11121e5ad0b73583b3a306d13150762596fbab6f5aebc4dbe66801e395cea",
+      "size": 1994129,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-19-kitty-placeholders/owned-run.zip": {
+      "sha256": "93aaf34bcf4703ec99341da6672336713eff989850ae3dbc7af9ea622b58773f",
+      "size": 1987288,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-20-pointer-color/owned-run.zip": {
+      "sha256": "917bd0fe7ac065b28ff6a87ed5724f3c16b14a6c90b9b822cd5346032a7f871a",
+      "size": 17161776,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-20-pointer-color/superseded/attempt-1.zip": {
+      "sha256": "a7319d771edefce502203da157fdbb971ea7e223fe7a36752ed5a8caebea43c9",
+      "size": 6520240,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-20-pointer-color/superseded/attempt-2.zip": {
+      "sha256": "6c0bb935d2b2f6fe566eecde24cb3d142089e6b39de0c75948032be9fb4e4fd7",
+      "size": 17169119,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-20-pointer-color/superseded/attempt-3.zip": {
+      "sha256": "5135ad0a493f2965e6d6c1c8bd49abf6ebab0d7da82b3511862b270162238d96",
+      "size": 14061353,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-20-pointer-color/superseded/attempt-4.zip": {
+      "sha256": "cea4781077ffb7850ba9400bf15fc66ea8df1664e50bf4dd3b49f99c7787b6e2",
+      "size": 14060459,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-23-deccolm/owned-run.zip": {
+      "sha256": "3cff30d876c7ad1cbcbf707f7b2d4077a3a4ca0bb55801d7c880c868cc1bf852",
+      "size": 17318808,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-23-modern-cursor-results/attempt-1.zip": {
+      "sha256": "969ace3809c3097867564dd8ea79d489873e7eb5cf0b91aa47d479252e81bf00",
+      "size": 17282735,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-23-modern-cursor-results/owned-run.zip": {
+      "sha256": "f4a62656abcf858b6f994d069e5af2a57b55f00776a2c3e8dbda1f7ee4db5d6a",
+      "size": 17316123,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-blink-results/attempt-1.zip": {
+      "sha256": "cde6abe792f80f2e3d539e153bf0cf4893a27f11c916bb1b5d106f07e225959d",
+      "size": 2469622,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-blink-results/attempt-2.zip": {
+      "sha256": "ef3353928dd66e2a3aff4f0cf99880e0eca5097129720fadb85b13e1ddf8d47e",
+      "size": 2448547,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-blink-results/owned-run.zip": {
+      "sha256": "3f46191a5ea1881f8c0cb84da67d74c8d00b77fa7c2f163a14916c7439c8e524",
+      "size": 2530943,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-child-environment-results/clean-run.zip": {
+      "sha256": "7b79b7b5a47776f9e6dade76b190b192a964682c66ce903cfcce6178d9285e37",
+      "size": 1798241,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-child-environment-results/inherited-run.zip": {
+      "sha256": "3cc78e099934800fb2f46f2de63617b25c2b492585258ef31d460a0ccc6a9db7",
+      "size": 1798295,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-child-environment-results/superseded-clean-run.zip": {
+      "sha256": "89eba3117dea7e762c870a60e49f82c410e1bc79e6a7489dfaaf9ae030a085e6",
+      "size": 1798182,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-child-environment-results/superseded-inherited-run.zip": {
+      "sha256": "c6add597138513d7f8d874b190de118a673830b045ac5f95201fb44fbdee39dc",
+      "size": 1798234,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-modes-results/attempt-1.zip": {
+      "sha256": "c0a5bd28fe747bd50c1d8204d228c7b596067f42fb300b854d5ff116a38a9af8",
+      "size": 17103321,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-modes-results/attempt-2.zip": {
+      "sha256": "20104fbdeca1a73ab12a70c435aac35c32d50b75addeee9feabb1035cf8acd37",
+      "size": 14123484,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-modes-results/attempt-3.zip": {
+      "sha256": "58776e85bba50019f70179edc94b2f0d47ebe6c9e0c04b88dbbdce83fd3dac12",
+      "size": 17019697,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-modes-results/owned-run.zip": {
+      "sha256": "079ec4fb4f07ca856f083457ccd53cb0e1d0ecfe3837098751a5f398e2a6b0dd",
+      "size": 17077838,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-modify-other-keys-results/owned-run.zip": {
+      "sha256": "449c8a44d947ca0bea8b3c7d6023ccee16662a45c2cfdc20aced52183ee02bf9",
+      "size": 53521,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc-titles-results/attempt-1.zip": {
+      "sha256": "c52af2be10bcd3b943d399391c23772342288646c8e95a337622a036ad51bf77",
+      "size": 1799887,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc-titles-results/owned-run.zip": {
+      "sha256": "8655475564eb50d09f3286bf7e844b11ccb270e97d869316c1c91cc9c863c08d",
+      "size": 1799880,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-1.zip": {
+      "sha256": "a579cbd3eb24ed022a23c96c1183f8c4a6ff9325b768987dde9861174e4b664f",
+      "size": 1826327,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-10.zip": {
+      "sha256": "1b74cb90b7ebd44dc9f89a685715f394bb0e9d670a84f7eefe83fda9062b202b",
+      "size": 2032362,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-11.zip": {
+      "sha256": "c1452b9ad51f758f36387f7c05e5bc32b848402482b06a93e00d0c48ccaa7c71",
+      "size": 1810699,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-12.zip": {
+      "sha256": "f916842be51181ea4ff2ac67383f7ebe67f5d20f2537d942da9f7c30818108af",
+      "size": 1810706,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-13.zip": {
+      "sha256": "6e745a8ee0a831802181c49e51bdf19387aebb3578876fd140f8d97e2bf2954a",
+      "size": 1810980,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-14.zip": {
+      "sha256": "7077095697c65525ba160da7a563f6227e0f3543b709066808b4b815d859d77e",
+      "size": 2031283,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-2.zip": {
+      "sha256": "9bf303a09144ecde27690419c3d1e0227372ab47b135aec011cf54df0333ab07",
+      "size": 1808518,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-3.zip": {
+      "sha256": "f6c19a09f2d443e5110f2428ce3943307bcb64cbac23451714097abc69fa3ccd",
+      "size": 1807837,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-4.zip": {
+      "sha256": "4eb7c8d1e6b527678e495039b81721e96d11da00f88dd13011301953e3542bcf",
+      "size": 1808940,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-5.zip": {
+      "sha256": "95219b6c93d3e95ae199bcb0c76caa25503c112d67d8fa131cb6a4a5c8d7cee7",
+      "size": 1808962,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-6.zip": {
+      "sha256": "9e9325820c758a910f1e64c9b9caf75efa1dfb59fe4c19249f72a3528f8b70bb",
+      "size": 1876916,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-7.zip": {
+      "sha256": "cf7b9f20f7b35049e92da2e3d43ce194430bbd6450607f45640dda9df665f174",
+      "size": 1827159,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-8.zip": {
+      "sha256": "4fb882e95a03646e8289b7766d5a429fb38c88570e82a1341ef7e8dee5b20798",
+      "size": 1827684,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/attempt-9.zip": {
+      "sha256": "c1f96a38230440f15db44bfe83d6f3fd6d2adc154894b0dc2f97dc603ab5969b",
+      "size": 2029172,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-osc7-cwd-results/owned-run.zip": {
+      "sha256": "ce11aaef50c4f7f881fb31a1c3786694b9664c8577a16f30cc134557a7c04c73",
+      "size": 2027749,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-viewport-results/attempt-1.zip": {
+      "sha256": "7061c3966831af0692e6fcff7adb91d17ed8a0d96cef052d09f08cda4914a5cf",
+      "size": 1807513,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-viewport-results/attempt-2.zip": {
+      "sha256": "bf40d0ddbec1e8fb54a21bc7d6c3c9aaf882b193aabbcb06add1060b2d46cefd",
+      "size": 1807502,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-viewport-results/attempt-3.zip": {
+      "sha256": "0abb08274a850a5f744aa99b72291600b27d4f7c2adba34dce289d2c1c558c30",
+      "size": 1807560,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-viewport-results/attempt-4.zip": {
+      "sha256": "608692c4ab08076562c2f6f02867ea60ce43cf91834bb6add9d484f8c8828900",
+      "size": 1807584,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-viewport-results/baseline-run.zip": {
+      "sha256": "13258eca83729c956c459bc3309d9779355e2d4473090d7f0d915bf250f8499e",
+      "size": 1807675,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-viewport-results/owned-run.zip": {
+      "sha256": "27eb989269b25e30393ca6bc2bc8721e084b0c44ddf17f10ca75adf3d1216dc6",
+      "size": 1808049,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-x11-mouse-results/attempt-1.zip": {
+      "sha256": "c68dca9fff618123099f44da510c3f1db5842c74473a84270d6a1d72f00bbe64",
+      "size": 50220,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-x11-mouse-results/attempt-2.zip": {
+      "sha256": "a3d8e6564a95b76479134c0e14e061d2ecfbe970803d25e62b8db08562c42a69",
+      "size": 50990,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-24-modern-x11-mouse-results/owned-run.zip": {
+      "sha256": "b47534176abff1e56a76a1ff031a798101443a5e22505ba63c43381d049d68ff",
+      "size": 52672,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/ghostty-capture-timeout.zip": {
+      "sha256": "10dcda1205379c684a41f59bd365befd5bbc6f2d00786f739af526dd94b386e9",
+      "size": 115608,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/ghostty-census-source-change.zip": {
+      "sha256": "1921c6b3eec96fc864f538a06817d9f69f97a01e0aa56ebd4576483886a97a9f",
+      "size": 1654896,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/ghostty-retry-preflight.zip": {
+      "sha256": "1f189cd21708811ce750f939794413dae3746f1de9f38b4011a672f23d49c34a",
+      "size": 147385,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/iterm2-baseline-preflight.zip": {
+      "sha256": "e6b5e8732c5525050968d468f8f3b9361612a580865c0d48a7f93a6540d04220",
+      "size": 160656,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/iterm2-geometry-preflight.zip": {
+      "sha256": "a428d4b16950b26493e71ddf17f78fdcfbb0eca8419794af6f00608e9fe4e4b5",
+      "size": 95432,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/iterm2-geometry-retry.zip": {
+      "sha256": "64b8162df7ade65be9b2dccb75c8f999cd84bc85ffe4028084ae1157fa2d4b07",
+      "size": 112879,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/iterm2-pixel-preflight.zip": {
+      "sha256": "bcbb20eb3d378dbaf4db043b61b52bd45e7f115a8b1c3c24df031684e6e5a3a1",
+      "size": 50587,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/iterm2-titlebar-preflight.zip": {
+      "sha256": "844ac83d6a609522a24a6f4e463c97bfd79f5445499440b2b0d0fa9ce9e23c3c",
+      "size": 163393,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/ntilde-capture-timeout.zip": {
+      "sha256": "081a83db5dba4f853f5164c4b9a22cf25d849a3f88a79e3c177150b4c7ad37ba",
+      "size": 149293,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/ntilde-chrome-abort.zip": {
+      "sha256": "3ef5c597b7888f66be0d6f7fb0465d8b37cfe7b310a2536ec48ec3de3851e2f3",
+      "size": 204357,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/attempts/ntilde-retry-preflight.zip": {
+      "sha256": "bdc1f2b343e8879c1c2210e31913a61c4fe8beeefbded21d4f3d6f930a0fa6b9",
+      "size": 178724,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ghostty/focused-retest/owned-run.zip": {
+      "sha256": "bc837d73f413d85c5377271e2fdf5fa776379a7dd069234094d2c86c179fec90",
+      "size": 1373696,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ghostty/owned-run.zip": {
+      "sha256": "662b6ca694e9159afed47adfc26f76abfcd8282dc4b78d8d1b2cc05157123c34",
+      "size": 5529742,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ghostty/timeout-retest/adapter/source-proof.zip": {
+      "sha256": "e037da62001e0ebd8a34cb9c9bcf3a86c965dadf78345fb75ada4a410b90203a",
+      "size": 1213615,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ghostty/timeout-retest/adapter/upstream-source.zip": {
+      "sha256": "67e89e7f51e1744a2af2b8ea519edd7c2d4372c1110df3a1a2c912fbae938afd",
+      "size": 11726239,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ghostty/timeout-retest/owned-run.zip": {
+      "sha256": "ca42fbc9d9c0522de89c9677638744ebd58513b6a85e5d467fa137d6efaaca18",
+      "size": 1438232,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/custody-retest/adapter/source-proof.zip": {
+      "sha256": "c5b8ec3b514b047d7f4cf542de5f0d62d0bbd5bd02e7290f879518d20c03d79f",
+      "size": 1219662,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/custody-retest/adapter/upstream-source.zip": {
+      "sha256": "7c0f9c52ef5d8f45a79e30cc31a33052ec0091732ec15cd1ab4b3f76a406fcec",
+      "size": 11727249,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/custody-retest/owned-run.zip": {
+      "sha256": "af5f4ea3b7161c7ab3f44b433f270aaa58eec7e89da19e69b1303ec114b3810c",
+      "size": 5921033,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/focused-retest/adapter/source-proof.zip": {
+      "sha256": "8dc708995b72bac86ad4268ca87fae6f4f3f61e94e0a670a67624b7da7454375",
+      "size": 1213627,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/focused-retest/adapter/upstream-source.zip": {
+      "sha256": "29954c47e68034aa2c1f2ea89bc342e838cb5955c4e55f2c18b866a94856e1b9",
+      "size": 11726538,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/focused-retest/owned-run.zip": {
+      "sha256": "090959e4f15111f59af5006f3cb682bbad42422a8d33ccc80f6706377ff61664",
+      "size": 1221898,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/owned-run.zip": {
+      "sha256": "765cc1d78a9bb3424e36aef7ffeb52551402453cc1f604c66899bc5a83dd9112",
+      "size": 3697882,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/sgr-timeout-retest/adapter/source-proof.zip": {
+      "sha256": "4803891289b8a831f49675b5eb96bbe7fd9fd6d1cee5c050da3e3d39d08f2550",
+      "size": 1254433,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/sgr-timeout-retest/adapter/upstream-source.zip": {
+      "sha256": "c779038053677798deab136efdf04144f9bdfaeded2ecb5c3585cfffeeb3a0b2",
+      "size": 11727747,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/iterm2/sgr-timeout-retest/owned-run.zip": {
+      "sha256": "27f9dbb39ea181eda2abdef753181a02e48ee38bce935b5a07218e5513137079",
+      "size": 3173306,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ntilde/capture-retest/adapter/source-proof.zip": {
+      "sha256": "eddf44fe81d0b20fa121b575b0eb7b95a16cb702c483a2f6e4d09bdfdf6ab849",
+      "size": 1219667,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ntilde/capture-retest/adapter/upstream-source.zip": {
+      "sha256": "14f84b04511104a19cba80b9487b4b7a4be7413ec10ab18ab3c8f204fdb4d912",
+      "size": 11727125,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ntilde/capture-retest/owned-run.zip": {
+      "sha256": "682ecfa4e8422eec672625d3ab31e56f8f236f41525f0393b6a25c65c8a39030",
+      "size": 3486646,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/ntilde/owned-run.zip": {
+      "sha256": "659e9078b93ccf1d912063e77af7f455b2b041eda718ca6c8450344b8e625182",
+      "size": 8125662,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/source-proof.zip": {
+      "sha256": "651e6de983338ed98590565dd97eb0c1abf28347fb733854397b7aab920a58bc",
+      "size": 1208654,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-common-core-comparison/upstream-source.zip": {
+      "sha256": "35470ab43e880b33289ee45ce1b3477c1f5c2adf2d088d5b54c0c20b02b969fd",
+      "size": 11726370,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-decsclm/owned-run.zip": {
+      "sha256": "dfb854dcccf3dc5a55ef0b1a7bf1c69c10ac225b7c789c23aca130b68bc8cc8f",
+      "size": 17416720,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-application-keypad-results/attempt-1.zip": {
+      "sha256": "d840b3682084a05cdc5b7b010ccf593ae29bf43f9d5a804edb4e6f7fed6c6e0c",
+      "size": 56641,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-application-keypad-results/attempt-2.zip": {
+      "sha256": "1abc4d32c20fc85f5220a68bb15f1ea3355e598438b6975be0077fedc739ae40",
+      "size": 56489,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-application-keypad-results/attempt-3.zip": {
+      "sha256": "0389a22727975f4b85732f3cf7b289735f4570910dc70029b126aeccbeaad49b",
+      "size": 56551,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-application-keypad-results/attempt-4.zip": {
+      "sha256": "f4db5df35266783205d822af4828fef6f71d6d16c25511eb52e63f4b7267f086",
+      "size": 56429,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-application-keypad-results/owned-run.zip": {
+      "sha256": "405593121f5519a8ec58aebc886385a2c2af6ca550b60a65679053eec9df0039",
+      "size": 56446,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-clipboard-paste-results/attempt-1.zip": {
+      "sha256": "953031241e2f00a7634a9251ef6532728c051cee9f1beedc503aca04f0c02991",
+      "size": 70995,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-clipboard-paste-results/attempt-2.zip": {
+      "sha256": "c7507389d076e5275e760e8bc5f8441816791e6c7b7456fd05691d238f24d88a",
+      "size": 71106,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-clipboard-paste-results/owned-run.zip": {
+      "sha256": "ec1ea05a39c1f3ca8a7debc3174cc2cf2519e83853182957efe58210738cf19b",
+      "size": 71168,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-focus-tracking-results/attempt-1.zip": {
+      "sha256": "606461b86d979d12d65b76349998db60f8254d4f287d4ba8dab3816931af71b3",
+      "size": 57818,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-focus-tracking-results/owned-run.zip": {
+      "sha256": "98ed385563fcdaad3d087d4bc452f3c4f5c2d7adb6d1eab7ef7b7c7c8b4cf90d",
+      "size": 57830,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-clipboard-results/attempt-1.zip": {
+      "sha256": "5fa24d224c1222395081a4a96bef2d840871c36cb23dc96b53ca9f35fedaaab6",
+      "size": 68743,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-clipboard-results/attempt-2.zip": {
+      "sha256": "180ff95e527232b188d840d1ef8ba943305026b4bbed80b68af97d753b2ca7c2",
+      "size": 69035,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-clipboard-results/attempt-3.zip": {
+      "sha256": "9c802cbae43be4f695c0c7cfed7d677af706e630b74e8bccd0408f58cbc3b0dd",
+      "size": 69014,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-clipboard-results/owned-run.zip": {
+      "sha256": "a68471243eea9f41646fd2bb811c18489003a6393eb2e0f366059232f67ca856",
+      "size": 69451,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/attempt-1.zip": {
+      "sha256": "1dce8b57672bd46a75f2400da5e5ef4069e5e99d0ed8055f9b89365f5a8d83a7",
+      "size": 64456,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/attempt-2.zip": {
+      "sha256": "22ebb9448499b7b956f6a3967f523ead7daaa8123a900e5f5cb804112bf3ddeb",
+      "size": 62773,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/attempt-3.zip": {
+      "sha256": "ef697880dfdfcad1f2ed459ef6fec51bf87bebebad1cbeef420ca8535df3c6ba",
+      "size": 62778,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/attempt-4.zip": {
+      "sha256": "f1f7ec52028f1dd9979a6e48ba2942a7c8146a80e265e158d065e35f4e059e70",
+      "size": 61911,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/attempt-5.zip": {
+      "sha256": "d69eadfdbe2a873cb15cb36e4c2139cbcb945a3bc4613349b51952b1c1523277",
+      "size": 62778,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/attempt-6.zip": {
+      "sha256": "64f3207f3a4995a20824088004de18a835043ac8a8481abbeefc027ec256b39d",
+      "size": 64563,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-modern-osc52-write-results/owned-run.zip": {
+      "sha256": "b5dcb7e74e7441b63ef1483430d73798a2f727ba3e44828788af4db2a8d0f5bf",
+      "size": 64865,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-25-unicode-width/owned-run.zip": {
+      "sha256": "a2ad59c5e30b109c650c267b3839e3ae20244e4dbc5beaa13f0c272a8997b909",
+      "size": 1822248,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-osc633-metadata/owned-run.zip": {
+      "sha256": "7864c99e5f79c08932051f917fb93b076237b6e48402e0d9e57a8e3ec9bec13b",
+      "size": 1827463,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-rich-kitty-graphics/owned-run.zip": {
+      "sha256": "ef1e00cc5ee8eab8c219dad406d2fe48d454b79141d9f2e11280e1399b71aa2e",
+      "size": 1889153,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-rich-osc66/owned-run.zip": {
+      "sha256": "36c99badf51fac613bd18f78c4ae467241a3769b16a7e2cc8c768e8d4630cd71",
+      "size": 1851549,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-rich-sixel-reports/owned-run.zip": {
+      "sha256": "a1fed9b5e0e3d2539a964c1b348c80aa00ba057db4395aea04a452e64421dfc3",
+      "size": 1825805,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-rich-tui/kitty-owned-run.zip": {
+      "sha256": "d4a15db38f5a5b2bfe1eb2f906b4472c1b3df6a44ea89bad4a4ecb08dd53830e",
+      "size": 61831,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-sixel-native-fidelity/before-fixed-metrics.zip": {
+      "sha256": "ab5a83811b7269a5344c851856df17c0cb61d3544aaf3f88ed76aeacce9f6c54",
+      "size": 3256,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-sixel-native-fidelity/inconclusive-owned-run.zip": {
+      "sha256": "1e374f7acabb89212ed0d9f9f2ff1a4be581ec82b643c7537fc39fdbe551484e",
+      "size": 17426178,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-sixel-native-fidelity/owned-run.zip": {
+      "sha256": "5536cebe4283e904c8379c30921dd7958997e28c0140fd258639784c96a3cdfc",
+      "size": 17489539,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-26-unicode-boundaries/owned-run.zip": {
+      "sha256": "fc5cbca0893f87df6977b8a8eda2708c979201baf5bdb5a6eae5bd788c2f8943",
+      "size": 1824176,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-contour-prompt-parts/owned-run.zip": {
+      "sha256": "68ecf3a46f217fe5cea3d03a83a63f371838c77fc74e057028e479e3679a05fe",
+      "size": 1836451,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-modify-other-keys-3/baseline/owned-run.zip": {
+      "sha256": "fb64a15650ad39753400c1bb50fc7cc552e8046b2d43cda13f41d2d325559022",
+      "size": 1828753,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-modify-other-keys-3/inconclusive/owned-run.zip": {
+      "sha256": "7af0355f4086650ce6cf4696b008f2a6f8b98b6555c7b953d9670e89f2c1998f",
+      "size": 1829163,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-modify-other-keys-3/owned-run.zip": {
+      "sha256": "6cbc4e06572fc7e95effb3bc610d835341dd1620d3f418eafbc03360367b0b1b",
+      "size": 1829194,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc52-read/attempt-1.zip": {
+      "sha256": "1eb07657437438fa5c1bae7a5cc63f48c20f6e5582342dcdf9459d3a0b783d4b",
+      "size": 70605,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc52-read/attempt-2.zip": {
+      "sha256": "d2109fabe70d7a8b87c6e0eb564138f05eb89931d436e78f0c41b1fbfc197b17",
+      "size": 70611,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc52-read/owned-run.zip": {
+      "sha256": "b04b9201e4e5050f8baea5a36e1e38bf1b581bd8d9b130e6c2fe2d28f3f9f141",
+      "size": 70649,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-1.zip": {
+      "sha256": "6200a759acb46419cfe228f5921a75c4bc4eaa56408e3de162a63f771c16f912",
+      "size": 71325,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-2.zip": {
+      "sha256": "dcbf17637a888c72f85d2161e2a9da5791989aa279cbdc7de571171e8b562d90",
+      "size": 75061,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-3.zip": {
+      "sha256": "bd60982d09c207a8a4912e86ee92d2a580d884624934613f998b010be66f6758",
+      "size": 75048,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-4.zip": {
+      "sha256": "87efd4fe2a5c5f78053ef686d3f62ae44ba14000d521c17aa6e7f82895ea8301",
+      "size": 75205,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-5.zip": {
+      "sha256": "663217006a3ed5df596ea77cadacec8ae7c1cda280bc5c0b9e7c25c57b2032c4",
+      "size": 75263,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-6.zip": {
+      "sha256": "94978e0aafa18f7dc65d8c86e5fef831ad84c38de3839cdf9463c7fcbce4344f",
+      "size": 75354,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-7.zip": {
+      "sha256": "c1d548a2f13445ed4d2c27e6be6c823152aafc29c2d42e294e6f63aba80b8bd9",
+      "size": 75340,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-8.zip": {
+      "sha256": "bdfe1e405f51294ce7805088697720d2fe89c0c8e7c3bba572f4750a1280a096",
+      "size": 75477,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/attempt-9.zip": {
+      "sha256": "5b87e58f406de32cf4e8b7dde4f12bb6983d69d9f082fc762f560a614d617f83",
+      "size": 75457,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc5522-clipboard/owned-run.zip": {
+      "sha256": "cc9dfaaf630b03d5e3acd4a9b4495a4cc19d32156d1e6392157f1fff63bfe059",
+      "size": 75491,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc555-flash/baseline/owned-run.zip": {
+      "sha256": "4f89e5648fba3720cdf1b81e96639f61799d3429fb8a6e744d95c27714bd6c90",
+      "size": 2027520,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc555-flash/disabled-repeat/owned-run.zip": {
+      "sha256": "84d1ca1dd19b2cc5f598e7c8bed6742353672223ba4abafbd921100930337f9a",
+      "size": 2020697,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc555-flash/disabled/owned-run.zip": {
+      "sha256": "d493d4262a624beb4bf3343509ba954267b9110eab9ff1a9163794e16513d564",
+      "size": 2060882,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-osc555-flash/enabled/owned-run.zip": {
+      "sha256": "068da9606d1f9beec08107ec136e199170c690de5cce1290d07787617d98d389",
+      "size": 2058572,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-device-identity/owned-run.zip": {
+      "sha256": "7c1580e440106141e5669aeb777f44feb93e57aeae9de108daac0e0e3e85434d",
+      "size": 2257951,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-font-ligatures/owned-run.zip": {
+      "sha256": "81a78ea9bf5985c84a63c06760a28972d98c2af4b00dfc3428f8fa63890f06c6",
+      "size": 3971871,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-identity/owned-run.zip": {
+      "sha256": "1af90043e0df2529de1fe9b8190ed873a7585bc3f0d9bc7bfcac229f1678fabe",
+      "size": 441312,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-kitty-clicks/owned-run.zip": {
+      "sha256": "d208d18683255d94b39e507848699ab5ec8306f2d90908fa59275a9935584dcf",
+      "size": 71410,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-term-features/clean-run.zip": {
+      "sha256": "f041d3a322b530d82c64065d5d490adf86816deccb68bc1d0b693d0a5667600e",
+      "size": 1828519,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-term-features/inherited-run.zip": {
+      "sha256": "436f5a65b6e3d7cbfc83207275ed8bdffc90fb9dbfbab51d3f62f4428677930a",
+      "size": 1828542,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-vendor-environment/clean-run.zip": {
+      "sha256": "47b6ac402fe6b70ee2ab3b38b3a1402324a2417d84425088f73ae008acb53278",
+      "size": 1831707,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-vendor-environment/inherited-run.zip": {
+      "sha256": "d8e0245ab0b6a8f1e036338fa38d9ce5683adbe7a3018b386e9b6343713881a9",
+      "size": 1831923,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-xtwinops-pixels/owned-run.zip": {
+      "sha256": "3254a2169d9b47537302595feeafbf09f3a4162aa80a436c4d2922ab290e4638",
+      "size": 1841457,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-xtwinops-pixels/pre-fix-grid-attempt.zip": {
+      "sha256": "25407a94ab460ae5bbd79f0780921a03454f5dcf6d20f0adf7213896bb724a55",
+      "size": 1838722,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-27-rich-xtwinops-pixels/pre-fix-metadata-attempt.zip": {
+      "sha256": "0501deab45256c0bbe276f9d1b04316c77a831a02a43220c57e3fb73a75420b0",
+      "size": 1837862,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-emoji-presentation/owned-run.zip": {
+      "sha256": "47e12ce4dd971cca19aaa0152b0ddcddeddcb2e1122554a37ed36b9e729354ff",
+      "size": 3784226,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-rich-device-state/owned-run.zip": {
+      "sha256": "0be47e566964777b6c1a0bf56d32542b771342d538a8a14b2437d6fb461f5ab0",
+      "size": 1840539,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-rich-kitty-aggregates/owned-run.zip": {
+      "sha256": "69ec3663015fd33cc012c3e41515753ccb770d84ff03c4d525e1bcbdae156d51",
+      "size": 1977946,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-rich-kitty-color-stack/attempt-1.zip": {
+      "sha256": "7b80fcaf0a61c7e5911431343fd11bfe26f56a504ac21fda0178b9e45e17e4c5",
+      "size": 1836299,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-rich-kitty-color-stack/owned-run.zip": {
+      "sha256": "7b0970de67751e0a8c2c9ef6bc5278172c40106e8f4913a984bd3835b47a0ae0",
+      "size": 1864183,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-unicode-rendering/owned-run.zip": {
+      "sha256": "00e636bc0b78ccdc372c37713d05feae2665a321f11f123f27b5c4e7d88a920e",
+      "size": 3723034,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-28-unicode-width-rendering/owned-run.zip": {
+      "sha256": "ebc8edc4d42042ec749c0e07989bfca623996590b656b0867f4dd20110a3b974",
+      "size": 3726054,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/attachment-focus-loss.zip": {
+      "sha256": "eac0829c85f707e158350c54ec3f915a888d14ccbde7f7070a06a129bc043e8a",
+      "size": 208658,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/before-attachment-and-replay-fixes.zip": {
+      "sha256": "494baef62dcf26fef76a18bcddc23558f016ed46bd0fe4583eb1a0a74d73acf8",
+      "size": 626262,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/before-composite-replay-fix.zip": {
+      "sha256": "c8f76f75f23722ab2f4ee061303c178f5d90a310c087e9ee21ff9109f0aaba81",
+      "size": 622873,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/before-flight-retention-fix.zip": {
+      "sha256": "f7ca455431608ee70fd1b4471086a71eea93dbe56b6ec26464d76b488c0f7617",
+      "size": 623220,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/before-formatting-fix.zip": {
+      "sha256": "4b2b6fcfefa0fd07724f8f4647ca2d693b554093dcce7811244be3ce27b229b5",
+      "size": 626199,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/before-session-retirement-guard.zip": {
+      "sha256": "520b8ae13dab90ab1005b5c90132d6c3c663fecb9cf5a30c7457d11f006e1174",
+      "size": 621391,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/before-static-analysis-fixes.zip": {
+      "sha256": "40f1459d14bf5111fc0ab4eec2f35c54b583571b0487e8789def29d88f22290d",
+      "size": 625377,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/development-build.zip": {
+      "sha256": "c72ec0e57f7ee081f00454923c002196407b58d1ece5b986a43537887519e6e3",
+      "size": 484182,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/final-focus-loss.zip": {
+      "sha256": "e3f688ad0e32147ea250bf60783a7f80d0ee6d30b3c7906ff7db3c890da7288e",
+      "size": 21052,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/focus-before-frame.zip": {
+      "sha256": "8c7abdf3f139c1eec2c9beb4a7c2ac76309dd8dbe5d943ec528ce56b59c87e3c",
+      "size": 3409,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/focus-during-readback.zip": {
+      "sha256": "bcad9490ea792bce33d69f9b5b9cc7322a4f5bc674ed945bc3f4418ff0e57a6d",
+      "size": 19869,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/attempts/scrollbar-overlay.zip": {
+      "sha256": "944845754042c37cc748c65ebb1dcd2ad150e40484060d1569114949310da0b7",
+      "size": 626714,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-deccolm-switching/owned-run.zip": {
+      "sha256": "4f35b4d54c5c650019becd67bf7e4a278838ee2889b38abaad0f1433cc1c579f",
+      "size": 624288,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/owned-run.zip": {
+      "sha256": "b8279b6ac5bbab0067417b05299e4eb2452d6b39aa1f1a101deb11637a22d869",
+      "size": 2913307,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-202d217c8ce0a130271a398e6833c477.zip": {
+      "sha256": "ee0cddc6e312cf362e026171379b0a9924e3bf1e77e22adddf70a38c0ea3fc72",
+      "size": 2936611,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-4a7107ed677e2a00f9ab8d54da93804f.zip": {
+      "sha256": "7ac7a8a872404186d15b3690c17a9e9531b85177692537db0cc1a67ca9033157",
+      "size": 2901343,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-531ed8ee4cbf28e13fb9bec16ba41926.zip": {
+      "sha256": "bde62b9a9b124951509d40496b63527e17d526911505f67a3cfdc42688f70784",
+      "size": 1871423,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-6fcb592ee7d4f363b4a9cb63386733d0.zip": {
+      "sha256": "fa6d560c6a9749cdd98bbba550979f1ce1b6d83f5f6c6aa8f2f2e879896d6f7e",
+      "size": 2897994,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-9a8b1ba3774d00111aed11e0714801a2.zip": {
+      "sha256": "65f41991c0509347e69f94da657f757d50d0e1690ab1fc9a4f6150c7fdd2a678",
+      "size": 2861909,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-cedb3ff1669f3a06de3a11cdc1fa3c35.zip": {
+      "sha256": "f883b5e6a8079ef65cb6d4b4b7ac97f174571bd7f478e376543782f4ec388a70",
+      "size": 14021340,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/rejected-fb956cc6271c97b888fb9768632e73a6.zip": {
+      "sha256": "6fce5292150b0c2ad6fdc610fe243a455a30e994b525940a8d95d59536d1b1de",
+      "size": 2932498,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/superseded-537c58fe0412eba57a8da35799e1a1f2.zip": {
+      "sha256": "66f5a1f665f49d327686774670048380bf95e3a4c537bfc9978e68b7fa909653",
+      "size": 2911011,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/superseded-777eeff9ed914f754d95266765aa5027.zip": {
+      "sha256": "f4f779f6818acbd5071f299ae2dc8f5fe59401cf4c5ccf1d8688cb850cf2f4db",
+      "size": 2899681,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/superseded-badfb5f76d4591e8d403fa1f64e6eeaa.zip": {
+      "sha256": "b411c0c570dca27577cac37099f6957141b0e1420190eae859c86c06d3f0849f",
+      "size": 2910265,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-decsscls/superseded-c615ae1fb015059238b5878105f98a6f.zip": {
+      "sha256": "55bf132e4c95e7799becb40f53670166c2bb6e7083b720d6aabb37bc1228d566",
+      "size": 2861812,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-before-review.zip": {
+      "sha256": "96aa32715086d14caecd9943007a9ae52e7bbe41a61ca07ebe2e4be475261086",
+      "size": 1787841,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-clamp-focus-1.zip": {
+      "sha256": "a892108734f327ac63f7f9736f5c3bbd4886e4c54dd0f2edb6d3d01b47ea97ca",
+      "size": 24262,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-clamp-focus-2.zip": {
+      "sha256": "264eb246eed56dfcb4cdcb14308604e694dc5818146b7fe46b43cc40e6281836",
+      "size": 1519,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-clamp-focus-3.zip": {
+      "sha256": "e5dbd35b76769b2e60256e1f671b86e543c45bf603a9dae44a37f15b920740c6",
+      "size": 24320,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-clamp-focus-4.zip": {
+      "sha256": "668cc2bc002b0aa85cd34230f03925d1458e62cb7ae7f4d1b0499a68e7a7fc4c",
+      "size": 2948,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-color-preflight.zip": {
+      "sha256": "ecf95ecdebe2eee93f07ba3dca20528bb8e2755ae20b2f1491c2e4076f323b42",
+      "size": 1794954,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ghostty-initial-cursor.zip": {
+      "sha256": "4c9b6d5b8efdd48e6db6ddf38f944342eaeaad879e77d388981f47decf501b73",
+      "size": 1794910,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-before-review.zip": {
+      "sha256": "a1208cca1e62f6ebcf466cf3592e0702bd38de881c9d6a15eb1273d146bdd27e",
+      "size": 1939071,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-color-preflight.zip": {
+      "sha256": "f24a658dd0414baaf7fc388f37336f9402894c82981e11d6515f6aaf21c23edb",
+      "size": 1935699,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-focus.zip": {
+      "sha256": "2eb9d6a44df1b980df686728771a2f75660f9daebbd5743fc24217d92047c256",
+      "size": 443372,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-profile-retest-focus-1.zip": {
+      "sha256": "b0c3e7c60bc787985dec9f419d4d05488c86c5b5ef9e249e0f34a4c39b4daa62",
+      "size": 24409,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-profile-retest-focus-2.zip": {
+      "sha256": "04dbda0687613cd427ed309cc7748c3603dd413e6855a72cca3163610d571bfc",
+      "size": 2563,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-resize-allowed-before-profile-fix.zip": {
+      "sha256": "33de32bf40a9ea173f3b06f99bcd663b37fe9ce3e93a1edc16e1742098fec1fb",
+      "size": 1814212,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-resize-allowed-before-review.zip": {
+      "sha256": "5541e4ab6baa8ebfce7c7bdbfd7ca299957b7c5f4d80db368dc79c1ce27d01e6",
+      "size": 1814119,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-tab-id.zip": {
+      "sha256": "7a07cfce21cdc26090fd73fe59391d94569796695e99be55dfe400b022056eda",
+      "size": 1280,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/iterm2-vision.zip": {
+      "sha256": "6337d9941aeee1f5407b45056fa8f15aed3788e02b474187080cae77497551bb",
+      "size": 23949,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ntilde-before-review.zip": {
+      "sha256": "42f705f8db2109252a53a59a3d50000c44da6dea7ce844329d733f931558991f",
+      "size": 2367362,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/ntilde-color-preflight.zip": {
+      "sha256": "1e230ce5ee8c065b0e6dea6d860b07f0bcc83fd0f3a8798eae45bcf0d3a834a2",
+      "size": 2367206,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/peer-clamp-332cbb091732.zip": {
+      "sha256": "5d9414e68cce706ac87c85ba000c3d8b943833963d215caef71c15bc5eeae063",
+      "size": 4586,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/peer-clamp-4b45c1161e50.zip": {
+      "sha256": "4f9fdd4adccd9475ced54748c05a19fec85b02b5c1dc9b3a464ef5bc0093e337",
+      "size": 16085,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/peer-clamp-616433e4cdd5.zip": {
+      "sha256": "cc19ed541955f92bb8e025521b07597cf0ff91e3d96caaa3312d2d81d84d3dbf",
+      "size": 5010,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/peer-clamp-8bbbe1f28fea.zip": {
+      "sha256": "421a628489d02241d32847b6efc4d6fe13d8dc5b818f3be1fc87ca4c4b9bac1f",
+      "size": 16049,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/peer-clamp-c8e752d6026d.zip": {
+      "sha256": "0c0d1fc93ea347b7366bd2000294087cf290a95c5ddcb02fc95b7d34722e06a9",
+      "size": 4533,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/attempts/peer-clamp-cb2a046d0175.zip": {
+      "sha256": "129d4fb4d33fadb0014ee84eb742493aa7a4d0e1f3941a323f4103069dd8b8c1",
+      "size": 5072,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/ghostty-deccolm-clamp.zip": {
+      "sha256": "cde35c05885c225b81fe91cdab337df90db4297afceabb1d3bef866a0a40d910",
+      "size": 11657,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/ghostty.zip": {
+      "sha256": "c3e9bb898bdbe8d1077df05e7cc8e36f2bfc8d603720653562f2d2c27cf0823e",
+      "size": 1791072,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/iterm2-deccolm-clamp.zip": {
+      "sha256": "64f50f8267d1b8a81b065e898cb1b262d32ea4bc3eaeb6645e2e3ef2aaa6435d",
+      "size": 15983,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/iterm2-resize-allowed-deccolm-clamp.zip": {
+      "sha256": "9c309958015cfa1968c672f2b28fdb1a92e0dac48a1005482aa62ed050b81812",
+      "size": 15572,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/iterm2-resize-allowed.zip": {
+      "sha256": "a361c69b42001a517b43003d4c07aa5b7fe75d4e9c0a726265ba775ee6db3491",
+      "size": 1814306,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/iterm2.zip": {
+      "sha256": "49f4a5e8069ac68445a13db0cf19b4ad9b7d9108630adbf7d24202d77c968bde",
+      "size": 1939132,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/ntilde-deccolm-clamp.zip": {
+      "sha256": "c4cde25eb9b14d763cf93eeb8995cd47c36766bcaf419dda0a37a5a2f58f34a3",
+      "size": 16065,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-legacy-comparison/ntilde.zip": {
+      "sha256": "395f936cca9d1ae58d2a23c4d80e451612d3969f10400c3de0bf593ef4f28514",
+      "size": 2367398,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc440-audio/owned-run.zip": {
+      "sha256": "0409b0496fa50047c2da345b7883633a4150d0e78579a2ee750ac977c9f906c5",
+      "size": 1858041,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc701-locale/attempt-a1daecbabef518a0f853ab38b090c3c6.zip": {
+      "sha256": "6e889c828b0fea02dd9ce1646a68bdd0e1f1fd7f84660a9b59def797b70f8d2d",
+      "size": 2268372,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc701-locale/attempt-pretranscoded.zip": {
+      "sha256": "82f039da7294da5ab88a0ea9397fc213cd63a375c2c1ff784345f8f744920646",
+      "size": 2267902,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc701-locale/attempt-reset-generation.zip": {
+      "sha256": "28867f0c4c2684df27bdcd1c2e79c80d07b0ee50177a82874c1d85d8cf544aec",
+      "size": 2265555,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc701-locale/owned-run.zip": {
+      "sha256": "4694779bd34e7c8b5257c32b050c0e0b7bc0de3b4593af5810472bdf94134778",
+      "size": 2268407,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc702-version/before/owned-run.zip": {
+      "sha256": "cf6089ade98c34677f8790ca71ec198b3ecc0550a56a506a02bfb5765eb54bb1",
+      "size": 2264495,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc702-version/owned-run.zip": {
+      "sha256": "59e7bddc098d9c0b74bce8e07d2c3a1bd8d81ce4a0aebb03afb8b1199c1be1fb",
+      "size": 2264567,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-16XNmx.zip": {
+      "sha256": "b11511d3003124e3053ef81f104a20003b724bfdcb3ba5fefe4049d818bdbd6e",
+      "size": 1876903,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-UiXvd8.zip": {
+      "sha256": "e18a5b7cef3a1b2f58dde5fc869bbdf85851958a14956ef13b1e367a30b66617",
+      "size": 1873596,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-hvqVLz.zip": {
+      "sha256": "b57230733e15598bdce6363803bf9816fea55eb0f3a9036ddd5d4845983f6917",
+      "size": 1873617,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-n0iKJI.zip": {
+      "sha256": "2b69bae0fa7b8755a89c0f3462311adcfd97f9f43d586d3e0d027520fdb41573",
+      "size": 1872953,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-nUykf9.zip": {
+      "sha256": "8f3b59a6233bdf73476ffc095f6872f94b8bc4d2c6b39b11fbacebd9a9201f3e",
+      "size": 1875278,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-s4tSvz.zip": {
+      "sha256": "9a03f94a2b1c818e9390015130b0857732e72ae1f525a9b7b49dfc850d66bc99",
+      "size": 1873239,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/attempts/owned-sC5oGg.zip": {
+      "sha256": "86d28765d2add53cc9a9fd8b0e1aceda13772dbb74ec0e61040df7ade97d8396",
+      "size": 1878965,
+      "release": "qa-evidence-2026-11"
+    },
+    "docs/qa/terminfo/2026-11-29-osc710-font-normal/owned-run.zip": {
+      "sha256": "6adf6289626f837b61bb954f794d33c05aff4d2d1ab65d17a06aa9aff8447e93",
+      "size": 1877652,
+      "release": "qa-evidence-2026-11"
+    }
+  }
+}

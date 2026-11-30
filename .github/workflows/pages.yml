@@ -43,6 +43,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: site/package-lock.json
 
+      # The /qualification/ page reads a retained owned-run archive, and those archives are not in
+      # git: this downloads them from the qa-evidence-* releases, checked against
+      # docs/qa/evidence-index.json.
+      - name: Fetch the retained QA evidence archives
+        run: node scripts/terminfo/evidence-store.mjs fetch
+
       - name: Install dependencies
         working-directory: site
         # `--ignore-scripts` is safe here: site/ has no native build step

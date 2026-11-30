@@ -534,3 +534,9 @@ src/Ntilde.App/native/rusty_ssh/target/
 
 # Playwright MCP page snapshots
 .playwright-mcp/
+
+# Retained QA evidence archives live in the qa-evidence-* GitHub releases, pinned by
+# docs/qa/evidence-index.json; `node scripts/terminfo/evidence-store.mjs fetch` downloads them and
+# `... publish <archive>` adds new ones. Never commit one: it makes every clone carry it forever.
+docs/qa/**/*.zip
+docs/qa/**/*.zip.partial

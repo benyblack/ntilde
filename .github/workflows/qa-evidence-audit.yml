@@ -1,0 +1,36 @@
+name: QA evidence audit
+
+# The retained QA evidence archives live only as qa-evidence-* release assets; git keeps their
+# SHA-256 in docs/qa/evidence-index.json, which proves an archive unchanged but cannot restore a
+# deleted one. This checks daily, through the API and without downloading, that every indexed
+# archive is still in its release with the pinned size and digest, so a deleted or replaced asset
+# is noticed while a copy still exists (git history for archives committed before the move, or the
+# publisher's working tree).
+on:
+  schedule:
+    - cron: "30 3 * * *" # 03:30 UTC daily
+  push:
+    branches: [main]
+    paths:
+      - 'docs/qa/evidence-index.json'
+      - 'scripts/terminfo/evidence-store.mjs'
+      - '.github/workflows/qa-evidence-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Every indexed archive is intact in its release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Audit the qa-evidence releases against docs/qa/evidence-index.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/terminfo/evidence-store.mjs audit
