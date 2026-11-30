@@ -223,12 +223,13 @@ export async function auditEvidence({ root = DEFAULT_ROOT, apiUrl = defaultApiUr
  * scripts/terminfo/runtime.mjs). NTILDE_TERMINFO_GIT_EXECUTABLE and NTILDE_QA_EVIDENCE_GH_EXECUTABLE
  * override the default locations.
  */
-const DEFAULT_GIT = { win32: ['C:\\Program Files\\Git\\cmd\\git.exe'], other: ['/usr/bin/git'] };
-const DEFAULT_GH = { win32: ['C:\\Program Files\\GitHub CLI\\gh.exe'], other: ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh'] };
+const DEFAULT_GIT = { win32: [String.raw`C:\Program Files\Git\cmd\git.exe`], other: ['/usr/bin/git'] };
+const DEFAULT_GH = { win32: [String.raw`C:\Program Files\GitHub CLI\gh.exe`], other: ['/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh'] };
 
 function absoluteExecutable(name, variable, defaults, environment, platform, exists) {
     const configured = environment[variable];
-    const candidates = configured === undefined ? defaults[platform === 'win32' ? 'win32' : 'other'] : [configured];
+    const family = platform === 'win32' ? 'win32' : 'other';
+    const candidates = configured === undefined ? defaults[family] : [configured];
     const paths = platform === 'win32' ? win32 : posix;
     check(candidates.every(path => paths.isAbsolute(path)), `${variable} must be an absolute executable path`);
     const found = candidates.find(path => exists(path));
