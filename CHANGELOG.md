@@ -3,21 +3,100 @@
 User-facing changes, newest release first. This file starts with 0.12.0: the notes for earlier
 releases are on [GitHub Releases](https://github.com/benyblack/ntilde/releases).
 
-## Unreleased
+## 0.15.0
+
+0.15.0 brings Kitty file transfer and Unicode placeholders to persistent sessions, draws Sixel
+images at their real pixel size, and adds the older VT features that vttest checks: VT52 mode,
+80/132-column switching, Latin-1 character sets, 8-bit replies, and the New Line, Backarrow and
+local-echo modes. Shells can mark prompt parts and let a click move the cursor, modifyOtherKeys
+reaches level 3, and combining accents and emoji draw correctly on macOS.
+
+### Images
 
 - **Kitty Unicode placeholders work in persistent sessions**, and survive a reattach. A session
   started by an earlier version keeps refusing them until it ends, so open a new tab.
 - **Kitty file transfer (`t=f`) works in persistent sessions.** A program can name an image file
   instead of sending its data. The file is read on the host where the session runs, under the same
   limits as in an ordinary tab. A session started by an earlier version keeps refusing it.
+- **Sixel images keep their own pixel size.** An image is placed on the cell grid but drawn at its
+  native size on the display's device pixels, instead of being stretched to fill whole cells.
+- **An image on a double-size line is drawn where the text puts it**, twice as wide like the rest
+  of the line. It was drawn at the single-width position of its column, over the text before it.
+
+### Keyboard and mouse
+
+- **macOS: Ctrl+V reaches terminal programs** (it sends `0x16`), so Vim's visual-block mode and
+  the shell's quoted insert work. Cmd+V still pastes.
+- **modifyOtherKeys level 3** (`CSI > 4 ; 3 m`) in ordinary tabs: plain letters, digits,
+  punctuation and Space are reported as key events too, and XTQMODKEYS reads the level back.
+  Persistent sessions stay at level 2.
+- **Enter follows New Line Mode** (`CSI 20 h`): it sends CR LF while the mode is set and CR
+  otherwise, in the focused pane and when typing is broadcast to a tab.
+- **Backspace follows Backarrow Key Mode** (DECBKM, `CSI ? 67 h`): it sends BS while the mode is
+  set and DEL otherwise, and Alt+Backspace follows it.
+- **Local echo** (`CSI 12 l`, SRM reset): what you type is shown by the terminal when the program
+  turns echo off and asks the terminal to do it, in ordinary and persistent panes.
+- **Focus reports follow the window.** With focus reporting on (`CSI ? 1004 h`), switching to
+  another app and back now sends focus-out and focus-in, not only moving focus between panes.
+- In a persistent session with two windows whose cell sizes differ, SGR-Pixels mouse positions use
+  the cell size the session reports, so they match `CSI 14 t`.
+
+### Shell integration and tabs
+
+- **Clicking on the prompt moves the cursor there**, for shells that ask for it with kitty's
+  `OSC 133 ; A ; click_events=1` (fish does), in ordinary local tabs. A plain click becomes a
+  mouse report the shell turns into cursor movement.
+- **Prompt parts.** Contour's `OSC 133 ; P` marks parts of the prompt, and a marked right prompt
+  is kept out of the command Ntilde reads from the screen.
+- **VS Code's command-line and directory records.** OSC 633 `E` supplies the command line, and
+  OSC 633 `P ; Cwd=` reports the working directory as OSC 7 does.
+- **The tab tooltip shows the full directory** the active pane reports, on a second line under
+  the title, in horizontal and vertical tabs.
+- **Command Assist keeps the exit code of fast commands.** A command such as `cd` or `true` could
+  finish before its history entry was saved, and lose its exit code and duration. The first
+  command of a session could also be recorded twice.
+
+### Terminal compatibility
+
+- **VT52 mode** (DECANM, `CSI ? 2 l`): cursor movement, erasing, the graphics set, identify and the
+  VT52 keypad codes, until `ESC <` returns to ANSI.
+- **80/132-column switching** (DECCOLM, `CSI ? 3 h` / `l`) in a local window with one pane, once
+  the program allows it with `CSI ? 40 h` (off by default). The window resizes, and the screen is
+  cleared only if the resize succeeds.
+- **Latin-1 character sets**: Latin-1 can be designated into G1 to G3, invoked with the locking
+  shifts and single shifts (SS2, SS3).
+- **8-bit replies.** After S8C1T (`ESC SP G`) replies start with 8-bit C1 controls, and S7C1T
+  (`ESC SP F`) goes back. Windows keeps 7-bit replies. Before this, both sequences printed a
+  stray `F` or `G`.
+- **The visual bell from OSC 555.** A bare `OSC 555` flashes the pane when the visual bell is on.
+- **More answers.** `OSC 702 ; ?` reports Ntilde's name and version, as XTVERSION does, and
+  DECRQSS reports the protection (DECSCA) and attribute-change extent (DECSACE).
+- **Background color erase everywhere.** Lines scrolled in or inserted (SU, SD, IL, DL, a line
+  feed at the bottom) and the row Reverse Index (`ESC M`) exposes take the current background
+  color, as in xterm.
 - **Double-size lines re-wrap when the pane's width changes** (DECDWL, DECDHL). A double-size line
   wraps at half the new width, and widening the pane joins it again. Before this, a pane narrower
   than the line's text cut it for good. The two halves of a double-height line stay together.
-- **An image on a double-size line is drawn where the text puts it**, twice as wide like the rest
-  of the line. It was drawn at the single-width position of its column, over the text before it.
-- **macOS: Ctrl+V reaches terminal programs** (it sends `0x16`), so Vim's visual-block mode and
-  the shell's quoted insert work. Cmd+V still pastes.
-- Reverse Index (`ESC M`) fills the row it exposes with the current background color.
+
+### Text and fonts
+
+- **Programming ligatures work again.** The *Programming ligatures* setting, global or per
+  profile, had stopped reaching the terminal. Selecting part of a ligature splits it.
+- **macOS: combining accents and emoji.** A letter with a combining accent is drawn with the font's
+  composed glyph, so the accent stays on its letter, and joined emoji (ZWJ sequences such as
+  families) are drawn with Apple Color Emoji instead of a text font.
+- **Text-style symbols** (a symbol followed by VS15) are drawn in the text font instead of as a
+  missing-glyph box.
+- Geometric symbols such as `●` stay inside their cell instead of bleeding into the next one.
+
+### Fixes
+
+- **Scrolled back, the view stays put.** Output arriving while you read scrollback no longer shifts
+  the view by a row.
+- **Changing the font size keeps the right number of columns.** The terminal could be told one
+  column more than the pane could show.
+
+The other changes in 0.15.0 are listed in its GitHub release notes.
 
 ## 0.14.0
 
