@@ -326,7 +326,7 @@ const focusedScope = Object.hasOwn(scopes, requestedScope) ? scopes[requestedSco
 const focusedSuiteKey = Symbol.for('ntilde.terminfo.focusedSuite');
 // The desktop lease helper is the second reviewed pure bootstrap dependency (BCL imports only). It lives outside the measured
 // source graph, so the policy above does not change for it; its exact bytes are pinned here and loaded only when the runner asks for the lease.
-const desktopLockSha256 = 'd7dd5ca2abb7b123f382d0ba4c5fcfd7149e4ce7a1f3b23968dbed3fd3145ed9';
+const desktopLockSha256 = '8accbf57e073b296187df13e37eeaf5285777ecf3debd40ab0dcb0535d3ad7dd';
 const desktopLeaseKey = Symbol.for('ntilde.terminfo.desktopLease');
 async function loadDesktopLock() {
     const path = join(repo, 'scripts/terminfo/desktop-lock.mjs');
