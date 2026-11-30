@@ -10,6 +10,7 @@
 // Layout (kept compatible with the older manual `mkdir` protocol, which only ever tested the directory's existence):
 //   ~/.ntilde-qa-sidecars/.desktop-collection.lock/        directory created atomically by mkdir
 //   ~/.ntilde-qa-sidecars/.desktop-collection.lock/owner   one line of percent-encoded key=value pairs
+//   ~/.ntilde-qa-sidecars/.desktop-collection.lock/owner.tmp-<lease>   the record while staged, renamed onto `owner` whole
 // An absent directory is the only idle state. Partial, malformed, foreign, legacy-file, legacy-manual and dead-holder
 // states are all "held": they refuse a contender and are never taken over automatically.
 import { execFileSync } from 'node:child_process';
@@ -65,6 +66,8 @@ export const defaultDesktopLockDeps = Object.freeze({
     uid: () => (process.getuid ? process.getuid() : -1),
     now: () => Date.now(),
     sleep,
+    /** Test seam: called with the staged record's path after it is written and before it is renamed onto `owner`. */
+    ownerStaged: () => {},
     processAlive(pid) {
         try { process.kill(pid, 0); return true; }
         catch (error) {
@@ -287,11 +290,22 @@ function audit(lockPath, event, depsInput) {
 // ---------------------------------------------------------------------------------------------------------------
 // The lease.
 
-function replaceOwner(lockPath, lease, record) {
+/**
+ * Write the record under a private temp name, then rename it onto `owner`. A reader therefore sees either no owner (a
+ * first publication reads as "partial", which gets the contention grace) or one complete record, never the empty or
+ * half-written file a direct write exposes between its create and its write. A failed write or rename removes the temp,
+ * so an aborted publication cannot leave an extra entry that later blocks recovery.
+ */
+function replaceOwner(lockPath, lease, record, deps) {
     const temp = join(lockPath, ownerFile + '.tmp-' + lease);
-    writeFileSync(temp, formatOwnerRecord(record), { flag: 'wx', mode: 0o600 });
-    try { renameSync(temp, join(lockPath, ownerFile)); }
-    catch (error) { try { unlinkSync(temp); } catch { /* retained temp is bounded diagnostics only */ } throw error; }
+    try {
+        writeFileSync(temp, formatOwnerRecord(record), { flag: 'wx', mode: 0o600 });
+        deps.ownerStaged(temp);
+        renameSync(temp, join(lockPath, ownerFile));
+    } catch (error) {
+        try { unlinkSync(temp); } catch { /* absent, or retained as bounded diagnostics only */ }
+        throw error;
+    }
 }
 
 export class DesktopLease {
@@ -315,7 +329,7 @@ export class DesktopLease {
         const current = this.assertHeld();
         if (current.status !== 'held') throw new Error('Desktop lease is no longer healthy; refusing to launch.');
         this.#record = { ...this.#record, launch: 'attempted' };
-        replaceOwner(this.#lockPath, this.#record.lease, this.#record);
+        replaceOwner(this.#lockPath, this.#record.lease, this.#record, this.#deps);
         this.launchAttempted = true;
         audit(this.#lockPath, { event: 'launch-attempt', lease: this.#record.lease, entrypoint: this.#record.entrypoint }, this.#deps);
     }
@@ -341,7 +355,7 @@ export class DesktopLease {
     retain(reason) {
         this.assertHeld();
         this.#record = { ...this.#record, status: 'cleanup-failed', failure: bounded(reason, 400) };
-        replaceOwner(this.#lockPath, this.#record.lease, this.#record);
+        replaceOwner(this.#lockPath, this.#record.lease, this.#record, this.#deps);
         audit(this.#lockPath, { event: 'retained', lease: this.#record.lease, reason: bounded(reason, 300) }, this.#deps);
     }
 
@@ -423,7 +437,7 @@ function publishLease(lockPath, options, deps, start) {
     const lease = randomBytes(16).toString('hex');
     const record = { lease, pid: deps.pid(), birth, uid: deps.uid(), worktree: options.worktree, entrypoint: options.entrypoint, since: new Date(deps.now()).toISOString(),
         status: 'held', launch: 'none', markers: markersFor(lease, options.markerKinds) };
-    try { writeFileSync(join(lockPath, ownerFile), formatOwnerRecord(record), { flag: 'wx', mode: 0o600 }); }
+    try { replaceOwner(lockPath, lease, record, deps); }
     catch (error) {
         try { rmdirSync(lockPath); } catch { /* an unremovable empty directory stays "partial" = held */ }
         throw error;

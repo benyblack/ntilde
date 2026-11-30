@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -190,6 +190,49 @@ test('partial, malformed, legacy and foreign lock state is refused and left unto
     const started = time.clock.value;
     await assert.rejects(acquireDesktopLease({ lockPath, entrypoint: 'x.mjs', worktree: root, deps: { ...time } }), DesktopLockRefusal);
     assert.ok(time.clock.value - started >= 3000);
+}));
+
+test('the owner record appears whole: mid-publication the lock reads partial, never an empty malformed owner', () => sandboxAsync(async ({ root, lockPath }) => {
+    // The holder's own publication, observed between staging the record and renaming it into place.
+    const seen = [];
+    const lease = await acquireDesktopLease({ lockPath, entrypoint: 'pub.mjs', worktree: root, deps: { ownerStaged: temp => {
+        seen.push({ state: readDesktopLockState(lockPath), staged: readFileSync(temp, 'utf8'), owner: existsSync(join(lockPath, 'owner')) });
+    } } });
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].state.kind, 'partial'); assert.equal(seen[0].owner, false);
+    assert.deepEqual(seen[0].state.entries, ['owner.tmp-' + lease.leaseId]);
+    assert.equal(parseOwnerRecord(seen[0].staged).kind, 'owned', 'the staged record is already complete');
+    assert.deepEqual(readdirSync(lockPath), ['owner'], 'no temp survives publication');
+    lease.release();
+
+    // A contender that meets that window waits through the partial grace, then sees the live holder and waits for it instead of refusing.
+    const time = fakeTime(), staged = join(lockPath, 'owner.tmp-' + lease32);
+    mkdirSync(lockPath); writeFileSync(staged, formatOwnerRecord(record()));
+    const start = time.clock.value;
+    const sleep = async ms => {
+        await time.sleep(ms);
+        if (existsSync(staged)) renameSync(staged, join(lockPath, 'owner'));
+        else if (time.clock.value - start >= 2000) rmSync(lockPath, { recursive: true, force: true });
+    };
+    const waited = await acquireDesktopLease({ lockPath, entrypoint: 'late.mjs', worktree: root, waitMs: 5000, pollMs: 500, deps: { ...liveDeps(), now: time.now, sleep, pid: () => process.pid } });
+    assert.ok(time.clock.value - start >= 2000);
+    waited.release();
+
+    // A failed publication removes its temp and gives the directory back; a failed rewrite keeps the old record and no extra entry.
+    await assert.rejects(acquireDesktopLease({ lockPath, entrypoint: 'pub.mjs', worktree: root, deps: { ownerStaged: () => { throw new Error('staged-fail'); } } }), /staged-fail/);
+    assert.equal(existsSync(lockPath), false);
+    let failRewrite = false;
+    const held = await acquireDesktopLease({ lockPath, entrypoint: 'pub.mjs', worktree: root, deps: { ownerStaged: () => { if (failRewrite) throw new Error('rewrite-fail'); } } });
+    failRewrite = true;
+    assert.throws(() => held.noteLaunchAttempt(), /rewrite-fail/);
+    const after = readDesktopLockState(lockPath);
+    assert.equal(after.kind, 'owned'); assert.equal(after.record.launch, 'none'); assert.equal(after.extraEntries, 0);
+    held.release();
+
+    // A temp stranded by a crash before the rename is an ownerless directory: partial, held, and never auto-recovered.
+    mkdirSync(lockPath); writeFileSync(staged, formatOwnerRecord(record()).slice(0, 20));
+    assert.equal(readDesktopLockState(lockPath).kind, 'partial');
+    assert.throws(() => recoverDesktopLease({ lockPath, leaseId: lease32, confirmDesktopIdle: true, deps: goneDeps() }), /this lock is partial/);
 }));
 
 test('only a verified live healthy holder is waited for: legacy, unhealthy and unverifiable states refuse at once even with a long wait', () => sandboxAsync(async ({ root, lockPath }) => {
