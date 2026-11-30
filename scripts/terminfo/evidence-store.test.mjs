@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import {
-    EvidenceError, INDEX_PATH, adoptEvidence, auditEvidence, fetchEvidence, ghExecutable, gitExecutable, indexText, loadIndex, planPublish, releaseTagFor, trackedArchives, validateIndex, verifyEvidence, writeIndex,
+    EvidenceError, INDEX_PATH, adoptEvidence, auditEvidence, fetchEvidence, publishEvidence, ghExecutable, gitExecutable, indexText, loadIndex, planPublish, releaseTagFor, trackedArchives, validateIndex, verifyEvidence, writeIndex,
 } from './evidence-store.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -88,6 +88,7 @@ test('fetch honours path prefixes', async () => {
         assert.ok(!existsSync(join(root, 'docs/qa/terminfo/batch-b/owned-run.zip')));
         assert.deepEqual(await verifyEvidence({ root }), { ok: 2, missing: 1, problems: [] });
         assert.equal((await verifyEvidence({ root, requireAll: true })).problems.length, 1);
+        await assert.rejects(fetchEvidence({ root, baseUrl, prefixes: ['docs/qa/terminfo/batch-z/'] }), /no indexed archive is under docs\/qa\/terminfo\/batch-z\//);
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -136,6 +137,11 @@ test('audit finds every indexed asset intact, and names a deleted, resized or re
         const gone = repo();
         writeIndex(gone, { ...loadIndex(gone), files: { 'docs/qa/x.zip': { sha256: 'a'.repeat(64), size: 1, release: 'qa-evidence-2026-12' } } });
         assert.match((await auditEvidence({ root: gone, apiUrl, token: '' })).problems[0], /release qa-evidence-2026-12 does not exist/);
+        assetOverrides.clear();
+        assetOverrides.set(name('docs/qa/terminfo/batch-b/owned-run.zip'), { digest: null });
+        assert.deepEqual((await auditEvidence({ root, apiUrl, token: '' })).problems, [
+            `docs/qa/terminfo/batch-b/owned-run.zip: ${RELEASE}/${name('docs/qa/terminfo/batch-b/owned-run.zip')} reports no digest to compare with sha256:${sha(archives['docs/qa/terminfo/batch-b/owned-run.zip'])}`,
+        ], 'a same-size asset without a digest does not pass');
         rmSync(gone, { recursive: true, force: true });
     } finally { assetOverrides.clear(); rmSync(root, { recursive: true, force: true }); }
 });
@@ -177,6 +183,37 @@ test('publishing plans only new untracked archives and never re-pins a changed o
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('publish replaces an interrupted upload, reuses an intact one and pins only what the release holds', async () => {
+    const root = repo({ git: true }), release = 'qa-evidence-2026-12';
+    const c = 'docs/qa/terminfo/batch-c/owned-run.zip', d = 'docs/qa/terminfo/batch-d/owned-run.zip';
+    const bytes = { [c]: Buffer.from('owned run C'), [d]: Buffer.from('owned run D, longer') };
+    const asset = path => ({ size: bytes[path].length, state: 'uploaded', digest: `sha256:${sha(bytes[path])}` });
+    try {
+        for (const path of [c, d]) put(root, path, bytes[path]);
+        const stored = new Map([[`${sha(bytes[c])}.zip`, asset(c)], [`${sha(bytes[d])}.zip`, { size: 0, state: 'starter', digest: null }]]);
+        const uploads = [];
+        let breakUpload = false;
+        const releases = {
+            list: () => new Map(stored),
+            create: () => assert.fail('the release exists'),
+            upload: (_repository, _release, file) => {
+                const name = file.split(/[\\/]/).pop(), content = readFileSync(file);
+                uploads.push(name);
+                stored.set(name, breakUpload ? { size: 0, state: 'starter', digest: null } : { size: content.length, state: 'uploaded', digest: `sha256:${sha(content)}` });
+            },
+        };
+        breakUpload = true;
+        await assert.rejects(publishEvidence({ root, files: [c, d], release, releases }), /does not hold these archives intact[\s\S]*batch-d/);
+        assert.deepEqual(uploads, [`${sha(bytes[d])}.zip`], 'the intact C is reused; the interrupted D is uploaded again');
+        assert.equal(loadIndex(root).files[d], undefined, 'nothing is pinned while the release lacks D');
+
+        breakUpload = false; uploads.length = 0;
+        assert.deepEqual(await publishEvidence({ root, files: [c, d], release, releases }), { uploaded: 1, pinned: 2 });
+        assert.deepEqual(uploads, [`${sha(bytes[d])}.zip`]);
+        assert.deepEqual(loadIndex(root).files[d], { sha256: sha(bytes[d]), size: bytes[d].length, release });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('adopt untracks the branch\'s archives, hands them to publish and fetches what a merge removed', async () => {
     const root = repo({ git: true });
     try {
@@ -184,9 +221,14 @@ test('adopt untracks the branch\'s archives, hands them to publish and fetches w
         put(root, own, Buffer.from('owned run C'));
         assert.equal(spawnSync(gitExecutable(), ['add', own], { cwd: root, windowsHide: true }).status, 0);
         const calls = [];
-        const publish = async ({ files, release }) => { calls.push({ files, release, tracked: trackedArchives(root) }); return { uploaded: 1, pinned: 1 }; };
+        const failing = async () => { throw new EvidenceError('upload interrupted'); };
+        await assert.rejects(adoptEvidence({ root, publish: failing, fetch: options => fetchEvidence({ ...options, baseUrl }) }), /upload interrupted/);
+        assert.deepEqual(trackedArchives(root), [own], 'a failed publish leaves the archive tracked, so adopt can resume');
+
+        const publish = async ({ files, release, allowTracked }) => { calls.push({ files, release, allowTracked, tracked: trackedArchives(root) }); return { uploaded: 1, pinned: 1 }; };
         const result = await adoptEvidence({ root, release: 'qa-evidence-2026-12', publish, fetch: options => fetchEvidence({ ...options, baseUrl }) });
-        assert.deepEqual(calls, [{ files: [own], release: 'qa-evidence-2026-12', tracked: [] }], 'publish sees the archive already untracked');
+        assert.deepEqual(calls, [{ files: [own], release: 'qa-evidence-2026-12', allowTracked: true, tracked: [own] }], 'publish runs while the archive is still tracked');
+        assert.deepEqual(trackedArchives(root), [], 'untracked only after publishing succeeded');
         assert.deepEqual(result, { untracked: 1, uploaded: 1, pinned: 1, fetched: 3 });
         assert.ok(existsSync(join(root, own)), 'the branch\'s own archive stays on disk');
         assert.deepEqual(readFileSync(join(root, fromMain)), archives[fromMain]);

@@ -85,6 +85,8 @@ export function writeIndex(root, index) {
 
 function selected(index, prefixes) {
     const wanted = prefixes.map(p => p.replaceAll('\\', '/').replace(/^\.\//, ''));
+    // A prefix that names nothing is a mistake (a typo, a renamed publication), not an empty request.
+    for (const prefix of wanted) check(Object.keys(index.files).some(path => path.startsWith(prefix)), `no indexed archive is under ${prefix}`);
     return Object.entries(index.files).filter(([path]) => wanted.length === 0 || wanted.some(p => path.startsWith(p)));
 }
 
@@ -208,7 +210,9 @@ export async function auditEvidence({ root = DEFAULT_ROOT, apiUrl = defaultApiUr
         if (!asset) problems.push(`${path}: ${entry.release}/${assetName(entry.sha256)} is missing`);
         else if (asset.state !== 'uploaded') problems.push(`${path}: ${entry.release}/${asset.name} is ${asset.state}, not uploaded`);
         else if (asset.size !== entry.size) problems.push(`${path}: asset holds ${asset.size} bytes, index pins ${entry.size}`);
-        else if (asset.digest !== undefined && asset.digest !== null && asset.digest !== `sha256:${entry.sha256}`) problems.push(`${path}: asset digest ${asset.digest}, index pins sha256:${entry.sha256}`);
+        // Without GitHub's digest a same-size replacement would pass, so a missing digest is a problem too.
+        else if (!asset.digest) problems.push(`${path}: ${entry.release}/${asset.name} reports no digest to compare with sha256:${entry.sha256}`);
+        else if (asset.digest !== `sha256:${entry.sha256}`) problems.push(`${path}: asset digest ${asset.digest}, index pins sha256:${entry.sha256}`);
         else ok++;
     }
     return { ok, problems };
@@ -254,16 +258,17 @@ export function trackedArchives(root = DEFAULT_ROOT) {
 
 /**
  * The index entries publishing `files` would add. Refuses anything outside docs/qa, anything git
- * tracks, and a pinned path whose bytes changed. An already-pinned identical archive is skipped.
+ * tracks (unless `allowTracked`, which only adopt uses: it untracks after publishing), and a pinned
+ * path whose bytes changed. An already-pinned identical archive is skipped.
  */
-export async function planPublish({ root = DEFAULT_ROOT, files, release, index = loadIndex(root) }) {
+export async function planPublish({ root = DEFAULT_ROOT, files, release, index = loadIndex(root), allowTracked = false }) {
     check(RELEASE_TAG.test(release), `release must look like qa-evidence-YYYY-MM, not ${release}`);
     const tracked = new Set(trackedArchives(root)), plan = [];
     for (const file of files) {
         const absolute = resolve(root, file), path = relative(root, absolute).split(sep).join('/');
         check(path.startsWith(EVIDENCE_ROOT) && path.endsWith('.zip'), `${file}: only .zip archives under ${EVIDENCE_ROOT} are published`);
         check(existsSync(absolute), `${path}: no such file`);
-        check(!tracked.has(path), `${path}: git tracks this archive; untrack it (git rm --cached) before publishing`);
+        check(allowTracked || !tracked.has(path), `${path}: git tracks this archive; untrack it (git rm --cached) before publishing`);
         const sha256 = await digestFile(absolute), size = statSync(absolute).size, pinned = index.files[path]; // NOSONAR - one archive hashed at a time
         if (pinned) {
             check(pinned.sha256 === sha256, `${path}: already pinned to ${pinned.sha256}; a retained run is immutable, publish a new path instead`);
@@ -280,57 +285,83 @@ function gh(args, { allowFailure = false } = {}) {
     return run;
 }
 
-function releaseAssets(repository, release) {
-    const view = gh(['release', 'view', release, '--repo', repository, '--json', 'assets', '--jq', '.assets[].name'], { allowFailure: true });
-    if (view.status !== 0) {
-        check(/release not found/i.test(view.stderr), `gh release view ${release} failed: ${view.stderr}`);
-        return null;
-    }
-    return new Set(view.stdout.split('\n').filter(Boolean));
-}
-
-export async function publishEvidence({ root = DEFAULT_ROOT, files, release = releaseTagFor(), log = () => {} }) {
-    const index = loadIndex(root), plan = await planPublish({ root, files, release, index });
-    if (plan.length === 0) return { uploaded: 0, pinned: 0 };
-    let assets = releaseAssets(index.repository, release);
-    if (assets === null) {
+/** The release operations publish needs, through `gh`; tests substitute their own. */
+export const ghRelease = Object.freeze({
+    /** name -> { size, state, digest } for every asset, or null when the release does not exist. */
+    list(repository, release) {
+        const meta = gh(['api', `repos/${repository}/releases/tags/${release}`, '--jq', '.id'], { allowFailure: true });
+        if (meta.status !== 0) {
+            check(/HTTP 404|Not Found/i.test(meta.stderr), `gh api releases/tags/${release} failed: ${meta.stderr}`);
+            return null;
+        }
+        const listing = gh(['api', '--paginate', `repos/${repository}/releases/${meta.stdout.trim()}/assets?per_page=100`,
+            '--jq', '.[] | [.name, .size, .state, (.digest // "")] | @tsv']).stdout;
+        return new Map(listing.split('\n').filter(Boolean).map(line => {
+            const [name, size, state, digest] = line.split('\t');
+            return [name, { size: Number(size), state, digest: digest || null }];
+        }));
+    },
+    create(repository, release) {
         // A prerelease that is never "latest": the app's updater and the release tooling skip prereleases.
-        gh(['release', 'create', release, '--repo', index.repository, '--prerelease', '--latest=false',
+        gh(['release', 'create', release, '--repo', repository, '--prerelease', '--latest=false',
             '--title', `QA evidence ${release.slice('qa-evidence-'.length)}`,
             '--notes', `Retained QA evidence archives, named by SHA-256. ${INDEX_PATH} on main pins each one's path and digest; fetch them with \`node scripts/terminfo/evidence-store.mjs fetch\`.`]);
-        assets = new Set();
+    },
+    /** --clobber replaces an asset an earlier, interrupted upload left behind under the same name. */
+    upload(repository, release, file) {
+        gh(['release', 'upload', release, file, '--repo', repository, '--clobber']);
+    },
+});
+
+/** An asset publish may reuse: completely uploaded, with the archive's size and GitHub's digest of its bytes. */
+const intact = (asset, item) => asset?.state === 'uploaded' && asset.size === item.size && asset.digest === `sha256:${item.sha256}`;
+
+export async function publishEvidence({ root = DEFAULT_ROOT, files, release = releaseTagFor(), allowTracked = false, releases = ghRelease, log = () => {} }) {
+    const index = loadIndex(root), plan = await planPublish({ root, files, release, index, allowTracked });
+    if (plan.length === 0) return { uploaded: 0, pinned: 0 };
+    let assets = releases.list(index.repository, release);
+    if (assets === null) {
+        releases.create(index.repository, release);
+        assets = new Map();
     }
-    const fresh = [...new Map(plan.filter(p => !assets.has(assetName(p.sha256))).map(p => [p.sha256, p])).values()];
-    check(assets.size + fresh.length <= MAX_ASSETS_PER_RELEASE, `${release} would hold ${assets.size + fresh.length} assets; publish into a new --release`);
+    // Reuse only an intact asset; anything else under the name (an interrupted upload) is replaced.
+    const fresh = [...new Map(plan.filter(p => !intact(assets.get(assetName(p.sha256)), p)).map(p => [p.sha256, p])).values()];
+    const added = fresh.filter(p => !assets.has(assetName(p.sha256))).length;
+    check(assets.size + added <= MAX_ASSETS_PER_RELEASE, `${release} would hold ${assets.size + added} assets; publish into a new --release`);
     const staging = mkdtempSync(join(tmpdir(), 'qa-evidence-'));
     try {
         for (const item of fresh) {
             const staged = join(staging, assetName(item.sha256));
             copyFileSync(item.absolute, staged);
-            gh(['release', 'upload', release, staged, '--repo', index.repository]);
+            releases.upload(index.repository, release, staged);
             log(`uploaded ${item.path} as ${release}/${assetName(item.sha256)}`);
         }
     } finally {
         rmSync(staging, { recursive: true, force: true });
     }
+    // Pin nothing the release does not demonstrably hold.
+    const after = releases.list(index.repository, release) ?? new Map();
+    const broken = plan.filter(item => !intact(after.get(assetName(item.sha256)), item));
+    check(broken.length === 0, `the release does not hold these archives intact after upload, so nothing was pinned; run publish again:\n${broken.map(item => item.path).join('\n')}`);
     for (const item of plan) index.files[item.path] = { sha256: item.sha256, size: item.size, release };
     writeIndex(root, index);
     return { uploaded: fresh.length, pinned: plan.length };
 }
 
 /**
- * Moves a branch that predates the evidence store onto it: publishes and untracks every archive
- * the branch still commits under docs/qa (an archive already pinned with the same bytes is only
- * untracked), then fetches whatever the index pins that is not on disk, such as the archives a
- * merge from main deleted. Only the index changes; the archives stay on disk throughout.
+ * Moves a branch that predates the evidence store onto it: publishes every archive the branch still
+ * commits under docs/qa (an archive already pinned with the same bytes needs no upload), untracks
+ * them only once they are pinned, then fetches whatever the index pins that is not on disk, such as
+ * the archives a merge from main deleted. A failed publish leaves them tracked, so running adopt
+ * again resumes; intact uploads are reused. The archives stay on disk throughout.
  */
 export async function adoptEvidence({ root = DEFAULT_ROOT, release = releaseTagFor(), publish = publishEvidence, fetch = fetchEvidence, log = () => {} } = {}) {
     const tracked = trackedArchives(root);
+    const published = tracked.length > 0 ? await publish({ root, files: tracked, release, allowTracked: true, log }) : { uploaded: 0, pinned: 0 };
     if (tracked.length > 0) {
         git(root, ['rm', '--cached', '--quiet', '--', ...tracked]);
         log(`untracked ${tracked.length} archive(s); they stay on disk`);
     }
-    const published = tracked.length > 0 ? await publish({ root, files: tracked, release, log }) : { uploaded: 0, pinned: 0 };
     const fetched = await fetch({ root, log });
     return { untracked: tracked.length, ...published, fetched: fetched.downloaded };
 }

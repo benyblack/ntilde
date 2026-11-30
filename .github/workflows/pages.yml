@@ -43,11 +43,14 @@ jobs:
           cache: 'npm'
           cache-dependency-path: site/package-lock.json
 
-      # The /qualification/ page reads a retained owned-run archive, and those archives are not in
-      # git: this downloads them from the qa-evidence-* releases, checked against
-      # docs/qa/evidence-index.json.
-      - name: Fetch the retained QA evidence archives
-        run: node scripts/terminfo/evidence-store.mjs fetch
+      # The /qualification/ page reads the owned-run archive of the publication that
+      # site/qualification-source.json pins, and those archives are not in git. This downloads only
+      # that publication's archives from the qa-evidence-* releases, checked against
+      # docs/qa/evidence-index.json, so an unrelated asset cannot stop a deploy.
+      - name: Fetch the qualification page's retained QA evidence
+        run: |
+          publication=$(node -p "require('./site/qualification-source.json').publication")
+          node scripts/terminfo/evidence-store.mjs fetch "$publication/"
 
       - name: Install dependencies
         working-directory: site
