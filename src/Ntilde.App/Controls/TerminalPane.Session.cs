@@ -867,25 +867,26 @@ namespace Ntilde.Controls
 
         private void WireScrollbackViewRequests(RustPtySession session, AnsiParser parser)
         {
-            // Same-generation counts add from the first request's history tail.
-            // A new generation replaces queued requests for the previous history.
+            // Counts add from the first request's history tail until input or
+            // history replacement makes the preceding requests stale.
             var gate = new object();
-            (int Lines, long Generation, long Tail) pending = default;
+            (int Lines, long Generation, long Tail, long InputRevision) pending = default;
             parser.OnScrollbackViewUp = (lines, generation, tail) =>
             {
+                long inputRevision = TermView.InputScrollRevision;
                 lock (gate)
                 {
                     bool queued = pending.Lines > 0;
-                    if (queued && pending.Generation == generation)
+                    if (queued && pending.Generation == generation && pending.InputRevision == inputRevision)
                         pending.Lines = (int)Math.Min(int.MaxValue, (long)pending.Lines + lines);
                     else
-                        pending = (lines, generation, tail);
+                        pending = (lines, generation, tail, inputRevision);
                     if (queued) return;
                 }
 
                 Dispatcher.Post(() =>
                 {
-                    (int Lines, long Generation, long Tail) request;
+                    (int Lines, long Generation, long Tail, long InputRevision) request;
                     lock (gate)
                     {
                         request = pending;
@@ -894,7 +895,7 @@ namespace Ntilde.Controls
 
                     if (!_disposed && ReferenceEquals(Session, session) && ReferenceEquals(Parser, parser) &&
                         !session.StoppingToken.IsCancellationRequested)
-                        TermView.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail);
+                        TermView.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail, request.InputRevision);
                 });
             };
         }

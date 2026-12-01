@@ -102,4 +102,29 @@ public sealed class Osc720ScrollbackTests
         parser.Process("\x1b]720;0000" + terminator);
         Assert.Equal(0, buffer.Scrollback.Count);
     }
+
+    [Theory]
+    [InlineData(8, false, false, false)]
+    [InlineData(8, false, true, false)]
+    [InlineData(16, false, false, false)]
+    [InlineData(8, true, false, true)]
+    [InlineData(8, false, true, true)]
+    public void RestoredCountRequiresCompleteInput(int sourceCap, bool omitMarker, bool splitSt, bool completePrefix)
+    {
+        var (parser, buffer) = CreateFixture();
+        int history = buffer.Scrollback.Count;
+        parser.MaxStringSequenceChars = sourceCap;
+        parser.Process("\x1b]720;0000" + (completePrefix ? "" : "1") + (splitSt ? "\x1b" : ""));
+
+        var snapshot = buffer.ExportState(0);
+        snapshot.Parser = parser.ExportState();
+        if (omitMarker) snapshot.Parser.OscTruncated = null;
+        var state = TerminalStateSerializer.FromBytes(TerminalStateSerializer.ToBytes(snapshot)).Parser;
+
+        var restored = new AnsiParser(buffer) { MaxStringSequenceChars = 8 };
+        restored.ImportState(state);
+        restored.Process(splitSt ? "\\" : "\a");
+
+        Assert.Equal(completePrefix && !omitMarker ? 0 : history, buffer.Scrollback.Count);
+    }
 }

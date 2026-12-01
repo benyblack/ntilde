@@ -108,7 +108,7 @@ namespace Ntilde.Tests.Input
         public void OutputScrollbackRequest_HoldsEvenOneLineAndResumesOnInput()
         {
             var (view, buffer) = CreateViewAtBottom();
-            view.ScrollUpFromOutput(1, buffer.Scrollback.Generation, buffer.Scrollback.TotalRowsAppended);
+            view.ScrollUpFromOutput(1, buffer.Scrollback.Generation, buffer.Scrollback.TotalRowsAppended, view.InputScrollRevision);
             view.EnsureCursorVisible();
             Assert.Equal(1, view.ScrollOffset);
 
@@ -133,7 +133,7 @@ namespace Ntilde.Tests.Input
             parser.OnScrollbackViewUp = (lines, generation, tail) => request = (lines, generation, tail);
 
             parser.Process("\x1b]720;3\anew line\r\n");
-            view.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail);
+            view.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail, view.InputScrollRevision);
 
             Assert.Equal(expectedOffset, view.ScrollOffset);
         }
@@ -144,15 +144,32 @@ namespace Ntilde.Tests.Input
             var (view, buffer) = CreateViewAtBottom();
             long generation = buffer.Scrollback.Generation;
             long tail = buffer.Scrollback.TotalRowsAppended;
-            view.ScrollUpFromOutput(int.MaxValue, generation, tail);
+            view.ScrollUpFromOutput(int.MaxValue, generation, tail, view.InputScrollRevision);
             Assert.Equal(view.MaxScrollOffset, view.ScrollOffset);
 
             buffer.ClearScrollbackHistory();
             new AnsiParser(buffer).Process("new history\r\n");
             Assert.True(view.MaxScrollOffset > 0);
             view.EnsureCursorVisible();
-            view.ScrollUpFromOutput(1, generation, tail);
+            view.ScrollUpFromOutput(1, generation, tail, view.InputScrollRevision);
             Assert.Equal(0, view.ScrollOffset);
+        }
+
+        [AvaloniaFact]
+        public void OutputScrollbackRequest_InputSupersedesQueuedMove()
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            view.ScrollOffset = 3;
+            long revision = view.InputScrollRevision;
+            long generation = buffer.Scrollback.Generation;
+            long tail = buffer.Scrollback.TotalRowsAppended;
+
+            view.ScrollToInputLine();
+            view.ScrollUpFromOutput(2, generation, tail, revision);
+            Assert.Equal(0, view.ScrollOffset);
+
+            view.ScrollUpFromOutput(2, generation, tail, view.InputScrollRevision);
+            Assert.Equal(2, view.ScrollOffset);
         }
 
         [AvaloniaTheory]

@@ -65,6 +65,11 @@ namespace Ntilde.VT
         [JsonPropertyName("csi_trunc")] public bool CsiTruncated { get; set; }
 
         [JsonPropertyName("osc")] public string OscBuffer { get; set; } = string.Empty;
+
+        /// <summary>Input was discarded from this OSC. Legacy state omits the completeness marker.</summary>
+        [JsonPropertyName("osc_trunc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? OscTruncated { get; set; }
+
         [JsonPropertyName("apc")] public string ApcBuffer { get; set; } = string.Empty;
         [JsonPropertyName("dcs")] public string DcsBuffer { get; set; } = string.Empty;
 

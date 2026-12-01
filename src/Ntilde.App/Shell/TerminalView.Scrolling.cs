@@ -1,3 +1,4 @@
+using System.Threading;
 using Avalonia.Input;
 using Avalonia.Threading;
 
@@ -12,6 +13,7 @@ namespace Ntilde.Shell
         private bool _enableSmoothScrolling = true;
         private int _targetScrollOffset;
         private bool _holdingOutputScrollback;
+        private long _inputScrollRevision;
         private long _scrollbackGeneration;
         private long _scrollbackTail;
         private int _scrollbackRows;
@@ -164,11 +166,15 @@ namespace Ntilde.Shell
             }
         }
 
+        // Read by the parser thread when it queues a viewport request.
+        internal long InputScrollRevision => Volatile.Read(ref _inputScrollRevision);
+
         /// <summary>Applies an OSC 720 request to the current main-screen viewport.</summary>
-        internal void ScrollUpFromOutput(int lines, long expectedGeneration, long requestTail)
+        internal void ScrollUpFromOutput(int lines, long expectedGeneration, long requestTail, long inputRevision)
         {
+            if (_retired || lines <= 0 || inputRevision != InputScrollRevision) return;
             var position = ReadScrollbackPosition();
-            if (_retired || lines <= 0 || position.Maximum == 0 || position.Generation != expectedGeneration) return;
+            if (position.Maximum == 0 || position.Generation != expectedGeneration) return;
 
             int maximum = RebaseScrollOffsets(position);
             // A historical view was rebased above. A live view starts from the
@@ -218,7 +224,11 @@ namespace Ntilde.Shell
         /// that are not writing (focus reports, mouse reports, device replies) must not
         /// scroll at all - those bypass <see cref="SendUserInput"/> by design.
         /// </remarks>
-        public void ScrollToInputLine() => ScrollOffset = 0;
+        public void ScrollToInputLine()
+        {
+            Interlocked.Increment(ref _inputScrollRevision);
+            ScrollOffset = 0;
+        }
 
         private void StartAutoScroll(int direction)
         {
