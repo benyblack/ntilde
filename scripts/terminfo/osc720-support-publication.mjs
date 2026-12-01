@@ -4,14 +4,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractOwnedArchive } from '../terminfo-core-results.mjs';
-import { osc720CaseIds, osc720ContractsVersion, osc720SuiteId } from './osc720-contracts.mjs';
+import { osc720CaseIds } from './osc720-contracts.mjs';
 import { buildOsc720Report } from './osc720-grading.mjs';
 import { osc720Publication } from './osc720-publication.mjs';
 import { completeOwnedReceipt } from './receipt.mjs';
 
-export const suiteId = osc720SuiteId;
-export const contractsVersion = osc720ContractsVersion;
-export const caseIds = osc720CaseIds;
+export { osc720SuiteId as suiteId, osc720ContractsVersion as contractsVersion, osc720CaseIds as caseIds } from './osc720-contracts.mjs';
 const directory = fileURLToPath(new URL('../../docs/qa/terminfo/2026-12-01-osc720-support/', import.meta.url));
 const canonical = value => JSON.stringify(value, null, 2) + '\n';
 
@@ -41,7 +39,7 @@ export function buildOsc720SupportPublication(root = directory) {
         const publication = osc720Publication(scratch, manifest);
         publication.summary.receipt = original;
         const [item] = publication.report.cases;
-        assert.equal(item.caseId, caseIds[0]);
+        assert.equal(item.caseId, osc720CaseIds[0]);
         assert.equal(item.effectContract.outcome, 'supported');
         assert.equal(item.effectContract.controlsHeld, true);
         assert.equal(item.pinned.qualifiedOutcome, 'inconclusive');

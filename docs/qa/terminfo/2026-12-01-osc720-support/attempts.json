@@ -22,5 +22,11 @@
     "runId": "bf4e58ddb33f75d4807a51ca7e79f4b1",
     "status": "superseded",
     "reason": "The completed run passed the OSC 720 effect. Codex found a viewport anchoring race when more output arrived before the dispatcher, so the App was fixed and measured again."
+  },
+  {
+    "archive": "superseded/attempt-5.zip",
+    "runId": "8a953e360f2281680a0ae75ee7123e27",
+    "status": "superseded",
+    "reason": "The completed run passed. Codex found that a clipped count could be read as zero, so the parser now refuses incomplete OSC 720 frames."
   }
 ]
