@@ -105,9 +105,9 @@ public sealed class MainWindowAgentMetadataTests : IClassFixture<TestAppDataRoot
 
     [AvaloniaFact]
     [Trait("Category", "Regression")]
-    public async Task Viewport_scroll_position_is_observed_from_the_view_and_does_not_follow_unhandled_OSC()
+    public async Task Viewport_scroll_position_is_observed_from_the_view_and_history()
     {
-        // #999: the view's own scroll position, independent of parser history. OSC 720 has no handler.
+        // The metadata reads the view directly. The fixture has no local PTY viewport handler.
         using var service = new AgentHostService(new AgentSessionRegistry());
         using var scope = AgentHostService.OverrideInstanceForTesting(service);
         var (window, pane, _) = CreateWindow(); var registration = Registration(pane);
@@ -124,13 +124,17 @@ public sealed class MainWindowAgentMetadataTests : IClassFixture<TestAppDataRoot
         Assert.Equal(5, scrolled.ScrollOffset);
         Assert.Equal(live.MaxScrollOffset, scrolled.MaxScrollOffset);
 
-        foreach (string frame in new[] { "\u001b]720\a", "\u001b]720;3\u001b\\", "\u001b]720;0\a" })
-        {
-            parser.Process(frame); Dispatcher.UIThread.RunJobs();
-            var after = Assert.IsType<PaneMetadataResult>(await Read(window, registration));
-            Assert.Equal(5, after.Viewport!.ScrollOffset);
-            Assert.True(after.Buffer.ScrollbackLines > 0);
-        }
+        parser.Process("\u001b]720\a\u001b]720;3\u001b\\");
+        Dispatcher.UIThread.RunJobs();
+        var after = Assert.IsType<PaneMetadataResult>(await Read(window, registration));
+        Assert.Equal(5, after.Viewport!.ScrollOffset);
+        Assert.True(after.Buffer.ScrollbackLines > 0);
+
+        parser.Process("\u001b]720;0\a");
+        Dispatcher.UIThread.RunJobs();
+        var cleared = Assert.IsType<PaneMetadataResult>(await Read(window, registration));
+        Assert.Equal(0, cleared.Viewport!.ScrollOffset);
+        Assert.Equal(0, cleared.Buffer.ScrollbackLines);
     }
 
     [AvaloniaTheory]

@@ -121,6 +121,10 @@ namespace Ntilde.VT
                     OnResponse?.Invoke($"\x1b]702;{TerminalIdentity}{terminator}");
                     break;
 
+                case "720":
+                    HandleScrollbackViewUp(data);
+                    break;
+
                 // OSC 52: clipboard write (issue #268). See HandleOscClipboard for the format
                 // and the security posture (write-only, size-capped, read-denial-only).
                 case "52":
@@ -150,6 +154,28 @@ namespace Ntilde.VT
                     HandleOsc3008(data);
                     break;
             }
+        }
+
+        /// <summary>A counted OSC 720 viewport move and the history generation at receipt.</summary>
+        public Action<int, long>? OnScrollbackViewUp { get; set; }
+
+        private void HandleScrollbackViewUp(string data)
+        {
+            // The bare form is filtered before dispatch. rxvt treats an empty or
+            // zero count as erase saved lines. Require decimal digits for other
+            // payloads so malformed data cannot accidentally erase history.
+            int lines = 0;
+            foreach (char character in data)
+            {
+                if (!char.IsAsciiDigit(character)) return;
+                int digit = character - '0';
+                lines = (int)Math.Min(int.MaxValue, (long)lines * 10 + digit);
+            }
+
+            if (lines == 0)
+                EraseInDisplay(3, allowHistoryErase: true);
+            else if (!_buffer.IsAltScreenActive && _buffer.Scrollback.Count > 0)
+                OnScrollbackViewUp?.Invoke(lines, _buffer.Scrollback.Generation);
         }
 
         // OSC 8: hyperlinks (open/close)

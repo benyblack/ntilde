@@ -1,0 +1,81 @@
+namespace Ntilde.VT.Tests;
+
+public sealed class Osc720ScrollbackTests
+{
+    private static (AnsiParser Parser, TerminalBuffer Buffer) CreateFixture()
+    {
+        var buffer = new TerminalBuffer(24, 4);
+        var parser = new AnsiParser(buffer);
+        for (int line = 0; line < 12; line++) parser.Process($"numbered {line}\r\n");
+        Assert.True(buffer.Scrollback.Count > 0);
+        return (parser, buffer);
+    }
+
+    [Fact]
+    public void CountedScrollAndSavedLineErase()
+        => AssertScrollAndEraseContract();
+
+    internal static void AssertScrollAndEraseContract()
+    {
+        var (parser, buffer) = CreateFixture();
+        int count = buffer.Scrollback.Count;
+        long generation = buffer.Scrollback.Generation;
+        var screen = ReadScreen(buffer);
+        var cursor = (buffer.CursorRow, buffer.CursorCol);
+        var requested = new List<(int, long)>();
+        parser.OnScrollbackViewUp = (lines, history) => requested.Add((lines, history));
+
+        parser.Process("\x1b]720;3\a\x1b]720;99999999999999999\x1b\\");
+        Assert.Equal(new[] { (3, generation), (int.MaxValue, generation) }, requested);
+        Assert.Equal(count, buffer.Scrollback.Count);
+        Assert.Equal(screen, ReadScreen(buffer));
+        Assert.Equal(cursor, (buffer.CursorRow, buffer.CursorCol));
+
+        parser.Process("\x1b]720;0\a");
+        Assert.Equal(0, buffer.Scrollback.Count);
+        Assert.Equal(2, requested.Count);
+        Assert.Equal(screen, ReadScreen(buffer));
+        Assert.Equal(cursor, (buffer.CursorRow, buffer.CursorCol));
+    }
+
+    private static TerminalCell[] ReadScreen(TerminalBuffer buffer)
+    {
+        buffer.Lock.EnterReadLock();
+        try
+        {
+            return Enumerable.Range(0, buffer.Rows * buffer.Cols)
+                .Select(index => buffer.GetCell(index % buffer.Cols, index / buffer.Cols)).ToArray();
+        }
+        finally
+        {
+            buffer.Lock.ExitReadLock();
+        }
+    }
+
+    [Theory]
+    [InlineData("\x1b]720\a")]
+    [InlineData("\x1b]720;bad\a")]
+    [InlineData("\x1b]720;-1\x1b\\")]
+    [InlineData("\x1b]720;0;1\a")]
+    [InlineData("\x1b]720;00 \a")]
+    public void BareAndMalformedRequestsPreserveHistory(string frame)
+    {
+        var (parser, buffer) = CreateFixture();
+        int count = buffer.Scrollback.Count;
+        parser.OnScrollbackViewUp = (_, _) => Assert.Fail("Unexpected viewport request");
+        parser.Process(frame);
+        Assert.Equal(count, buffer.Scrollback.Count);
+    }
+
+    [Fact]
+    public void EmptyCountClearsHistoryAndPositiveCountCannotMoveTheAlternateView()
+    {
+        var (parser, buffer) = CreateFixture();
+        parser.OnScrollbackViewUp = (_, _) => Assert.Fail("Unexpected viewport request");
+        int count = buffer.Scrollback.Count;
+        parser.Process("\x1b[?1049h\x1b]720;2\a\x1b[?1049l");
+        Assert.Equal(count, buffer.Scrollback.Count);
+        parser.Process("\x1b]720;\x1b\\");
+        Assert.Equal(0, buffer.Scrollback.Count);
+    }
+}

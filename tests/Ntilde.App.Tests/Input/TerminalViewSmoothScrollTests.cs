@@ -104,6 +104,39 @@ namespace Ntilde.Tests.Input
             Assert.False(view.AdvanceScrollAnimation(), "no animation should be pending after a snap");
         }
 
+        [AvaloniaFact]
+        public void OutputScrollbackRequest_HoldsEvenOneLineAndResumesOnInput()
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            view.ScrollUpFromOutput(1, buffer.Scrollback.Generation);
+            view.EnsureCursorVisible();
+            Assert.Equal(1, view.ScrollOffset);
+
+            string[] anchor = ReadVisibleRows(view, buffer);
+            new AnsiParser(buffer).Process("new output\r\n");
+            view.EnsureCursorVisible();
+            Assert.Equal(anchor, ReadVisibleRows(view, buffer));
+
+            view.ScrollToInputLine();
+            Assert.Equal(0, view.ScrollOffset);
+        }
+
+        [AvaloniaFact]
+        public void OutputScrollbackRequest_ClampsAndCannotSurviveHistoryReplacement()
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            long generation = buffer.Scrollback.Generation;
+            view.ScrollUpFromOutput(int.MaxValue, generation);
+            Assert.Equal(view.MaxScrollOffset, view.ScrollOffset);
+
+            buffer.ClearScrollbackHistory();
+            new AnsiParser(buffer).Process("new history\r\n");
+            Assert.True(view.MaxScrollOffset > 0);
+            view.EnsureCursorVisible();
+            view.ScrollUpFromOutput(1, generation);
+            Assert.Equal(0, view.ScrollOffset);
+        }
+
         [AvaloniaTheory]
         [InlineData("marker\r\n")]
         [InlineData("\u001b[?2026hmarker\r\n\u001b[?2026l")]

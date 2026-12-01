@@ -145,6 +145,15 @@
       "contractCase": "osc5-special-color"
     },
     {
+      "key": "OSC:720",
+      "mnemonic": "Scroll viewing window up",
+      "support": "partial",
+      "description": "A positive decimal count requests viewport movement in a direct-local App pane and clamps at the oldest saved line. An explicit zero or empty payload erases saved lines with ED 3 semantics. Bare and malformed forms are ignored. Headless, SSH, mux and replay viewport movement and OSC 721 are outside this subset.",
+      "matrixFeature": "OSC 720 (scroll viewing window)",
+      "evidencePath": "tests/Ntilde.VT.Tests/Osc720ScrollbackTests.cs",
+      "contractCase": "osc720-view-up"
+    },
+    {
       "key": "OSC:22",
       "mnemonic": "Pointer shape",
       "support": "partial",

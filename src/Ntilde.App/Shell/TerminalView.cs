@@ -286,6 +286,7 @@ namespace Ntilde.Shell
             bool changed = !ReferenceEquals(_buffer, buffer);
             if (changed)
             {
+                _holdingOutputScrollback = false;
                 LastCompletedResizeDispatch = default;
                 _pendingPromptClick = null;
                 ClearHoveredLink();
