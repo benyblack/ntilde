@@ -118,6 +118,7 @@ public sealed class VtCapabilityContractTests
             ["iterm2-cell-size"] = () => AssertOscCellSize("\x1b]1337;ReportCellSize\a", "\x1b]1337;ReportCellSize=18;8;2\x1b\\"),
             ["urxvt-cell-size"] = () => AssertOscCellSize("\x1b]776;?\a", "\x1b]776;16;36;26\a"),
             ["iterm2-capabilities"] = () => AssertOscCapabilities("\x1b]1337;RequestCapabilities\a", "\x1b]1337;Capabilities=T3LrMSc7UTs3BFGsGoSyHNoP\x1b\\", "\x1b]1337;Capabilities=T3CwLrMSc7UTs3BFGsGoSyHNoP\x1b\\"),
+            ["osc720-view-up"] = Osc720ScrollbackTests.AssertScrollAndEraseContract,
             ["font-size-7770"] = () => AssertOscCellSize("\x1b]7770;?\a", "\x1b]7770;12\a"),
             ["font-size-7777"] = () => AssertOscCellSize("\x1b]7777;?\x1b\\", "\x1b]7777;12\x1b\\"),
         };

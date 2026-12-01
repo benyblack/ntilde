@@ -104,6 +104,95 @@ namespace Ntilde.Tests.Input
             Assert.False(view.AdvanceScrollAnimation(), "no animation should be pending after a snap");
         }
 
+        [AvaloniaFact]
+        public void OutputScrollbackRequest_HoldsEvenOneLineAndResumesOnInput()
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            view.ScrollUpFromOutput(1, buffer.Scrollback.Generation, buffer.Scrollback.TotalRowsAppended, view.OutputScrollRevision);
+            view.EnsureCursorVisible();
+            Assert.Equal(1, view.ScrollOffset);
+
+            string[] anchor = ReadVisibleRows(view, buffer);
+            new AnsiParser(buffer).Process("new output\r\n");
+            view.EnsureCursorVisible();
+            Assert.Equal(anchor, ReadVisibleRows(view, buffer));
+
+            view.ScrollToInputLine();
+            Assert.Equal(0, view.ScrollOffset);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(0, 4)]
+        [InlineData(3, 7)]
+        public void OutputScrollbackRequest_UsesReceiptTimeAnchorAfterQueuedOutput(int initialOffset, int expectedOffset)
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            view.ScrollOffset = initialOffset;
+            var parser = new AnsiParser(buffer);
+            (int Lines, long Generation, long Tail) request = default;
+            parser.OnScrollbackViewUp = (lines, generation, tail) => request = (lines, generation, tail);
+
+            parser.Process("\x1b]720;3\anew line\r\n");
+            view.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail, view.OutputScrollRevision);
+
+            Assert.Equal(expectedOffset, view.ScrollOffset);
+        }
+
+        [AvaloniaFact]
+        public void OutputScrollbackRequest_ClampsAndCannotSurviveHistoryReplacement()
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            long generation = buffer.Scrollback.Generation;
+            long tail = buffer.Scrollback.TotalRowsAppended;
+            view.ScrollUpFromOutput(int.MaxValue, generation, tail, view.OutputScrollRevision);
+            Assert.Equal(view.MaxScrollOffset, view.ScrollOffset);
+
+            buffer.ClearScrollbackHistory();
+            new AnsiParser(buffer).Process("new history\r\n");
+            Assert.True(view.MaxScrollOffset > 0);
+            view.EnsureCursorVisible();
+            view.ScrollUpFromOutput(1, generation, tail, view.OutputScrollRevision);
+            Assert.Equal(0, view.ScrollOffset);
+        }
+
+        [AvaloniaFact]
+        public void OutputScrollbackRequest_InputSupersedesQueuedMove()
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            view.ScrollOffset = 3;
+            long revision = view.OutputScrollRevision;
+            long generation = buffer.Scrollback.Generation;
+            long tail = buffer.Scrollback.TotalRowsAppended;
+
+            view.ScrollToInputLine();
+            view.ScrollUpFromOutput(2, generation, tail, revision);
+            Assert.Equal(0, view.ScrollOffset);
+
+            view.ScrollUpFromOutput(2, generation, tail, view.OutputScrollRevision);
+            Assert.Equal(2, view.ScrollOffset);
+        }
+
+        [AvaloniaTheory]
+        [InlineData(false, 0)]
+        [InlineData(true, 3)]
+        public void OutputScrollbackRequest_MustFollowTheLatestScreenSwitch(bool issueAfterReturn, int expectedOffset)
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            var parser = new AnsiParser(buffer);
+            (int Lines, long Generation, long Tail, long Revision) request = default;
+            parser.OnScrollbackViewUp = (lines, generation, tail) => request = (lines, generation, tail, view.OutputScrollRevision);
+            const string scroll = "\x1b]720;3\a";
+            const string switchScreens = "\x1b[?1049h\x1b[?1049l";
+            parser.Process(issueAfterReturn ? switchScreens + scroll : scroll + switchScreens);
+            Assert.Equal(buffer.Scrollback.Generation, request.Generation);
+            Assert.True(view.JustSwitchedFromAltScreen);
+
+            view.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail, request.Revision);
+            view.EnsureCursorVisible();
+
+            Assert.Equal(expectedOffset, view.ScrollOffset);
+        }
+
         [AvaloniaTheory]
         [InlineData("marker\r\n")]
         [InlineData("\u001b[?2026hmarker\r\n\u001b[?2026l")]

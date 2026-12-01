@@ -1,3 +1,4 @@
+using System.Threading;
 using Avalonia.Input;
 using Avalonia.Threading;
 
@@ -11,6 +12,8 @@ namespace Ntilde.Shell
     {
         private bool _enableSmoothScrolling = true;
         private int _targetScrollOffset;
+        private bool _holdingOutputScrollback;
+        private long _outputScrollRevision = 1;
         private long _scrollbackGeneration;
         private long _scrollbackTail;
         private int _scrollbackRows;
@@ -73,16 +76,15 @@ namespace Ntilde.Shell
         {
             if (_buffer == null) return;
 
-            if (_justSwitchedFromAltScreen)
+            if (Interlocked.Exchange(ref _pendingAltReturn, 0) != 0)
             {
                 ScrollOffset = 0;
-                _justSwitchedFromAltScreen = false;
                 return;
             }
 
             // A smooth gesture owns the viewport even while passing through the
             // follow-output band. The live end is still represented by offset zero.
-            if (IsWheelAnimationInFlight || _scrollOffset > 2)
+            if (_holdingOutputScrollback || IsWheelAnimationInFlight || _scrollOffset > 2)
             {
                 RebaseScrollOffsets();
             }
@@ -105,9 +107,18 @@ namespace Ntilde.Shell
             finally { buffer.Lock.ExitReadLock(); }
         }
 
-        private int RebaseScrollOffsets()
+        private int RebaseScrollOffsets() => RebaseScrollOffsets(ReadScrollbackPosition());
+
+        private int RebaseScrollOffsets((int Maximum, long Generation, long Tail, int Rows) position)
         {
-            var (maximum, generation, tail, rows) = ReadScrollbackPosition();
+            var (maximum, generation, tail, rows) = position;
+            if (_holdingOutputScrollback && (generation != _scrollbackGeneration || maximum == 0))
+            {
+                _holdingOutputScrollback = false;
+                _targetScrollOffset = 0;
+                SetScrollOffsetCore(0, maximum);
+            }
+
             // The tail advances even when history evicts a page. Clamp only once
             // the anchored row itself has gone. Clear/reflow changes generation,
             // so the old absolute row coordinates no longer apply. A height
@@ -141,6 +152,7 @@ namespace Ntilde.Shell
             set
             {
                 if (_buffer == null) return;
+                _holdingOutputScrollback = false;
                 int maximum = MaxScrollOffset;
                 if (value > 0)
                 {
@@ -151,6 +163,31 @@ namespace Ntilde.Shell
                 _scrollOffset = _targetScrollOffset;
                 NotifyScrollOffsetChanged(maximum);
             }
+        }
+
+        // Read by the parser thread when it queues a viewport request.
+        internal long OutputScrollRevision => Volatile.Read(ref _outputScrollRevision);
+
+        /// <summary>Applies an OSC 720 request to the current main-screen viewport.</summary>
+        internal void ScrollUpFromOutput(int lines, long expectedGeneration, long requestTail, long revision)
+        {
+            if (_retired || lines <= 0) return;
+            var position = ReadScrollbackPosition();
+            long pendingAltReturn = Volatile.Read(ref _pendingAltReturn);
+            if (position.Maximum == 0 || position.Generation != expectedGeneration || revision != OutputScrollRevision) return;
+
+            int maximum = RebaseScrollOffsets(position);
+            // A historical view was rebased above. A live view starts from the
+            // live line at receipt, including rows appended before dispatch.
+            long origin = _scrollOffset == 0 ? Math.Clamp(position.Tail - requestTail, 0, maximum) : _scrollOffset;
+            int offset = (int)Math.Min(maximum, origin + lines);
+            // Cancel only the return reset this request observed. A later screen
+            // switch can post a different reset from the parser thread.
+            if (pendingAltReturn != 0)
+                Interlocked.CompareExchange(ref _pendingAltReturn, 0, pendingAltReturn);
+            _holdingOutputScrollback = true;
+            _targetScrollOffset = offset;
+            SetScrollOffsetCore(offset, maximum);
         }
 
         /// <summary>True while a smooth wheel gesture still has frames to play.</summary>
@@ -190,7 +227,11 @@ namespace Ntilde.Shell
         /// that are not writing (focus reports, mouse reports, device replies) must not
         /// scroll at all - those bypass <see cref="SendUserInput"/> by design.
         /// </remarks>
-        public void ScrollToInputLine() => ScrollOffset = 0;
+        public void ScrollToInputLine()
+        {
+            Interlocked.Increment(ref _outputScrollRevision);
+            ScrollOffset = 0;
+        }
 
         private void StartAutoScroll(int direction)
         {
@@ -375,6 +416,7 @@ namespace Ntilde.Shell
             if (_buffer == null || lines == 0) return;
 
             int maximum = RebaseScrollOffsets();
+            _holdingOutputScrollback = false;
             int origin = _enableSmoothScrolling ? _targetScrollOffset : _scrollOffset;
             _targetScrollOffset = Math.Clamp(origin + lines, 0, maximum);
             if (_enableSmoothScrolling)

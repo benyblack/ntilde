@@ -86,7 +86,7 @@ testWithPinnedCollector('the real pinned bundle derives through the layers and t
         const unanswered = dclRecordingContext(contract, { barrier: da, replies: [] }, 60);
         assert.throws(() => module.ntildeRunDclTermless(caseId, unanswered.context), /Unexpected pinned context access|differs from the contract/, 'a missing reply makes the real code continue to calls the contract never serves');
         assert.throws(() => replayDclTermless(caseId, '', 60), /was not answered/);
-        // The terminal path over every served mode state: only the not-recognized one is replayable without a width measurement.
+        // Historical runs admit only unrecognized or missing replies for this query.
         for (const replies of [[three], []]) {
             const terminalContext = dclTerminalContext(contract, { barrier: da, replies });
             const { probeId, ...terminal } = await module.ntildeRunDclTerminal(caseId, terminalContext.context);
@@ -97,9 +97,13 @@ testWithPinnedCollector('the real pinned bundle derives through the layers and t
             assert.equal(terminal.observation.outcome, 'inconclusive');
         }
         for (const status of [1, 2]) {
-            const recognised = await module.ntildeRunDclTerminal(caseId, dclTerminalContext(contract, { barrier: da, replies: [`\x1b[?3;${status}$y`] }).context);
-            assert.equal(recognised.observation.outcome, 'supported', 'the real pinned terminal path would pass on a DECRPM acknowledgement alone: the replay refuses to serve it');
-            assert.throws(() => replayDclTerminal(caseId, [`\x1b[?3;${status}$y`]), /would pass without a width measurement/);
+            const replies = [`\x1b[?3;${status}$y`];
+            const { probeId, ...recognised } = await module.ntildeRunDclTerminal(caseId, dclTerminalContext(contract, { barrier: da, replies }).context);
+            assert.equal(probeId, caseId);
+            assert.equal(recognised.observation.outcome, 'supported', 'the pinned terminal path grades the DECRPM acknowledgement');
+            assert.throws(() => replayDclTerminal(caseId, replies), /would pass without a width measurement/);
+            const replay = replayDclTerminal(caseId, replies, { allowRecognized: true });
+            assert.doesNotThrow(() => requirePinnedAgreement(contract, recognised, replay, 'real-adapter'));
         }
         // The real bundle's results build the published report: pinned inconclusive on both paths, effect unsupported.
         const evidence = syntheticDclEvidence();

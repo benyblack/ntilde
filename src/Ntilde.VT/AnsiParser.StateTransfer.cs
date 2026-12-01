@@ -29,6 +29,7 @@ namespace Ntilde.VT
                 CsiParams = new string(_paramBuffer, 0, _paramLen),
                 CsiTruncated = _csiTruncated,
                 OscBuffer = new string(_oscStringBuffer.ToArray()),
+                OscTruncated = _state is State.Osc or State.OscEsc ? _oscTruncated : null,
                 ApcBuffer = new string(_apcStringBuffer.ToArray()),
                 DcsBuffer = new string(_dcsStringBuffer.ToArray()),
                 DcsTruncated = _dcsTruncated,
@@ -117,6 +118,9 @@ namespace Ntilde.VT
             // its own accumulation path would have stopped short of.
             int stringCap = Math.Max(0, MaxStringSequenceChars);
             ImportStringAccumulator(_oscStringBuffer, state.OscBuffer, stringCap);
+            // Legacy state cannot prove that an unfinished OSC prefix is complete.
+            _oscTruncated = (_state is State.Osc or State.OscEsc)
+                && (state.OscTruncated != false || state.OscBuffer.Length > stringCap);
             ImportStringAccumulator(_apcStringBuffer, state.ApcBuffer, stringCap);
             ImportStringAccumulator(_dcsStringBuffer, state.DcsBuffer, stringCap);
             // An old snapshot cannot prove an in-flight DCS prefix complete. Keep image

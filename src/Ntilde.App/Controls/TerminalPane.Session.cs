@@ -823,6 +823,7 @@ namespace Ntilde.Controls
             {
                 localParser.ResetColumnMode();
                 localParser.RequestColumnResize = cols => RequestColumnResize(local, localParser, cols);
+                WireScrollbackViewRequests(local, localParser);
             }
 
             // Wire up Parser responses (e.g. DA1). The accumulator invalidation for these lives in
@@ -862,6 +863,41 @@ namespace Ntilde.Controls
             PublishAgentSessionLifecycle(session);
             WireReusedTermViewHandlers();
             WireStreamOrderedSession(muxPreviousLost);
+        }
+
+        private void WireScrollbackViewRequests(RustPtySession session, AnsiParser parser)
+        {
+            // Counts add from the first request's history tail until input, a
+            // screen switch, or history replacement makes those requests stale.
+            var gate = new object();
+            (int Lines, long Generation, long Tail, long Revision) pending = default;
+            parser.OnScrollbackViewUp = (lines, generation, tail) =>
+            {
+                long revision = TermView.OutputScrollRevision;
+                lock (gate)
+                {
+                    bool queued = pending.Lines > 0;
+                    if (queued && pending.Generation == generation && pending.Revision == revision)
+                        pending.Lines = (int)Math.Min(int.MaxValue, (long)pending.Lines + lines);
+                    else
+                        pending = (lines, generation, tail, revision);
+                    if (queued) return;
+                }
+
+                Dispatcher.Post(() =>
+                {
+                    (int Lines, long Generation, long Tail, long Revision) request;
+                    lock (gate)
+                    {
+                        request = pending;
+                        pending = default;
+                    }
+
+                    if (!_disposed && ReferenceEquals(Session, session) && ReferenceEquals(Parser, parser) &&
+                        !session.StoppingToken.IsCancellationRequested)
+                        TermView.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail, request.Revision);
+                });
+            };
         }
 
         private static bool ProcessRecordedOutput(AnsiParser parser, RustPtySession session, ReadOnlyMemory<byte> output)

@@ -1,0 +1,44 @@
+[
+  {
+    "archive": "superseded/attempt-1.zip",
+    "runId": "5b6c3e0398b38aebabb3ece2d82dad66",
+    "status": "incomplete",
+    "reason": "The older DECCOLM replay refused a recognized mode-3 reply during finalization. The OSC 720 observations graded supported before this refusal."
+  },
+  {
+    "archive": "superseded/attempt-2.zip",
+    "runId": "9e0eee8d5a4e2d110699819dbb231d77",
+    "status": "incomplete",
+    "reason": "Unexpected keyboard input reached the terminal fence."
+  },
+  {
+    "archive": "superseded/attempt-3.zip",
+    "runId": "a515038fdd35b56e82a85babd567cb8f",
+    "status": "incomplete",
+    "reason": "The notification-free scope reproduced the DECCOLM finalization refusal. The full runner was updated to retain the recognized query result separately from width-switch evidence."
+  },
+  {
+    "archive": "superseded/attempt-4.zip",
+    "runId": "bf4e58ddb33f75d4807a51ca7e79f4b1",
+    "status": "superseded",
+    "reason": "The completed run passed the OSC 720 effect. Codex found a viewport anchoring race when more output arrived before the dispatcher, so the App was fixed and measured again."
+  },
+  {
+    "archive": "superseded/attempt-5.zip",
+    "runId": "8a953e360f2281680a0ae75ee7123e27",
+    "status": "superseded",
+    "reason": "The completed run passed. Codex found that a clipped count could be read as zero, so the parser now refuses incomplete OSC 720 frames."
+  },
+  {
+    "archive": "superseded/attempt-6.zip",
+    "runId": "6224f6856da570e3c586d1a930ebe593",
+    "status": "superseded",
+    "reason": "The completed run passed. The next revision preserves completeness through parser transfer and drops queued moves superseded by newer user input."
+  },
+  {
+    "archive": "superseded/attempt-7.zip",
+    "runId": "3031a6c075c20c46e959a372cacd8f1c",
+    "status": "superseded",
+    "reason": "The completed run passed. The next revision invalidates older queued moves during alternate-screen transitions."
+  }
+]

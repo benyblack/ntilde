@@ -117,6 +117,9 @@ export const benchmarkSuites = Object.freeze([
     { ...directory('deccolm-switching', '2026-11-29-deccolm-switching', '2026-11-29-deccolm-switching/report.md'),
         module: 'legacy-comparison/column-switch-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'],
         supersedesUnsupported: 'dcl', test: 'column-switch-publication.test.mjs' },
+    { ...directory('osc720-support', '2026-12-01-osc720-support', '2026-12-01-osc720-support/report.md'),
+        module: 'osc720-support-publication.mjs', exports: ['suiteId', 'contractsVersion', 'caseIds'],
+        supersedesUnsupported: 'osc720', test: 'osc720-support-publication.test.mjs' },
     // DECSCLM (#1001): the pinned termless probe is inconclusive by construction and the terminal probe is inconclusive while mode 4 is not recognized; the effect contract grades mode 4 ignored (a forty-line scroll burst identical and inside a timing bound that smooth scrolling could not meet), a recorded divergence.
     { ...directory('dsl', '2026-11-25-decsclm', '2026-11-25-decsclm-qualification.md'), module: 'dsl-inventory.mjs', exports: ['dslSuiteId', 'dslContractsVersion', 'dslCaseIds'], test: 'dsl-publication.test.mjs' },
     { ...directory('osc5522-clipboard', '2026-11-27-osc5522-clipboard', '2026-11-27-osc5522-clipboard/report.md'),
