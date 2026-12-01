@@ -121,7 +121,7 @@ Stock-unsupported cases with qualified reassessments: `extensions.osc5522-clipbo
 | `pcl` | 2 | v1 | passed | 78 | `67675fee` | v71 | 9 | `25323a99` |
 | `dcl` | 1 | v1 | passed | 79 | `cf5d07ed` | v72 | 4 | `66c1a9d8` |
 | `deccolm-switching` | 1 | v1 | passed | 1 | `2a38f912` | n/a | 17 | `3512561c` |
-| `osc720-support` | 1 | v1 | passed | 82 | `c9a52f5b` | v80 | 12 | `e814ac82` |
+| `osc720-support` | 1 | v1 | passed | 82 | `155db0bc` | v80 | 13 | `22785fef` |
 | `dsl` | 1 | v1 | passed | 82 | `7394fe6d` | v80 | 4 | `18e14e03` |
 | `osc5522-clipboard` | 1 | v1 | passed | n/a | `db411bec` | owned-modern-x11-osc5522-clipboard-v1 | 14 | `287a8a7a` |
 | `prompt-parts` | 1 | v1 | passed | 1 | `55392bbf` | prompt-parts-v1 | 6 | `c5968ba7` |
@@ -208,7 +208,7 @@ Stock grades are never rewritten by owned evidence. Each publication records its
 | `pcl` | collected-run-id-recorded | `b803944d` | 157/97/1 | `cf7d8759` |
 | `dcl` | collected-run-id-recorded | `d125d1e3` | 157/97/1 | `cf7d8759` |
 | `deccolm-switching` | none | n/a | carried (see note) | n/a |
-| `osc720-support` | collected-run-id-recorded | `53bdf978` | 156/98/1 | `cf7d8759` |
+| `osc720-support` | collected-run-id-recorded | `d7c9cf7a` | 156/98/1 | `cf7d8759` |
 | `dsl` | collected-run-id-recorded | `9283eacf` | 157/97/1 | `cf7d8759` |
 | `osc5522-clipboard` | carried-forward | `02be5c60` | carried (see note) | n/a |
 | `prompt-parts` | carried-forward | n/a | carried (see note) | n/a |

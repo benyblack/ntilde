@@ -14,7 +14,7 @@ Every case preserved the cursor and live screen. The unmarked write, routed whee
 
 The pinned terminfo.dev 4.0.0 fixture uses the bare form. Its terminal path concludes inconclusive, and its Termless callback over the measured viewport concludes unsupported. The same-run stock collector also marks this case inconclusive. The owned grade covers the documented forms with a semicolon, plus the reference parser's unchanged bare form.
 
-The App applies positive counts to the main-screen viewport in a direct-local session. The parser routes complete zero and empty counts through the saved-line erase operation. Focused tests cover decimal parsing, clipped payloads across checkpoint restore, and queued requests followed by more output. Newer user input and history replacement invalidate stale moves. The retained measurement covers the stored viewport and screen on macOS. Remote and mux viewports, native pixels, OSC 721 and other platforms remain outside this run.
+The App applies positive counts to the main-screen viewport in a direct-local session. The parser routes complete zero and empty counts through the saved-line erase operation. Focused tests cover decimal parsing, clipped payloads across checkpoint restore, and queued requests followed by more output. Newer user input, screen switches and history replacement invalidate stale moves. The retained measurement covers the stored viewport and screen on macOS. Remote and mux viewports, native pixels, OSC 721 and other platforms remain outside this run.
 
 [Measurement and cleanup receipt](summary.json) · [Per-experiment report](report.json) · [Archive digest](manifest.json) · [Earlier attempts](attempts.json)
 

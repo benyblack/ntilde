@@ -4825,23 +4825,23 @@
         "extensions.osc720-scroll-up"
       ],
       "evidence": {
-        "files": 12,
-        "bytes": 117516519,
-        "sha256": "e814ac8215ce3c585ad5aa4f3567f5b2081ad475458caef47318f5b79366ebd6"
+        "files": 13,
+        "bytes": 136008570,
+        "sha256": "22785fef832b69dd729ec2ccfd2a8db45458ec1ee656aa766aefa1dee1e301db"
       },
       "receipt": {
         "schemaVersion": 82,
-        "runId": "3031a6c075c20c46e959a372cacd8f1c",
+        "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
         "cellReceipt": {
           "file": "cell-observations.json",
-          "sha256": "056cf4acaa39863bf1b642c40ddd14c1079fd243eff7c2abeee4a572f500d8f1"
+          "sha256": "e9b52b64285de402ee845dfb141a3b6838009e1dd6c612d0122cee72fd02de71"
         },
         "suiteEvidence": {
           "suiteId": "ntilde-owned-osc720-graded-v1",
           "file": "ovu-observations.json",
-          "sha256": "54e696b65ffb61de8d5ab62e36ae5ed4566200e785a4889a54a8dea0e552acba",
+          "sha256": "d808d0eefc5520d0421828453258915209baf2986b6a79b9fa0fb0b1dfb3770f",
           "runFile": "ovu-run.json",
-          "runSha256": "4d08013cb577d8257a8d9bdfbac11ff30e89c88290aa3331b264cfe23833a7ae",
+          "runSha256": "9980bcafbfe59cf06624d0ecd6ed342f5426848b424af649cd15d452cb4121c1",
           "counts": {
             "inconclusive/supported": 1
           },
@@ -4849,23 +4849,23 @@
         }
       },
       "run": {
-        "ownedRunId": "3031a6c075c20c46e959a372cacd8f1c",
-        "measuredAt": "2026-12-01T16:15:46.593Z",
-        "appRevision": "c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
-        "appVersion": "0.15.0+c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
+        "ownedRunId": "4b7d858c07c795f9c3516a00e1c7bf92",
+        "measuredAt": "2026-12-01T16:29:49.030Z",
+        "appRevision": "155db0bc62570dc31e74d789e63c728bf24295b5",
+        "appVersion": "0.15.0+155db0bc62570dc31e74d789e63c728bf24295b5",
         "appVersionSource": "operator supplied; not independently verified",
         "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-        "scriptsRevision": "c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
+        "scriptsRevision": "155db0bc62570dc31e74d789e63c728bf24295b5",
         "collectorAdapterId": "ntilde-owned-macos-v1",
-        "collectorAdapterBundleSha256": "b4b172f503d1174276fa01c7da279cc0bc939dfbfacee8401b4f93924047f1ed",
+        "collectorAdapterBundleSha256": "92ab9f92cdeae9b54944740152636f751f6da63273889d308a0af218185ab326",
         "gradingAdapterId": "ntilde-owned-osc720-grading-v1",
-        "gradingAdapterBundleSha256": "23bcfd4ae4656d3c7d4799bf3ba2f7a2d5a6ce8bc5c0fc4b62a95fefc4a78ec9",
+        "gradingAdapterBundleSha256": "64f28ef9104130718142ba678cc52f24e1ce3a4592514fedef51a0a237508888",
         "sourceSnapshotPolicy": "readonly-owned-source-graph-v80",
-        "sourceSnapshotManifestSha256": "1c086e4baf41de935bcb2b1cfe6e101ddce5434440c9c4d97ccb7f60f2bd41b8"
+        "sourceSnapshotManifestSha256": "a5333526c2450fae87bd678cc2a03ea36699589dd12bc185951ab72e6ec88402"
       },
       "stock": {
         "basis": "collected-run-id-recorded",
-        "runId": "53bdf978ade7767eebc4318ce18b495c",
+        "runId": "d7c9cf7a59b4035e141d6aa188bddfbc",
         "counts": {
           "inconclusive": 156,
           "supported": 98,
@@ -4873,7 +4873,7 @@
         },
         "suiteComplete": false,
         "probeHash": "16a690f34c0e",
-        "rawSha256": "3fcdac2da65bb7213e3fce2b63135c77a330a323a559df7e6f15451efcced98d",
+        "rawSha256": "4cab42974cc67f39c6e2e6155d42b4f6e7f4eabd54e078a5197dd486600d56a7",
         "sourceRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
         "note": "Stock terminal-path grades from the same owned run; the OSC 720 effect does not change the stock score."
       },

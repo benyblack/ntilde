@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "measuredAt": "2026-12-01T16:15:46.593Z",
-  "ownedRunId": "3031a6c075c20c46e959a372cacd8f1c",
-  "stockCollectorRunId": "53bdf978ade7767eebc4318ce18b495c",
-  "appRevision": "c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
-  "scriptsRevision": "c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
+  "measuredAt": "2026-12-01T16:29:49.030Z",
+  "ownedRunId": "4b7d858c07c795f9c3516a00e1c7bf92",
+  "stockCollectorRunId": "d7c9cf7a59b4035e141d6aa188bddfbc",
+  "appRevision": "155db0bc62570dc31e74d789e63c728bf24295b5",
+  "scriptsRevision": "155db0bc62570dc31e74d789e63c728bf24295b5",
   "context": {
     "adapter": "ntilde-owned-macos-v1",
-    "adapterBundleSha256": "b4b172f503d1174276fa01c7da279cc0bc939dfbfacee8401b4f93924047f1ed",
+    "adapterBundleSha256": "92ab9f92cdeae9b54944740152636f751f6da63273889d308a0af218185ab326",
     "upstreamBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6",
-    "appVersion": "0.15.0+c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
+    "appVersion": "0.15.0+155db0bc62570dc31e74d789e63c728bf24295b5",
     "collectionScope": {
       "id": "owned-osc633-without-notification-suites-v5",
       "omittedSuites": [
@@ -26,7 +26,7 @@
     },
     "coreGapsSuiteId": "ntilde-owned-core-gaps-v1",
     "coreGapsAdapterId": "ntilde-owned-core-gaps-grading-v1",
-    "coreGapsBundleSha256": "09dc693dcb9629a204611b3f7c57c558a8ebb32bb21597bf4ad4b7448bfb77a2",
+    "coreGapsBundleSha256": "6d525bfdb3aa8088155001b5aa2552afc2c9f6901c9575d5ffc796282c281fde",
     "textCursorSuiteId": "ntilde-core-text-cursor-v1",
     "modernCursorSuiteId": "ntilde-modern-cursor-v1",
     "modernModesSuiteId": "ntilde-modern-modes-v1",
@@ -36,17 +36,17 @@
     "sgrRasterSuiteId": "ntilde-core-sgr-raster-v1",
     "reverseWideSuiteId": "ntilde-core-reverse-wide-v1",
     "sourceSnapshotPolicy": "readonly-owned-source-graph-v80",
-    "sourceSnapshotManifestSha256": "1c086e4baf41de935bcb2b1cfe6e101ddce5434440c9c4d97ccb7f60f2bd41b8",
-    "sourceSnapshotRoot": "/private/var/folders/y_/56y55kgx31qd7x6nf0vm50l00000gn/T/ntilde-owned-sources-rzJmnk",
+    "sourceSnapshotManifestSha256": "a5333526c2450fae87bd678cc2a03ea36699589dd12bc185951ab72e6ec88402",
+    "sourceSnapshotRoot": "/private/var/folders/y_/56y55kgx31qd7x6nf0vm50l00000gn/T/ntilde-owned-sources-k8O8nT",
     "appVersionSource": "operator supplied; not independently verified",
-    "initialSettingsSha256": "ffe63374796bb9495b03dd49fe6a32b537973b467704064e9ced18d77f94a252",
+    "initialSettingsSha256": "9e52f830f04c36de6de83d600b1bb58e8e9a5a52b868fc5d0ec8369cc59d28df",
     "executable": "/Users/behnam/.ntilde-qa-sidecars/osc720-support/Release/net10.0/Ntilde",
     "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
-    "assemblySha256": "4a042d87bc7944fd86ac4b323dd1de0c9a48f588b4fe0e1b7e2996e98c7afd0b",
+    "assemblySha256": "f5e689d9e57e23ca58cf011d16ee2bf1fbec04c5b5d2b9d6b14845f1c14265fc",
     "nodeVersion": "v24.22.2",
     "dependencyInstall": "isolated npm ci --ignore-scripts",
-    "startedAt": "2026-12-01T16:13:57.685Z",
-    "runId": "3031a6c075c20c46e959a372cacd8f1c",
+    "startedAt": "2026-12-01T16:27:44.849Z",
+    "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
     "runnerSourceSha256": "f984da5455b9f41a03adfb88fcb7b24af5745cb508d8a136a5515a420b128e13",
     "adapterSourceSha256": "d21ad64158e39ca20c093cb1cad82f772a42afc0a460b5117ed6f3ff3f4d50e3",
     "ownershipSourceSha256": "65f599b31de43913682a7baf1182a1a8b70da216ae8c38a0acdbe37d68783f8c",
@@ -136,7 +136,7 @@
     "privateClipboardInput5SourceSha256": "029e61799c750e5394caf4d479daee355729ed983a17ed1fd3eb6aea358fac45",
     "privateClipboardInput6SourceSha256": "496c5d59453479204e2a03fe2a3c2785284467d6679b54f64dc450ad7e9af23f",
     "privateClipboardInput7SourceSha256": "1fdcc0de7a7fd9861d817d6a8e14bc47b37dc4a7b3ced142dc787f6d40fd38a6",
-    "privateClipboardInput8SourceSha256": "f3c564fa16249c5d3dbc4442096e90501db6a8e2c55053826f4a1484e3e9cb33",
+    "privateClipboardInput8SourceSha256": "77e02a203f94f18b55956c94707c4e4208d68c1cc80581f6c643a5d17e05441a",
     "privateClipboardInput9SourceSha256": "345f520f7f3ac2d83db30e9429bc54d2c6ce1265416723b57d095615da1e018d",
     "privateClipboardInput10SourceSha256": "3cf25f2c849d7fd186e8adfc08318047d57e090f795bad65b8d276f0929fd1fb",
     "privateClipboardInput11SourceSha256": "400e2d37c12d36a9495e02a05c39e569366b2653994fce99efb893cc15f4199a",
@@ -571,138 +571,138 @@
     "pixels": "nonce-bound owned offscreen renders; fixed synthetic phases, retained PNGs and render context; no live desktop timing",
     "gradingAdapterId": "ntilde-owned-ascii-sgr-grading-v1",
     "asciiSgrSuiteId": "ntilde-owned-ascii-sgr-graded-v1",
-    "gradingBundleSha256": "0fc0d2fc86df2c62abc78f66e275099892f995a72d8d0ec9b438d22b1e1f2e4f",
+    "gradingBundleSha256": "3a87d717f79b2f677d2cb50c9eb5266220715d6ffe255ca706dc2e11b5d86aaf",
     "gradingContractsVersion": 1,
     "grading": "versioned collector extension; pinned termless criteria replayed on parent-observed cells; not stock output",
     "sgrColorsAdapterId": "ntilde-owned-sgr-colors-grading-v1",
     "sgrColorsSuiteId": "ntilde-owned-sgr-colors-graded-v1",
-    "sgrColorsBundleSha256": "2f8ddd903f1027eac951f1f79e5556acbdbb7ca49a981d0864a29a1224ef22ee",
+    "sgrColorsBundleSha256": "e61743c6b80f3e14ed756f2c3bcdcb1eaa5894701001c032de627d5d3d308059",
     "sgrColorsContractsVersion": 2,
     "sgrColors": "layered versioned collector extension; pinned reset/standard-color termless criteria replayed on parent-observed stored attributes and palette indices; not stock output",
     "sgrPaletteAdapterId": "ntilde-owned-sgr-palette-grading-v1",
     "sgrPaletteSuiteId": "ntilde-owned-sgr-palette-graded-v1",
-    "sgrPaletteBundleSha256": "f123bd01cfeb9f50e439c342141067c61e7eaaf1199345d68a87fc65c6b423ba",
+    "sgrPaletteBundleSha256": "50c3002ffd723def9b09849b332fa6be0c62caf51f936600380da95ce2d4220b",
     "sgrPaletteContractsVersion": 1,
     "sgrTruecolorAdapterId": "ntilde-owned-sgr-truecolor-grading-v1",
     "sgrTruecolorSuiteId": "ntilde-owned-sgr-truecolor-graded-v1",
-    "sgrTruecolorBundleSha256": "126f0ee25147ac1ea912426eb910c72d623bf15e43eed04ad4d583b9e1481e47",
+    "sgrTruecolorBundleSha256": "5f6e3be0af5cf97f22f964cfaf34a6bd4e7541e703dd5aca33ac5ce1ca3f0d7d",
     "sgrTruecolorContractsVersion": 1,
     "truecolorFindingSuiteId": "ntilde-owned-truecolor-literal-finding-v1",
     "truecolorFindingContractsVersion": 1,
     "sgrUnderlineAdapterId": "ntilde-owned-sgr-underline-grading-v1",
     "sgrUnderlineSuiteId": "ntilde-owned-sgr-underline-styles-graded-v1",
-    "sgrUnderlineBundleSha256": "5f52efa925a105d6c91e4c910e4466df8349a9aa7ac63b1c6ac7e962410e0aec",
+    "sgrUnderlineBundleSha256": "ebb00a2854f461c5e82f196b0352a2ae8b7872de427a74a79ca51c3c62ddb844",
     "sgrUnderlineContractsVersion": 1,
     "sgrUnderlineColorAdapterId": "ntilde-owned-sgr-underline-color-grading-v1",
     "sgrUnderlineColorSuiteId": "ntilde-owned-sgr-underline-color-graded-v1",
-    "sgrUnderlineColorBundleSha256": "843033c6c801a6b782522b28b09298e8e3d3ced5c1767e0133123364b2f8e02a",
+    "sgrUnderlineColorBundleSha256": "89a61c8360cbae1afb78b61e713f68ea7beee220aa98cd56372ebb6eecb5d87d",
     "sgrUnderlineColorContractsVersion": 1,
     "underlineResolvedSuiteId": "ntilde-owned-underline-color-resolved-v1",
     "underlineResolvedContractsVersion": 1,
     "sgrResetAdapterId": "ntilde-owned-sgr-selective-reset-grading-v1",
     "sgrResetSuiteId": "ntilde-owned-sgr-selective-reset-graded-v1",
-    "sgrResetBundleSha256": "646a1ba71f46cbe65094365072488f73b2ba076b58f7ad717ac9d673f8ea7995",
+    "sgrResetBundleSha256": "3c395b2010c65b8cdeca73baf0e3adb97e67ef493bd994b672de18005265fe74",
     "sgrResetContractsVersion": 1,
     "sgrClosureAdapterId": "ntilde-owned-sgr-closure-grading-v1",
     "sgrClosureSuiteId": "ntilde-owned-sgr-closure-graded-v1",
-    "sgrClosureBundleSha256": "ab2a55991411d35a88e800a1cc290525f4ca16e60c8b349c958ed63313b483a6",
+    "sgrClosureBundleSha256": "517c6e8624433a40276bf3f73bd86e8395d39d3bfe058c6d15605dce4e8736b8",
     "sgrClosureContractsVersion": 1,
     "sgrClosure": "layered versioned collector extension; pinned termless criteria sgr.blink, sgr.overline and sgr.underline.color replayed byte-exactly on parent-observed stored blink flag, explicit overline boolean and stored underline color with reset, decoy, independence and sibling-shared color controls; sgr.underline.color is graded from its own reads, never from the sibling sgr.underline-color-rgb verdict; no blink timing, rendering or App-resolved color; not stock output",
     "eraseLineAdapterId": "ntilde-owned-erase-line-grading-v1",
     "eraseLineSuiteId": "ntilde-owned-erase-line-graded-v1",
-    "eraseLineBundleSha256": "f8eab1a8727e4688865279ef5b680a45a52eb1f837016714333019c5b67dfcdb",
+    "eraseLineBundleSha256": "7811f6b3647f9131316faaa902ac262bf8c808cb9e2b93792a0f674c86798485",
     "eraseLineContractsVersion": 1,
     "charEditAdapterId": "ntilde-owned-char-edit-grading-v1",
     "charEditSuiteId": "ntilde-owned-char-edit-graded-v1",
-    "charEditBundleSha256": "0681259310d51494922cd2b60424687ba5adcd8b3d4f436069208a8e6d16054b",
+    "charEditBundleSha256": "6198660f0fa68f555e02e63a6d593b58546b4ec406085138337e19fdf6e61423",
     "charEditContractsVersion": 1,
     "charEdit": "layered versioned collector extension; pinned character-editing termless criteria (editing.insert-chars with the explicit-1 ICH spelling, editing.delete-chars with the explicit-1 DCH spelling, editing.repeat-char with REP count 3) replayed on parent-observed stored ASCII cells, cursor and stored attribute details, with unmodified-seed, other-count-spelling, wide-row, right-edge, REP-after-barrier and attribute controls; REP graphic and repeat sent in one fenced write; created-blank and repeated-cell attributes observed not required; the pinned pixel/query paths never measure cells and are not qualified; no Unicode, wide-cell or combining editing; not stock output",
     "eraseDisplayAdapterId": "ntilde-owned-erase-display-grading-v1",
     "eraseDisplaySuiteId": "ntilde-owned-erase-display-graded-v1",
-    "eraseDisplayBundleSha256": "16bd4c0a44a075362be472adbe85cb38e530951d01e01e1d0735652864009588",
+    "eraseDisplayBundleSha256": "4abf0054fc7bd8dbc50c5645eabefdea046eb960e7258dade60448909f92e8d6",
     "eraseDisplayContractsVersion": 1,
     "lineEditAdapterId": "ntilde-owned-line-editing-grading-v1",
     "lineEditSuiteId": "ntilde-owned-line-editing-graded-v1",
-    "lineEditBundleSha256": "43640628921f6f859005275e5ad9c48193b33aced949c853e5b7a1c3a62b0ae1",
+    "lineEditBundleSha256": "c0bacb49b52f51269ffbe54379e70f28c55e7e7c4054bcf633e0552c83fe3926",
     "lineEditContractsVersion": 1,
     "insertReplaceAdapterId": "ntilde-owned-insert-replace-grading-v1",
     "insertReplaceSuiteId": "ntilde-owned-insert-replace-effect-v1",
-    "insertReplaceBundleSha256": "67fed6abd41b13674bde734ecad340901626327b1a7be041cf7d2d43c59ea86a",
+    "insertReplaceBundleSha256": "ab71d94d185e73c899ca928b7192e9eeb69f7a519bdc1dcc3fe4205470f18c1a",
     "insertReplaceContractsVersion": 1,
     "charsetsAdapterId": "ntilde-owned-charsets-grading-v1",
     "charsetsSuiteId": "ntilde-owned-charsets-graded-v1",
-    "charsetsBundleSha256": "6c5c4a0559779e7de6e71efe6378bc19eded1abc17cb9fa9ac987028c6e2d26b",
+    "charsetsBundleSha256": "6bc761d9f05fc4a0d000804637e11be1d7efb8fc2dba7c9be9c81ca3adf04658",
     "charsetsContractsVersion": 1,
     "charsets": "layered versioned collector extension; pinned charset termless criteria (charsets.utf8, charsets.dec-special, charsets.dec-line-drawing, charsets.g0-g1-switching) replayed byte-exactly (UTF-8 text, escape designations and shift controls untouched) on parent-observed decoded physical cells from complete stored cell details (never attribute strings or UTF-16 offsets), the cursor and neutral stored attributes, with ASCII, designation, invocation, uppercase and lowercase restoration-witness controls; the pinned terminal pixel capture and cursor-query paths are never verdicts and are not qualified; no glyph, pixel, font, keyboard, locale or platform claim",
     "scrollbackAdapterId": "ntilde-owned-scrollback-grading-v1",
     "scrollbackSuiteId": "ntilde-owned-scrollback-graded-v1",
-    "scrollbackBundleSha256": "1074752cfd39c6f889970aa5a5bc2d5c26003ac3adfb9651b3a984fda0860678",
+    "scrollbackBundleSha256": "844a09c1df59b5f9535b7cbcb15e5f62bc8c65fa3e276bc9f449e39e821907b3",
     "scrollbackContractsVersion": 1,
     "savedResetAdapterId": "ntilde-owned-saved-reset-grading-v1",
     "savedResetSuiteId": "ntilde-owned-saved-reset-graded-v1",
-    "savedResetBundleSha256": "7bc9f37f4e09c021d1760493ce0dc58bb5203b81e058b46d243a7e400e75f101",
+    "savedResetBundleSha256": "2c701453126df398fbfe3ab20dd81414e47e48092b2b37fd3707e3a2a5c79afe",
     "savedResetContractsVersion": 1,
     "eraseAttrsRegionAdapterId": "ntilde-owned-erase-attrs-region-grading-v1",
     "eraseAttrsRegionSuiteId": "ntilde-owned-erase-attrs-region-graded-v1",
-    "eraseAttrsRegionBundleSha256": "2571077607f1e1a7c11a1ad1e15a21b7b052f1059eb7a30ebc02163b0bd0f920",
+    "eraseAttrsRegionBundleSha256": "a2f3753458bfaf5539a1cf488edc27c20e871489a62260b7c14b1a16c5f12fb5",
     "eraseAttrsRegionContractsVersion": 1,
     "eraseAttrsRegion": "layered versioned collector extension; pinned termless criteria erase.el-with-attrs (EL with the omitted parameter over a measured SGR 42 background: the erased cell (0,0) reads blank with the same App-resolved background RGB as the X it replaced) and erase.ed-scroll-region (ED with the omitted parameter, margins 3;10 and the cursor at row 2: the preceding row KEEP! survives and the target cells read blank) replayed byte-exactly on the disposable App main screen and graded from parent-observed stored cells, App-resolved colors, the cursor, margins, mode flags and history, with a colored-X seed proof, pen and margin restoration witnesses, a full-screen control against accidental whole-screen clearing, resolved-color versus stored-representation comparison and current-pen versus preserved-background controls (observed, not required) and a marker fill recording where ED stopped relative to the margins (observed, not graded; no clipping claim); the pinned terminal cursor-query paths never carry a verdict and are not qualified; no rendered-appearance claim; not stock output",
     "savedReset": "layered versioned collector extension; pinned termless criteria modes.alt-screen.exit (the seeded ?1049 roundtrip), modes.altscreen-47, modes.altscreen-1047 (inconclusive by design in the pinned probe), reset.sgr (a case separate from sgr.reset) and reset.decaln (cell 0,0) replayed byte-exactly on the disposable App main screen and graded from parent-observed stored cells, cursor, active-buffer flag, margins, mode flags and history; the visible-buffer effect contracts for ?47 and ?1047 are separately identified Ntilde observations beside the preserved pinned verdicts; active-screen reads only, no direct inactive-bank inspection; reset.method, RIS and the pinned DECALN pixel path are not claimed",
     "cursorQualAdapterId": "ntilde-owned-cursor-qualification-grading-v1",
     "cursorQualSuiteId": "ntilde-owned-cursor-qualification-graded-v1",
-    "cursorQualBundleSha256": "222817057806407c6f331b2180784114a19e17fcb1784c41aa2d8305525f76d5",
+    "cursorQualBundleSha256": "aa1ac5789316e173abd21d3a446a07011d1b0516fb3a3ad6e4430a9c2359176b",
     "cursorQualContractsVersion": 1,
     "eraseCharsHistoryAdapterId": "ntilde-owned-erase-chars-history-grading-v1",
     "eraseCharsHistorySuiteId": "ntilde-owned-erase-chars-history-graded-v1",
-    "eraseCharsHistoryBundleSha256": "16413a154f723d9053dbca913699e71c932f36f48d50c61ad0b0bc63b2e78b69",
+    "eraseCharsHistoryBundleSha256": "ed14f91bd0ee55d30f69c86b3f96bc91174e5c4ae5b03870cdb581fbff385c07",
     "eraseCharsHistoryContractsVersion": 1,
     "selectiveEraseAdapterId": "ntilde-owned-selective-erase-grading-v1",
     "selectiveEraseSuiteId": "ntilde-owned-selective-erase-graded-v1",
-    "selectiveEraseBundleSha256": "9b46aa60764f78f958692da8dd3f3b2242cd9e43c65d90f8fd00aa1209573341",
+    "selectiveEraseBundleSha256": "8565c4df31eca4e281388d703f9dbd774ea5601293627426c83ff14ec4eeabf8",
     "selectiveEraseContractsVersion": 1,
     "selectiveErase": "layered versioned collector extension; pinned termless criteria erase.selective (DECSED, ESC[?2J) and editing.decsera (DECSERA, ESC[1;1;1;5${) replayed byte-exactly over the seeded DECSCA-protected P and unprotected ABCDZ and graded from parent-observed stored cells, per-cell DECSCA protection (observed, never inferred from a surviving marker), cursor, stored attributes, mode flags, buffer state and saved lines, with ordinary-erase, protection-off, overwrite, restoration, full-screen, edge, bold-attribute, history and incorrect-bounds or other-mode controls; the pinned terminal pixel and cursor-query paths never carry a verdict and are not qualified; ASCII only; not stock output",
     "rectEditAdapterId": "ntilde-owned-rectangle-editing-grading-v1",
     "rectEditSuiteId": "ntilde-owned-rectangle-editing-graded-v1",
-    "rectEditBundleSha256": "b9e8ec7290a320ade7ba6da15673287b087e8f9013d754bd35929642c4cb6321",
+    "rectEditBundleSha256": "22584bdc8313aa48475929098ac699866536184efc4ea69b6674638cccdcc0b6",
     "rectEditContractsVersion": 1,
     "colEditAdapterId": "ntilde-owned-column-editing-grading-v1",
     "colEditSuiteId": "ntilde-owned-column-editing-graded-v1",
-    "colEditBundleSha256": "35e78407f8b48701190614433cec08bb1b88f955e0f47441e826a5407b294ef5",
+    "colEditBundleSha256": "d35d085aab4718b93ed149f9997efdc5165e8bb83dd4e6dbf9b7c66e15e90ede",
     "colEditContractsVersion": 1,
     "rectChecksumAdapterId": "ntilde-owned-rectangle-checksum-grading-v1",
     "rectChecksumSuiteId": "ntilde-owned-rectangle-checksum-graded-v1",
-    "rectChecksumBundleSha256": "2f67b93eaed16fb209e3be6537563231a8fdcbceb0084ca58783954bcc1f3e0e",
+    "rectChecksumBundleSha256": "b4e75b41ce53341aa982728d29156d9464fdfa9ee4114d8880dd9298dfff9018",
     "rectChecksumContractsVersion": 1,
     "lrMarginsAdapterId": "ntilde-owned-left-right-margins-grading-v1",
     "lrMarginsSuiteId": "ntilde-owned-left-right-margins-graded-v1",
-    "lrMarginsBundleSha256": "5b40e8d657e1f5266789c541531c44581641b3245b144d1ef43b899abfb9dd7c",
+    "lrMarginsBundleSha256": "db9f86a904a144918701cbe3928af0bfc7e190c99361aac3c6a9606f0b0a618c",
     "lrMarginsContractsVersion": 1,
     "colorResetAdapterId": "ntilde-owned-runtime-color-reset-grading-v1",
     "colorResetSuiteId": "ntilde-owned-runtime-color-reset-graded-v1",
-    "colorResetBundleSha256": "7809e1c37dab42d05ef1aa33241cfb756b748149aa9f5a3b4bcf58dc4365d65f",
+    "colorResetBundleSha256": "9590715938ff4f81e6945131df4af98c52905d743834766504df7c6ec34f5c88",
     "colorResetContractsVersion": 1,
     "selectionColorsAdapterId": "ntilde-owned-selection-colors-grading-v1",
     "selectionColorsSuiteId": "ntilde-owned-selection-colors-graded-v1",
-    "selectionColorsBundleSha256": "c83b7ff429089f368ce9e5f01ec7738720ca4739361bbbb3a317c1d9d0c5bec3",
+    "selectionColorsBundleSha256": "2dadb0cf0fc563523c6f7a1ed7cab75ad471830fc98c31c37386f168a7219971",
     "selectionColorsContractsVersion": 1,
     "colorReset": "layered versioned collector extension; pinned termless criteria extensions.osc104-reset-palette, osc110-reset-fg, osc111-reset-bg and osc112-reset-cursor (the BEL-spelled query, set of rgb:aa/bb/cc, query, reset and query) replayed byte-exactly on a disposable App and graded from exact fenced OSC replies, the App-resolved colors and override metadata, stored default/palette/literal cells, the cursor and controlled offscreen renders by an independent runtime-color model over the measured baseline; the pinned terminal paths (unmeasuredStateEffect) stay inconclusive by design; not stock CLI data",
     "lrMargins": "layered versioned collector extension; pinned termless modes.left-right-margin code (ESC[?69h, the mode metadata, ESC[?69l; inconclusive by design) replayed byte-exactly and preserved, beside a separately identified effect contract graded from parent-observed stored cells, the cursor and the App-stored region, left/right margins, DECLRMM, origin and insert mode by an independent margins model over sixteen controls; stored ASCII cells only, no stock grades",
     "routedInputAdapterId": "ntilde-owned-routed-input-grading-v1",
     "routedInputSuiteId": "ntilde-owned-routed-input-benchmark-graded-v1",
-    "routedInputBundleSha256": "113ecfd4aaf270bd8524ae9830e4e50c5135033fae061b69991a1d7c179ae1c3",
+    "routedInputBundleSha256": "443ce886a0c4938976fbece192c43c1f576e553580e01fe1e0df2728d23c2fc8",
     "routedInputContractsVersion": 1,
     "modifyOtherKeysAdapterId": "ntilde-owned-modify-other-keys-grading-v1",
     "modifyOtherKeysSuiteId": "ntilde-owned-modify-other-keys-benchmark-graded-v1",
-    "modifyOtherKeysBundleSha256": "3f34ee2755607c026af8bf1b07267eb0356c5aa193b15e2eaa12df256fe6ef60",
+    "modifyOtherKeysBundleSha256": "f4506536265eadd54e56f01b6d726d156fa4c2015dc46a526226beeefc4fb178",
     "modifyOtherKeysContractsVersion": 1,
     "modifyOtherKeysFirstPolicy": 50,
     "mexAdapterId": "ntilde-owned-mouse-extended-grading-v1",
     "mexSuiteId": "ntilde-owned-mouse-extended-benchmark-graded-v1",
-    "mexBundleSha256": "d4b68402b3ce26d86a639bb40b1b1f8c978adf41ae6f7bc210ff77f6448e5d87",
+    "mexBundleSha256": "386544befe9cc626ab6c43e83dd80eca14b6106731119f9909a1414beea04c74",
     "mexContractsVersion": 1,
     "pxmAdapterId": "ntilde-owned-pixel-mouse-grading-v1",
     "pxmSuiteId": "ntilde-owned-pixel-mouse-benchmark-graded-v1",
-    "pxmBundleSha256": "fb4e437df8c21d9e59dc8cb30e75aec3bf88b7d35a5037607c5828f1346ca86b",
+    "pxmBundleSha256": "fd80f21bcbb2d5e4fea45ffdb20e8bcc4bf7b718eb6f69619b566fb800a91903",
     "pxmContractsVersion": 1,
     "modifyOtherKeys": "layered versioned collector extension; pinned termless input.modify-other-keys code (always inconclusive by design) replayed over the declaration value the child itself answered by XTGETTCAP and preserved, beside a separately identified effect contract graded from the owned routed-input v3 plan: declared Avalonia events routed through the production App input path and the exact bytes the child received for the negotiated XTMODKEYS levels 1 and 2 (subcases of one benchmark id), every dispatch preceded by a child XTQMODKEYS proof of the level, literal protocol expectations cross-checked by an independent oracle, disabled/level-1/level-2 transitions, paired key-down/backend-text duplicate suppression, documented Shift-only-printable, Meta and AltGr policy limits, key-up and deliberately unhandled controls and a bounded kitty-precedence control; generated events, not physical keyboard input; no level 3, no formatOtherKeys, no Kitty expansion; direct-local only; no stock grades",
     "mex": "layered versioned collector extension; pinned termless modes.utf8-mouse-1005 code (feeds ?1005h, captures the DECRQM reply, feeds ?1005l, then notTestedResult: always inconclusive by design) and input.urxvt-mouse code (mouseInputProbe: always inconclusive) replayed over the DECRQM reply and tracking state the child itself received and preserved, beside separately identified effect contracts graded from the owned routed-input v4 plan: declared Avalonia events routed through the production App input path and the exact bytes the child received for UTF-8 (1005) and urxvt (1015) coordinates under X10, normal, button-event and any-event tracking, every dispatch preceded by child DECRQM proofs of the encoding and tracking state, literal protocol expectations cross-checked by an independent oracle written from xterm button.c, legacy and SGR controls, the single-slot selection rules and their reset forms; generated events, not physical pointer input; the stock terminal path of modes.utf8-mouse-1005 is a separate stock-collector result; direct-local only; no stock grade change by this layer",
@@ -710,103 +710,103 @@
     "routedInput": "layered versioned collector extension; pinned termless input.x10-mouse, input.button-event-mouse and modes.application-keypad code (always inconclusive by design) replayed over mode values the child itself received as DECRQM replies and preserved, beside separately identified effect contracts graded from the owned routed-input suite: declared Avalonia events routed through the production App input path and the exact bytes the child received, literal protocol expectations cross-checked by an independent oracle; generated events, not physical input; direct-local only; no stock grades",
     "osc133AdapterId": "ntilde-owned-osc133-grading-v1",
     "osc133SuiteId": "ntilde-owned-osc133-graded-v1",
-    "osc133BundleSha256": "9bc3b418119a628bce418454de6f2d8d9763e41da740d070f4aa2e9598a8722b",
+    "osc133BundleSha256": "cb28fa49058dfa76f887f9558687c41a9c87533ab332e64a4bfa57553af4abea",
     "osc133ContractsVersion": 1,
     "osc633AdapterId": "ntilde-owned-osc633-grading-v1",
     "osc633SuiteId": "ntilde-owned-osc633-graded-v1",
-    "osc633BundleSha256": "332a35bd2870a46f225c482e87010270b387c8f24bcab89c172514dcc068f0b3",
+    "osc633BundleSha256": "2f96aa667aa4c2182a16c189c67526b781c6590c7233f457b3e5869ad06f8284",
     "osc633ContractsVersion": 1,
     "osc78AdapterId": "ntilde-owned-osc78-grading-v1",
     "osc78SuiteId": "ntilde-owned-osc7-osc8-graded-v1",
-    "osc78BundleSha256": "5edeb75e4d524c0da4f2835e1987fb4323e68c0b5f96cd3029423a735a69b45c",
+    "osc78BundleSha256": "86803265691eda1927898c84d9fcdc7142206ad60e702bedd9238e428a1a96d3",
     "osc78ContractsVersion": 1,
     "osc78": "layered versioned collector extension; pinned extensions.osc7-cwd (no fixture bytes: declared-capability and no-readback results, inconclusive by design) and extensions.osc8 (termless: stored cells and hyperlink metadata of the pinned fixture; terminal: cursor position, inconclusive by design) replayed over parent-journaled observations and preserved, beside separately identified effect contracts graded from paired complete stored cells, pane metadata (title, host working directory, hyperlink runs with snapshot-local identities) and session status by an independent oracle: reported working-directory metadata only (not the child process directory or path existence) and stored hyperlink-bearing cells only (not click handling, URL opening or rendering); protocol handling in a disposable direct-local App only; no stock-grade claim",
     "titleStackAdapterId": "ntilde-owned-title-stack-grading-v1",
     "titleStackSuiteId": "ntilde-owned-title-stack-graded-v1",
-    "titleStackBundleSha256": "f99075c5682f665ac602eec8274cb8fb6f3418776bd9c73f52beee7f95a0c848",
+    "titleStackBundleSha256": "6deb6e78095f81bbee52b1b701c67967fb3f20eed7b6547303e9fa40663fa1d5",
     "titleStackContractsVersion": 1,
     "oscTitleAdapterId": "ntilde-owned-osc-title-grading-v1",
     "oscTitleSuiteId": "ntilde-owned-osc-title-graded-v1",
-    "oscTitleBundleSha256": "a9d69cb8a334cd4160f6b7b4b222eeb38dcb3cf91594e7adab9eb60014facc18",
+    "oscTitleBundleSha256": "091315736d584e2475fed4b5803bf1bc0213d562a3ebb3fe303916231a2a20e3",
     "oscTitleContractsVersion": 1,
     "titleStack": "layered versioned collector extension; pinned device.xtwinops-22 and device.xtwinops-23 termless code (feed a title, CSI 22;0t, feed another title, CSI 23;0t, getTitle() after each stage; supported only when all three titles are as expected, never unsupported) and terminal code (the writes then a cursor query; inconclusive by design) replayed over parent-journaled observations and preserved, beside separately identified effect contracts graded from paired complete stored cells and the raw title, raw icon name, display title and tab text of the same observation by an independent title-stack oracle: each pinned fixture executed from a measured prepared baseline, plus combined, title-only, icon-only, nested (LIFO), mixed-selector, empty-pop, bounded-depth, alternate-screen, DECSTR and RIS experiments; raw icon-name state only, no host icon presentation, no title or icon report query, no direct-slot addressing, disposable direct-local App only, no stock grade",
     "xtgettcapAdapterId": "ntilde-owned-xtgettcap-grading-v1",
     "xtgettcapSuiteId": "ntilde-owned-xtgettcap-graded-v1",
-    "xtgettcapBundleSha256": "e52130e4b89d14652f0374786dce471c851e26259f9d51d39279a7159ee89038",
+    "xtgettcapBundleSha256": "568cf8525a3831a00dc5fb0354abebadbd8f2b1a9c107b132764d2656932455e",
     "xtgettcapContractsVersion": 1,
     "asciiReflowAdapterId": "ntilde-owned-ascii-reflow-grading-v1",
     "asciiReflowSuiteId": "ntilde-owned-ascii-reflow-v1",
-    "asciiReflowBundleSha256": "34cb07447783b173675087303a92995c029fdd9abf7c4e0856f43e6de1be0a4a",
+    "asciiReflowBundleSha256": "4da4fa9814f9f5a803f42a6a161cfade2c7e8985065134109c960fde4b804aa1",
     "asciiReflowContractsVersion": 1,
     "ownedAsciiReflowPolicy": "parent-selected App resize in proved private pane; independent kernel geometry and -opost; two ASCII reflow experiments on one disposable main screen",
     "osc9AdapterId": "ntilde-owned-osc9-grading-v1",
     "osc9SuiteId": "ntilde-owned-osc9-graded-v1",
-    "osc9BundleSha256": "f0e6789334d957285342825336a8f9b0c401194a99117318cbc63e009be17545",
+    "osc9BundleSha256": "a3d940d1dd3b1ec5e51fbd92a885b10151d98d4805658d242c4c15e8ed53949c",
     "osc9ContractsVersion": 1,
     "notifyAdapterId": "ntilde-owned-notify-grading-v1",
     "notifySuiteId": "ntilde-owned-notify-graded-v1",
-    "notifyBundleSha256": "dd505162dd3e623f76ccd47dab4e958a2eafe08d6001b204fec6cfade6f4c95d",
+    "notifyBundleSha256": "c475b83c7dc23f50fea24ae8f37659ff65b2f410abe8c41b716972cef57aa914",
     "notifyContractsVersion": 1,
     "devqAdapterId": "ntilde-owned-device-queries-grading-v1",
     "devqSuiteId": "ntilde-owned-device-queries-graded-v1",
-    "devqBundleSha256": "2c195bd894760c7b79759e51f7f8d9ed6e098b079163f8947f52d6c78715212b",
+    "devqBundleSha256": "59f38b914f900b5416bed9744368807947df5b5a0e559be704bf9237138bc28d",
     "devqContractsVersion": 1,
     "cellSizeAdapterId": "ntilde-owned-osc-cell-size-grading-v1",
     "cellSizeSuiteId": "ntilde-owned-osc-cell-size-v1",
-    "cellSizeBundleSha256": "9ae3ef15b5d4fda0cebb2921343aff07d52aa98451fa5dfd81cbface2c5e1ac0",
+    "cellSizeBundleSha256": "0162201f4749dfabe931467b6eeddc8c5f5df4c2a3e054e808de02c42a8ba743",
     "cellSizeContractsVersion": 1,
     "fontSizeAdapterId": "ntilde-owned-osc-font-size-grading-v1",
     "fontSizeSuiteId": "ntilde-owned-osc-font-size-v1",
-    "fontSizeBundleSha256": "c33d99e257e0c7f281346336d52d764abb364665d36a1a4367a73f83f1598f19",
+    "fontSizeBundleSha256": "278d9775604cdf6f40a0d2e487b15174d9a4fe315c6386b6901bc8f69a0d5069",
     "fontSizeContractsVersion": 1,
     "xcsAdapterId": "ntilde-owned-xterm-color-stack-grading-v1",
     "xcsSuiteId": "ntilde-owned-xterm-color-stack-graded-v1",
-    "xcsBundleSha256": "724640d6df2fc30331f90a15700d4f5d0928dbdafa878a4d47e3fc19c85c2d16",
+    "xcsBundleSha256": "1f84eaa4b1b0b5364634608a959c4c0c0c236b0e7153a9e59be4fb348fe44136",
     "xcsContractsVersion": 1,
     "xssAdapterId": "ntilde-owned-xterm-sgr-stack-grading-v1",
     "xssSuiteId": "ntilde-owned-xterm-sgr-stack-graded-v1",
-    "xssBundleSha256": "852730ce26723963641757af4e2c8048bba7990e14db0c84cd48d258b2852a8f",
+    "xssBundleSha256": "69e3c45278d15f9dc643c15aa6631dc4cf94d15d72aa43356af10cc83f5cd3ff",
     "xssContractsVersion": 1,
     "xsvAdapterId": "ntilde-owned-xterm-saved-modes-grading-v1",
     "xsvSuiteId": "ntilde-owned-xterm-saved-modes-graded-v1",
-    "xsvBundleSha256": "fd3bf34592985e7ba6054877682642063aa699ae1b70b4b78b194e9f66ae6116",
+    "xsvBundleSha256": "a973892ad905e13dff2f8245946fa1bb23804cc5bebfa5ae0b62eb081d243ca1",
     "xsvContractsVersion": 1,
     "kclAdapterId": "ntilde-owned-kitty-color-grading-v1",
     "kclSuiteId": "ntilde-owned-kitty-color-graded-v1",
-    "kclBundleSha256": "f6ca0499c81a99b060961b3e4fec9a4d60a2bf974dc3caf798d01b0fcbbd3663",
+    "kclBundleSha256": "ef19e516b1c8fae41209f946870024d838be21181cd0fd68b7bd221839236bff",
     "kclContractsVersion": 1,
     "osc5AdapterId": "ntilde-owned-osc5-special-colors-grading-v1",
     "osc5SuiteId": "ntilde-owned-osc5-special-colors-graded-v1",
-    "osc5BundleSha256": "f82c6fb1ce9587682904884a2677e9dec9ac3cc9dee8675de89fb18b2ea5fe46",
+    "osc5BundleSha256": "fd67e5481a74ebdf5cd544f4bda3303e729abe7c57bf05d2c5cdadab3fd5d0c5",
     "osc5ContractsVersion": 1,
     "osc720AdapterId": "ntilde-owned-osc720-grading-v1",
     "osc720SuiteId": "ntilde-owned-osc720-graded-v1",
-    "osc720BundleSha256": "23bcfd4ae4656d3c7d4799bf3ba2f7a2d5a6ce8bc5c0fc4b62a95fefc4a78ec9",
+    "osc720BundleSha256": "64f28ef9104130718142ba678cc52f24e1ce3a4592514fedef51a0a237508888",
     "osc720ContractsVersion": 1,
     "osc3008AdapterId": "ntilde-owned-osc3008-grading-v1",
     "osc3008SuiteId": "ntilde-owned-osc3008-graded-v1",
-    "osc3008BundleSha256": "c041d22272f0c7b34716554cde0ff9ddb129ff8aa25ac507045fa723b851d9c8",
+    "osc3008BundleSha256": "225aa6801a970ce42436c53f4ffebc213f73bc6484f269340f5443c07cf2bd62",
     "osc3008ContractsVersion": 1,
     "osc22AdapterId": "ntilde-owned-osc22-grading-v1",
     "osc22SuiteId": "ntilde-owned-osc22-graded-v1",
-    "osc22BundleSha256": "5d4e0c8c1b89ce2b7c7f0fd432fdbca28f8051240b88b335dd5e946fe29b42e1",
+    "osc22BundleSha256": "0fa47112a868e08ed468ed36bdbaff1b428357e2db6432dbaddac280ce36e942",
     "osc22ContractsVersion": 1,
     "capsAdapterId": "ntilde-owned-osc1337-capabilities-grading-v1",
     "capsSuiteId": "ntilde-owned-osc1337-capabilities-graded-v1",
-    "capsBundleSha256": "5d842efd0562c8a4a3edcfcbe246284e572e6717bbcf26beb98a131ee8a81ce1",
+    "capsBundleSha256": "da913217667da5d80553a8ee34c5e23cb174ec3d73200bee30d9cacfb1e19fc0",
     "capsContractsVersion": 1,
     "pclAdapterId": "ntilde-owned-pointer-color-grading-v1",
     "pclSuiteId": "ntilde-owned-pointer-color-graded-v1",
-    "pclBundleSha256": "3c30c6bcfff725c7564a5b6e5a3489afb269db4fe2ed122ee41c4e10ccaf2ffd",
+    "pclBundleSha256": "1a74bb11bf23c7e92415f01abd3480f7ac889f9972585faf104ef33438708467",
     "pclContractsVersion": 1,
     "dclAdapterId": "ntilde-owned-deccolm-grading-v1",
     "dclSuiteId": "ntilde-owned-deccolm-graded-v1",
-    "dclBundleSha256": "8cd680357750e3549867528f2df8f7ba50854f0ab7a1c6e662d2ee42664f6d32",
+    "dclBundleSha256": "fce0028f9d359f6c1ae412c17f9163440ec91bb5e29e24609c1613493904a7a0",
     "dclContractsVersion": 1,
     "dclRecognizedTerminalReplay": true,
     "dslAdapterId": "ntilde-owned-decsclm-grading-v1",
     "dslSuiteId": "ntilde-owned-decsclm-graded-v1",
-    "dslBundleSha256": "9a18d41982a23b0664f05700fd2a1acba48c10eb5964053d18e18872531f1d65",
+    "dslBundleSha256": "43fec51fd066d2197a7eb97e57f3d4a1cf99995a1d1810791179469b8aefaf8c",
     "dslContractsVersion": 1,
     "xtgettcap": "layered versioned collector extension; pinned device.xtgettcap termless and terminal code (DCS + q 544e ST; a 1+r544e=<even hex> value reply is supported, the bare 0+r refusal and silence stay inconclusive) replayed byte-exactly over the journaled raw replies of its own fenced exchange and preserved — TN is deliberately refused, so both pinned verdicts stay inconclusive — beside the separately identified effect contract ntilde-xtgettcap-capability-report-effect-v1 graded by an independent reply oracle over the same fence: the exact pinned request, the numeric Co/colors replies, the RGB/Tc flag replies, one string reply, multi-name reply order with per-name outcomes, documented unavailable and unknown names, case-sensitivity, the uppercase echo, malformed lists with exactly one refusal and verified recovery after each; every exchange must leave the complete screen, cursor, rendition, margins, modes and active screen unchanged; capability-report replies only — no rendering, color accuracy, control-string execution, Ms clipboard, X resource, remote-delivery or other-platform claim, no stock grade",
     "asciiReflow": "layered versioned collector extension; pinned extensions.reflow code (no fixture, no resize request, no cell readback; both arms always inconclusive by design) replayed byte-exactly over the journaled declared capability and preserved, beside a separately identified effect contract graded from paired complete stored cells, cursor, modes, attributes and complete ordered history at three actual geometries per experiment, proven by parent-selected App resize actions with independent kernel geometry and output-processing proof: an independent character-slicing model must reproduce the width round trip and the history round trip with top-anchored restoration in a disposable main screen buffer; the alternate screen is observed once as the nonce-bind control; no Unicode, wide-cell, grapheme or history-attribute claim, no images, pixels or rendered appearance, no saved banks, remote delivery or other platforms, no stock grades",
@@ -833,7 +833,7 @@
     "cursorQual": "layered versioned collector extension; the four pinned cursor criteria (cursor.cup-scroll-region, cursor.hide, cursor.shape, cursor.reverse-wrap): the termless AND app callbacks replayed byte-exactly on a measured reset alternate screen over parent-observed stored state, physical cursor, margins, origin and cursor mode, raw CPR exchanges and controlled synthetic-phase render captures, with controls for DECOM off/on, region boundaries, restoration, visible and hidden references, steady shapes, blink phase and the mode-off reverse-wrap fixture; the geometry-repaired derivation for cursor.reverse-wrap and cursor.shape keeps the original callbacks and retains the original UndeclaredTerminalGeometry failures",
     "attrRectAdapterId": "ntilde-owned-attr-rect-grading-v1",
     "attrRectSuiteId": "ntilde-owned-attr-rect-graded-v1",
-    "attrRectBundleSha256": "2151f16281e2dcdb07490fee69272e6431e4504d096354494ab840bf1d401992",
+    "attrRectBundleSha256": "cdd8afa8857523abb3c619e165241e403690c45e90aa961c85585a5d7eef0e46",
     "attrRectContractsVersion": 1,
     "attrRect": "layered versioned collector extension; pinned termless criteria editing.deccara (ESC[1;1;3;5;7$r, set inverse over rows 1-3 columns 1-5 of aaaaaZ/bbbbbY/cccccX), editing.decrara (ESC[1;1;3;5;7$t, toggle inverse off the same seeded area) and editing.decsace (inconclusive by design in the pinned probe: it only feeds ESC[2*x and reports consumption) replayed byte-exactly on parent-observed stored cells, cursor and stored attribute details; the pinned verdicts are preserved and the separately identified effect contracts grade the attribute change itself with default-stream versus rectangle extent controls (DECSACE 0, 1 and 2), set/clear/toggle operand controls, preserved text, colors and current pen, outside-area controls, second-application restoration and extent-restoration witnesses; the extent setting is not readable from the App, so it is observed only through behavior; stored state only, no rendered appearance, no stock grades",
     "scrollback": "layered versioned collector extension; the nine pinned scrolling/history termless criteria (scrollback.accumulate, total-lines, scroll-up, reverse-index, scroll-down, set-region, alt-screen, decstbm, decstbm-reset) replayed byte-exactly on a measured reset main screen and graded from parent-observed viewport text, actual scrollback lines and count, margins, active screen, modes, cursor and stored attributes, with empty-history, pre-overflow, region-confinement, wrong-direction, no-op, whole-screen, alternate-screen isolation and unreset-region controls; three pinned probes are null by construction and the contract measurement beyond them is recorded as a divergence; ASCII only; not stock output",
@@ -849,12 +849,12 @@
     "sgrPalette": "layered versioned collector extension; pinned bright, 256-color and default-color termless criteria (sgr.fg/bg.bright, .256, .default) replayed on parent-observed stored palette indices, default markers and literal bytes with App-resolved RGB bound to one recorded palette/theme; no pixels; not stock output",
     "sgrAttrsAdapterId": "ntilde-owned-sgr-attributes-grading-v1",
     "sgrAttrsSuiteId": "ntilde-owned-sgr-attributes-graded-v1",
-    "sgrAttrsBundleSha256": "e3fb64e09340c5f3e576c536be41369a9ebafeb89d5566d70f94b36a8b922aea",
+    "sgrAttrsBundleSha256": "68f61388139a8d15bc62655ae7af55b86a9ffe2a46f5749414a9287f6859e6b1",
     "sgrAttrsContractsVersion": 1,
     "sgrAttrs": "layered versioned collector extension; pinned SGR attribute termless criteria (underline.single, inverse, faint, hidden, strikethrough) replayed on parent-observed stored flags and underline style with DECSCNM, neutral-baseline and reset controls; stored state only, no pixels; not stock output",
     "sgrRgbAdapterId": "ntilde-owned-sgr-rgb-grading-v1",
     "sgrRgbSuiteId": "ntilde-owned-sgr-rgb-graded-v1",
-    "sgrRgbBundleSha256": "0982de2dcbcad1b72cdfbd30fb22f8179dfb23db22145bd61998066280415411",
+    "sgrRgbBundleSha256": "5fbbf397afcba78bc6fd965e3411f2689fa0215e07b044b4714ab9ce35aa3de2",
     "sgrRgbContractsVersion": 1,
     "sgrRgb": "layered versioned collector extension; pinned named-color RGB termless criteria replayed on parent-observed App-resolved colors bound to one recorded theme state; not stock output",
     "resolvedColors": "opt-in readScreen projection resolved in the App rendering layer; storage-to-theme resolution stage, one coherent render snapshot; no pixels",
@@ -862,36 +862,36 @@
     "attributes": "separate ASCII SGR flags and palette-index suite",
     "cellDetails": "separate stored ARGB/underline and rendition/charset suites; no theme resolution or pixels",
     "cursorModes": "stored cursor style/blink/default/visibility; pristine owned DECSTR cleanup, no host appearance or blink phase",
-    "ownerPid": 33204
+    "ownerPid": 55818
   },
   "receipt": {
     "schemaVersion": 82,
-    "runId": "3031a6c075c20c46e959a372cacd8f1c",
+    "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
     "suiteId": "ntilde-owned-ascii-cells-v1",
     "file": "cell-observations.json",
-    "sha256": "056cf4acaa39863bf1b642c40ddd14c1079fd243eff7c2abeee4a572f500d8f1",
+    "sha256": "e9b52b64285de402ee845dfb141a3b6838009e1dd6c612d0122cee72fd02de71",
     "counts": {
       "passed": 8
     },
     "provisionalUntil": "cell-receipt.json",
     "sgrEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-indices-v1",
       "file": "sgr-observations.json",
-      "sha256": "e2c94932cf02e7590a95e9bc027660d59ad086b15fe0e3e304045db689da24c7",
+      "sha256": "4ef64d667d0a0282026d37e359d3881b39c1773210e445a7f68211f54f98e645",
       "counts": {
         "passed": 17
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "gradingEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-ascii-sgr-graded-v1",
       "file": "grading-observations.json",
-      "sha256": "bfc9cdaeb339c5f08b0d8d1a0fef7eaa9df2a00349228873831f690f67a731e2",
+      "sha256": "26f97d4b4c8e29a9f6cfd6528e4c4b2ea6e5b70ad448a1c0cb9c4a1622142ddb",
       "runFile": "grading-run.json",
       "runSha256": "eff452cfc4f44b8339d020780bcc9ae17962c4f110fb5d47e2d92edf6f6418cf",
-      "adapterBundleSha256": "0fc0d2fc86df2c62abc78f66e275099892f995a72d8d0ec9b438d22b1e1f2e4f",
+      "adapterBundleSha256": "3a87d717f79b2f677d2cb50c9eb5266220715d6ffe255ca706dc2e11b5d86aaf",
       "contractsVersion": 1,
       "counts": {
         "supported": 4
@@ -899,13 +899,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrColorsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-colors-graded-v1",
       "file": "sgcolors-observations.json",
-      "sha256": "6d6eb37fa86c9107cd9b52e9ea1658628daaf906584fd94b7ccf8285459f05f9",
+      "sha256": "7b9c29fd863a40f782ec692ad2ef87b443b30500bd7bc4696e37b6d9d64772be",
       "runFile": "sgcolors-run.json",
       "runSha256": "71b4bb63f8ad984bac39fe9f1c91c9e1432b39b2bce5c1e3c2f45a3076a3b916",
-      "adapterBundleSha256": "2f8ddd903f1027eac951f1f79e5556acbdbb7ca49a981d0864a29a1224ef22ee",
+      "adapterBundleSha256": "e61743c6b80f3e14ed756f2c3bcdcb1eaa5894701001c032de627d5d3d308059",
       "contractsVersion": 2,
       "counts": {
         "supported": 5
@@ -913,13 +913,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrRgbEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-rgb-graded-v1",
       "file": "sgrgb-observations.json",
-      "sha256": "2d3fe28d806d364363c2aeb08a4ae0ba82b1c6cf570c5323cfd89694763f774d",
+      "sha256": "46c5def4165e74db91b8694b55819c921e568c1a96a76eb6f343ac9d4883db9b",
       "runFile": "sgrgb-run.json",
       "runSha256": "08c884b24fa5a793184d981113f958f1b334b722aac654d9702c836ce51a7478",
-      "adapterBundleSha256": "0982de2dcbcad1b72cdfbd30fb22f8179dfb23db22145bd61998066280415411",
+      "adapterBundleSha256": "5fbbf397afcba78bc6fd965e3411f2689fa0215e07b044b4714ab9ce35aa3de2",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -927,13 +927,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrAttrsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-attributes-graded-v1",
       "file": "sgattr-observations.json",
-      "sha256": "c33c6d6ac8928a46bcc37f6f1da26346e46539fd5aa82c24ec4101a718a12529",
+      "sha256": "f54415a970fd37990280a7720cb6fde3368605063b832bd0110fc4f0b9612165",
       "runFile": "sgattr-run.json",
       "runSha256": "bb2f0b739fdf6b4a2348ea55d62c817103a6b0ee0fd932bc18900dc3625b2960",
-      "adapterBundleSha256": "e3fb64e09340c5f3e576c536be41369a9ebafeb89d5566d70f94b36a8b922aea",
+      "adapterBundleSha256": "68f61388139a8d15bc62655ae7af55b86a9ffe2a46f5749414a9287f6859e6b1",
       "contractsVersion": 1,
       "counts": {
         "supported": 5
@@ -941,13 +941,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrPaletteEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-palette-graded-v1",
       "file": "sgpal-observations.json",
-      "sha256": "58c09a2448a6cacbcab14556c4f8f7639e0d7e11e4f9301dbe6590b962c471ff",
+      "sha256": "0a635fcf648752716276e4e858a76fe8bbdf9f411bcea93b8ea5e5a6ef5f45c9",
       "runFile": "sgpal-run.json",
       "runSha256": "a85c9738ebd6af2770f3b9e535eefbfbb66a87cb1e488ded66e3ac7eebd38912",
-      "adapterBundleSha256": "f123bd01cfeb9f50e439c342141067c61e7eaaf1199345d68a87fc65c6b423ba",
+      "adapterBundleSha256": "50c3002ffd723def9b09849b332fa6be0c62caf51f936600380da95ce2d4220b",
       "contractsVersion": 1,
       "counts": {
         "supported": 6
@@ -955,13 +955,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrTruecolorEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-truecolor-graded-v1",
       "file": "sgtc-observations.json",
-      "sha256": "a2a51b575d7cce643bc9f536f1d0807c180da3e4898d26e505da08dbce0c0524",
+      "sha256": "6c125ea392647dc14c25c569d4f89da9b1b7f97dedd68e9ad918f9c89b090a70",
       "runFile": "sgtc-run.json",
       "runSha256": "75627075fc17286f1bcbcef3dc025e080c6c96384068bb75f2ee29ff7b348299",
-      "adapterBundleSha256": "126f0ee25147ac1ea912426eb910c72d623bf15e43eed04ad4d583b9e1481e47",
+      "adapterBundleSha256": "5f6e3be0af5cf97f22f964cfaf34a6bd4e7541e703dd5aca33ac5ce1ca3f0d7d",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -969,10 +969,10 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "truecolorFindingEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-truecolor-literal-finding-v1",
       "file": "sgtf-observations.json",
-      "sha256": "c7637ab3a53e0877a4a2cc5fceb57a5d0c9b5530f037ae5580300d617bfde7b3",
+      "sha256": "60ef52e03e4969cb504f6d2ee9e4d6cea16650360325d049a926fc6281541639",
       "runFile": "sgtf-run.json",
       "runSha256": "530bb2ad56513bfd5b74d5913b1364477a654ad0dcb27b880407dfbe8593e742",
       "contractsVersion": 1,
@@ -982,13 +982,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrUnderlineEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-underline-styles-graded-v1",
       "file": "sgus-observations.json",
-      "sha256": "e6c5da098fe3567cae1bd3906886fd15f5b560f7228b35e33a20daf6b8fdc454",
+      "sha256": "ffde086fef721fd11fc0ededf3b8cba8d212d711bc4b47abf4904098fc201749",
       "runFile": "sgus-run.json",
       "runSha256": "09c28fe68acea0f2197945dfc789b18a2017f6fbcdb23619d5173bf6cda61dab",
-      "adapterBundleSha256": "5f52efa925a105d6c91e4c910e4466df8349a9aa7ac63b1c6ac7e962410e0aec",
+      "adapterBundleSha256": "ebb00a2854f461c5e82f196b0352a2ae8b7872de427a74a79ca51c3c62ddb844",
       "contractsVersion": 1,
       "counts": {
         "supported": 4
@@ -996,13 +996,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrUnderlineColorEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-underline-color-graded-v1",
       "file": "sguc-observations.json",
-      "sha256": "ddd1416a98275ad02105a1ec393c4c500e7b6545489cee6038dd9a9992d3c698",
+      "sha256": "5303a25acee33b7114b98334b634bcd05fb562080a3ba2e861492a757983d6b5",
       "runFile": "sguc-run.json",
       "runSha256": "18ca05109449d916f9601f089ec164b00f02613f59a3d610ed97fa7cb3340b41",
-      "adapterBundleSha256": "843033c6c801a6b782522b28b09298e8e3d3ced5c1767e0133123364b2f8e02a",
+      "adapterBundleSha256": "89a61c8360cbae1afb78b61e713f68ea7beee220aa98cd56372ebb6eecb5d87d",
       "contractsVersion": 1,
       "counts": {
         "supported": 3
@@ -1010,10 +1010,10 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "underlineResolvedEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-underline-color-resolved-v1",
       "file": "sgur-observations.json",
-      "sha256": "92e2302552a790c07aeebe66a145e80e02b6b0a71115169aeb6cac831105f7c1",
+      "sha256": "91553b6601e90b399bc2585b59f6388e0bf8a3a3dbeb8932af17de972e6c4300",
       "runFile": "sgur-run.json",
       "runSha256": "cf1a9eeacdde5463b564826e1d2ed01b8947424fae7f2c9f49f587ecdde109e6",
       "contractsVersion": 1,
@@ -1023,13 +1023,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrResetEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-selective-reset-graded-v1",
       "file": "sgsr-observations.json",
-      "sha256": "dcad42412cb92a83a7b0babe71c4b28269e45a918ecae86a0797e698bcef5716",
+      "sha256": "32548702d55bbcd24e7ecfcd5bbdf820b3ea0869ff5c8ec4ecba41fe270a4940",
       "runFile": "sgsr-run.json",
       "runSha256": "f06b065ef7247f380a2160c92f146ff429d2dc70000ff9c4a93beb788605c2a0",
-      "adapterBundleSha256": "646a1ba71f46cbe65094365072488f73b2ba076b58f7ad717ac9d673f8ea7995",
+      "adapterBundleSha256": "3c395b2010c65b8cdeca73baf0e3adb97e67ef493bd994b672de18005265fe74",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -1037,13 +1037,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrClosureEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-sgr-closure-graded-v1",
       "file": "sgcl-observations.json",
-      "sha256": "106620a51e2e58904a74bdcf358a541bcee71addbe8b1b889048808207bac80c",
+      "sha256": "c041bf25b4c5686c5ec6f1a6d53828b11af101fd9c49ad086a9d9b39a44efeaa",
       "runFile": "sgcl-run.json",
       "runSha256": "a842c9221ae16b7375a7458f178d5e9be0bbb34b0f6ad706126a884de9bd7261",
-      "adapterBundleSha256": "ab2a55991411d35a88e800a1cc290525f4ca16e60c8b349c958ed63313b483a6",
+      "adapterBundleSha256": "517c6e8624433a40276bf3f73bd86e8395d39d3bfe058c6d15605dce4e8736b8",
       "contractsVersion": 1,
       "counts": {
         "supported": 3
@@ -1051,13 +1051,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "eraseLineEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-erase-line-graded-v1",
       "file": "erln-observations.json",
-      "sha256": "7bfd7884db060e16e7cae8321b760f8e9fa926da9b4be7fbffb6757af5537341",
+      "sha256": "f6059ebd9ddcd1e06409e0aacc44c6b296695de7ca16da0e0e566da9e346df85",
       "runFile": "erln-run.json",
       "runSha256": "ac96b755b78770414a6d3169c112901b2d7785a4752c895c3712e086dfc30de4",
-      "adapterBundleSha256": "f8eab1a8727e4688865279ef5b680a45a52eb1f837016714333019c5b67dfcdb",
+      "adapterBundleSha256": "7811f6b3647f9131316faaa902ac262bf8c808cb9e2b93792a0f674c86798485",
       "contractsVersion": 1,
       "counts": {
         "supported": 3
@@ -1065,13 +1065,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "charEditEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-char-edit-graded-v1",
       "file": "ched-observations.json",
-      "sha256": "4e74c96d6966baeb3eefc30076fdf01f03d347bd25caf3f0d3e4132159d88da8",
+      "sha256": "8d3f97e0a73a237e4802b89f2d07428615e2984f614470efeae0d28985eb64c1",
       "runFile": "ched-run.json",
       "runSha256": "a293572bd576983a32969733dc4c7f5a14dce2db1a10fbff8898f77dd31a4271",
-      "adapterBundleSha256": "0681259310d51494922cd2b60424687ba5adcd8b3d4f436069208a8e6d16054b",
+      "adapterBundleSha256": "6198660f0fa68f555e02e63a6d593b58546b4ec406085138337e19fdf6e61423",
       "contractsVersion": 1,
       "counts": {
         "supported": 3
@@ -1079,13 +1079,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "eraseDisplayEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-erase-display-graded-v1",
       "file": "erdi-observations.json",
-      "sha256": "15dd613906fddc158b45d38cc408ff334c8b3d609d4b310c13463c6a73e5df07",
+      "sha256": "65f47e1da7e0fcc807e4a4fa1b5a3f7b0a6f9ba3ed06ba2792d6594c4139e25c",
       "runFile": "erdi-run.json",
       "runSha256": "a0daf51f11702aae244553539c7d49b3b0e0c7cc7a06bdeabc83ef434406442b",
-      "adapterBundleSha256": "16bd4c0a44a075362be472adbe85cb38e530951d01e01e1d0735652864009588",
+      "adapterBundleSha256": "4abf0054fc7bd8dbc50c5645eabefdea046eb960e7258dade60448909f92e8d6",
       "contractsVersion": 1,
       "counts": {
         "supported": 3
@@ -1093,13 +1093,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "lineEditEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-line-editing-graded-v1",
       "file": "ledt-observations.json",
-      "sha256": "7c83b60cbf8ba86416db53abb4d30c683cdca487cdc621d0ca2cbb1248dec930",
+      "sha256": "358d515fdbb51f9cc5524760a60db3a248800982ae6163c2a916f70b7c2cdc4e",
       "runFile": "ledt-run.json",
       "runSha256": "aca66eb387a38b68c537bc48587e674a860a63a4a6f1a0a3eebd43956e009260",
-      "adapterBundleSha256": "43640628921f6f859005275e5ad9c48193b33aced949c853e5b7a1c3a62b0ae1",
+      "adapterBundleSha256": "c0bacb49b52f51269ffbe54379e70f28c55e7e7c4054bcf633e0552c83fe3926",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -1107,13 +1107,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "charsetsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-charsets-graded-v1",
       "file": "chrs-observations.json",
-      "sha256": "fd2704a77bd9cc61d401bbebb184c9905ef2302fd7aebbbf507c01b154a451c2",
+      "sha256": "a6ebf0db579a6fe70c6a86cd8800e97f3ae1a4347f79e933e0a83436c2329851",
       "runFile": "chrs-run.json",
       "runSha256": "12546bcee32b9c363592500e47db761fa046408e71f0cb040d8d4508bcaf57f8",
-      "adapterBundleSha256": "6c5c4a0559779e7de6e71efe6378bc19eded1abc17cb9fa9ac987028c6e2d26b",
+      "adapterBundleSha256": "6bc761d9f05fc4a0d000804637e11be1d7efb8fc2dba7c9be9c81ca3adf04658",
       "contractsVersion": 1,
       "counts": {
         "supported": 4
@@ -1121,13 +1121,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "scrollbackEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-scrollback-graded-v1",
       "file": "scrl-observations.json",
-      "sha256": "154e5496ec60387b277f4fc3f96c8cd849dd8ffeefd30b3663f111b819747390",
+      "sha256": "0dfa88cfb11e6e2528cd35d322d5fdf1029c6f7bee5972ab468b0fa3e947c340",
       "runFile": "scrl-run.json",
       "runSha256": "2341670be0a151089773508024599e52d0639a69fb6a7b015c4eb2d35b5bb31d",
-      "adapterBundleSha256": "1074752cfd39c6f889970aa5a5bc2d5c26003ac3adfb9651b3a984fda0860678",
+      "adapterBundleSha256": "844a09c1df59b5f9535b7cbcb15e5f62bc8c65fa3e276bc9f449e39e821907b3",
       "contractsVersion": 1,
       "counts": {
         "supported": 9
@@ -1135,13 +1135,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "savedResetEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-saved-reset-graded-v1",
       "file": "svrs-observations.json",
-      "sha256": "335954a477b5f4e4fccc8cf8e2e5f109f4bc5110f7dd6a4e985a5cd9d5e70fb2",
+      "sha256": "d93db20ee2947a8559f258b360d95ff6f37ed8d48d302a47b1443289920cab8a",
       "runFile": "svrs-run.json",
       "runSha256": "49b7a899ea4114945c3f08debdfc9f68377eb0cabca7b85b5f8114364fac48f1",
-      "adapterBundleSha256": "7bc9f37f4e09c021d1760493ce0dc58bb5203b81e058b46d243a7e400e75f101",
+      "adapterBundleSha256": "2c701453126df398fbfe3ab20dd81414e47e48092b2b37fd3707e3a2a5c79afe",
       "contractsVersion": 1,
       "counts": {
         "supported": 3,
@@ -1153,13 +1153,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "eraseAttrsRegionEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-erase-attrs-region-graded-v1",
       "file": "erar-observations.json",
-      "sha256": "aa7aa330373f6d71e93ca5271c20e4e9d689bdf0343520208383c1f15eda6bfa",
+      "sha256": "c66867c371e205733d4ca665254179f1b3179bf9604d689db55033294a0efe1f",
       "runFile": "erar-run.json",
       "runSha256": "01007aae885783efd037f2fa533106aca6e079964c8c484af966cde02219ef72",
-      "adapterBundleSha256": "2571077607f1e1a7c11a1ad1e15a21b7b052f1059eb7a30ebc02163b0bd0f920",
+      "adapterBundleSha256": "a2f3753458bfaf5539a1cf488edc27c20e871489a62260b7c14b1a16c5f12fb5",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -1167,13 +1167,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "attrRectEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-attr-rect-graded-v1",
       "file": "atrc-observations.json",
-      "sha256": "f60fecbd0f29507e877c32c6d9db055c1c3cd43f5da3f7a60893c5640a1a22c9",
+      "sha256": "df2298c1be5aa3387bb9cf89f8b64141c940ab1b9dbc9bf3e3ff483562c415a6",
       "runFile": "atrc-run.json",
       "runSha256": "c87d716d5f4e813e0c5c1c05972471ba799ff8a2ddd16747a5f262997d4b7474",
-      "adapterBundleSha256": "2151f16281e2dcdb07490fee69272e6431e4504d096354494ab840bf1d401992",
+      "adapterBundleSha256": "cdd8afa8857523abb3c619e165241e403690c45e90aa961c85585a5d7eef0e46",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 3
@@ -1184,13 +1184,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "cursorQualEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-cursor-qualification-graded-v1",
       "file": "curq-observations.json",
-      "sha256": "bb7fae468d503f7d75b7117d3b21c6ef32b82e34e891333ad42f27e39c4b8c1a",
+      "sha256": "e3a20683634089b807ee0bf1e79a21cccdb8b80a182712073604bb74ff97ace5",
       "runFile": "curq-run.json",
       "runSha256": "c28662d3db7d79e16ab66770092ac1e51901c32173b3bcab10f6604c09d89921",
-      "adapterBundleSha256": "222817057806407c6f331b2180784114a19e17fcb1784c41aa2d8305525f76d5",
+      "adapterBundleSha256": "aa1ac5789316e173abd21d3a446a07011d1b0516fb3a3ad6e4430a9c2359176b",
       "contractsVersion": 1,
       "counts": {
         "supported": 4
@@ -1198,13 +1198,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "eraseCharsHistoryEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-erase-chars-history-graded-v1",
       "file": "echh-observations.json",
-      "sha256": "58976e75e808b41140c26727606222b657a70e08aa29d093ca88496291591ce8",
+      "sha256": "2b29a26789829abbb5c98cccfc37d2821d422a42a02110c8d8058db5c7dc7c10",
       "runFile": "echh-run.json",
       "runSha256": "63ba07b338e322b1d4298994cfc380f589ec394c56768da228320004f081f113",
-      "adapterBundleSha256": "16413a154f723d9053dbca913699e71c932f36f48d50c61ad0b0bc63b2e78b69",
+      "adapterBundleSha256": "ed14f91bd0ee55d30f69c86b3f96bc91174e5c4ae5b03870cdb581fbff385c07",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -1212,13 +1212,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "selectiveEraseEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-selective-erase-graded-v1",
       "file": "sels-observations.json",
-      "sha256": "4c94ff290115ac17395e70d877ad69cfee9423ca2bf6b7c71652b7ad8430361f",
+      "sha256": "d37c51464a71ae2b4141a7a3968a41ed2723f19913a29c1549ae652ba399a2da",
       "runFile": "sels-run.json",
       "runSha256": "85671ba2fa9a8b9ed5acdc0855de480b5102e59931607a51ccfea896ca45b8e6",
-      "adapterBundleSha256": "9b46aa60764f78f958692da8dd3f3b2242cd9e43c65d90f8fd00aa1209573341",
+      "adapterBundleSha256": "8565c4df31eca4e281388d703f9dbd774ea5601293627426c83ff14ec4eeabf8",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -1226,13 +1226,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "rectEditEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-rectangle-editing-graded-v1",
       "file": "rect-observations.json",
-      "sha256": "28f97f41869bf15916488a515c9f1ad6d149a14861a47435698d2306eb3ed86d",
+      "sha256": "fded1ac16b23c6f8eb76b69f06ff1608aa0db2e730f0974fe027d92598e36a71",
       "runFile": "rect-run.json",
       "runSha256": "271a27f788beac2210eafecf91ac8e6b8adfc91bf0afb16c10ed60cbc9287906",
-      "adapterBundleSha256": "b9e8ec7290a320ade7ba6da15673287b087e8f9013d754bd35929642c4cb6321",
+      "adapterBundleSha256": "22584bdc8313aa48475929098ac699866536184efc4ea69b6674638cccdcc0b6",
       "contractsVersion": 1,
       "counts": {
         "supported": 3
@@ -1240,13 +1240,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "colEditEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-column-editing-graded-v1",
       "file": "cole-observations.json",
-      "sha256": "a84d2f7511e7f67efe5fb689cea8f0b71434d006cce566514484e5c096f03781",
+      "sha256": "e389e8fdc501a13901d84ef752eefa8ad702a2bef76ce21b32fdd452fb65ad04",
       "runFile": "cole-run.json",
       "runSha256": "2140ec7e045b4e561a1b7a4ebf1ad76a7b340d41a9cdac16c9dfe471d0280ada",
-      "adapterBundleSha256": "35e78407f8b48701190614433cec08bb1b88f955e0f47441e826a5407b294ef5",
+      "adapterBundleSha256": "d35d085aab4718b93ed149f9997efdc5165e8bb83dd4e6dbf9b7c66e15e90ede",
       "contractsVersion": 1,
       "counts": {
         "supported": 4
@@ -1254,13 +1254,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "rectChecksumEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-rectangle-checksum-graded-v1",
       "file": "csum-observations.json",
-      "sha256": "bd4613c9436922aeb88a687a855128f1255568f671a3e08dc6fbee720d0c889c",
+      "sha256": "9c3e9a9dfe45361a1994ef0737c0d389c4d0b4fcaa1a55612ed26021445cfffe",
       "runFile": "csum-run.json",
       "runSha256": "1cbd8082b7483bcbc945e218efb0fb75d7393be31a1cdf5b0d0e2c5e77c7f7e3",
-      "adapterBundleSha256": "2f67b93eaed16fb209e3be6537563231a8fdcbceb0084ca58783954bcc1f3e0e",
+      "adapterBundleSha256": "b4e75b41ce53341aa982728d29156d9464fdfa9ee4114d8880dd9298dfff9018",
       "contractsVersion": 1,
       "counts": {
         "supported": 1
@@ -1268,13 +1268,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "lrMarginsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-left-right-margins-graded-v1",
       "file": "lrmm-observations.json",
-      "sha256": "45f96975314f85deff3d806001d3c08445a13426a62854334e22d9b8d9f5540c",
+      "sha256": "5bf149509e87051d80bf1fd51138746c703744fb7aba2ed69bc1073ea1b5254f",
       "runFile": "lrmm-run.json",
       "runSha256": "a97d379aa3f094d94115772f190b024122058e39223f074d53525167a7612411",
-      "adapterBundleSha256": "5b40e8d657e1f5266789c541531c44581641b3245b144d1ef43b899abfb9dd7c",
+      "adapterBundleSha256": "db9f86a904a144918701cbe3928af0bfc7e190c99361aac3c6a9606f0b0a618c",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1
@@ -1282,13 +1282,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "colorResetEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-runtime-color-reset-graded-v1",
       "file": "crst-observations.json",
-      "sha256": "44ad498979221dd0f854737343cf040453ae274005320b8f8ea57051d1c0d268",
+      "sha256": "eae9905d70b674671bafc0d3ea7b688186487be781785833b276ab206e1e2426",
       "runFile": "crst-run.json",
       "runSha256": "5395d3f639e2affbe0763b7fb9bc702af351fd28cb1c7c6e2753dee98798cb5b",
-      "adapterBundleSha256": "7809e1c37dab42d05ef1aa33241cfb756b748149aa9f5a3b4bcf58dc4365d65f",
+      "adapterBundleSha256": "9590715938ff4f81e6945131df4af98c52905d743834766504df7c6ec34f5c88",
       "contractsVersion": 1,
       "counts": {
         "supported": 4
@@ -1296,23 +1296,23 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "coreGapsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-core-gaps-v1",
       "file": "cg-observations.json",
-      "sha256": "15fe8b721323c4956aee5b7981e7750368f435ece4fd4af1ec4d815d0197f0eb",
+      "sha256": "65a9892c3636a1e34ebee854648a765f7e68908c1eb73e9a78132ddc67055713",
       "runFile": "cg-run.json",
-      "runSha256": "466be629397f62b262a305ee75151a2f1f7db39b3cb8eb0a8d4df35cd877213f",
-      "adapterBundleSha256": "09dc693dcb9629a204611b3f7c57c558a8ebb32bb21597bf4ad4b7448bfb77a2",
+      "runSha256": "6325082eb0ecba30ca115cd0e6d74177099606aa38c885643f78f85f7740638e",
+      "adapterBundleSha256": "6d525bfdb3aa8088155001b5aa2552afc2c9f6901c9575d5ffc796282c281fde",
       "provisionalUntil": "cell-receipt.json"
     },
     "routedInputEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-routed-input-benchmark-graded-v1",
       "file": "rin-observations.json",
-      "sha256": "4e2b4123ac307971e0901c7670f446f3f0a0abdd5eeecd4dd1017958a73a1b3b",
+      "sha256": "a2fbfecf5d3621f1960a669694d533205e2241b5a57d765a79e9de354c5dfa73",
       "runFile": "rin-run.json",
       "runSha256": "40a438123e9a9a90dc3602dbed5d4ac6b3df081cbea872a24905e96a84f129d8",
-      "adapterBundleSha256": "113ecfd4aaf270bd8524ae9830e4e50c5135033fae061b69991a1d7c179ae1c3",
+      "adapterBundleSha256": "443ce886a0c4938976fbece192c43c1f576e553580e01fe1e0df2728d23c2fc8",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 3
@@ -1320,44 +1320,44 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "textCursorEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-core-text-cursor-v1",
       "file": "tc-observations.json",
-      "sha256": "9acb6b7b55ec57dcb93a05832c42ff109c8cb49716c395ab831c8e5c17fee226",
+      "sha256": "f1ba8c03ee59a66fbaf34c270c688cd5a45f12b29248ae06cfb5a6f6086055b9",
       "runFile": "tc-run.json",
-      "runSha256": "9464ab3b40afec987e7d1bd50e867978fc9124954dfdc0f578ab8e3ee5d401e4",
+      "runSha256": "6a0544df3ddf83f77f40c74a1f8008445a3f3b585e1ab8ad04e8abf2869bd337",
       "provisionalUntil": "cell-receipt.json"
     },
     "modernCursorEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-modern-cursor-v1",
       "file": "mcur-observations.json",
-      "sha256": "665b39269e85fcb80682a8e63e8e71cb996b3793b1d2ab3b3a66952291bae52a",
+      "sha256": "ec6187eb0fab22016e1df741b427acbdc95aad845c1289d449505ca54b0dfaee",
       "runFile": "mcur-run.json",
-      "runSha256": "32c30a5abab6f68e030d83ee060be960acc724d017c23ff6e6efa66fbb4d36ad",
+      "runSha256": "dd5097d3f42b3074d6b07091a2e54032ffd06cd9fca7955657435c8a8a49d488",
       "journalFile": "mcur-snapshots.jsonl",
-      "journalSha256": "310139548ff305ae76849e07fea5ae40eefb8590be5642f899036af45a4d7460",
+      "journalSha256": "6e90a9e8a173f030edf40c305cda2089401f519fa1b53da162729517e5abae55",
       "provisionalUntil": "cell-receipt.json"
     },
     "modernModesEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-modern-modes-v1",
       "file": "mmod-observations.json",
-      "sha256": "123afffa48e277719985728c87a261971843cfe03835e8bb7e289ce9ae484d8b",
+      "sha256": "6737029ade7628883256982fb6ff9dd551e4b05e8c9f2474eec00d7b5883f9ce",
       "runFile": "mmod-run.json",
-      "runSha256": "4930daf06664e631b740e19bb56713123cb9689826a8fd0b22acf814cc6da713",
+      "runSha256": "d42f1998eb0079523610425b6afe43367779cc5e5e835823221a63885c3eadc7",
       "journalFile": "mmod-snapshots.jsonl",
-      "journalSha256": "03cd353c4a9bbecb9646c73e934fc7909866b2fe37c3e9d4ed9031fb36c83d95",
+      "journalSha256": "43f6a3482039b1974a5dbcdbaa6c3292f9f6844f0b51fce5577cbfc6a6604c6f",
       "provisionalUntil": "cell-receipt.json"
     },
     "osc133Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc133-graded-v1",
       "file": "shi-observations.json",
-      "sha256": "fd89768d9e82cd16371fa611311bcbd3e71826e78baf16d351eac1b557283ca0",
+      "sha256": "300df6ad54c415eebbd0f63ae53469ea01624652745a4cad6739f14d0bd6d148",
       "runFile": "shi-run.json",
-      "runSha256": "78a60e921cad313cbd78067af94f7da681a2b5cff39cd94a9e78cf85641d005a",
-      "adapterBundleSha256": "9bc3b418119a628bce418454de6f2d8d9763e41da740d070f4aa2e9598a8722b",
+      "runSha256": "84634e0df8d615404054aee35dc14b17c66286535beccfa9b02eb0666825c9be",
+      "adapterBundleSha256": "cb28fa49058dfa76f887f9558687c41a9c87533ab332e64a4bfa57553af4abea",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 4
@@ -1365,13 +1365,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "osc633Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc633-graded-v1",
       "file": "vs633-observations.json",
-      "sha256": "e36cb1f09564c867097a0184f4545ced752e5fa8219e60f37a0657a96143c881",
+      "sha256": "2280d16c0466cf6e7a6c4d036aefe33f17d7e068d1a10bd584bbd0a245af9aba",
       "runFile": "vs633-run.json",
-      "runSha256": "40caaa25842f94e340252d92b656f62dd7d2140fcf1d3294272ebdc496840e97",
-      "adapterBundleSha256": "332a35bd2870a46f225c482e87010270b387c8f24bcab89c172514dcc068f0b3",
+      "runSha256": "b6ed5ccddd267b73e88189f43122b63fdeafeb3e4dbe3e08044ece0b2b1e243d",
+      "adapterBundleSha256": "2f96aa667aa4c2182a16c189c67526b781c6590c7233f457b3e5869ad06f8284",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 4
@@ -1379,13 +1379,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "osc78Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc7-osc8-graded-v1",
       "file": "lnk-observations.json",
-      "sha256": "2c64da65fcf7218760130dbc2b8a9c7e0f24afc6cd4dc1adcdbc8dc32d788613",
+      "sha256": "81bf77799c11d72e5363fe7133d71134a961b2a503169f7cf0dc0aa0a171386f",
       "runFile": "lnk-run.json",
-      "runSha256": "e5ad09d6434bddbf6118105eacdbe8136ddc465a20c6dc7b028429d3636ab609",
-      "adapterBundleSha256": "5edeb75e4d524c0da4f2835e1987fb4323e68c0b5f96cd3029423a735a69b45c",
+      "runSha256": "cbff59a3e28d53cf06b5af5740ec251ebfa9a8a6d4c7c6f9e6572561e951cec0",
+      "adapterBundleSha256": "86803265691eda1927898c84d9fcdc7142206ad60e702bedd9238e428a1a96d3",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1,
@@ -1394,60 +1394,60 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "coreEraseEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-core-erase-v1",
       "file": "ce-observations.json",
-      "sha256": "f6f70f89ca24e3417b779ad5bdec8c4961b41d113738b773fa382af7b26bdd61",
+      "sha256": "cf66e523ce908c91c4271dc495eae436a2b3a70be033e5b212a9a68dfd2f5974",
       "runFile": "ce-run.json",
-      "runSha256": "8129a15a27d75d008d7339058822f1e58bfe6296237638e67706d411a1835b5d",
+      "runSha256": "7586472abc41eca503befa032abeebfa46b09f7c2fbdc7d9f8535d3329d52010",
       "provisionalUntil": "cell-receipt.json"
     },
     "tabStopsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-core-tab-stops-v1",
       "file": "ts-observations.json",
-      "sha256": "61f3cadc87f990c329e19e25af79f620cf8640f6953bf163e702ce859ab7911c",
+      "sha256": "5f46d581a26b19451c13a3c1efc4e4bbcc613472814af9b7496ba4d2d873f2b0",
       "runFile": "ts-run.json",
-      "runSha256": "67442809c2a3b8d16b8610788ce1ba04affe981e04c4b7f6f4907a40c1bdf5b1",
+      "runSha256": "5550dc33d8dc95efbe8c390bf731314e80741a27a0829436357a4bde4d6323fb",
       "provisionalUntil": "cell-receipt.json"
     },
     "coreWrapEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-core-wrap-v1",
       "file": "cw-observations.json",
-      "sha256": "26bd307fba743c1f1c1b838cf47b12a1de80f5d298e9a673cac07d3e3ba9bb7a",
+      "sha256": "177438b4f17712db3e042f98011c23a553f912a24a4aae78181808b7caa265d6",
       "runFile": "cw-run.json",
-      "runSha256": "219cd0012c7bcfd50ec2631768971fd2193bac67adc8ca12677c7b165706a735",
+      "runSha256": "88e37c3c6ceecf31e17ba4a9eea5228dd46d63a9791b02adea1d98cd47ad6c8a",
       "geometryFile": "cw-geometry.json",
-      "geometrySha256": "c868ee0aa076dea1ff2056712d22bedcb699e8cedf5efc84ef8b3bccf5c43017",
+      "geometrySha256": "caa0242a474287f33308e7f7e9cc9c3b7f970f04fc053a7625f8df2ec887079f",
       "provisionalUntil": "cell-receipt.json"
     },
     "sgrRasterEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-core-sgr-raster-v1",
       "file": "sr-observations.json",
-      "sha256": "786bc8907bb28d03811e97c45403d285606e0407ea3a34cfd4dfd7475cc7207a",
+      "sha256": "f983dcb72e61832b7b75937fb0d10865134c945f7fe217e1ed763730943e6a53",
       "runFile": "sr-run.json",
-      "runSha256": "29661a8ae3648bd72d65fb5e6b4dad0a64896b9c3beffe9587283852ffc385ef",
+      "runSha256": "2aeebcbca38339b5910e09fa5eabfce139aa2846598083acd047bac92d356ab5",
       "provisionalUntil": "cell-receipt.json"
     },
     "reverseWideEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-core-reverse-wide-v1",
       "file": "rw-observations.json",
-      "sha256": "becede8d65c38e6f0ca4fcfefebefef5f2888b7030ab4f1679915fd04ee02e04",
+      "sha256": "c17a835aa036fcb8083c3210e06a39d24395b709b9e75fb5d37546152b1faa76",
       "runFile": "rw-run.json",
-      "runSha256": "7f5acd8acf2a76b38186af18674bef3ecf5d706eed2150af645f46cd593597b6",
+      "runSha256": "f26acdc843b5fe6db1ac91c703312db22d676b5658e7138512ba8e7ada36327a",
       "provisionalUntil": "cell-receipt.json"
     },
     "titleStackEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-title-stack-graded-v1",
       "file": "tst-observations.json",
-      "sha256": "d1ef21e6515e62849db3b9534a34935539785933cb2871384f96c7e6d1a11bac",
+      "sha256": "1eb7c2ce5d9b8a45da5ceab4332f202da47845df2a32205544a829dc468d62ec",
       "runFile": "tst-run.json",
-      "runSha256": "811f44504fd598c6df673ece31b3bc949b1056ac4b9cfa4afffbd28eb99de5f3",
-      "adapterBundleSha256": "f99075c5682f665ac602eec8274cb8fb6f3418776bd9c73f52beee7f95a0c848",
+      "runSha256": "e53b40e71650bb5e9fb9401da6306090e3ed9b8cb73d5a7d39762d1917ce89ac",
+      "adapterBundleSha256": "6deb6e78095f81bbee52b1b701c67967fb3f20eed7b6547303e9fa40663fa1d5",
       "contractsVersion": 1,
       "counts": {
         "supported/supported": 2
@@ -1455,13 +1455,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "oscTitleEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc-title-graded-v1",
       "file": "ost-observations.json",
-      "sha256": "79ec37b4cc0789a3ed61978ae518dffda4036c8498fd48e191b1d96b7bfe9055",
+      "sha256": "355fcdb59bf2bda21af04a134b8fbbfda0b6f10a4081ba4ceb21da9ff71f8095",
       "runFile": "ost-run.json",
-      "runSha256": "6c4a1ec649ace7065e9e464ab54c27ac1fb72add55233176a85b1162e2c08fb1",
-      "adapterBundleSha256": "a9d69cb8a334cd4160f6b7b4b222eeb38dcb3cf91594e7adab9eb60014facc18",
+      "runSha256": "ee02cae7c1801f9784a036e146a530ad7711a4e30d72c6b36e91e6adff33e947",
+      "adapterBundleSha256": "091315736d584e2475fed4b5803bf1bc0213d562a3ebb3fe303916231a2a20e3",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 2,
@@ -1470,13 +1470,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "selectionColorsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-selection-colors-graded-v1",
       "file": "selc-observations.json",
-      "sha256": "ae40b95c19598cfa22eb7c1f90f35ce5e8e1c66a11a72886d1265d0f5cd2fd2a",
+      "sha256": "4a4915dbeeea7caff645a838a906a4e3ec0edb03010f3186301fcd6cb87d47fb",
       "runFile": "selc-run.json",
       "runSha256": "3c78c3032e92c1ca39f5c532387210a6c0dccb96888d3e0a70ea7e898400ddb1",
-      "adapterBundleSha256": "c83b7ff429089f368ce9e5f01ec7738720ca4739361bbbb3a317c1d9d0c5bec3",
+      "adapterBundleSha256": "2dadb0cf0fc563523c6f7a1ed7cab75ad471830fc98c31c37386f168a7219971",
       "contractsVersion": 1,
       "counts": {
         "unsupported": 2,
@@ -1486,13 +1486,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "insertReplaceEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-insert-replace-effect-v1",
       "file": "irm-observations.json",
-      "sha256": "c630e8162ba75f2ec5d1c07171e8e0eae07cd9d494731e9246c1054adecc94ea",
+      "sha256": "d23b58f33055dc61505d17a60987ff97197a8981e53f75d9ea7737ac6e66962d",
       "runFile": "irm-run.json",
       "runSha256": "9b94ef97730e873f990bd04eaba883f6c5f1417f429629cf78392bb1186f38cb",
-      "adapterBundleSha256": "67fed6abd41b13674bde734ecad340901626327b1a7be041cf7d2d43c59ea86a",
+      "adapterBundleSha256": "ab71d94d185e73c899ca928b7192e9eeb69f7a519bdc1dcc3fe4205470f18c1a",
       "contractsVersion": 1,
       "counts": {
         "supported": 1
@@ -1500,13 +1500,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "xtgettcapEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-xtgettcap-graded-v1",
       "file": "xgtc-observations.json",
-      "sha256": "2faa24846cd30f88d747e53e23f579004ee4ef511d800bbbfa77f7f49339e641",
+      "sha256": "0d69cc6d0721de4a959419b0a7246d2bd18cc07bd3cce77e4841885203adab57",
       "runFile": "xgtc-run.json",
       "runSha256": "6fd043ad6c5f469103435356502ddb26585c98a9ff0ada49e8f38244de3c8d40",
-      "adapterBundleSha256": "e52130e4b89d14652f0374786dce471c851e26259f9d51d39279a7159ee89038",
+      "adapterBundleSha256": "568cf8525a3831a00dc5fb0354abebadbd8f2b1a9c107b132764d2656932455e",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 1
@@ -1514,13 +1514,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "modifyOtherKeysEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-modify-other-keys-benchmark-graded-v1",
       "file": "mok-observations.json",
-      "sha256": "0e89ead1ac63824990378dab7d3aee690517ec824d64ff4d8f842ccda96c79db",
+      "sha256": "44cf59881b269a32125ff6f43975a7e91edb879307329486e5787c916752db2b",
       "runFile": "mok-run.json",
       "runSha256": "ac4636b5463c51e2cbec9fc49fb62247308b2e6063bd3105c35cf2408e463155",
-      "adapterBundleSha256": "3f34ee2755607c026af8bf1b07267eb0356c5aa193b15e2eaa12df256fe6ef60",
+      "adapterBundleSha256": "f4506536265eadd54e56f01b6d726d156fa4c2015dc46a526226beeefc4fb178",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1
@@ -1528,13 +1528,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "devqEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-device-queries-graded-v1",
       "file": "dvq-observations.json",
-      "sha256": "44b560de5c3f8fab7bc77a9c5046f4754ff8f3dd584e7d74c063602c6134c6d5",
+      "sha256": "156f76a26b2fb0b09892a81f5912e58c55160bfc9f386c4505fada4b8defff54",
       "runFile": "dvq-run.json",
       "runSha256": "16466a77d5696e74072595f1f094f383e985cd28a293c46e384bd76264fc4335",
-      "adapterBundleSha256": "2c195bd894760c7b79759e51f7f8d9ed6e098b079163f8947f52d6c78715212b",
+      "adapterBundleSha256": "59f38b914f900b5416bed9744368807947df5b5a0e559be704bf9237138bc28d",
       "contractsVersion": 1,
       "counts": {
         "supported": 3,
@@ -1543,13 +1543,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "cellSizeEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc-cell-size-v1",
       "file": "cell-size-observations.json",
-      "sha256": "e440f074c9795103fe236b5a83d7142c2052555e0a8a5ca6ef221e7ca55da89b",
+      "sha256": "afcea1f96c85b511465367b5f5e3426b7cb8cc5d304f7fd6cc7592ffc5e6933a",
       "runFile": "cell-size-run.json",
-      "runSha256": "415bf8dd408e1401175eee0f5450d86c60d371e4ada4bc64751d892f650f6f62",
-      "adapterBundleSha256": "9ae3ef15b5d4fda0cebb2921343aff07d52aa98451fa5dfd81cbface2c5e1ac0",
+      "runSha256": "a94ae7e6e3ca3b10401d10c7ca8872730146e9ed8512b7c4bc56da4e042ab288",
+      "adapterBundleSha256": "0162201f4749dfabe931467b6eeddc8c5f5df4c2a3e054e808de02c42a8ba743",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 2
@@ -1557,13 +1557,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "fontSizeEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc-font-size-v1",
       "file": "font-size-observations.json",
-      "sha256": "bc5796ec4212c0ce00cea45692abc12e4ea1b7de86aed4e662bcc061fda35c8f",
+      "sha256": "036b254b8396afef534060a0a1cdca691e3f2a6bf29d8d033fdf30f1fe4dcede",
       "runFile": "font-size-run.json",
-      "runSha256": "570d0d43c07471eee6f264f2bac5d75ba54d6550b07d6b962709b1f711b3c9a6",
-      "adapterBundleSha256": "c33d99e257e0c7f281346336d52d764abb364665d36a1a4367a73f83f1598f19",
+      "runSha256": "e9bab50a8f9371b70db0169d870690bf134699df3726501d7220ea911a54e3ae",
+      "adapterBundleSha256": "278d9775604cdf6f40a0d2e487b15174d9a4fe315c6386b6901bc8f69a0d5069",
       "contractsVersion": 1,
       "counts": {
         "supported": 2
@@ -1571,13 +1571,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "xcsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-xterm-color-stack-graded-v1",
       "file": "xcs-observations.json",
-      "sha256": "068749388032e8c8622819a9f9a1e0b51d2b579a535956fe1082abca3696a6d2",
+      "sha256": "6178849ab7a6f733781aa161a2ce4c6c3f369be358143d178db45fd2698b26d2",
       "runFile": "xcs-run.json",
       "runSha256": "6233ddca17aeb1fbf87891f8779d4898d4037380616da011983c9ff2cdf20c0b",
-      "adapterBundleSha256": "724640d6df2fc30331f90a15700d4f5d0928dbdafa878a4d47e3fc19c85c2d16",
+      "adapterBundleSha256": "1f84eaa4b1b0b5364634608a959c4c0c0c236b0e7153a9e59be4fb348fe44136",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 2
@@ -1585,13 +1585,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "xssEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-xterm-sgr-stack-graded-v1",
       "file": "xss-observations.json",
-      "sha256": "85da60b67521c94d89e11028fb4653a114067500cae776b091e1fe410a93809c",
+      "sha256": "b834d01029ad4f6c08cd0471f3a42ce62730ffb8fc20c4604d7d1a2f55ea2f2c",
       "runFile": "xss-run.json",
       "runSha256": "7da2b1c30f056f20601b0744165e60fafb2baf33984e24f3d9e634515fd2750d",
-      "adapterBundleSha256": "852730ce26723963641757af4e2c8048bba7990e14db0c84cd48d258b2852a8f",
+      "adapterBundleSha256": "69e3c45278d15f9dc643c15aa6631dc4cf94d15d72aa43356af10cc83f5cd3ff",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 2
@@ -1599,13 +1599,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "xsvEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-xterm-saved-modes-graded-v1",
       "file": "xsv-observations.json",
-      "sha256": "0f25e27804e7aad3550f479c6d3f91ad3bf6dd5e87974638a152dfaeb5fcecc9",
+      "sha256": "6e1790720b7137eab2220ed79f4bb02017f88f0af06c17549b638df236e65a32",
       "runFile": "xsv-run.json",
       "runSha256": "4966393ad04649fefe5229a835ca320fb7a74281a1b9221f404eca07fdef4ae7",
-      "adapterBundleSha256": "fd3bf34592985e7ba6054877682642063aa699ae1b70b4b78b194e9f66ae6116",
+      "adapterBundleSha256": "a973892ad905e13dff2f8245946fa1bb23804cc5bebfa5ae0b62eb081d243ca1",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 2
@@ -1613,13 +1613,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "mexEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-mouse-extended-benchmark-graded-v1",
       "file": "mex-observations.json",
-      "sha256": "c852423f36a512c4accb9b1c21222fae39677004649c2a74ce7378c0b3f5933b",
+      "sha256": "4e7aaa33ca4e695d1b6d8ac3d4655599cc9191c4f6740e19067b5762335ccc09",
       "runFile": "mex-run.json",
       "runSha256": "23bcef16ed4655e0835f166c7d378f0183a2de1260e5f8896e35d5a65b946beb",
-      "adapterBundleSha256": "d4b68402b3ce26d86a639bb40b1b1f8c978adf41ae6f7bc210ff77f6448e5d87",
+      "adapterBundleSha256": "386544befe9cc626ab6c43e83dd80eca14b6106731119f9909a1414beea04c74",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 2
@@ -1627,13 +1627,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "pxmEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-pixel-mouse-benchmark-graded-v1",
       "file": "pxm-observations.json",
-      "sha256": "fa3f74e512747e78bf1350341463eff61be2066e9a8616e8a603016eeae1d08d",
+      "sha256": "a5e945d1d9ca597c7e8431e90266f4eae1219c3aca1d85aca9fbbf8fa94e77ea",
       "runFile": "pxm-run.json",
       "runSha256": "c3b0278fe70de5cde359077efd03121ee9279901e062bd50f5806fcfd4c2d9ca",
-      "adapterBundleSha256": "fb4e437df8c21d9e59dc8cb30e75aec3bf88b7d35a5037607c5828f1346ca86b",
+      "adapterBundleSha256": "fd80f21bcbb2d5e4fea45ffdb20e8bcc4bf7b718eb6f69619b566fb800a91903",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1
@@ -1641,13 +1641,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "kclEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-kitty-color-graded-v1",
       "file": "kcl-observations.json",
-      "sha256": "4fb330b72b86ea8ca4739f52d30d01ee35896d4a21c52f22a1f8119c9cad76a2",
+      "sha256": "b9409f597a06520821b4aa62619702a0d3355f2fa4755cc5d2ead723a972ce09",
       "runFile": "kcl-run.json",
       "runSha256": "c09693c9a4887038b51672fd7aaa3b73d89cf351c2a8c6492268b0a392fd040d",
-      "adapterBundleSha256": "f6ca0499c81a99b060961b3e4fec9a4d60a2bf974dc3caf798d01b0fcbbd3663",
+      "adapterBundleSha256": "ef19e516b1c8fae41209f946870024d838be21181cd0fd68b7bd221839236bff",
       "contractsVersion": 1,
       "counts": {
         "supported": 1
@@ -1655,13 +1655,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "osc5Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc5-special-colors-graded-v1",
       "file": "osc5-observations.json",
-      "sha256": "9618208d8b88c832b91539b0e77794df91963eff8051c28b4874ec4b83704843",
+      "sha256": "e5c769626f82b838f5ac4210b6facaaae6ac4a791225c2312dac72e279829399",
       "runFile": "osc5-run.json",
       "runSha256": "cec4d52b21d1c7d616584f51550927e38f1025fdd118f4c043d9387f6b6d6afc",
-      "adapterBundleSha256": "f82c6fb1ce9587682904884a2677e9dec9ac3cc9dee8675de89fb18b2ea5fe46",
+      "adapterBundleSha256": "fd67e5481a74ebdf5cd544f4bda3303e729abe7c57bf05d2c5cdadab3fd5d0c5",
       "contractsVersion": 1,
       "counts": {
         "supported": 1
@@ -1669,13 +1669,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "osc3008Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc3008-graded-v1",
       "file": "ocx-observations.json",
-      "sha256": "27d45b8ff5b8fab7f8aed6f54f90d7bbe3722fa7298c6e1b45da2b7a4738249d",
+      "sha256": "f02178cdc64f3e4bc7520329db85bd42dce3d094a1a46f9508c207fc1db9439f",
       "runFile": "ocx-run.json",
-      "runSha256": "76ad20691db4b2e7abb6bb6a5d56b389bb2b018db685ed47f8ef08fde69aebae",
-      "adapterBundleSha256": "c041d22272f0c7b34716554cde0ff9ddb129ff8aa25ac507045fa723b851d9c8",
+      "runSha256": "490db61ca0ae7de26db2e28c86a3b3523b5c740b69eedcb68a6b6d28faedc322",
+      "adapterBundleSha256": "225aa6801a970ce42436c53f4ffebc213f73bc6484f269340f5443c07cf2bd62",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1
@@ -1683,15 +1683,15 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "osc720Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc720-graded-v1",
       "file": "ovu-observations.json",
-      "sha256": "54e696b65ffb61de8d5ab62e36ae5ed4566200e785a4889a54a8dea0e552acba",
+      "sha256": "d808d0eefc5520d0421828453258915209baf2986b6a79b9fa0fb0b1dfb3770f",
       "runFile": "ovu-run.json",
-      "runSha256": "4d08013cb577d8257a8d9bdfbac11ff30e89c88290aa3331b264cfe23833a7ae",
+      "runSha256": "9980bcafbfe59cf06624d0ecd6ed342f5426848b424af649cd15d452cb4121c1",
       "actionsFile": "ovu-actions.json",
-      "actionsSha256": "0d719adb64cedd562cb44c9d6050e8d4c399c6ffa9c7c276c3753d35841ac720",
-      "adapterBundleSha256": "23bcfd4ae4656d3c7d4799bf3ba2f7a2d5a6ce8bc5c0fc4b62a95fefc4a78ec9",
+      "actionsSha256": "afaa7349c8ae977dbb7d8803ffae500d05d8cce80e6393f5709ba2b94f5c65bc",
+      "adapterBundleSha256": "64f28ef9104130718142ba678cc52f24e1ce3a4592514fedef51a0a237508888",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1
@@ -1699,13 +1699,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "osc22Evidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc22-graded-v1",
       "file": "ptr-observations.json",
-      "sha256": "28424ba721253ba02808dc4aeeaa4e69f3e20341f72a181a426f34af034630ab",
+      "sha256": "a820df1a9d1cda37e0f6b30c28d3669450103d443b9716731a60cd2e41756fb9",
       "runFile": "ptr-run.json",
-      "runSha256": "11185afa0cac37472eb426959816cb0c2b00ef045a3d916ed527bdbcebe33544",
-      "adapterBundleSha256": "5d4e0c8c1b89ce2b7c7f0fd432fdbca28f8051240b88b335dd5e946fe29b42e1",
+      "runSha256": "5f2078d2ec142a70c96a21ac6cf07a3bce4185af3fad9a89650dc1a710a6dd36",
+      "adapterBundleSha256": "0fa47112a868e08ed468ed36bdbaff1b428357e2db6432dbaddac280ce36e942",
       "contractsVersion": 1,
       "counts": {
         "inconclusive/supported": 1
@@ -1713,13 +1713,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "capsEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-osc1337-capabilities-graded-v1",
       "file": "caps-observations.json",
-      "sha256": "ffa27be78ee218e8161523ff4f83dc5171c6f5b24a873916ffb3e6121a70ff9f",
+      "sha256": "b88e34908606ebcf153876369e2ae0a0c1e65657affc327585b04cfb63c09fc8",
       "runFile": "caps-run.json",
       "runSha256": "1f9be5cfe2bd55b62856b947a77bc4c1f756b7089afd20548dc49ac30b2bf926",
-      "adapterBundleSha256": "5d842efd0562c8a4a3edcfcbe246284e572e6717bbcf26beb98a131ee8a81ce1",
+      "adapterBundleSha256": "da913217667da5d80553a8ee34c5e23cb174ec3d73200bee30d9cacfb1e19fc0",
       "contractsVersion": 1,
       "counts": {
         "supported": 1
@@ -1727,13 +1727,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "pclEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-pointer-color-graded-v1",
       "file": "pcl-observations.json",
-      "sha256": "ecac5b4654010890e1f3d37eec77c956f27e084ff5666b19a8bd13132012a578",
+      "sha256": "40108249744815f6e39c73cad2c64ad10de2864ab20dfd0c31d80dc5a073dd92",
       "runFile": "pcl-run.json",
       "runSha256": "c9a1c45c2a6fc29c2d203fd1af180709281001730fc985787030677e9c56763d",
-      "adapterBundleSha256": "3c30c6bcfff725c7564a5b6e5a3489afb269db4fe2ed122ee41c4e10ccaf2ffd",
+      "adapterBundleSha256": "1a74bb11bf23c7e92415f01abd3480f7ac889f9972585faf104ef33438708467",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 2
@@ -1741,13 +1741,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "dclEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-deccolm-graded-v1",
       "file": "dcl-observations.json",
-      "sha256": "a9bcdd3adff0c2ea28039abe2fbe849eafb2c6b4632015ee88b889195cef6ec6",
+      "sha256": "f9020b102e5fc9abf7b2a65625dc1a5ef229165772aeb87e9d868dfbdfd7b0f2",
       "runFile": "dcl-run.json",
       "runSha256": "054e2995a549b46b04bf60004247baf69fd452d187e252029f8f4da88e12d47b",
-      "adapterBundleSha256": "8cd680357750e3549867528f2df8f7ba50854f0ab7a1c6e662d2ee42664f6d32",
+      "adapterBundleSha256": "fce0028f9d359f6c1ae412c17f9163440ec91bb5e29e24609c1613493904a7a0",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 1
@@ -1755,13 +1755,13 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "dslEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-decsclm-graded-v1",
       "file": "dsl-observations.json",
-      "sha256": "c3ecaad2727b9f294723b6d9ff5fe911deb3b32adda61fda6cf2a05d3221938f",
+      "sha256": "304040f020342aea46cd5033152e9cee74d4da3b2ba3f318d6305782c22d6e89",
       "runFile": "dsl-run.json",
       "runSha256": "d7c4debd53ed7f69fb58b0d51fb357da1012284fd4cb7f79e27174a601679e96",
-      "adapterBundleSha256": "9a18d41982a23b0664f05700fd2a1acba48c10eb5964053d18e18872531f1d65",
+      "adapterBundleSha256": "43fec51fd066d2197a7eb97e57f3d4a1cf99995a1d1810791179469b8aefaf8c",
       "contractsVersion": 1,
       "counts": {
         "inconclusive": 1
@@ -1769,30 +1769,30 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "rgbEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-rgb-underline-v1",
       "file": "rgb-observations.json",
-      "sha256": "343b4ce6f145b2458e6418fd17643e6a8ba775e3cfd18c98b72e3005b1c83111",
+      "sha256": "83c991ab716bc4128eefb5b7bb3d7df8be3b3a6a2e3dfedaaaa9d5286c99ded7",
       "counts": {
         "passed": 20
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "renditionEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-rendition-charsets-v3",
       "file": "rendition-observations.json",
-      "sha256": "12587fb435f3efb30ac561c1fcbbcc73aceffd1c9d0b1f76a76927c090191097",
+      "sha256": "cb6ccdeadac748e8efd3afd2af5a205fd148e03525daac962727a56d33b507e1",
       "counts": {
         "passed": 19
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "cursorEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-cursor-modes-v1",
       "file": "cursor-observations.json",
-      "sha256": "969f32f05787d595bdb301281d1fe2d8cb4f6b1638a0d8c32e8a92a3a5b727a4",
+      "sha256": "82088c46e955036dedc9c3a9c41e651917f4ededfc46d927aa475d37a3360422",
       "counts": {
         "passed": 8,
         "failed": 1
@@ -1800,10 +1800,10 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "pixelEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-render-pixels-v1",
       "file": "pixel-observations.json",
-      "sha256": "bda590d459f581bf895d470b613763acff667f9168b36610df3d944e01e1db5c",
+      "sha256": "4b65b4aa422b0c797ba4a42e9fc98dae5f0e9a8f507ac9cfda69694d5a376404",
       "counts": {
         "passed": 24,
         "failed": 1
@@ -1811,63 +1811,63 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "colorEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-runtime-colors-v1",
       "file": "color-observations.json",
-      "sha256": "b96edd94d76270905465d681e23a5ca174c7d3002d57ac6740128d9204e50c0b",
+      "sha256": "2a8f2e94cb04f589dcbe3a75a07c46204e6f711aa7e7ebee0ef87167f8ea7b6f",
       "counts": {
         "passed": 10
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "eraseEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-erasure-v1",
       "file": "erase-observations.json",
-      "sha256": "d69b2d589164e80c62b0aa0e300eed44e3206f041fd89b9d3725a053fa766ccc",
+      "sha256": "dadb272fe379d3f79ddc06a98128d09495e3f5121a2af726e792df6a7f88dbe3",
       "counts": {
         "passed": 13
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "editingEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-cell-editing-v1",
       "file": "editing-observations.json",
-      "sha256": "9ab78ef80a3d6c146b70ecbf6f3e0f62ad3c16c871de1a51ab1de345421fd594",
+      "sha256": "de604c05bb7be17c78d9c5e7f69bebd1a4c4144a6396731fbede66fe8b4a2c11",
       "counts": {
         "passed": 22
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "historyEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-history-scrolling-v1",
       "file": "history-observations.json",
-      "sha256": "b2522b5d673ca6291838d3f2844fa4344270b78f1e53b32dacf8cd0fb6e7c80c",
+      "sha256": "aee2ebc0fc1f58ce13c3f029ae87c32cbe35f8883ea96784a2995296a36c38c7",
       "counts": {
         "passed": 30
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "resizeEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-resize-reflow-v1",
       "file": "resize-observations.json",
-      "sha256": "e2bd7a8cd990f67bef8627bca0edfccd8ee8d938ad8fdecc6f2666399eefdcf1",
+      "sha256": "8af0089680c092a504dac890e73ee1474480812a6064eb697c179f15ed70a52e",
       "counts": {
         "passed": 3
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "reflowEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-ascii-reflow-v1",
       "file": "reflow-observations.json",
-      "sha256": "6057fc6dae96041c4df041ed8912c92ea48c9af36fd1476c939efd881d529e08",
+      "sha256": "3cf73de9d356dd3e95e198d58794e129929528b6634eafde3e0b7a11018b415b",
       "runFile": "rf-run.json",
-      "runSha256": "72ed5c1af52d09475278bd698131ccc23f41ecfd571fd6179c9256699ac5b5c6",
-      "adapterBundleSha256": "34cb07447783b173675087303a92995c029fdd9abf7c4e0856f43e6de1be0a4a",
+      "runSha256": "bb5797fc30ade1acab667343515c0bc69fb39d510e5869bc8ca39d50030b2dc6",
+      "adapterBundleSha256": "4da4fa9814f9f5a803f42a6a161cfade2c7e8985065134109c960fde4b804aa1",
       "contractsVersion": 1,
       "counts": {
         "supported": 1
@@ -1875,20 +1875,20 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "savedEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-saved-alternate-v1",
       "file": "saved-observations.json",
-      "sha256": "4e3871df5b02649fbff1130fe856d11af3199490ef13d32258b96da06fb9cbd8",
+      "sha256": "9f6b15d82c6675b3e9763b45bbbae53cb92053cd30abbf348b7472bef8c81336",
       "counts": {
         "passed": 9
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "metadataEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-pane-metadata-v1",
       "file": "metadata-observations.json",
-      "sha256": "b0cca4571f887388e525bec447cc8fcf8e72fba7fc09474c350973ca36c8a47f",
+      "sha256": "46f66ff5dc0d75dbd1375cba2e1332bff65bd68073e478c58d907b9af9a9cbe2",
       "counts": {
         "passed": 10,
         "inconclusive": 2,
@@ -1897,20 +1897,20 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "inputEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-routed-input-v6",
       "file": "input-observations.json",
-      "sha256": "d7bd9cf783ef3bd585adf83bd73911a22aede24bfc6e32cda869f5fc23803b4f",
+      "sha256": "1acbb27f8ff3152c19afffcac61f87bf9a4f9a58a41869f3c01794c31569095e",
       "counts": {
         "passed": 196
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "staticImageEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-static-images-v1",
       "file": "image-observations.json",
-      "sha256": "d0968ffee1f0c3d3511a4af1e5c99b034f1d55d0fe84fb651d7011aa408ad2ed",
+      "sha256": "2cd05947ed4f10f2f523ad16cdf3a954234e89999b4cc0c64461b751257e2740",
       "counts": {
         "passed": 21,
         "inconclusive": 2
@@ -1918,20 +1918,20 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "animationEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-kitty-animation-v2",
       "file": "animation-observations.json",
-      "sha256": "f783573b5ef497be53534428e33fce840309074e1a376011b5332bd343d8064b",
+      "sha256": "3c6c2e3a6a747a3205748191e1ec6198a94d70dedda5939d5d3b4dc11a2c2ee1",
       "counts": {
         "passed": 24
       },
       "provisionalUntil": "cell-receipt.json"
     },
     "queryEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-exact-queries-v1",
       "file": "query-observations.json",
-      "sha256": "e62e0cd21f709a5e33d7f39f6501d41b5d2242fba9e1193da8afe9e1b22e4b40",
+      "sha256": "75051fda4558b1ef7f866171fabe6b409b96eb8d469e0dd70680c3791e104490",
       "counts": {
         "matched": 26,
         "mismatched": 14
@@ -1939,19 +1939,19 @@
       "provisionalUntil": "cell-receipt.json"
     },
     "privateClipboardEvidence": {
-      "runId": "3031a6c075c20c46e959a372cacd8f1c",
+      "runId": "4b7d858c07c795f9c3516a00e1c7bf92",
       "suiteId": "ntilde-owned-private-clipboard-v1",
       "file": "private-clipboard-observations.json",
-      "sha256": "9fa17df6f06f400fbeaf301eea3d50e1f722da271f25136d2c4950a971b9f720",
+      "sha256": "5216a5455ba66249c356134d17cb2ee76efba5a7fbe031b776e076fea8f905b1",
       "counts": {
         "completedProbes": 3,
         "acceptedWrites": 2
       },
       "complete": true
     },
-    "ownershipProofSha256": "4240da97a708b9d702a1b46a4df5a97a2320a2cd9c8bf9bb38187826e1db998f",
-    "contextSha256": "6c78e269fc9a73c085bfc219d54e6b76edf238f1ad6c021e22973ba9ef670176",
-    "rawSha256": "3fcdac2da65bb7213e3fce2b63135c77a330a323a559df7e6f15451efcced98d",
+    "ownershipProofSha256": "2e1c66f9167a5af985f9a24a8f03119c1a94de333fc6da1f4d0f9eb479e37821",
+    "contextSha256": "cfce1de18ab3ddeef7e5450d943326ec13f3367b85a235b10b9ff14aa1fe4d21",
+    "rawSha256": "4cab42974cc67f39c6e2e6155d42b4f6e7f4eabd54e078a5197dd486600d56a7",
     "collectionScope": {
       "id": "owned-osc633-without-notification-suites-v5",
       "omittedSuites": [
@@ -1967,7 +1967,7 @@
       }
     },
     "fixtureRemoved": true,
-    "completedAt": "2026-12-01T16:16:16.441Z"
+    "completedAt": "2026-12-01T16:30:54.344Z"
   },
   "stockCollector": {
     "counts": {
@@ -1976,7 +1976,7 @@
       "unsupported": 1
     },
     "suiteComplete": false,
-    "rawSha256": "3fcdac2da65bb7213e3fce2b63135c77a330a323a559df7e6f15451efcced98d",
+    "rawSha256": "4cab42974cc67f39c6e2e6155d42b4f6e7f4eabd54e078a5197dd486600d56a7",
     "probeHash": "16a690f34c0e",
     "sourceRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
     "note": "Stock terminal-path grades from the same owned run; the OSC 720 effect does not change the stock score."

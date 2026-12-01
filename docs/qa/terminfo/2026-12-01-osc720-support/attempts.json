@@ -34,5 +34,11 @@
     "runId": "6224f6856da570e3c586d1a930ebe593",
     "status": "superseded",
     "reason": "The completed run passed. The next revision preserves completeness through parser transfer and drops queued moves superseded by newer user input."
+  },
+  {
+    "archive": "superseded/attempt-7.zip",
+    "runId": "3031a6c075c20c46e959a372cacd8f1c",
+    "status": "superseded",
+    "reason": "The completed run passed. The next revision invalidates older queued moves during alternate-screen transitions."
   }
 ]
