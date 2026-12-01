@@ -28,5 +28,11 @@
     "runId": "8a953e360f2281680a0ae75ee7123e27",
     "status": "superseded",
     "reason": "The completed run passed. Codex found that a clipped count could be read as zero, so the parser now refuses incomplete OSC 720 frames."
+  },
+  {
+    "archive": "superseded/attempt-6.zip",
+    "runId": "6224f6856da570e3c586d1a930ebe593",
+    "status": "superseded",
+    "reason": "The completed run passed. The next revision preserves completeness through parser transfer and drops queued moves superseded by newer user input."
   }
 ]

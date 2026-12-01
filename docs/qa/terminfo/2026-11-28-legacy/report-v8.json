@@ -753,15 +753,15 @@
       "queryWitness": null,
       "reassessment": {
         "measurement": {
-          "runId": "6224f6856da570e3c586d1a930ebe593",
-          "appRevision": "7636ad49054f1073df5d24efadff9ebeabbd8fdb",
-          "scriptsRevision": "7636ad49054f1073df5d24efadff9ebeabbd8fdb",
+          "runId": "3031a6c075c20c46e959a372cacd8f1c",
+          "appRevision": "c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
+          "scriptsRevision": "c9a52f5b0179f7a3667f33b398fa17c2332b78b9",
           "receiptSchemaVersion": 82,
-          "settingsSha256": "e5b416b901686200239927dbc7f224f8b94b7315627872e52cbd931eaeee7701"
+          "settingsSha256": "ffe63374796bb9495b03dd49fe6a32b537973b467704064e9ced18d77f94a252"
         },
         "qualification": {
           "path": "../2026-12-01-osc720-support/report.json",
-          "sha256": "ce548bc363ba1dec1483f5f42c158c5db02d6bb8ce0fced9b372981e5d2d062c"
+          "sha256": "5cb04af571c6c447367e5906ace3b83be036e3becfd571ad27305c6fee1e584b"
         },
         "doc": "../2026-12-01-osc720-support/report.md"
       }
@@ -854,7 +854,7 @@
     }
   ],
   "assessment": {
-    "requirementsSha256": "56a8d765831509730e2d6b9c4eb4738ce82383eb0d57327f8c9038ba58fdc256",
+    "requirementsSha256": "7e737b5e631c41bb9d17b68d37b72b8262206f73482425348b29e3b44f1f29ef",
     "previous": {
       "path": "report-v7.json",
       "sha256": "be9515e89f8981ce8aded973f28e6b61605fa149d868b462ee0132497c8a6625"

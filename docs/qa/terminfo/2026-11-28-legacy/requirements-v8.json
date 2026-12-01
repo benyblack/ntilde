@@ -12,7 +12,7 @@
     "caseId": "extensions.osc720-scroll-up",
     "qualification": {
       "path": "../2026-12-01-osc720-support/report.json",
-      "sha256": "ce548bc363ba1dec1483f5f42c158c5db02d6bb8ce0fced9b372981e5d2d062c"
+      "sha256": "5cb04af571c6c447367e5906ace3b83be036e3becfd571ad27305c6fee1e584b"
     },
     "doc": "../2026-12-01-osc720-support/report.md"
   }
