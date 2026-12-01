@@ -183,3 +183,19 @@ test('the width-switch reassessment changes only the DECCOLM row and owned total
         ownedDefault: { supported: 10, unsupported: 7, inconclusive: 0 },
         ownedWithChecksumOptIn: { supported: 11, unsupported: 6, inconclusive: 0 } });
 });
+
+test('the OSC 720 reassessment changes only its row and the owned totals', () => {
+    const script = fileURLToPath(new URL('../terminfo-legacy-baseline.mjs', import.meta.url));
+    execFileSync(process.execPath, [script, '--check', '--v8'], { stdio: 'pipe' });
+    const before = JSON.parse(readFileSync(join(publication, 'report-v7.json')));
+    const after = JSON.parse(readFileSync(join(publication, 'report-v8.json')));
+    const id = 'extensions.osc720-scroll-up';
+    const scrollUp = after.rows.find(row => row.id === id);
+    assert.deepEqual(after.rows.filter(row => row.id !== id), before.rows.filter(row => row.id !== id));
+    assert.equal(scrollUp.ownedDefault, 'supported');
+    assert.equal(scrollUp.pinnedVerdict, 'inconclusive');
+    assert.deepEqual(scrollUp.pinnedPaths, { terminal: 'inconclusive', termlessReplay: 'unsupported' });
+    assert.deepEqual(after.totals, { ...before.totals,
+        ownedDefault: { supported: 11, unsupported: 6, inconclusive: 0 },
+        ownedWithChecksumOptIn: { supported: 12, unsupported: 5, inconclusive: 0 } });
+});

@@ -95,6 +95,12 @@ a separate semantic conclusion and exact evidence blocker per requirement; it is
 not an upstream application score or a percentage comparable with the public
 leaderboard. Reproduce offline with `node scripts/terminfo-modern-results.mjs --check`.
 
+The [Legacy v8 assessment](terminfo/2026-11-28-legacy/report-v8.md) qualifies
+[OSC 720 viewport and saved-line effects](terminfo/2026-12-01-osc720-support/report.md).
+The same 17 requirements now have 11 supported owned effects with default
+feature gates and 12 with checksum opt-in. Reproduce with
+`node scripts/terminfo-legacy-baseline.mjs --check --v8`.
+
 The [Legacy v7 assessment](terminfo/2026-11-28-legacy/report-v7.md) qualifies
 [DECCOLM width switching](terminfo/2026-11-29-deccolm-switching/report.md) after
 the child sends mode 40. The internal cursor clamp, painted pane, and kernel

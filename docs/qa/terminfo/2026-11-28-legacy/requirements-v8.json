@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 8,
+  "baseRequirements": {
+    "path": "requirements-v1.json",
+    "sha256": "8545c79d60b5bd426cc4f31dec4b6268dad58fdb20e58efc16deb55aecf48d3f"
+  },
+  "previousAssessment": {
+    "path": "report-v7.json",
+    "sha256": "be9515e89f8981ce8aded973f28e6b61605fa149d868b462ee0132497c8a6625"
+  },
+  "reassessment": {
+    "caseId": "extensions.osc720-scroll-up",
+    "qualification": {
+      "path": "../2026-12-01-osc720-support/report.json",
+      "sha256": "09d7b37195de5b01733e33f157a14666b7a7697f8c4e3f167a8820e484d27511"
+    },
+    "doc": "../2026-12-01-osc720-support/report.md"
+  }
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "archive": "superseded/attempt-1.zip",
+    "runId": "5b6c3e0398b38aebabb3ece2d82dad66",
+    "status": "incomplete",
+    "reason": "The older DECCOLM replay refused a recognized mode-3 reply during finalization. The OSC 720 observations graded supported before this refusal."
+  },
+  {
+    "archive": "superseded/attempt-2.zip",
+    "runId": "9e0eee8d5a4e2d110699819dbb231d77",
+    "status": "incomplete",
+    "reason": "Unexpected keyboard input reached the terminal fence."
+  },
+  {
+    "archive": "superseded/attempt-3.zip",
+    "runId": "a515038fdd35b56e82a85babd567cb8f",
+    "status": "incomplete",
+    "reason": "The notification-free scope reproduced the DECCOLM finalization refusal. The full runner was updated to retain the recognized query result separately from width-switch evidence."
+  }
+]

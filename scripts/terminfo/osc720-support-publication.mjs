@@ -25,6 +25,8 @@ export function buildOsc720SupportPublication(root = directory) {
     try {
         extractOwnedArchive(root, manifest, scratch, join(root, 'owned-run.zip'));
         const read = name => readFileSync(join(scratch, name), 'utf8');
+        const context = JSON.parse(read('context.json'));
+        assert.ok(context.appVersion.endsWith('+' + manifest.appRevision), 'The retained App version label differs');
         const original = JSON.parse(read('cell-receipt.json'));
         const { schemaVersion, ownershipProofSha256, contextSha256, rawSha256, fixtureRemoved, completedAt, ...evidence } = original;
         assert.equal(fixtureRemoved, true);
