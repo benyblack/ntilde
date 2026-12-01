@@ -867,37 +867,34 @@ namespace Ntilde.Controls
 
         private void WireScrollbackViewRequests(RustPtySession session, AnsiParser parser)
         {
-            // Coalesce bursts while the dispatcher catches up. A new history
-            // generation invalidates queued requests for the previous history.
+            // Same-generation counts add from the first request's history tail.
+            // A new generation replaces queued requests for the previous history.
             var gate = new object();
-            int pendingLines = 0;
-            long generation = 0;
-            parser.OnScrollbackViewUp = (lines, historyGeneration) =>
+            (int Lines, long Generation, long Tail) pending = default;
+            parser.OnScrollbackViewUp = (lines, generation, tail) =>
             {
                 lock (gate)
                 {
-                    bool queued = pendingLines > 0;
-                    pendingLines = generation == historyGeneration
-                        ? (int)Math.Min(int.MaxValue, (long)pendingLines + lines)
-                        : lines;
-                    generation = historyGeneration;
+                    bool queued = pending.Lines > 0;
+                    if (queued && pending.Generation == generation)
+                        pending.Lines = (int)Math.Min(int.MaxValue, (long)pending.Lines + lines);
+                    else
+                        pending = (lines, generation, tail);
                     if (queued) return;
                 }
 
                 Dispatcher.Post(() =>
                 {
-                    int requestedLines;
-                    long requestedGeneration;
+                    (int Lines, long Generation, long Tail) request;
                     lock (gate)
                     {
-                        requestedLines = pendingLines;
-                        requestedGeneration = generation;
-                        pendingLines = 0;
+                        request = pending;
+                        pending = default;
                     }
 
                     if (!_disposed && ReferenceEquals(Session, session) && ReferenceEquals(Parser, parser) &&
                         !session.StoppingToken.IsCancellationRequested)
-                        TermView.ScrollUpFromOutput(requestedLines, requestedGeneration);
+                        TermView.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail);
                 });
             };
         }

@@ -165,13 +165,16 @@ namespace Ntilde.Shell
         }
 
         /// <summary>Applies an OSC 720 request to the current main-screen viewport.</summary>
-        internal void ScrollUpFromOutput(int lines, long expectedGeneration)
+        internal void ScrollUpFromOutput(int lines, long expectedGeneration, long requestTail)
         {
             var position = ReadScrollbackPosition();
             if (_retired || lines <= 0 || position.Maximum == 0 || position.Generation != expectedGeneration) return;
 
             int maximum = RebaseScrollOffsets(position);
-            int offset = (int)Math.Min(maximum, (long)_scrollOffset + lines);
+            // A historical view was rebased above. A live view starts from the
+            // live line at receipt, including rows appended before dispatch.
+            long origin = _scrollOffset == 0 ? Math.Clamp(position.Tail - requestTail, 0, maximum) : _scrollOffset;
+            int offset = (int)Math.Min(maximum, origin + lines);
             _justSwitchedFromAltScreen = false;
             _holdingOutputScrollback = true;
             _targetScrollOffset = offset;

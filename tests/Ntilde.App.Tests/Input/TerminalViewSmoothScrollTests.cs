@@ -108,7 +108,7 @@ namespace Ntilde.Tests.Input
         public void OutputScrollbackRequest_HoldsEvenOneLineAndResumesOnInput()
         {
             var (view, buffer) = CreateViewAtBottom();
-            view.ScrollUpFromOutput(1, buffer.Scrollback.Generation);
+            view.ScrollUpFromOutput(1, buffer.Scrollback.Generation, buffer.Scrollback.TotalRowsAppended);
             view.EnsureCursorVisible();
             Assert.Equal(1, view.ScrollOffset);
 
@@ -121,19 +121,37 @@ namespace Ntilde.Tests.Input
             Assert.Equal(0, view.ScrollOffset);
         }
 
+        [AvaloniaTheory]
+        [InlineData(0, 4)]
+        [InlineData(3, 7)]
+        public void OutputScrollbackRequest_UsesReceiptTimeAnchorAfterQueuedOutput(int initialOffset, int expectedOffset)
+        {
+            var (view, buffer) = CreateViewAtBottom();
+            view.ScrollOffset = initialOffset;
+            var parser = new AnsiParser(buffer);
+            (int Lines, long Generation, long Tail) request = default;
+            parser.OnScrollbackViewUp = (lines, generation, tail) => request = (lines, generation, tail);
+
+            parser.Process("\x1b]720;3\anew line\r\n");
+            view.ScrollUpFromOutput(request.Lines, request.Generation, request.Tail);
+
+            Assert.Equal(expectedOffset, view.ScrollOffset);
+        }
+
         [AvaloniaFact]
         public void OutputScrollbackRequest_ClampsAndCannotSurviveHistoryReplacement()
         {
             var (view, buffer) = CreateViewAtBottom();
             long generation = buffer.Scrollback.Generation;
-            view.ScrollUpFromOutput(int.MaxValue, generation);
+            long tail = buffer.Scrollback.TotalRowsAppended;
+            view.ScrollUpFromOutput(int.MaxValue, generation, tail);
             Assert.Equal(view.MaxScrollOffset, view.ScrollOffset);
 
             buffer.ClearScrollbackHistory();
             new AnsiParser(buffer).Process("new history\r\n");
             Assert.True(view.MaxScrollOffset > 0);
             view.EnsureCursorVisible();
-            view.ScrollUpFromOutput(1, generation);
+            view.ScrollUpFromOutput(1, generation, tail);
             Assert.Equal(0, view.ScrollOffset);
         }
 

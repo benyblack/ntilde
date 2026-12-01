@@ -22,11 +22,12 @@ public sealed class Osc720ScrollbackTests
         long generation = buffer.Scrollback.Generation;
         var screen = ReadScreen(buffer);
         var cursor = (buffer.CursorRow, buffer.CursorCol);
-        var requested = new List<(int, long)>();
-        parser.OnScrollbackViewUp = (lines, history) => requested.Add((lines, history));
+        long tail = buffer.Scrollback.TotalRowsAppended;
+        var requested = new List<(int, long, long)>();
+        parser.OnScrollbackViewUp = (lines, history, at) => requested.Add((lines, history, at));
 
         parser.Process("\x1b]720;3\a\x1b]720;99999999999999999\x1b\\");
-        Assert.Equal(new[] { (3, generation), (int.MaxValue, generation) }, requested);
+        Assert.Equal(new[] { (3, generation, tail), (int.MaxValue, generation, tail) }, requested);
         Assert.Equal(count, buffer.Scrollback.Count);
         Assert.Equal(screen, ReadScreen(buffer));
         Assert.Equal(cursor, (buffer.CursorRow, buffer.CursorCol));
@@ -62,7 +63,7 @@ public sealed class Osc720ScrollbackTests
     {
         var (parser, buffer) = CreateFixture();
         int count = buffer.Scrollback.Count;
-        parser.OnScrollbackViewUp = (_, _) => Assert.Fail("Unexpected viewport request");
+        parser.OnScrollbackViewUp = (_, _, _) => Assert.Fail("Unexpected viewport request");
         parser.Process(frame);
         Assert.Equal(count, buffer.Scrollback.Count);
     }
@@ -71,7 +72,7 @@ public sealed class Osc720ScrollbackTests
     public void EmptyCountClearsHistoryAndPositiveCountCannotMoveTheAlternateView()
     {
         var (parser, buffer) = CreateFixture();
-        parser.OnScrollbackViewUp = (_, _) => Assert.Fail("Unexpected viewport request");
+        parser.OnScrollbackViewUp = (_, _, _) => Assert.Fail("Unexpected viewport request");
         int count = buffer.Scrollback.Count;
         parser.Process("\x1b[?1049h\x1b]720;2\a\x1b[?1049l");
         Assert.Equal(count, buffer.Scrollback.Count);

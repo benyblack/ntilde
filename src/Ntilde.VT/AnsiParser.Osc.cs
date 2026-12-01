@@ -156,8 +156,8 @@ namespace Ntilde.VT
             }
         }
 
-        /// <summary>A counted OSC 720 viewport move and the history generation at receipt.</summary>
-        public Action<int, long>? OnScrollbackViewUp { get; set; }
+        /// <summary>A counted OSC 720 viewport move and the history generation and tail at receipt.</summary>
+        public Action<int, long, long>? OnScrollbackViewUp { get; set; }
 
         private void HandleScrollbackViewUp(string data)
         {
@@ -175,7 +175,7 @@ namespace Ntilde.VT
             if (lines == 0)
                 EraseInDisplay(3, allowHistoryErase: true);
             else if (!_buffer.IsAltScreenActive && _buffer.Scrollback.Count > 0)
-                OnScrollbackViewUp?.Invoke(lines, _buffer.Scrollback.Generation);
+                OnScrollbackViewUp?.Invoke(lines, _buffer.Scrollback.Generation, _buffer.Scrollback.TotalRowsAppended);
         }
 
         // OSC 8: hyperlinks (open/close)
