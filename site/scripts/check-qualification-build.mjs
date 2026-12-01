@@ -55,7 +55,9 @@ for (const key of Object.keys(outcomes)) check(outcomes[key] === data.totals[key
 
 // Claim, totals and source identity.
 const headings = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((match) => decode(match[1]).trim());
-check(headings.length === 1 && headings[0] === data.claim, `the page's h1 is not the claim sentence: ${JSON.stringify(headings)}`);
+check(headings.length === 1 && headings[0] === 'Core qualification', 'the page is missing the Core qualification heading');
+const claim = /<p[^>]*id="q-claim"[^>]*>([^<]*)<\/p>/.exec(text)?.[1]?.trim();
+check(claim === data.claim, 'the page does not show the pinned claim');
 const tiles = /aria-label="Result totals"[^>]*>([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? '';
 const shown = [...tiles.matchAll(/<dd[^>]*>\s*(\d+)\s*<\/dd>/g)].map((match) => Number(match[1]));
 const wanted = [data.totals.pass, data.totals.fail, data.totals.inconclusive, data.totals.total];
@@ -65,7 +67,8 @@ check(text.includes(data.source.publication), 'the page does not name its source
 check(text.includes(data.measurement.appRevision) && text.includes(data.measurement.scriptsRevision), 'the page does not show the App and scripts revisions');
 check(text.includes('operator-supplied, not independently'), 'the page does not say the version label is unverified');
 check(text.includes(data.scope), 'the page does not show the report scope');
-check(text.includes(data.reproduction.command), 'the page does not show the reproduction command');
+const setup = /<pre[^>]*aria-label="Commands to reproduce the check"[^>]*>\s*<code>([\s\S]*?)<\/code>/.exec(text)?.[1];
+check(setup?.endsWith(`${data.reproduction.fetchCommand}\n${data.reproduction.command}`), 'the page must fetch the pinned archive before checking it');
 
 // Privacy: nothing machine-specific or secret-shaped.
 for (const [pattern, what] of [
@@ -86,6 +89,7 @@ const hrefsIn = (markup) => [...markup.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].ma
 const hrefs = hrefsIn(html);
 // Only the page's own links must be pinned to the evidence commit; the shared footer links to main.
 const mainHrefs = new Set(hrefsIn(html.slice(html.indexOf('<main'), html.indexOf('</main>'))));
+check(mainHrefs.has(`${base}/compatibility/`), 'the page does not link to the compatibility breakdown');
 check(hrefs.length > data.totals.total * 2, 'page has suspiciously few links');
 const internal = (target) => {
   const clean = target.split('#')[0].split('?')[0];
