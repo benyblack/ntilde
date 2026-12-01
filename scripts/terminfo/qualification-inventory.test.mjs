@@ -559,7 +559,8 @@ test('the generated summary states its baseline and keeps the diagnostic out of 
     // OSC 701 adds one claim, a focused receipt, and the reply and stored-cell layers.
     // DECSSCLS adds the catalogue row, the native presentation layer and the focused receipt.
     // The DECCOLM reassessment retains both claims and adds a native capture receipt.
-    assert.ok(lfLength(Buffer.from(text)) < 44 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 436 * 1024, 'the generated files stay reviewable');
+    // The OSC 720 reassessment retains the original claim and adds a receipt and fresh stock provenance.
+    assert.ok(lfLength(Buffer.from(text)) < 44 * 1024 && lfLength(readFileSync(join(defaultQaRoot, inventoryFiles.json))) < 440 * 1024, 'the generated files stay reviewable');
 });
 
 test('the Core-gaps reconciliation admits exactly text.reverse-index-scroll and reset.method, with the reset() API layer named and no stock or Core movement', () => {
