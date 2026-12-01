@@ -1,3 +1,4 @@
+using System.Threading;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -311,10 +312,11 @@ namespace Ntilde.Shell
             InvalidateVisual();
         }
 
-        private bool _justSwitchedFromAltScreen;
+        private long _pendingAltReturn;
 
         private void OnScreenSwitched(bool isAltScreen)
         {
+            long revision = Interlocked.Increment(ref _outputScrollRevision);
             var source = _buffer;
             Dispatcher.UIThread.Post(() =>
             {
@@ -340,7 +342,7 @@ namespace Ntilde.Shell
             // to ensure the next content update resets scroll position
             if (!isAltScreen && _buffer != null)
             {
-                _justSwitchedFromAltScreen = true;
+                Volatile.Write(ref _pendingAltReturn, revision);
                 // Schedule scroll to cursor position after switching back to main screen
                 // Add a slight delay to handle potential buffering in remote connections
                 Dispatcher.UIThread.Post(async () =>
@@ -353,15 +355,15 @@ namespace Ntilde.Shell
             }
             else
             {
-                _justSwitchedFromAltScreen = false;
+                Volatile.Write(ref _pendingAltReturn, 0);
             }
         }
 
         // Property to allow external components to check if we just switched from alt screen
         public bool JustSwitchedFromAltScreen
         {
-            get => _justSwitchedFromAltScreen;
-            set => _justSwitchedFromAltScreen = value;
+            get => Volatile.Read(ref _pendingAltReturn) != 0;
+            set => Volatile.Write(ref _pendingAltReturn, value ? OutputScrollRevision : 0);
         }
 
         /// <summary>

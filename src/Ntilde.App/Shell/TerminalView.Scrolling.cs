@@ -13,7 +13,7 @@ namespace Ntilde.Shell
         private bool _enableSmoothScrolling = true;
         private int _targetScrollOffset;
         private bool _holdingOutputScrollback;
-        private long _inputScrollRevision;
+        private long _outputScrollRevision = 1;
         private long _scrollbackGeneration;
         private long _scrollbackTail;
         private int _scrollbackRows;
@@ -76,10 +76,9 @@ namespace Ntilde.Shell
         {
             if (_buffer == null) return;
 
-            if (_justSwitchedFromAltScreen)
+            if (Interlocked.Exchange(ref _pendingAltReturn, 0) != 0)
             {
                 ScrollOffset = 0;
-                _justSwitchedFromAltScreen = false;
                 return;
             }
 
@@ -167,21 +166,25 @@ namespace Ntilde.Shell
         }
 
         // Read by the parser thread when it queues a viewport request.
-        internal long InputScrollRevision => Volatile.Read(ref _inputScrollRevision);
+        internal long OutputScrollRevision => Volatile.Read(ref _outputScrollRevision);
 
         /// <summary>Applies an OSC 720 request to the current main-screen viewport.</summary>
-        internal void ScrollUpFromOutput(int lines, long expectedGeneration, long requestTail, long inputRevision)
+        internal void ScrollUpFromOutput(int lines, long expectedGeneration, long requestTail, long revision)
         {
-            if (_retired || lines <= 0 || inputRevision != InputScrollRevision) return;
+            if (_retired || lines <= 0) return;
             var position = ReadScrollbackPosition();
-            if (position.Maximum == 0 || position.Generation != expectedGeneration) return;
+            long pendingAltReturn = Volatile.Read(ref _pendingAltReturn);
+            if (position.Maximum == 0 || position.Generation != expectedGeneration || revision != OutputScrollRevision) return;
 
             int maximum = RebaseScrollOffsets(position);
             // A historical view was rebased above. A live view starts from the
             // live line at receipt, including rows appended before dispatch.
             long origin = _scrollOffset == 0 ? Math.Clamp(position.Tail - requestTail, 0, maximum) : _scrollOffset;
             int offset = (int)Math.Min(maximum, origin + lines);
-            _justSwitchedFromAltScreen = false;
+            // Cancel only the return reset this request observed. A later screen
+            // switch can post a different reset from the parser thread.
+            if (pendingAltReturn != 0)
+                Interlocked.CompareExchange(ref _pendingAltReturn, 0, pendingAltReturn);
             _holdingOutputScrollback = true;
             _targetScrollOffset = offset;
             SetScrollOffsetCore(offset, maximum);
@@ -226,7 +229,7 @@ namespace Ntilde.Shell
         /// </remarks>
         public void ScrollToInputLine()
         {
-            Interlocked.Increment(ref _inputScrollRevision);
+            Interlocked.Increment(ref _outputScrollRevision);
             ScrollOffset = 0;
         }
 
