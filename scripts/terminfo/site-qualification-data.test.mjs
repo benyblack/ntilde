@@ -87,9 +87,12 @@ test('the pin is tied to the publication’s own verified manifest, and every ro
     assert.equal(pin.publication, scriptPublication);
     assert.equal(pin.sha256['measurement.json'], manifestSha256);
     assert.equal(loadMeasurement().measurement.runId, pin.expected.runId);
+    const data = buildQualificationData();
+    const requirementsDir = pin.requirements.slice(0, pin.requirements.lastIndexOf('/') + 1);
+    assert.equal(data.reproduction.fetchCommand, `node scripts/terminfo/evidence-store.mjs fetch ${requirementsDir} ${pin.publication}/`);
     assert.ok(readFileSync(join(repoRoot, pin.publication, 'report.md'), 'utf8').includes(`node ${pin.publicationScript} --check`));
     const lines = readFileSync(join(repoRoot, pin.publication, 'report.md'), 'utf8').split(/\r?\n/);
-    for (const row of buildQualificationData().rows) {
+    for (const row of data.rows) {
         const line = Number(/#L(\d+)$/.exec(row.reportRowUrl)[1]);
         assert.ok(lines[line - 1].startsWith(`| [\`${row.id}\`](`), row.id);
     }

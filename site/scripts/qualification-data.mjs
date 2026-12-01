@@ -442,6 +442,7 @@ export function buildQualificationData({ base = repoRoot, pin = loadPin() } = {}
       complete: attempts.filter((a) => a.status === 'complete').length,
     },
     reproduction: {
+      fetchCommand: `node scripts/terminfo/evidence-store.mjs fetch ${path.posix.dirname(pin.requirements)}/ ${pin.publication}/`,
       command: `node ${pin.publicationScript} --check`,
       sourceCommand: `node ${pin.publicationScript} --assert-current-source`,
     },
