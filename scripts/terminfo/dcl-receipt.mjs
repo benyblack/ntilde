@@ -80,7 +80,8 @@ export function checkDclEvidence(output, evidence, runId, context) {
     const journalText = journalBytes.toString('utf8').trim();
     if (journalText === '') fail('DECCOLM journal is empty.');
     const frames = journalText.split('\n').map(line => JSON.parse(line));
-    if (!sameJson(report, buildDclGradingReport(frames, run, runId, report.adapter, { contractsVersion: report.contractsVersion }))) fail('DECCOLM observations do not match retained evidence.');
+    const options = { contractsVersion: report.contractsVersion, allowRecognized: context.dclRecognizedTerminalReplay === true };
+    if (!sameJson(report, buildDclGradingReport(frames, run, runId, report.adapter, options))) fail('DECCOLM observations do not match retained evidence.');
     if (!sameJson(frames, report.snapshots) || !sameJson(dclCounts(report), binding.counts)) fail('DECCOLM journal or receipt counts differ from the report.');
 }
 

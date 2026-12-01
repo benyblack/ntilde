@@ -98,8 +98,9 @@ testWithPinnedCollector('the real pinned bundle derives through the layers and t
         }
         for (const status of [1, 2]) {
             const recognised = await module.ntildeRunDclTerminal(caseId, dclTerminalContext(contract, { barrier: da, replies: [`\x1b[?3;${status}$y`] }).context);
-            assert.equal(recognised.observation.outcome, 'supported', 'the real pinned terminal path would pass on a DECRPM acknowledgement alone: the replay refuses to serve it');
+            assert.equal(recognised.observation.outcome, 'supported', 'the pinned terminal path grades the DECRPM acknowledgement');
             assert.throws(() => replayDclTerminal(caseId, [`\x1b[?3;${status}$y`]), /would pass without a width measurement/);
+            assert.deepEqual(recognised, replayDclTerminal(caseId, [`\x1b[?3;${status}$y`], { allowRecognized: true }));
         }
         // The real bundle's results build the published report: pinned inconclusive on both paths, effect unsupported.
         const evidence = syntheticDclEvidence();

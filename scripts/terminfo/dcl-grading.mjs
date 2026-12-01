@@ -65,13 +65,13 @@ export function validateDclEvidence(frames, run, runId, adapter) {
 
 const repliesOf = (contract, recorded, readFrames) =>
     suiteReplyLists({ label, contract, recorded, readFrames, validateExchange: validateDclExchange });
-const verifyPinnedReplays = (contract, recorded, readFrames, { replayModule = null } = {}) => {
+const verifyPinnedReplays = (contract, recorded, readFrames, replayModule, allowRecognized) => {
     const { termless, terminal } = recorded.pinned ?? {};
     if (termless?.probeId !== contract.caseId || terminal?.probeId !== contract.caseId || !termless.observation || !terminal.observation) throw new Error(`Missing pinned ${contract.caseId} grading results.`);
     const termlessExchange = validateDclExchange(readFrames[contract.pinnedRead].report), terminalExchange = validateDclExchange(readFrames[contract.pinnedTerminalRead].report);
     const cols = readFrames[contract.pinnedRead].screen.cols;
     requirePinnedAgreement(contract, termless, replayDclTermless(contract.caseId, termlessExchange.replies.join(''), cols), label);
-    requirePinnedAgreement(contract, terminal, replayDclTerminal(contract.caseId, terminalExchange.replies), label);
+    requirePinnedAgreement(contract, terminal, replayDclTerminal(contract.caseId, terminalExchange.replies, { allowRecognized }), label);
     if (replayModule) {
         const termlessContext = dclRecordingContext(contract, termlessExchange, cols);
         requireReplayAgreement(contract, replayModule.ntildeRunDclTermless(contract.caseId, termlessContext.context), termless);
@@ -101,7 +101,7 @@ function deriveDclCase(contract, recorded, { replies, observation, effect, terml
 }
 
 /** Re-derive and cross-check every case; throw on any disagreement. */
-export function buildDclGradingReport(frames, run, runId, adapter, { contractsVersion = dclContractsVersion, replayModule = null } = {}) {
+export function buildDclGradingReport(frames, run, runId, adapter, { contractsVersion = dclContractsVersion, replayModule = null, allowRecognized = false } = {}) {
     validateDclEvidence(frames, run, runId, adapter);
     let frameIndex = 2;
     const cases = [];
@@ -117,7 +117,7 @@ export function buildDclGradingReport(frames, run, runId, adapter, { contractsVe
         const replies = repliesOf(contract, recorded, readFrames);
         const observation = dclObservation(contract, readFrames, replies, dclNoncePrefix + runId);
         const effect = gradeDclCase(contract, observation, contractsVersion);
-        const { termless, terminal } = verifyPinnedReplays(contract, recorded, readFrames, { replayModule });
+        const { termless, terminal } = verifyPinnedReplays(contract, recorded, readFrames, replayModule, allowRecognized);
         cases.push(deriveDclCase(contract, recorded, { replies, observation, effect, termless, terminal, contractsVersion, edgeBinding: frames[0].screen.colorBinding }));
     }
     return { schemaVersion: 1, suiteId: dclSuiteId, runId, contractsVersion, adapter, scope, initialSnapshot: 0, restoredSnapshot: frames.length - 1, cases, snapshots: frames };

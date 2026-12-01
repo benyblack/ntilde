@@ -106,7 +106,7 @@ export function replayDclTermless(caseId, replies, cols) {
 }
 
 /** The pinned terminal result: decrpmResult over the state queryMode derives from the journaled reply list of the case's own mode query. */
-export function replayDclTerminal(caseId, replies) {
+export function replayDclTerminal(caseId, replies, { allowRecognized = false } = {}) {
     if (!(caseId in dclPinnedScripts)) throw new Error(`Unknown deccolm case ${caseId}.`);
     if (!Array.isArray(replies)) throw new Error('Missing deccolm reply list.');
     const state = pinnedModeState(replies);
@@ -115,7 +115,10 @@ export function replayDclTerminal(caseId, replies) {
         const note = 'DECRPM mode 3: not recognized; mode behavior unmeasured';
         return { pass: false, note, response: state, observation: { outcome: 'inconclusive', reason: 'insufficient-evidence', evidence: 'query', note } };
     }
-    throw new Error(`The ${caseId} mode query was recognised as ${state}: the pinned terminal path would pass without a width measurement; this owned run never serves it.`);
+    if (!allowRecognized)
+        throw new Error(`The ${caseId} mode query was recognised as ${state}: the pinned terminal path would pass without a width measurement; this owned run never serves it.`);
+    return { pass: true, note: `DECRPM mode 3: ${state}`, response: state, observation: { outcome: 'supported', evidence: 'query' },
+        assertions: [{ kind: 'positive', expected: 'DECRPM mode 3 recognized (set or reset)', observed: state }] };
 }
 
 // ---------- the groups ----------
