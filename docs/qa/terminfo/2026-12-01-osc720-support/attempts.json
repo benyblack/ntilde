@@ -16,5 +16,11 @@
     "runId": "a515038fdd35b56e82a85babd567cb8f",
     "status": "incomplete",
     "reason": "The notification-free scope reproduced the DECCOLM finalization refusal. The full runner was updated to retain the recognized query result separately from width-switch evidence."
+  },
+  {
+    "archive": "superseded/attempt-4.zip",
+    "runId": "bf4e58ddb33f75d4807a51ca7e79f4b1",
+    "status": "superseded",
+    "reason": "The completed run passed the OSC 720 effect. Codex found a viewport anchoring race when more output arrived before the dispatcher, so the App was fixed and measured again."
   }
 ]

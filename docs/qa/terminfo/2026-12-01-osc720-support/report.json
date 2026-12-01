@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "suiteId": "ntilde-owned-osc720-graded-v1",
   "contractsVersion": 1,
-  "runId": "bf4e58ddb33f75d4807a51ca7e79f4b1",
+  "runId": "8a953e360f2281680a0ae75ee7123e27",
   "adapter": {
     "id": "ntilde-owned-osc720-grading-v1",
     "derivedFromAdapterId": "ntilde-owned-left-right-margins-grading-v1",
-    "bundleSha256": "bab5149234ca6736cd266629e65fdb3d7f342108a7543a494d6347f3a709cbec",
+    "bundleSha256": "195d693f3879dac2ad2dc6de66aff11e1eea8101b468cd31800c732d10ac2230",
     "upstreamBundleSha256": "aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6"
   },
   "scope": "Pinned terminfo.dev@4.0.0 paths for extensions.osc720-scroll-up preserved: the terminal path (two writes, a cursor-position query and unverifiedEffect; always inconclusive, evidence \"consumed\", and the path the stock collector grades) and the termless function (thirty fed lines, two scrollback reads and the bare OSC 720 BEL, which carries no `;` and so is not dispatched by urxvt either; replayed UNCHANGED over a parent-built scrollback context mapped from the App view position, which is not a termless backend run and not a stock grade), beside a separately identified effect contract graded by an independent oracle written from rxvt-unicode: OSC 720 ; Pt moves the viewing window up Pt lines and, for a zero or empty Pt, clears the scrollback (rxvt(7) and src/command.C scr_page / scr_erase_savelines); an OSC is dispatched only after a `;`, so the pinned bare form is ignored by urxvt and is expected to change nothing. Observed quantities are the App view scroll position, the stored history (count, generation, evictions and content), the cursor and the screen; the wheel (a routed generated-input notch) and ED 3 are observer controls only and never evidence for OSC 720. No OSC 721, painted pixels, remote/mux, Windows/Linux, stock-score or common-harness claim.",
@@ -20,18 +20,18 @@
             "wheelDelta": 1,
             "column": 1,
             "row": 1,
-            "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+            "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
           },
           "eventDispatched": true,
           "handled": true,
           "boundary": "avalonia-routed",
           "observationAvailable": true,
           "postVerified": true,
-          "observedAt": "2026-12-01T15:35:18.037Z"
+          "observedAt": "2026-12-01T15:50:51.230Z"
         }
       ],
-      "startedAt": "2026-12-01T15:35:18.000Z",
-      "finishedAt": "2026-12-01T15:35:18.038Z"
+      "startedAt": "2026-12-01T15:50:51.195Z",
+      "finishedAt": "2026-12-01T15:50:51.230Z"
     },
     {
       "action": "scroll-down",
@@ -42,18 +42,18 @@
             "wheelDelta": -1,
             "column": 1,
             "row": 1,
-            "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+            "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
           },
           "eventDispatched": true,
           "handled": true,
           "boundary": "avalonia-routed",
           "observationAvailable": true,
           "postVerified": true,
-          "observedAt": "2026-12-01T15:35:19.593Z"
+          "observedAt": "2026-12-01T15:50:52.780Z"
         }
       ],
-      "startedAt": "2026-12-01T15:35:19.572Z",
-      "finishedAt": "2026-12-01T15:35:19.594Z"
+      "startedAt": "2026-12-01T15:50:52.760Z",
+      "finishedAt": "2026-12-01T15:50:52.780Z"
     },
     {
       "action": "scroll-down",
@@ -64,18 +64,18 @@
             "wheelDelta": -1,
             "column": 1,
             "row": 1,
-            "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+            "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
           },
           "eventDispatched": true,
           "handled": true,
           "boundary": "avalonia-routed",
           "observationAvailable": true,
           "postVerified": true,
-          "observedAt": "2026-12-01T15:35:19.622Z"
+          "observedAt": "2026-12-01T15:50:52.805Z"
         }
       ],
-      "startedAt": "2026-12-01T15:35:19.600Z",
-      "finishedAt": "2026-12-01T15:35:19.622Z"
+      "startedAt": "2026-12-01T15:50:52.786Z",
+      "finishedAt": "2026-12-01T15:50:52.805Z"
     },
     {
       "action": "scroll-up",
@@ -86,18 +86,18 @@
             "wheelDelta": 1,
             "column": 1,
             "row": 1,
-            "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+            "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
           },
           "eventDispatched": true,
           "handled": true,
           "boundary": "avalonia-routed",
           "observationAvailable": true,
           "postVerified": true,
-          "observedAt": "2026-12-01T15:35:21.203Z"
+          "observedAt": "2026-12-01T15:50:54.388Z"
         }
       ],
-      "startedAt": "2026-12-01T15:35:21.185Z",
-      "finishedAt": "2026-12-01T15:35:21.203Z"
+      "startedAt": "2026-12-01T15:50:54.369Z",
+      "finishedAt": "2026-12-01T15:50:54.388Z"
     },
     {
       "action": "scroll-down",
@@ -108,18 +108,18 @@
             "wheelDelta": -1,
             "column": 1,
             "row": 1,
-            "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+            "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
           },
           "eventDispatched": true,
           "handled": true,
           "boundary": "avalonia-routed",
           "observationAvailable": true,
           "postVerified": true,
-          "observedAt": "2026-12-01T15:35:22.740Z"
+          "observedAt": "2026-12-01T15:50:55.933Z"
         }
       ],
-      "startedAt": "2026-12-01T15:35:22.721Z",
-      "finishedAt": "2026-12-01T15:35:22.740Z"
+      "startedAt": "2026-12-01T15:50:55.912Z",
+      "finishedAt": "2026-12-01T15:50:55.933Z"
     },
     {
       "action": "scroll-down",
@@ -130,18 +130,18 @@
             "wheelDelta": -1,
             "column": 1,
             "row": 1,
-            "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+            "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
           },
           "eventDispatched": true,
           "handled": true,
           "boundary": "avalonia-routed",
           "observationAvailable": true,
           "postVerified": true,
-          "observedAt": "2026-12-01T15:35:22.764Z"
+          "observedAt": "2026-12-01T15:50:55.959Z"
         }
       ],
-      "startedAt": "2026-12-01T15:35:22.746Z",
-      "finishedAt": "2026-12-01T15:35:22.764Z"
+      "startedAt": "2026-12-01T15:50:55.939Z",
+      "finishedAt": "2026-12-01T15:50:55.959Z"
     }
   ],
   "cases": [
@@ -617,7 +617,7 @@
               "action": "scroll-up",
               "response": {
                 "ok": true,
-                "ownerPid": 62631,
+                "ownerPid": 89328,
                 "action": "scroll-up",
                 "notches": [
                   {
@@ -626,25 +626,25 @@
                       "wheelDelta": 1,
                       "column": 1,
                       "row": 1,
-                      "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+                      "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
                     },
                     "eventDispatched": true,
                     "handled": true,
                     "boundary": "avalonia-routed",
                     "observationAvailable": true,
                     "postVerified": true,
-                    "observedAt": "2026-12-01T15:35:18.037Z"
+                    "observedAt": "2026-12-01T15:50:51.230Z"
                   }
                 ],
-                "startedAt": "2026-12-01T15:35:18.000Z",
-                "finishedAt": "2026-12-01T15:35:18.038Z"
+                "startedAt": "2026-12-01T15:50:51.195Z",
+                "finishedAt": "2026-12-01T15:50:51.230Z"
               }
             },
             {
               "action": "scroll-down",
               "response": {
                 "ok": true,
-                "ownerPid": 62631,
+                "ownerPid": 89328,
                 "action": "scroll-down",
                 "notches": [
                   {
@@ -653,25 +653,25 @@
                       "wheelDelta": -1,
                       "column": 1,
                       "row": 1,
-                      "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+                      "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
                     },
                     "eventDispatched": true,
                     "handled": true,
                     "boundary": "avalonia-routed",
                     "observationAvailable": true,
                     "postVerified": true,
-                    "observedAt": "2026-12-01T15:35:19.593Z"
+                    "observedAt": "2026-12-01T15:50:52.780Z"
                   }
                 ],
-                "startedAt": "2026-12-01T15:35:19.572Z",
-                "finishedAt": "2026-12-01T15:35:19.594Z"
+                "startedAt": "2026-12-01T15:50:52.760Z",
+                "finishedAt": "2026-12-01T15:50:52.780Z"
               }
             },
             {
               "action": "scroll-down",
               "response": {
                 "ok": true,
-                "ownerPid": 62631,
+                "ownerPid": 89328,
                 "action": "scroll-down",
                 "notches": [
                   {
@@ -680,18 +680,18 @@
                       "wheelDelta": -1,
                       "column": 1,
                       "row": 1,
-                      "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+                      "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
                     },
                     "eventDispatched": true,
                     "handled": true,
                     "boundary": "avalonia-routed",
                     "observationAvailable": true,
                     "postVerified": true,
-                    "observedAt": "2026-12-01T15:35:19.622Z"
+                    "observedAt": "2026-12-01T15:50:52.805Z"
                   }
                 ],
-                "startedAt": "2026-12-01T15:35:19.600Z",
-                "finishedAt": "2026-12-01T15:35:19.622Z"
+                "startedAt": "2026-12-01T15:50:52.786Z",
+                "finishedAt": "2026-12-01T15:50:52.805Z"
               }
             }
           ]
@@ -871,7 +871,7 @@
               "action": "scroll-up",
               "response": {
                 "ok": true,
-                "ownerPid": 62631,
+                "ownerPid": 89328,
                 "action": "scroll-up",
                 "notches": [
                   {
@@ -880,25 +880,25 @@
                       "wheelDelta": 1,
                       "column": 1,
                       "row": 1,
-                      "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+                      "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
                     },
                     "eventDispatched": true,
                     "handled": true,
                     "boundary": "avalonia-routed",
                     "observationAvailable": true,
                     "postVerified": true,
-                    "observedAt": "2026-12-01T15:35:21.203Z"
+                    "observedAt": "2026-12-01T15:50:54.388Z"
                   }
                 ],
-                "startedAt": "2026-12-01T15:35:21.185Z",
-                "finishedAt": "2026-12-01T15:35:21.203Z"
+                "startedAt": "2026-12-01T15:50:54.369Z",
+                "finishedAt": "2026-12-01T15:50:54.388Z"
               }
             },
             {
               "action": "scroll-down",
               "response": {
                 "ok": true,
-                "ownerPid": 62631,
+                "ownerPid": 89328,
                 "action": "scroll-down",
                 "notches": [
                   {
@@ -907,25 +907,25 @@
                       "wheelDelta": -1,
                       "column": 1,
                       "row": 1,
-                      "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+                      "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
                     },
                     "eventDispatched": true,
                     "handled": true,
                     "boundary": "avalonia-routed",
                     "observationAvailable": true,
                     "postVerified": true,
-                    "observedAt": "2026-12-01T15:35:22.740Z"
+                    "observedAt": "2026-12-01T15:50:55.933Z"
                   }
                 ],
-                "startedAt": "2026-12-01T15:35:22.721Z",
-                "finishedAt": "2026-12-01T15:35:22.740Z"
+                "startedAt": "2026-12-01T15:50:55.912Z",
+                "finishedAt": "2026-12-01T15:50:55.933Z"
               }
             },
             {
               "action": "scroll-down",
               "response": {
                 "ok": true,
-                "ownerPid": 62631,
+                "ownerPid": 89328,
                 "action": "scroll-down",
                 "notches": [
                   {
@@ -934,18 +934,18 @@
                       "wheelDelta": -1,
                       "column": 1,
                       "row": 1,
-                      "paneId": "b46a7b05-0bd3-4f6c-8f13-056c3205d52f"
+                      "paneId": "8354336e-00bc-47ea-85ec-7a4abef21f7e"
                     },
                     "eventDispatched": true,
                     "handled": true,
                     "boundary": "avalonia-routed",
                     "observationAvailable": true,
                     "postVerified": true,
-                    "observedAt": "2026-12-01T15:35:22.764Z"
+                    "observedAt": "2026-12-01T15:50:55.959Z"
                   }
                 ],
-                "startedAt": "2026-12-01T15:35:22.746Z",
-                "finishedAt": "2026-12-01T15:35:22.764Z"
+                "startedAt": "2026-12-01T15:50:55.939Z",
+                "finishedAt": "2026-12-01T15:50:55.959Z"
               }
             }
           ]

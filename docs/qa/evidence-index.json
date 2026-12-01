@@ -2303,8 +2303,8 @@
       "release": "qa-evidence-2026-11"
     },
     "docs/qa/terminfo/2026-12-01-osc720-support/owned-run.zip": {
-      "sha256": "2d37b781d258b54bdf14a1f26198adf5222a84b6886df6cce7b500dba8fec2c5",
-      "size": 18455650,
+      "sha256": "cf36c9fe29bd10764c31df1dd85fed49cb3030a6faf0150a850cb1ddfc4b3c0b",
+      "size": 18433438,
       "release": "qa-evidence-2026-12"
     },
     "docs/qa/terminfo/2026-12-01-osc720-support/superseded/attempt-1.zip": {
@@ -2320,6 +2320,11 @@
     "docs/qa/terminfo/2026-12-01-osc720-support/superseded/attempt-3.zip": {
       "sha256": "f1a604102d52ac85f8d694b2a287e2642b37ac4648f0161826ccc1ce854b3a52",
       "size": 18315666,
+      "release": "qa-evidence-2026-12"
+    },
+    "docs/qa/terminfo/2026-12-01-osc720-support/superseded/attempt-4.zip": {
+      "sha256": "2d37b781d258b54bdf14a1f26198adf5222a84b6886df6cce7b500dba8fec2c5",
+      "size": 18455650,
       "release": "qa-evidence-2026-12"
     }
   }

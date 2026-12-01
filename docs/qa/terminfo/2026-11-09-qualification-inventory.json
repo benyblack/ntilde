@@ -41,16 +41,17 @@
   },
   "totals": {
     "uniqueBenchmarkIds": 167,
-    "suiteClaims": 172,
+    "suiteClaims": 173,
     "idsWithMultipleClaims": [
       "extensions.osc-633-vscode",
+      "extensions.osc720-scroll-up",
       "extensions.sixel",
       "modes.deccolm",
       "sgr.bg.standard",
       "sgr.fg.standard"
     ],
-    "effectSupportedIds": 156,
-    "effectUnsupportedIds": 9,
+    "effectSupportedIds": 157,
+    "effectUnsupportedIds": 8,
     "effectOtherIds": 2,
     "pinnedAndEffectSupportedIds": 98,
     "effectSupportedPinnedInconclusiveIds": [
@@ -86,6 +87,7 @@
       "extensions.osc633-p",
       "extensions.osc7-cwd",
       "extensions.osc702-version",
+      "extensions.osc720-scroll-up",
       "extensions.osc776-cell-size",
       "extensions.osc777-notify",
       "extensions.osc9-progress",
@@ -120,12 +122,11 @@
       "extensions.osc52-read",
       "extensions.osc701-locale",
       "extensions.osc710-font-normal",
-      "extensions.osc720-scroll-up",
       "modes.decsclm",
       "modes.decsscls"
     ],
-    "effectSupportedOfStockInconclusive": 154,
-    "effectUnsupportedOfStockInconclusive": 8,
+    "effectSupportedOfStockInconclusive": 155,
+    "effectUnsupportedOfStockInconclusive": 7,
     "pinnedSupportedOfStockInconclusive": 96,
     "reassessedStockUnsupportedIds": [
       "extensions.osc5522-clipboard"
@@ -143,8 +144,8 @@
       "stockInconclusive": 168
     },
     "remainingAgainstStockInconclusive": {
-      "effectUnqualified": 14,
-      "effectMeasuredUnsupported": 8,
+      "effectUnqualified": 13,
+      "effectMeasuredUnsupported": 7,
       "effectMeasuredOther": 2,
       "effectNotMeasured": 4,
       "notPinnedSupported": 72
@@ -4810,6 +4811,76 @@
         "status": "passed",
         "command": "node --test scripts/terminfo/column-switch-publication.test.mjs",
         "testSha256": "b1ac8bf63fe55334496251c541f7842ec6bf5bfd71d2efa4ea2733f69a19dcae"
+      }
+    },
+    {
+      "suite": "osc720-support",
+      "suiteId": "ntilde-owned-osc720-graded-v1",
+      "contractsVersion": 1,
+      "liveContractsVersion": 1,
+      "publication": "2026-12-01-osc720-support/",
+      "doc": "2026-12-01-osc720-support/report.md",
+      "caseCount": 1,
+      "caseIds": [
+        "extensions.osc720-scroll-up"
+      ],
+      "evidence": {
+        "files": 10,
+        "bytes": 80528933,
+        "sha256": "bbab313e9c1a314b683c940c9d505880a927b3dd162e18576c8c623128f9c323"
+      },
+      "receipt": {
+        "schemaVersion": 82,
+        "runId": "8a953e360f2281680a0ae75ee7123e27",
+        "cellReceipt": {
+          "file": "cell-observations.json",
+          "sha256": "fb3aa17459aa649565beb3e1d86eaa6c46f3d9e611582b6194c9f9aef0ca7d75"
+        },
+        "suiteEvidence": {
+          "suiteId": "ntilde-owned-osc720-graded-v1",
+          "file": "ovu-observations.json",
+          "sha256": "3a8629d41c83166edb159a4b6a606c90908ccedd76ef026c9dcd919d51a03d31",
+          "runFile": "ovu-run.json",
+          "runSha256": "dd42d9bc532eacd6aaea7b07624e8b7da9fd243a49518c09249cd279170e58cc",
+          "counts": {
+            "inconclusive/supported": 1
+          },
+          "contractsVersion": 1
+        }
+      },
+      "run": {
+        "ownedRunId": "8a953e360f2281680a0ae75ee7123e27",
+        "measuredAt": "2026-12-01T15:52:01.597Z",
+        "appRevision": "7b3d090339228fc64d02d1b3bb03af46db3c14c2",
+        "appVersion": "0.15.0+7b3d090339228fc64d02d1b3bb03af46db3c14c2",
+        "appVersionSource": "operator supplied; not independently verified",
+        "executableSha256": "f5814e51a9d361d665c5818fe3dd385086f3eec0f789eb8715ad1e6931fb9bf8",
+        "scriptsRevision": "7b3d090339228fc64d02d1b3bb03af46db3c14c2",
+        "collectorAdapterId": "ntilde-owned-macos-v1",
+        "collectorAdapterBundleSha256": "ecefefa10403a22326ea88704fccd3ad49c9a3aebaf58b80afa33f10d73a291a",
+        "gradingAdapterId": "ntilde-owned-osc720-grading-v1",
+        "gradingAdapterBundleSha256": "195d693f3879dac2ad2dc6de66aff11e1eea8101b468cd31800c732d10ac2230",
+        "sourceSnapshotPolicy": "readonly-owned-source-graph-v80",
+        "sourceSnapshotManifestSha256": "c4b48ee27816e36accb9144ad9d4e30ee01e2b0dbde391fb4a272c22f7c39aac"
+      },
+      "stock": {
+        "basis": "collected-run-id-recorded",
+        "runId": "1f37acd1e88ad571b6b4f3376952e54d",
+        "counts": {
+          "inconclusive": 156,
+          "supported": 98,
+          "unsupported": 1
+        },
+        "suiteComplete": false,
+        "probeHash": "16a690f34c0e",
+        "rawSha256": "b3e67f0d0ec948cbc3a42a0289d9f09a83c499a4fbdabc7b88b9d9a99b6ffcb8",
+        "sourceRevision": "cf7d8759c7e637aa8dba1e429f3dddd1c0124158",
+        "note": "Stock terminal-path grades from the same owned run; the OSC 720 effect does not change the stock score."
+      },
+      "rederivation": {
+        "status": "passed",
+        "command": "node --test scripts/terminfo/osc720-support-publication.test.mjs",
+        "testSha256": "0e4f80e29fd503fd0d5808db34c4156a1bfa936f3c5a0b45e2eb01faaf805d7f"
       }
     },
     {
@@ -9647,15 +9718,23 @@
           {
             "suite": "osc720",
             "verdict": "inconclusive"
+          },
+          {
+            "suite": "osc720-support",
+            "verdict": "inconclusive"
           }
         ]
       },
       "effect": {
-        "verdict": "unsupported",
+        "verdict": "supported",
         "byClaim": [
           {
             "suite": "osc720",
             "verdict": "unsupported"
+          },
+          {
+            "suite": "osc720-support",
+            "verdict": "supported"
           }
         ]
       },
@@ -9680,6 +9759,35 @@
             "kind": "pinned-inconclusive-by-design",
             "pinned": "inconclusive",
             "effect": "unsupported",
+            "reason": "Cursor answered; scrollback viewport was not measured"
+          },
+          "measuredLayers": [
+            "stored-state",
+            "pane-metadata-and-session-status"
+          ],
+          "evidenceTag": "view-position, stored history, cursor and screen (pane-metadata-and-session-status)"
+        },
+        {
+          "id": "extensions.osc720-scroll-up",
+          "suite": "osc720-support",
+          "status": "qualified",
+          "supersedesUnsupported": "osc720",
+          "pinned": {
+            "verdict": "inconclusive",
+            "note": "Cursor answered; scrollback viewport was not measured"
+          },
+          "effect": {
+            "verdict": "supported"
+          },
+          "reportedConclusion": {
+            "outcome": "inconclusive",
+            "grading": "pinned-terminal-preserved-over-owned-observations"
+          },
+          "divergence": {
+            "recordedInReport": true,
+            "kind": "pinned-inconclusive-by-design",
+            "pinned": "inconclusive",
+            "effect": "supported",
             "reason": "Cursor answered; scrollback viewport was not measured"
           },
           "measuredLayers": [
