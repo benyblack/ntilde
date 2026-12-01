@@ -121,7 +121,7 @@ namespace Ntilde.VT
                     OnResponse?.Invoke($"\x1b]702;{TerminalIdentity}{terminator}");
                     break;
 
-                case "720":
+                case "720" when !_oscTruncated:
                     HandleScrollbackViewUp(data);
                     break;
 

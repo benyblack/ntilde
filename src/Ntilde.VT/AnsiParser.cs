@@ -58,6 +58,7 @@ namespace Ntilde.VT
         private int _verticalOffset;
 
         private List<char> _oscStringBuffer = new List<char>(); // OSC strings can be long (titles, etc) - Keep List for now or limit
+        private bool _oscTruncated;
         private List<char> _apcStringBuffer = new List<char>();
         private List<char> _dcsStringBuffer = new List<char>();
         private bool _dcsTruncated;
@@ -532,6 +533,7 @@ namespace Ntilde.VT
         {
             _state = State.Osc;
             _oscStringBuffer.Clear();
+            _oscTruncated = false;
         }
 
         private void BeginDcs()
@@ -851,6 +853,8 @@ namespace Ntilde.VT
                                 {
                                     if (_oscStringBuffer.Count < MaxStringSequenceChars)
                                         _oscStringBuffer.Add(c);
+                                    else
+                                        _oscTruncated = true;
                                 }
                                 break;
 

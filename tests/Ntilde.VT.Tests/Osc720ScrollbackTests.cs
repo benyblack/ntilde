@@ -79,4 +79,27 @@ public sealed class Osc720ScrollbackTests
         parser.Process("\x1b]720;\x1b\\");
         Assert.Equal(0, buffer.Scrollback.Count);
     }
+
+    [Theory]
+    [InlineData("\a")]
+    [InlineData("\x1b\\")]
+    [InlineData("\u009c")]
+    public void TruncatedCountDoesNotEraseSavedLines(string terminator)
+    {
+        var (parser, buffer) = CreateFixture();
+        parser.MaxStringSequenceChars = 8;
+        int history = buffer.Scrollback.Count;
+        var requests = new List<int>();
+        parser.OnScrollbackViewUp = (lines, _, _) => requests.Add(lines);
+
+        parser.Process("\x1b]720;0000");
+        parser.Process("1" + terminator);
+
+        Assert.Equal(history, buffer.Scrollback.Count);
+        Assert.Empty(requests);
+        parser.Process("\x1b]720;2" + terminator);
+        Assert.Equal(new[] { 2 }, requests);
+        parser.Process("\x1b]720;0000" + terminator);
+        Assert.Equal(0, buffer.Scrollback.Count);
+    }
 }
