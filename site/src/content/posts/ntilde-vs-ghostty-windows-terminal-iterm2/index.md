@@ -176,11 +176,11 @@ keychain and supports jump hosts, port forwarding and ssh-agent, lets a profile'
 connection, and adds an SFTP file sidebar to the pane. You can still choose OpenSSH for any profile.
 See [SSH and file transfer](/docs/ssh/).
 
-**Replays are exact.** Ntilde can record a session and re-render it later to the exact same pixels,
-on any machine, with no window (two exceptions: Kitty animations don't play in a replay, and a
-Kitty image a program sent as a file path isn't in the recording). That is how we test
-the renderer. It also lets you see what an AI
-agent did in your terminal, frame by frame.
+**Replays are deterministic.** Ntilde can record a session and rebuild the terminal's state from
+it later, on any machine and with no window, so text and colours come back exactly as they were.
+That is how we test the renderer, and it lets you see what an AI agent did in your terminal, frame
+by frame. Images are the weak spot: Kitty animations don't play in a replay, and some Kitty images
+don't come back at all.
 
 **AI agents get controlled access.** An MCP server, included with Ntilde (on Linux, from the `.deb`, the
 Arch package or the tarball, not the AppImage), lets Claude Code
