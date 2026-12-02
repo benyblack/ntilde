@@ -209,8 +209,9 @@ Ntilde's own render metrics (AOT, 1,304 frames over the paced and flood workload
 
 **Evidence.**
 - One 20 MB `vt_dense_cells` cat (a full-screen redraw where every cell has its own 256-colour fg/bg and an attribute)
-  took Ntilde AOT from 192 MB to 6.0 GB, and it stayed at 5.6 GB for at least 30 s.
-- `unicode_cjk` took it to 2.7 GB.
+  took Ntilde AOT from 192 MB to 6.0 GB, and it stayed at 5.6 GB for at least 30 s. The follow-up experiment
+  below reproduced that only when no frame was drawn after the burst; a later frame gave about two thirds back.
+- `unicode_cjk` took it to 2.7 GB (5.2–6.9 GB on a fresh launch in the follow-up experiment).
 - Ghostty and iTerm2 stay at about 330 MB after the same sessions.
 - Real TUIs (btop, htop, vim/neovim with truecolour themes, `lazygit`) produce exactly this kind of attribute churn,
   so this is the gap most likely to show up as "Ntilde is using 5 GB".
@@ -226,20 +227,81 @@ all of it. Both are inside the per-row "record an `SKPicture`, then replay it" b
   (`TerminalDrawOperation.cs:1906`) while a row picture is being recorded (`TerminalDrawOperation.cs:781`).
 - **1.82 GB**: `SKCanvas.DrawPicture` replaying the freshly recorded row picture (`TerminalDrawOperation.cs:798`).
 
-**Likely mechanism (a hypothesis that fits the stacks; not yet proven).**
-- The glyph atlas is two 1024² RGBA raster surfaces of 4 MiB each (`GlyphAtlas.cs:33-34`).
-- Whenever glyphs are added, `GetAtlasImages` takes fresh `Snapshot()`s of both (`GlyphCache.cs:539-553`, via
-  `GlyphAtlas.cs:96-97`). The row pictures record `DrawAtlas` calls against those snapshot images
-  (`TerminalDrawOperation.cs:1236`, `:1265`).
-- The row-picture cache keeps up to 150 such pictures (`src/Ntilde.Rendering/RowCache.cs:29`), and each keeps its
-  snapshot images alive. Skia copies a raster surface on the next write while a snapshot of it is still referenced,
-  so the next `DrawText` into the atlas allocates a new 4 MiB copy (the 1.83 GB branch).
-- Dense attribute output adds glyph variants (bold, italic, luminance classes) on nearly every frame, so nearly every
-  frame pins another generation.
-- Nothing in `src` sets a Skia cache limit (no `SKGraphics.*` calls).
+**Mechanism (confirmed by experiment; data in `data/2026-12-leaders/atlas-pinning/`).** It has three parts. The
+experiment was env-gated instrumentation (`instrumentation.patch`) on a NativeAOT build of this branch, with one fresh
+launch per run and one `cat` per launch (`atlas_exp.py`).
 
-The confirming experiment is to count live atlas snapshot generations, or to stop row pictures referencing the live
-atlas, and watch the footprint.
+1. **Each batch flush after a new glyph creates a new 4 MiB atlas generation.**
+   - The glyph atlas is two 1024² RGBA raster surfaces of 4 MiB each (`GlyphAtlas.cs:33-34`).
+   - A cache miss draws the glyph into the alpha surface (`GlyphCache.cs:384`, via `GlyphAtlas.cs:92`) and marks the
+     atlas dirty (`GlyphCache.cs:192`).
+   - The next `FlushBatches` (`TerminalDrawOperation.cs:1212`) calls `GetAtlasImages`, which takes new `Snapshot()`s
+     (`GlyphCache.cs:548-549`). The previous snapshot is still referenced, so Skia's copy-on-write gives the surface a
+     new 4 MiB buffer on the next glyph draw.
+   - `DrawRowTextFromSnapshot` flushes many times per row: before every italic run (`TerminalDrawOperation.cs:1692`),
+     every shaped run (`:1704`), every direct-text run (`:1734`), and at the end of the row (`:2012`). In
+     `vt_dense_cells`, every fifth cell is italic.
+   - One 20 MB cat therefore created 430–469 generations, and `unicode_cjk` created 724–1,030, all within about
+     one second of frames.
+   - Each generation is also uploaded to the GPU as its own 4 MiB texture.
+   - This part alone sets the peak: 4.4–4.8 GB even with row pictures turned off.
+2. **Row pictures pin the CPU copies.**
+   - A row picture records `DrawAtlas` against whichever generation is current at each flush (`:1236`, `:1265`). One
+     picture held up to 25 generations (CJK: 13).
+   - The row cache holds `rows × 3` pictures (`TerminalView.Resize.cs:99`, so 120 at 40 rows). The 80–120 cached
+     pictures kept 445 of 447 generations alive (CJK: 732 of 736).
+   - In `footprint` that is `Malloc Large` 1,881 MB in 471 regions, which is the 1.83 GB `DrawText` branch above.
+     With the row cache turned off it was 61 MB.
+   - These buffers last until the rows are re-recorded or evicted, so this part is not given back while the terminal
+     is idle.
+3. **The GPU uploads are freed only by a later frame.**
+   - Drawing or replaying a picture (`:798`) uploads each generation into Skia's GPU resource cache. This is the 1.82 GB
+     `DrawPicture` branch.
+   - During the burst that cache reached 1.7–2.0 GB (1,200–1,500 resources), against its 29.5 MB budget (Avalonia's
+     default, read with `GetResourceCacheLimit`). Setting the budget to 64 MB changed nothing.
+   - `footprint` counts it about twice: `IOAccelerator (graphics)` 2.0 GB plus `Owned physical footprint (unmapped)
+     (graphics)` 2.0 GB (`footprint-dense-*-no-later-frame.txt`).
+   - Skia purges these textures only at a later flush.
+     - When no frame came after the burst, they stayed for the whole 30 s. That is the normal case for a `cat` that
+       ends in a terminal left alone, and it is why the reading above did not come down.
+     - When a later frame was drawn, the cache fell to 24 MB (no row pictures) or 112 MB (baseline) in that frame.
+
+| Variant (app footprint, MB) | dense, after cat | dense, +30 s | CJK, after cat | CJK, +30 s | dense peak |
+| --- | --- | --- | --- | --- | --- |
+| Baseline, no frame after the burst | 6,074–6,091 | 6,065–6,082 | 5,240 | 5,234 | 6,340–6,357 |
+| Baseline, a frame drawn after the burst | 5,879 | **2,207** | | | 6,145 |
+| Row pictures off, no frame after the burst | 4,115–4,123 | 3,878–4,114 | 1,003 | 990 | 4,399–4,410 |
+| Row pictures off, a frame drawn after the burst | **474** | **465** | | | 4,751 |
+| Evict pictures that pin an older generation | 4,166 | 3,935 | 1,199 | 1,173 | 4,432 |
+| GPU cache budget 64 MB | 5,879 | 5,870 | 6,910 | 6,904 | 6,145 |
+
+- Idle was 153–186 MB before every cat.
+- The "frame drawn after the burst" runs were not triggered by the harness. The per-frame log in `results.json`
+  (`framesStatsTimeline`) shows one, and the probe's later forced frames confirmed the low GPU cache.
+- So the "stays at 5.6 GB" reading is two things:
+  - About 3.7–4 GB is GPU uploads that the next redraw, for example a keystroke, gives back.
+  - About 1.8 GB (dense) or 2.9 GB (CJK) is CPU atlas copies, which the row pictures keep.
+- Full-screen TUIs run on the alternate screen, where the row cache is off (`TerminalDrawOperation.cs:545`). They get
+  parts 1 and 3 only: multi-GB peaks that their own continuous redraws then purge.
+- Main-screen output (`cat`, logs, coloured compiler output, CJK file names) gets all three parts.
+
+**Recommended fix, in order of payoff.**
+1. **At most one atlas generation per frame.**
+   - Rasterize every glyph the frame's dirty rows need before any `DrawAtlas` is recorded: a pre-pass that calls
+     `GetOrAdd`. Then snapshot once.
+   - A new generation mid-frame is then needed only for a glyph the pre-pass could not predict, or for an atlas rebuild.
+   - This removes the hundreds of 4 MiB copies and uploads per burst, which make the peak (and cost throughput). It also
+     makes nearly all row pictures share one generation, which shrinks part 2 to a few buffers.
+2. **Do not let a row picture outlive its atlas generation.**
+   - Store the generation in each `RowImageCache` entry, and drop older entries at the frame-start drain
+     (`TerminalDrawOperation.cs:436`).
+   - The prototype of this (the "evict" row) took `Malloc Large` back to tens of MB and CJK from 5.2 to 1.2 GB. The
+     1.2 GB left was the unpurged GPU cache.
+   - With fix 1 in place, generations rarely change after warm-up, so this eviction costs little.
+3. **Purge the GPU cache after a burst.**
+   - When a frame created atlas generations, schedule one more render shortly after output stops. Or call
+     `GRContext.PurgeUnlockedResources` through the lease (`TerminalDrawOperation.cs:384-385`) on the next idle tick.
+   - One later frame gave back about 3.7 GB in the runs above.
 
 **Secondary contributor.** With the default `KeepOnClose`, the daemon keeps its own full parser and buffer per session
 (`src/Ntilde.Mux/HeadlessTerminalSession.cs:38-39`, built at `:157-165`). History is therefore held twice: the

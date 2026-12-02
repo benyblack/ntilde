@@ -1,0 +1,1122 @@
+[
+ {
+  "run": "run1",
+  "variant": "baseline",
+  "workload": "vt_dense_cells",
+  "idleMB": 154.0,
+  "afterCatMB": 6074.0,
+  "after30sMB": 6065.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 6340.0,
+  "generations": 447,
+  "glyphsAdded": 728,
+  "flushes": 994,
+  "picturesRecorded": 271,
+  "cachedPictures": 80,
+  "pinnedGenerations": 445,
+  "maxGensPerPicture": 25,
+  "gpuCacheBytesAtLastFrameStart": null,
+  "gpuCacheMaxBytes": null,
+  "gpuCacheLimit": null,
+  "framesStatsTimeline": [
+   {
+    "t": 142984368,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142986031,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142986342,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142986749,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142987153,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142992311,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142995111,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 142995746,
+    "generations": 447,
+    "flushes": 994,
+    "pinnedGenerations": 445
+   }
+  ]
+ },
+ {
+  "run": "run1",
+  "variant": "norowpics",
+  "workload": "vt_dense_cells",
+  "idleMB": 153.0,
+  "afterCatMB": 4123.0,
+  "after30sMB": 4114.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4399.0,
+  "generations": 431,
+  "glyphsAdded": 728,
+  "flushes": 960,
+  "picturesRecorded": 0,
+  "cachedPictures": 0,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": null,
+  "gpuCacheMaxBytes": null,
+  "gpuCacheLimit": null,
+  "framesStatsTimeline": [
+   {
+    "t": 143034535,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143036133,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143036441,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143036848,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143037257,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143045211,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143045732,
+    "generations": 431,
+    "flushes": 960,
+    "pinnedGenerations": 1
+   }
+  ]
+ },
+ {
+  "run": "run1",
+  "variant": "evictstale",
+  "workload": "vt_dense_cells",
+  "idleMB": 153.0,
+  "afterCatMB": 4166.0,
+  "after30sMB": 3935.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4432.0,
+  "generations": 432,
+  "glyphsAdded": 726,
+  "flushes": 981,
+  "picturesRecorded": 271,
+  "cachedPictures": 40,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": null,
+  "gpuCacheMaxBytes": null,
+  "gpuCacheLimit": null,
+  "framesStatsTimeline": [
+   {
+    "t": 143084298,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143085929,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143086236,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143086641,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143087048,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143094993,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143095491,
+    "generations": 432,
+    "flushes": 981,
+    "pinnedGenerations": 1
+   }
+  ]
+ },
+ {
+  "run": "run1",
+  "variant": "baseline",
+  "workload": "unicode_cjk_20m",
+  "idleMB": 164.0,
+  "afterCatMB": 5240.0,
+  "after30sMB": 5234.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 6923.0,
+  "generations": 736,
+  "glyphsAdded": 3242,
+  "flushes": 821,
+  "picturesRecorded": 351,
+  "cachedPictures": 120,
+  "pinnedGenerations": 732,
+  "maxGensPerPicture": 13,
+  "gpuCacheBytesAtLastFrameStart": null,
+  "gpuCacheMaxBytes": null,
+  "gpuCacheLimit": null,
+  "framesStatsTimeline": [
+   {
+    "t": 143134060,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143135680,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143135990,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143136396,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143136799,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143144777,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143145444,
+    "generations": 258,
+    "flushes": 271,
+    "pinnedGenerations": 256
+   },
+   {
+    "t": 143146039,
+    "generations": 500,
+    "flushes": 551,
+    "pinnedGenerations": 497
+   },
+   {
+    "t": 143146395,
+    "generations": 736,
+    "flushes": 821,
+    "pinnedGenerations": 732
+   }
+  ]
+ },
+ {
+  "run": "run1",
+  "variant": "norowpics",
+  "workload": "unicode_cjk_20m",
+  "idleMB": 153.0,
+  "afterCatMB": 1003.0,
+  "after30sMB": 990.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4558.0,
+  "generations": 734,
+  "glyphsAdded": 3394,
+  "flushes": 834,
+  "picturesRecorded": 0,
+  "cachedPictures": 0,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": null,
+  "gpuCacheMaxBytes": null,
+  "gpuCacheLimit": null,
+  "framesStatsTimeline": [
+   {
+    "t": 143184235,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143185870,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143186177,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143186585,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143186986,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143194943,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143195355,
+    "generations": 265,
+    "flushes": 290,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143195871,
+    "generations": 488,
+    "flushes": 554,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143196135,
+    "generations": 734,
+    "flushes": 834,
+    "pinnedGenerations": 1
+   }
+  ]
+ },
+ {
+  "run": "run1",
+  "variant": "evictstale",
+  "workload": "unicode_cjk_20m",
+  "idleMB": 154.0,
+  "afterCatMB": 1199.0,
+  "after30sMB": 1173.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4942.0,
+  "generations": 1030,
+  "glyphsAdded": 4254,
+  "flushes": 1168,
+  "picturesRecorded": 391,
+  "cachedPictures": 41,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": null,
+  "gpuCacheMaxBytes": null,
+  "gpuCacheLimit": null,
+  "framesStatsTimeline": [
+   {
+    "t": 143234401,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143236008,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143236314,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143236721,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143237127,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143245093,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143245583,
+    "generations": 275,
+    "flushes": 304,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143246201,
+    "generations": 536,
+    "flushes": 604,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143246526,
+    "generations": 797,
+    "flushes": 898,
+    "pinnedGenerations": 1
+   },
+   {
+    "t": 143246782,
+    "generations": 1030,
+    "flushes": 1168,
+    "pinnedGenerations": 1
+   }
+  ]
+ },
+ {
+  "run": "run2",
+  "variant": "baseline",
+  "workload": "vt_dense_cells",
+  "idleMB": 154.0,
+  "afterCatMB": 6091.0,
+  "after30sMB": 6082.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 6357.0,
+  "generations": 447,
+  "glyphsAdded": 727,
+  "flushes": 992,
+  "picturesRecorded": 368,
+  "cachedPictures": 80,
+  "pinnedGenerations": 445,
+  "maxGensPerPicture": 25,
+  "gpuCacheBytesAtLastFrameStart": 1890482176,
+  "gpuCacheMaxBytes": 1890482176,
+  "gpuCacheLimit": 29491200,
+  "framesStatsTimeline": [
+   {
+    "t": 143339471,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143341031,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143341335,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143341741,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143342156,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143350127,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143350846,
+    "generations": 447,
+    "flushes": 992,
+    "pinnedGenerations": 445,
+    "gpuCacheBytes": 1890482176
+   }
+  ]
+ },
+ {
+  "run": "run2",
+  "variant": "norowpics",
+  "workload": "vt_dense_cells",
+  "idleMB": 154.0,
+  "afterCatMB": 4115.0,
+  "after30sMB": 3878.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4410.0,
+  "generations": 430,
+  "glyphsAdded": 726,
+  "flushes": 960,
+  "picturesRecorded": 0,
+  "cachedPictures": 0,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": 1818834944,
+  "gpuCacheMaxBytes": 1818834944,
+  "gpuCacheLimit": 29491200,
+  "framesStatsTimeline": [
+   {
+    "t": 143390165,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143391779,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143392090,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143392494,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143392905,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143400877,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143401572,
+    "generations": 430,
+    "flushes": 960,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 1818834944
+   }
+  ]
+ },
+ {
+  "run": "run2",
+  "variant": "gpu64",
+  "workload": "vt_dense_cells",
+  "idleMB": 185.0,
+  "afterCatMB": 5879.0,
+  "after30sMB": 5870.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 6145.0,
+  "generations": 431,
+  "glyphsAdded": 728,
+  "flushes": 960,
+  "picturesRecorded": 312,
+  "cachedPictures": 80,
+  "pinnedGenerations": 429,
+  "maxGensPerPicture": 24,
+  "gpuCacheBytesAtLastFrameStart": 1823029248,
+  "gpuCacheMaxBytes": 1823029248,
+  "gpuCacheLimit": 67108864,
+  "framesStatsTimeline": [
+   {
+    "t": 143440127,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143441761,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143442073,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143442480,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 45609472
+   },
+   {
+    "t": 143442882,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143450842,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143451442,
+    "generations": 431,
+    "flushes": 960,
+    "pinnedGenerations": 429,
+    "gpuCacheBytes": 1823029248
+   }
+  ]
+ },
+ {
+  "run": "run2",
+  "variant": "norowpics+gpu64",
+  "workload": "vt_dense_cells",
+  "idleMB": 185.0,
+  "afterCatMB": 4188.0,
+  "after30sMB": 3951.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4483.0,
+  "generations": 441,
+  "glyphsAdded": 728,
+  "flushes": 994,
+  "picturesRecorded": 0,
+  "cachedPictures": 0,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": 1865463808,
+  "gpuCacheMaxBytes": 1865463808,
+  "gpuCacheLimit": 67108864,
+  "framesStatsTimeline": [
+   {
+    "t": 143490114,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143491712,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143492022,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143492428,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 45609472
+   },
+   {
+    "t": 143492835,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143500810,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143501425,
+    "generations": 441,
+    "flushes": 994,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 1865463808
+   }
+  ]
+ },
+ {
+  "run": "run2",
+  "variant": "evict+gpu64",
+  "workload": "vt_dense_cells",
+  "idleMB": 186.0,
+  "afterCatMB": 4250.0,
+  "after30sMB": 4007.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4546.0,
+  "generations": 447,
+  "glyphsAdded": 727,
+  "flushes": 986,
+  "picturesRecorded": 327,
+  "cachedPictures": 40,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": 1890416640,
+  "gpuCacheMaxBytes": 1890416640,
+  "gpuCacheLimit": 67108864,
+  "framesStatsTimeline": [
+   {
+    "t": 143539944,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143541619,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143541924,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143542327,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 45609472
+   },
+   {
+    "t": 143542734,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143550710,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143551344,
+    "generations": 447,
+    "flushes": 986,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 1890416640
+   }
+  ]
+ },
+ {
+  "run": "run3",
+  "variant": "gpu64",
+  "workload": "unicode_cjk_20m",
+  "idleMB": 186.0,
+  "afterCatMB": 6910.0,
+  "after30sMB": 6904.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 7183.0,
+  "generations": 724,
+  "glyphsAdded": 3348,
+  "flushes": 824,
+  "picturesRecorded": 351,
+  "cachedPictures": 120,
+  "pinnedGenerations": 716,
+  "maxGensPerPicture": 12,
+  "gpuCacheBytesAtLastFrameStart": 972079104,
+  "gpuCacheMaxBytes": 1093681152,
+  "gpuCacheLimit": 67108864,
+  "framesStatsTimeline": [
+   {
+    "t": 143589966,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143591611,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143591923,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143592329,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 45609472
+   },
+   {
+    "t": 143592734,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143600710,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143601308,
+    "generations": 258,
+    "flushes": 276,
+    "pinnedGenerations": 256,
+    "gpuCacheBytes": 1093681152
+   },
+   {
+    "t": 143601918,
+    "generations": 497,
+    "flushes": 554,
+    "pinnedGenerations": 490,
+    "gpuCacheBytes": 1022410752
+   },
+   {
+    "t": 143602213,
+    "generations": 724,
+    "flushes": 824,
+    "pinnedGenerations": 716,
+    "gpuCacheBytes": 972079104
+   }
+  ]
+ },
+ {
+  "run": "run3",
+  "variant": "evict+gpu64",
+  "workload": "unicode_cjk_20m",
+  "idleMB": 186.0,
+  "afterCatMB": 1636.0,
+  "after30sMB": 1630.0,
+  "afterProbeFramesMB": null,
+  "peakMB": 4841.0,
+  "generations": 525,
+  "glyphsAdded": 2277,
+  "flushes": 587,
+  "picturesRecorded": 311,
+  "cachedPictures": 40,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": 1035190272,
+  "gpuCacheMaxBytes": 1198800896,
+  "gpuCacheLimit": 67108864,
+  "framesStatsTimeline": [
+   {
+    "t": 143640392,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143641982,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143642293,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143642698,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 45609472
+   },
+   {
+    "t": 143643112,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143651058,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 55768944
+   },
+   {
+    "t": 143651698,
+    "generations": 283,
+    "flushes": 298,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 1198800896
+   },
+   {
+    "t": 143652285,
+    "generations": 525,
+    "flushes": 587,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 1035190272
+   }
+  ]
+ },
+ {
+  "run": "run4",
+  "variant": "baseline",
+  "workload": "vt_dense_cells",
+  "idleMB": 153.0,
+  "afterCatMB": 5879.0,
+  "after30sMB": 2207.0,
+  "afterProbeFramesMB": 2039.0,
+  "peakMB": 6145.0,
+  "generations": 453,
+  "glyphsAdded": 752,
+  "flushes": 1962,
+  "picturesRecorded": 311,
+  "cachedPictures": 120,
+  "pinnedGenerations": 451,
+  "maxGensPerPicture": 24,
+  "gpuCacheBytesAtLastFrameStart": 117553152,
+  "gpuCacheMaxBytes": 2042099712,
+  "gpuCacheLimit": 29491200,
+  "framesStatsTimeline": [
+   {
+    "t": 143738893,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143740513,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143740824,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143741238,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143741650,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143749626,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143750048,
+    "generations": 431,
+    "flushes": 960,
+    "pinnedGenerations": 429,
+    "gpuCacheBytes": 1823012864
+   },
+   {
+    "t": 143772859,
+    "generations": 453,
+    "flushes": 1962,
+    "pinnedGenerations": 451,
+    "gpuCacheBytes": 2042099712
+   },
+   {
+    "t": 143785759,
+    "generations": 453,
+    "flushes": 1962,
+    "pinnedGenerations": 451,
+    "gpuCacheBytes": 117553152
+   }
+  ]
+ },
+ {
+  "run": "run4",
+  "variant": "norowpics",
+  "workload": "vt_dense_cells",
+  "idleMB": 153.0,
+  "afterCatMB": 474.0,
+  "after30sMB": 465.0,
+  "afterProbeFramesMB": 478.0,
+  "peakMB": 4751.0,
+  "generations": 469,
+  "glyphsAdded": 752,
+  "flushes": 4981,
+  "picturesRecorded": 0,
+  "cachedPictures": 0,
+  "pinnedGenerations": 1,
+  "maxGensPerPicture": 0,
+  "gpuCacheBytesAtLastFrameStart": 24852480,
+  "gpuCacheMaxBytes": 2016458752,
+  "gpuCacheLimit": 29491200,
+  "framesStatsTimeline": [
+   {
+    "t": 143794042,
+    "generations": 0,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 0
+   },
+   {
+    "t": 143795610,
+    "generations": 1,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 8568832
+   },
+   {
+    "t": 143795917,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143796318,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143796724,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143804675,
+    "generations": 2,
+    "flushes": 0,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 23928832
+   },
+   {
+    "t": 143805319,
+    "generations": 445,
+    "flushes": 979,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 1881913344
+   },
+   {
+    "t": 143806259,
+    "generations": 469,
+    "flushes": 2981,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 2016458752
+   },
+   {
+    "t": 143840860,
+    "generations": 469,
+    "flushes": 4981,
+    "pinnedGenerations": 1,
+    "gpuCacheBytes": 24852480
+   }
+  ]
+ }
+]

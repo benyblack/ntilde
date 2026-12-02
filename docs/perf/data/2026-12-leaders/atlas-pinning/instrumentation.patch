@@ -1,0 +1,281 @@
+diff --git a/src/Ntilde.App/Shell/TerminalDrawOperation.cs b/src/Ntilde.App/Shell/TerminalDrawOperation.cs
+index 8a6ea2a28..449dc32eb 100644
+--- a/src/Ntilde.App/Shell/TerminalDrawOperation.cs
++++ b/src/Ntilde.App/Shell/TerminalDrawOperation.cs
+@@ -383,6 +383,7 @@ namespace Ntilde.Shell
+             using var lease = leaseFeature.Lease();
+             var canvas = lease.SkCanvas;
+             _renderBackend = RenderBackend.Describe(lease.GrContext);
++            AtlasPinStats.NoteGpu(lease.GrContext);
+ 
+             canvas.Save();
+             using var snapshotToDispose = DrawTerminalInternal(canvas);
+@@ -434,6 +435,8 @@ namespace Ntilde.Shell
+             {
+                 // Render-thread safe boundary: drain deferred disposals & apply clear requests.
+                 _rowCache?.DrainDisposalsAndApplyClearIfRequested();
++                if (_glyphCache != null) AtlasPinStats.FrameStart(_rowCache, _glyphCache.AtlasGeneration);
++                _rowCache?.DrainDisposalsAndApplyClearIfRequested();
+                 _glyphCache?.DrainDisposals();
+ 
+                 // NOTE: retired inline-image handles are intentionally NOT drained here.
+@@ -542,7 +545,7 @@ namespace Ntilde.Shell
+                 // redraw every row on every focus/resize, giving near-zero cache hit rate.
+                 // Caching only wastes native Skia memory (~1-5MB per SKPicture × 90 entries).
+                 bool isAltScreen = _buffer.IsAltScreenActive;
+-                bool useRowCache = _rowCache != null && !isAltScreen;
++                bool useRowCache = _rowCache != null && !isAltScreen && !AtlasPinStats.NoRowPictures;
+                 if (!useRowCache && _rowCache != null && !_wasAltScreenLastFrame)
+                 {
+                     // First AltScreen frame: clear any pictures cached from the main-screen session.
+@@ -743,6 +746,7 @@ namespace Ntilde.Shell
+                                 var recSw = System.Diagnostics.Stopwatch.StartNew();
+                                 using var recorder = new SKPictureRecorder();
+                                 using var rowCanvas = recorder.BeginRecording(new SKRect(0, 0, (float)Bounds.Width, FromDevicePx(_pixelGrid.CellHeightPx)));
++                                AtlasPinStats.BeginRecording();
+                                 DrawRowTextFromSnapshot(
+                                     rowCanvas,
+                                     snapshot,
+@@ -759,6 +763,7 @@ namespace Ntilde.Shell
+                                     drawBackgrounds: true);
+ 
+                                 var picture = recorder.EndRecording();
++                                AtlasPinStats.EndRecording(picture);
+                                 _rowCache!.Add(snapshot.RowId, snapshot.Revision, picture);
+                                 IncrementPictureBuild();
+ 
+@@ -777,6 +782,7 @@ namespace Ntilde.Shell
+                                 var recSw = System.Diagnostics.Stopwatch.StartNew();
+                                 using var recorder = new SKPictureRecorder();
+                                 using var rowCanvas = recorder.BeginRecording(new SKRect(0, 0, (float)Bounds.Width, FromDevicePx(_pixelGrid.CellHeightPx)));
++                                AtlasPinStats.BeginRecording();
+ 
+                                 DrawRowTextFromSnapshot(
+                                     rowCanvas,
+@@ -794,6 +800,7 @@ namespace Ntilde.Shell
+                                     drawBackgrounds: true);
+ 
+                                 var picture = recorder.EndRecording();
++                                AtlasPinStats.EndRecording(picture);
+                                 _rowCache!.Add(snapshot.RowId, snapshot.Revision, picture, requiresFullRepaint: mayShape);
+                                 canvas.DrawPicture(picture, 0, rowTopY);
+                                 IncrementOtherDrawCall();
+@@ -1230,6 +1237,7 @@ namespace Ntilde.Shell
+                     Array.Clear(alphaColorsScratch, alphaGlyphs, tailLength);
+                 }
+                 _alphaScratchPrevCount = alphaGlyphs;
++                AtlasPinStats.NoteFlush(_glyphCache.AtlasGeneration);
+ 
+                 _atlasAlphaPaint.Style = SKPaintStyle.Fill;
+                 _atlasAlphaPaint.IsAntialias = false;
+diff --git a/src/Ntilde.Rendering/AtlasPinStats.cs b/src/Ntilde.Rendering/AtlasPinStats.cs
+new file mode 100644
+index 000000000..c524ade22
+--- /dev/null
++++ b/src/Ntilde.Rendering/AtlasPinStats.cs
+@@ -0,0 +1,136 @@
++// EXPERIMENT ONLY (not for merge): counts glyph-atlas snapshot generations and how many of them the cached
++// row pictures pin. Enabled by NTILDE_EXP_ATLAS_STATS=<jsonl path>.
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using SkiaSharp;
++
++namespace Ntilde.Rendering
++{
++    public static class AtlasPinStats
++    {
++        public static readonly string? StatsPath = Environment.GetEnvironmentVariable("NTILDE_EXP_ATLAS_STATS");
++        public static readonly bool NoRowPictures = Environment.GetEnvironmentVariable("NTILDE_EXP_NO_ROWPICTURES") == "1";
++        public static readonly bool EvictStale = Environment.GetEnvironmentVariable("NTILDE_EXP_EVICT_STALE") == "1";
++        public static bool Tracking => StatsPath != null || EvictStale;
++
++        private static readonly object Gate = new();
++        private static readonly Dictionary<SKPicture, long[]> PictureGens = new(ReferenceEqualityComparer.Instance);
++        private static HashSet<long>? _recording;
++        private static long _generations, _flushes, _picturesRecorded, _glyphsAdded, _evicted;
++        private static long _lastDumpTicks;
++        private static long _maxPinned;
++
++        public static readonly long GpuLimitBytes = long.TryParse(Environment.GetEnvironmentVariable("NTILDE_EXP_GPU_LIMIT_MB"), out var mb) ? mb * 1024 * 1024 : -1;
++        private static long _gpuBytes = -1, _gpuCount = -1, _gpuLimit = -1, _gpuBytesMax;
++        private static GRContext? _limitedContext;
++
++        public static void NoteGpu(GRContext? context)
++        {
++            if (!Tracking || context == null) return;
++            lock (Gate)
++            {
++                if (GpuLimitBytes >= 0 && !ReferenceEquals(_limitedContext, context))
++                {
++                    context.SetResourceCacheLimit(GpuLimitBytes);
++                    _limitedContext = context;
++                }
++                if (StatsPath != null && File.Exists(StatsPath + ".dump"))
++                {
++                    File.Delete(StatsPath + ".dump");
++                    using var dump = new Dump();
++                    context.DumpMemoryStatistics(dump);
++                    File.WriteAllText(StatsPath + ".gpudump.txt", dump.Text.ToString());
++                }
++                if (StatsPath != null && File.Exists(StatsPath + ".purge"))
++                {
++                    File.Delete(StatsPath + ".purge");
++                    context.GetResourceCacheUsage(out _, out long before);
++                    context.PurgeUnlockedResources(false);
++                    context.GetResourceCacheUsage(out int afterCount, out long after);
++                    File.AppendAllText(StatsPath, $"{{\"purgeUnlocked\":true,\"before\":{before},\"after\":{after},\"afterCount\":{afterCount}}}\n");
++                }
++                context.GetResourceCacheUsage(out int count, out long bytes);
++                _gpuBytes = bytes;
++                _gpuCount = count;
++                _gpuBytesMax = Math.Max(_gpuBytesMax, bytes);
++                _gpuLimit = context.GetResourceCacheLimit();
++            }
++        }
++
++        private sealed class Dump : SKTraceMemoryDump
++        {
++            public readonly System.Text.StringBuilder Text = new();
++            public Dump() : base(true, true) { }
++            protected override void OnDumpNumericValue(string dumpName, string valueName, string units, ulong value)
++                => Text.Append(dumpName).Append('\t').Append(valueName).Append('\t').Append(value).Append('\n');
++            protected override void OnDumpStringValue(string dumpName, string valueName, string value)
++                => Text.Append(dumpName).Append('\t').Append(valueName).Append('\t').Append(value).Append('\n');
++        }
++
++        public static void NoteGeneration() { lock (Gate) _generations++; }
++        public static void NoteGlyphAdded() { lock (Gate) _glyphsAdded++; }
++
++        public static void BeginRecording() { if (Tracking) lock (Gate) _recording = new HashSet<long>(); }
++
++        public static void NoteFlush(long alphaGen)
++        {
++            if (!Tracking) return;
++            lock (Gate)
++            {
++                _flushes++;
++                _recording?.Add(alphaGen);
++            }
++        }
++
++        public static void EndRecording(SKPicture picture)
++        {
++            if (!Tracking) return;
++            lock (Gate)
++            {
++                _picturesRecorded++;
++                if (_recording != null) PictureGens[picture] = _recording.ToArray();
++                _recording = null;
++            }
++        }
++
++        /// <summary>Frame start: optionally evict pictures that pin a generation older than the current one, then dump.</summary>
++        public static void FrameStart(RowImageCache? cache, long currentGen)
++        {
++            if (!Tracking || cache == null) return;
++            lock (Gate)
++            {
++                if (EvictStale)
++                {
++                    _evicted += cache.EvictWhere(p => PictureGens.TryGetValue(p, out var gens) && gens.Any(g => g < currentGen));
++                }
++
++                if (StatsPath == null) return;
++                var live = cache.SnapshotPictures();
++                var liveSet = new HashSet<SKPicture>(live, ReferenceEqualityComparer.Instance);
++                foreach (var dead in PictureGens.Keys.Where(k => !liveSet.Contains(k)).ToList()) PictureGens.Remove(dead);
++
++                var pinned = new HashSet<long> { currentGen };
++                int maxPerPicture = 0, tracked = 0;
++                foreach (var p in live)
++                {
++                    if (!PictureGens.TryGetValue(p, out var gens)) continue;
++                    tracked++;
++                    maxPerPicture = Math.Max(maxPerPicture, gens.Length);
++                    foreach (var g in gens) pinned.Add(g);
++                }
++                _maxPinned = Math.Max(_maxPinned, pinned.Count);
++
++                long now = Environment.TickCount64;
++                if (now - _lastDumpTicks < 250) return;
++                _lastDumpTicks = now;
++                string line = $"{{\"t\":{now},\"generations\":{_generations},\"glyphsAdded\":{_glyphsAdded},\"flushes\":{_flushes}," +
++                              $"\"picturesRecorded\":{_picturesRecorded},\"cachedPictures\":{live.Count},\"trackedPictures\":{tracked}," +
++                              $"\"pinnedGenerations\":{pinned.Count},\"maxPinnedGenerations\":{_maxPinned},\"maxGensPerPicture\":{maxPerPicture}," +
++                              $"\"evicted\":{_evicted},\"gpuCacheBytes\":{_gpuBytes},\"gpuCacheMaxBytes\":{_gpuBytesMax},\"gpuCacheCount\":{_gpuCount},\"gpuCacheLimit\":{_gpuLimit}}}\n";
++                try { File.AppendAllText(StatsPath, line); } catch { /* experiment */ }
++            }
++        }
++    }
++}
+diff --git a/src/Ntilde.Rendering/GlyphCache.cs b/src/Ntilde.Rendering/GlyphCache.cs
+index cb6cc2917..209c803d8 100644
+--- a/src/Ntilde.Rendering/GlyphCache.cs
++++ b/src/Ntilde.Rendering/GlyphCache.cs
+@@ -190,6 +190,7 @@ namespace Ntilde.Rendering
+                 };
+ 
+                 _needsUpdate = true;
++                AtlasPinStats.NoteGlyphAdded();
+                 return sprite;
+             }
+         }
+@@ -535,6 +536,7 @@ namespace Ntilde.Rendering
+         private bool _disposed;
+         private SKImage? _alphaSnapshot;
+         private SKImage? _colorSnapshot;
++        public long AtlasGeneration { get; private set; } // EXPERIMENT ONLY
+ 
+         public (SKImage Alpha, SKImage Color) GetAtlasImages()
+         {
+@@ -548,6 +550,8 @@ namespace Ntilde.Rendering
+                     _alphaSnapshot = _atlas.GenerateAlphaImage();
+                     _colorSnapshot = _atlas.GenerateColorImage();
+                     _needsUpdate = false;
++                    AtlasGeneration++;
++                    AtlasPinStats.NoteGeneration();
+                 }
+                 return (_alphaSnapshot!, _colorSnapshot!);
+             }
+diff --git a/src/Ntilde.Rendering/RowCache.cs b/src/Ntilde.Rendering/RowCache.cs
+index 8569991b4..8e22123d6 100644
+--- a/src/Ntilde.Rendering/RowCache.cs
++++ b/src/Ntilde.Rendering/RowCache.cs
+@@ -129,6 +129,35 @@ namespace Ntilde.Rendering
+             }
+         }
+ 
++        // EXPERIMENT ONLY
++        public List<SKPicture> SnapshotPictures()
++        {
++            lock (_sync) { var l = new List<SKPicture>(_cache.Count); foreach (var e in _cache.Values) l.Add(e.Picture); return l; }
++        }
++
++        // EXPERIMENT ONLY
++        public int EvictWhere(Func<SKPicture, bool> predicate)
++        {
++            lock (_sync)
++            {
++                int n = 0;
++                var node = _lru.First;
++                while (node != null)
++                {
++                    var next = node.Next;
++                    if (_cache.TryGetValue(node.Value, out var entry) && predicate(entry.Picture))
++                    {
++                        _cache.Remove(node.Value);
++                        _lru.Remove(node);
++                        _pendingDispose.Add(entry.Picture);
++                        n++;
++                    }
++                    node = next;
++                }
++                return n;
++            }
++        }
++
+         public void Add(long rowId, uint revision, SKPicture picture)
+             => Add(rowId, revision, picture, requiresFullRepaint: false);
+ 
