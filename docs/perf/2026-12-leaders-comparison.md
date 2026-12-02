@@ -213,8 +213,10 @@ Ntilde's own render metrics (AOT, 1,304 frames over the paced and flood workload
   below reproduced that only when no frame was drawn after the burst; a later frame gave about two thirds back.
 - `unicode_cjk` took it to 2.7 GB (5.2–6.9 GB on a fresh launch in the follow-up experiment).
 - Ghostty and iTerm2 stay at about 330 MB after the same sessions.
-- Real TUIs (btop, htop, vim/neovim with truecolour themes, `lazygit`) produce exactly this kind of attribute churn,
-  so this is the gap most likely to show up as "Ntilde is using 5 GB".
+- Real TUIs (btop, htop, vim/neovim with truecolour themes, `lazygit`) produce this kind of attribute churn. They run
+  on the alternate screen, though, where row pictures are off. By the mechanism below they should get multi-GB
+  spikes that their next redraw releases, not the part that stays; a full-screen app has not been measured yet.
+  The part that stays comes from main-screen output (`cat`, logs, coloured build output).
 
 **Attribution.** `malloc_history -callTree -invert` on the AOT build after the dense-cells cat (raw excerpt in
 `data/2026-12-leaders/malloc-dense-cells.txt`). Of 3.8 GB of live allocations with stacks, two branches hold almost
