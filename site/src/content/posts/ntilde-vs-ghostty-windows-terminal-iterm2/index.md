@@ -129,7 +129,7 @@ window; cold start launched Ghostty at 120×40 from its command
 line and Ntilde and iTerm2 at their configured sizes. Ntilde and Ghostty otherwise ran with
 their default settings, apart from turning Ntilde's update checks off (its default font size is 14). iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
 instead of iTerm2's out-of-the-box Monaco. Scrollback was left at each terminal's own setting:
-10,000 lines in Ntilde, 10 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
+10,000 lines in Ntilde, 50 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
 after long output. Ntilde was the NativeAOT release build of `main`
 at `0e635309`, 17 commits after the `v0.15.0` tag. None of those commits change the glyph atlas or
 the drawing code, so 0.15 has the same memory problem, but we did not measure the release itself. Windows Terminal runs only
