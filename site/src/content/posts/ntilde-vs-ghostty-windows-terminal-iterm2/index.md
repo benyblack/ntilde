@@ -93,7 +93,7 @@ like the host's.
 | iTerm2 inline images | ✅ | ❌ | ❌ | ✅ |
 | Styled and colored underlines | ✅ | ✅ | ✅ | ✅ |
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
-| Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 reads ask first, in non-persistent tabs | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
+| Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 content reads ask first, in non-persistent tabs | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
 | Shell integration (OSC 133) | ⚠️ marks; click to move the cursor only in non-persistent local tabs, for shells that ask (fish does) | ✅ includes click to move the cursor | ✅ marks | ✅ |
 | Notification when a command finishes | ✅ plus OSC 9, 99 and 777 from programs | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
 | Synchronized output | ✅ | ✅ | ✅ | ✅ |
@@ -102,7 +102,8 @@ like the host's.
 Ntilde refuses requests from programs to *read* your clipboard through OSC 52. Any program on any
 remote host could otherwise ask the terminal what you last copied. Programs that use kitty's newer
 clipboard protocol (OSC 5522) can ask to read it, in tabs that don't keep their shell running after
-the window closes. Ntilde asks you first, and closing the prompt denies the read. *Allow once*
+the window closes. Reading the contents asks you first, and closing the prompt denies the read;
+listing which formats are on the clipboard does not ask. *Allow once*
 covers that one read. *Allow this session* lets any program in that terminal that presents the
 same name and password read again without asking, until the terminal is reset or closed. If a program has
 turned on kitty's paste mode for this protocol and you paste, it can fetch that paste's contents
@@ -125,8 +126,8 @@ once, within 15 seconds, without a second prompt.
 
 ## Performance on macOS
 
-We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each at
-12 pt, running the same shell script. The throughput, latency and memory runs used a 120×40
+We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each with
+a font-size setting of 12, running the same shell script. The throughput, latency and memory runs used a 120×40
 window; cold start launched Ghostty at 120×40 from its command
 line and Ntilde and iTerm2 at their configured sizes. Ntilde and Ghostty otherwise ran with
 their default settings, apart from turning Ntilde's update checks off (its default font size is 14). iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
@@ -174,7 +175,8 @@ connection, and adds an SFTP file sidebar to the pane. You can still choose Open
 See [SSH and file transfer](/docs/ssh/).
 
 **Replays are exact.** Ntilde can record a session and re-render it later to the exact same pixels,
-on any machine, with no window. That is how we test the renderer. It also lets you see what an AI
+on any machine, with no window (a Kitty animation replays as its first frame). That is how we test
+the renderer. It also lets you see what an AI
 agent did in your terminal, frame by frame.
 
 **AI agents get controlled access.** An MCP server, included with Ntilde (on Linux, from the `.deb`, the
