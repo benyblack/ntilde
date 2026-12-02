@@ -104,6 +104,39 @@ public class AtlasDrawGroupingTests
     }
 
     [Fact]
+    public void AMergeThatWouldNeedTooManyOverlapChecksKeepsPaintOrder()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+        using var a = NewImage();
+        using var b = NewImage();
+
+        // One sprite of A, then a ring of B sprites whose bounds enclose the next A without any of them touching
+        // it. Proving the merge safe would take more checks than allowed, so the A starts a new group instead.
+        var images = new List<SKImage?> { a };
+        var dest = new List<SKRect> { new(0, 0, 10, 10) };
+        for (int k = 0; k <= AtlasDrawGrouping.MaxOverlapChecks; k++)
+        {
+            images.Add(b);
+            dest.Add(new SKRect(1000, k * 10, 1010, k * 10 + 10));
+        }
+
+        images.Add(b);
+        dest.Add(new SKRect(0, 2000, 10, 2010));
+        images.Add(a);
+        dest.Add(new SKRect(500, 500, 510, 510));
+
+        var (groupOf, groups) = Assign(images.ToArray(), dest.ToArray());
+
+        Assert.Equal(3, groups.Count);
+        Assert.Equal(2, groupOf[^1]);
+
+        // With fewer B sprites than the limit the same A is proved clear and joins its first group.
+        var few = Assign([a, b, b, a], [new(0, 0, 10, 10), new(1000, 0, 1010, 10), new(0, 2000, 10, 2010), new(500, 500, 510, 510)]);
+        Assert.Equal(2, few.Groups.Count);
+        Assert.Equal(0, few.GroupOf[^1]);
+    }
+
+    [Fact]
     public void ASpriteWithoutAnImageIsLeftOut()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");

@@ -766,14 +766,23 @@ namespace Ntilde.Rendering
         private SKImage Publish(AtlasType type, int page)
         {
             var state = StateOf(type, page);
-            if (state.Published != null) _disposalQueue.Add(state.Published);
-            foreach (var delta in state.Deltas) _disposalQueue.Add(delta.Image);
+
+            // The replacement first: with no draw since, the surface hands back the image it already gave out, and a
+            // delta that covered the whole page is that same image. It must not be queued for disposal with the
+            // images it replaces.
+            SKImage published = _atlas.GeneratePageImage(type, page);
+            if (state.Published != null && !ReferenceEquals(state.Published, published)) _disposalQueue.Add(state.Published);
+            foreach (var delta in state.Deltas)
+            {
+                if (!ReferenceEquals(delta.Image, published)) _disposalQueue.Add(delta.Image);
+            }
+
             state.Deltas.Clear();
             state.Pending.Clear();
             state.CoveredPending = 0;
-            state.Published = _atlas.GeneratePageImage(type, page);
+            state.Published = published;
             state.PublishedVersion = state.Version;
-            return state.Published;
+            return published;
         }
 
         private List<PageState> PageStates(AtlasType type) => type == AtlasType.Alpha8 ? _alphaPages : _colorPages;

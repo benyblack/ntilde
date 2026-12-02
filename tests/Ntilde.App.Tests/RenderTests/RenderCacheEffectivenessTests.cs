@@ -5,6 +5,7 @@ using Ntilde.Platform;
 using Ntilde.Rendering;
 using Ntilde.Tests.Infra;
 using Ntilde.VT;
+using SkiaSharp;
 using Xunit;
 
 namespace Ntilde.Tests.RenderTests
@@ -195,6 +196,25 @@ namespace Ntilde.Tests.RenderTests
                 Assert.Equal(Rows, RendererStatistics.RowCacheHits);
                 Assert.Equal(0, RendererStatistics.RowCacheMisses);
             }
+        }
+
+        [AvaloniaFact]
+        public void ACaptureOwnedAtlasIsDrainedAtEachCapture()
+        {
+            // A caller that reuses its own atlas across captures owns it exclusively, so each capture is a frame
+            // boundary for it: a layout retired between captures is disposed at the next one, not kept until the
+            // atlas is.
+            var buffer = BufferWithContent();
+            using var glyphCache = new GlyphCache();
+            Render(buffer, rowCache: null, glyphCache: glyphCache);
+            Assert.True(glyphCache.EntryCount > 0, "setup: the capture drew through the atlas");
+            SKImage page = glyphCache.GetAtlasImage(AtlasType.Alpha8, 0);
+
+            glyphCache.Clear(); // retires the layout, page image included
+            Render(buffer, rowCache: null, glyphCache: glyphCache);
+
+            Assert.Equal(IntPtr.Zero, page.Handle);
+            Assert.True(glyphCache.EntryCount > 0, "the second capture drew through the new layout");
         }
 
         [AvaloniaFact]

@@ -221,6 +221,50 @@ public class GlyphAtlasPagingTests
     }
 
     [Fact]
+    public void APageImageStaysDrawableAfterTheDrainWhenADeltaCoveredTheWholePage()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var typeface = SKTypeface.Default;
+        // An oversized glyph whose padded ink box is a multiple of 16 each way gets a page exactly that size, so
+        // its delta (the glyph plus the one-pixel margin) is the whole page. For a whole-surface region the surface
+        // hands back its cached snapshot: the same image object the next frame then publishes.
+        float size = FindSizeFillingADedicatedPage(typeface, "W");
+        using var font = new SKFont(typeface, size);
+        using var cache = new GlyphCache();
+
+        cache.BeginFrame();
+        GlyphSprite sprite = cache.GetOrAdd("W", font, 1.0f)!.Value;
+        Assert.NotNull(cache.ResolveSpriteImage(sprite, cache.Epoch, out _)); // the whole-page delta
+
+        cache.BeginFrame();   // publishes the page, retiring the delta
+        cache.DrainDisposals();
+
+        SKImage published = cache.ResolveSpriteImage(sprite, cache.Epoch, out SKPointI origin)!;
+        Assert.NotEqual(IntPtr.Zero, published.Handle);
+        Assert.Equal(default, origin);
+        Assert.True(HasInk(published, sprite.Rect), "the published page lost the glyph after the drain");
+    }
+
+    /// <summary>A font size whose glyph, measured as GlyphCache rasterizes it, has a padded ink box of 16k × 16m, over a page.</summary>
+    private static float FindSizeFillingADedicatedPage(SKTypeface typeface, string text)
+    {
+        for (float size = 300f; size < 700f; size += 0.25f)
+        {
+            using var font = new SKFont(typeface, size) { Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.Full, Subpixel = true };
+            font.MeasureText(text, out SKRect bounds);
+            int left = (int)Math.Floor(bounds.Left), top = (int)Math.Floor(bounds.Top);
+            int w = (int)Math.Ceiling(bounds.Right) - left, h = (int)Math.Ceiling(bounds.Bottom) - top;
+            if (w >= GlyphAtlas.PageSize && w < GlyphAtlas.AtlasSize && h < GlyphAtlas.AtlasSize && (w + 1) % 16 == 0 && (h + 1) % 16 == 0)
+            {
+                return size;
+            }
+        }
+
+        throw new InvalidOperationException("no font size gives a glyph that exactly fills a dedicated page");
+    }
+
+    [Fact]
     public void TheEpochComesWithTheSprite()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
@@ -329,7 +373,7 @@ public class GlyphAtlasPagingTests
     /// <summary>A small glyph no earlier call added (size is part of the cache key), so 150 share a page.</summary>
     private static GlyphSprite AddSmall(GlyphCache cache, SKTypeface typeface, int i)
     {
-        using var font = new SKFont(typeface, 9f + i * 0.001f);
+        using var font = new SKFont(typeface, 12f + i * 0.001f);
         char c = (char)('a' + i % 26);
         return cache.GetOrAdd(c.ToString(), font, 1.0f) ?? throw new InvalidOperationException($"glyph {i} not cached");
     }

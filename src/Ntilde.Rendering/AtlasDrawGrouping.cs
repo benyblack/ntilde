@@ -25,6 +25,12 @@ namespace Ntilde.Rendering
         /// </summary>
         public const int MergeWindow = 32;
 
+        /// <summary>
+        /// How many earlier sprites a merge may be checked against. Past that the sprite is treated as overlapping
+        /// and starts a new group, which is always safe, so a pathological row costs at most this much per sprite.
+        /// </summary>
+        public const int MaxOverlapChecks = 64;
+
         /// <summary>One draw call: the image, the bounds of its sprites' destinations so far, and its first sprite.</summary>
         public readonly record struct Group(SKImage Image, SKRect Bounds, int First);
 
@@ -80,9 +86,12 @@ namespace Ntilde.Rendering
 
             if (!reachable) return false;
             // Only sprites in groups created after the candidate matter, and none precedes the candidate's first.
+            int checks = 0;
             for (int j = i - 1; j > groups[group].First; j--)
             {
-                if (groupOf[j] > group && dest[j].IntersectsWith(dest[i])) return true;
+                if (groupOf[j] <= group) continue;
+                if (++checks > MaxOverlapChecks) return true; // too far to prove it safe: keep paint order
+                if (dest[j].IntersectsWith(dest[i])) return true;
             }
 
             return false;

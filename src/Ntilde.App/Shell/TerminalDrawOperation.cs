@@ -451,17 +451,13 @@ namespace Ntilde.Shell
             {
                 // Render-thread safe boundary: drain deferred disposals & apply clear requests.
                 _rowCache?.DrainDisposalsAndApplyClearIfRequested();
-                if (!_isolatedSnapshot)
-                {
-                    // Only a live frame owns these boundaries. An isolated pass (RenderOffscreen on the UI thread, an
-                    // agent capture) can run while the render thread is drawing with the same glyph cache, and a
-                    // drain here could dispose an atlas image or shaper that frame still holds. Its sprites resolve
-                    // from deltas instead of a frame-start publication, which draws the same pixels.
-                    _glyphCache?.DrainDisposals();
-                    _shaperCache?.DrainDisposals();
-                    // One image per changed atlas page per frame; glyphs rasterized during the frame draw from deltas.
-                    _glyphCache?.BeginFrame();
-                }
+                // Every pass is a frame boundary for the caches it was given. No pass is handed another thread's:
+                // the live view's caches go only to its live frames (RenderOffscreen draws through an atlas of its
+                // own and without the shaper cache), and a capture's caches are its caller's.
+                _glyphCache?.DrainDisposals();
+                _shaperCache?.DrainDisposals();
+                // One image per changed atlas page per frame; glyphs rasterized during the frame draw from deltas.
+                _glyphCache?.BeginFrame();
 
                 // NOTE: retired inline-image handles are intentionally NOT drained here.
                 // This draw operation is also driven by TerminalSnapshotRenderer (agent-host
