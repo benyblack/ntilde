@@ -19,7 +19,8 @@ cells will go out of date. If you spot one that has, please
 
 ## What changed since November
 
-- **Ntilde closed most of the protocol gaps this post listed.** All five Kitty keyboard enhancements,
+- **Ntilde closed most of the protocol gaps this post listed.** The other four Kitty keyboard enhancements
+  (0.12 had the first),
   styled and colored underlines, Sixel scrolling, Kitty animations and Unicode placeholders, click
   to move the cursor on the prompt, and notifications from programs over OSC 99 and 777 all shipped
   in 0.13–0.15.
@@ -129,8 +130,9 @@ window; cold start launched Ghostty at 120×40 from its command
 line and Ntilde and iTerm2 at their configured sizes. Ntilde and Ghostty otherwise ran with
 their default settings, apart from turning Ntilde's update checks off (its default font size is 14). iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
 instead of iTerm2's out-of-the-box Monaco. Scrollback was left at each terminal's own setting:
-10,000 lines in Ntilde, 50 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
-after long output. Ntilde was the NativeAOT release build of `main`
+10,000 lines in Ntilde, 50 MB in Ghostty and 1,000 lines in iTerm2, which could favour iTerm2 after
+long scrolling output; the memory test below redraws a single screen, so it fills no terminal's
+scrollback. Ntilde was the NativeAOT release build of `main`
 at `0e635309`, 17 commits after the `v0.15.0` tag. None of those commits change the glyph atlas or
 the drawing code, so 0.15 has the same memory problem, but we did not measure the release itself. Windows Terminal runs only
 on Windows, so it isn't in this table. The method and raw data are in
@@ -141,8 +143,11 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix once another frame is drawn, 6.1 GB until then; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
 | Peak memory since launch (app process only) | 6.1 GB before the fix; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
+
+Before the fix, Ntilde only fell to that 2.2 GB once it drew another frame. In runs where no
+frame followed, the app alone stayed at about 6.1 GB, after peaking at 6.3 GB.
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
 in Ghostty. iTerm2 is the quickest from key press to screen. The memory test writes 20 MB of text
