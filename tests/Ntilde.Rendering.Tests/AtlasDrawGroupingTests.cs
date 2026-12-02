@@ -80,6 +80,30 @@ public class AtlasDrawGroupingTests
     }
 
     [Fact]
+    public void AHeavilyFragmentedBatchFallsBackToPaintOrderGroups()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+        var distinct = Enumerable.Range(0, AtlasDrawGrouping.MergeWindow + 8).Select(_ => NewImage()).ToArray();
+        try
+        {
+            // Each image's previous group is further back than the merge window by the time it recurs, so nothing
+            // is looked up or moved: every sprite starts a group, in batch order.
+            int count = distinct.Length * 3;
+            var images = Enumerable.Range(0, count).Select(i => (SKImage?)distinct[i % distinct.Length]).ToArray();
+            var dest = Enumerable.Range(0, count).Select(i => Cell(i)).ToArray();
+
+            var (groupOf, groups) = Assign(images, dest);
+
+            Assert.Equal(count, groups.Count);
+            Assert.Equal(Enumerable.Range(0, count), groupOf);
+        }
+        finally
+        {
+            foreach (var image in distinct) image.Dispose();
+        }
+    }
+
+    [Fact]
     public void ASpriteWithoutAnImageIsLeftOut()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");

@@ -47,8 +47,17 @@ namespace Ntilde.Tests.RenderTests
                 caches.Glyphs.Clear();
                 caches.Shapers.Clear();
 
-                Assert.NotNull(pane.CaptureLiveForAgent(maxWidth: 0, scale: 1.0));
+                int entries = caches.Glyphs.EntryCount;
+                long atlasBytes = caches.Glyphs.AllocatedAtlasBytes;
+                long epoch = caches.Glyphs.Epoch;
+                var capture = pane.CaptureLiveForAgent(maxWidth: 0, scale: 1.0);
+                Assert.NotNull(capture);
+                Assert.True(HasText(capture!.Value.Png), "the capture drew no text");
 
+                // The capture drew through an atlas of its own: the live one is exactly as it was.
+                Assert.Equal(entries, caches.Glyphs.EntryCount);
+                Assert.Equal(atlasBytes, caches.Glyphs.AllocatedAtlasBytes);
+                Assert.Equal(epoch, caches.Glyphs.Epoch);
                 Assert.NotEqual(IntPtr.Zero, pageImage.Handle);
                 Assert.False(shaper.IsDisposed);
 
@@ -64,6 +73,21 @@ namespace Ntilde.Tests.RenderTests
                 Dispatcher.UIThread.RunJobs();
                 window.Close();
             }
+        }
+
+        private static bool HasText(byte[] png)
+        {
+            using var bitmap = SKBitmap.Decode(png) ?? throw new InvalidOperationException("capture PNG did not decode");
+            var background = bitmap.GetPixel(bitmap.Width - 1, bitmap.Height - 1);
+            for (int y = 0; y < bitmap.Height; y++)
+            {
+                for (int x = 0; x < bitmap.Width; x++)
+                {
+                    if (bitmap.GetPixel(x, y) != background) return true;
+                }
+            }
+
+            return false;
         }
     }
 }

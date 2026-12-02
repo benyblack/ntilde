@@ -41,15 +41,22 @@ namespace Ntilde.Rendering
         public SKTypeface Typeface { get; }
 
         /// <summary>
-        /// One table, copied out of the typeface. HarfBuzz takes ownership of the returned blob's handle and
-        /// destroys it, which runs the release callback; the managed wrapper is deliberately not disposed.
+        /// One table, read straight from the typeface into memory the blob owns (no managed copy). HarfBuzz takes
+        /// ownership of the returned blob's handle and destroys it, which runs the release callback; the managed
+        /// wrapper is deliberately not disposed.
         /// </summary>
         private static Blob? LoadTable(SKTypeface typeface, Tag tag)
         {
-            if (!typeface.TryGetTableData((uint)tag, out byte[] data) || data.Length == 0) return null;
-            IntPtr memory = Marshal.AllocHGlobal(data.Length);
-            Marshal.Copy(data, 0, memory, data.Length);
-            var blob = new Blob(memory, data.Length, MemoryMode.ReadOnly, () => Marshal.FreeHGlobal(memory));
+            int size = typeface.GetTableSize((uint)tag);
+            if (size <= 0) return null;
+            IntPtr memory = Marshal.AllocHGlobal(size);
+            if (!typeface.TryGetTableData((uint)tag, 0, size, memory))
+            {
+                Marshal.FreeHGlobal(memory);
+                return null;
+            }
+
+            var blob = new Blob(memory, size, MemoryMode.ReadOnly, () => Marshal.FreeHGlobal(memory));
             blob.MakeImmutable();
             return blob;
         }

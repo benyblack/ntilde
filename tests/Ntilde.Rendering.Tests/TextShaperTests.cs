@@ -81,6 +81,23 @@ namespace Ntilde.Rendering.Tests
             Assert.Contains(actual, b => b != 0xFF); // something was drawn
         }
 
+        [Fact]
+        public void ATableIsReadStraightIntoTheBlobWithoutAManagedCopy()
+        {
+            Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+            using var typeface = TypefaceFor('中');
+            using var font = new SKFont(typeface, 17f);
+            using (var warm = new TextShaper(typeface)) warm.Shape("中文", font);
+
+            // Tables used to come back as a managed byte[] and then get copied again; a CJK face's cmap alone is
+            // hundreds of KB. Now only the shaping results are managed allocations.
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            using (var shaper = new TextShaper(typeface)) shaper.Shape("中文字体", font);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.True(allocated < 64 * 1024, $"creating a shaper and shaping allocated {allocated} managed bytes");
+        }
+
         private static SKTypeface TypefaceFor(char probe) =>
             SKFontManager.Default.MatchCharacter(probe) ?? SKTypeface.Default;
 

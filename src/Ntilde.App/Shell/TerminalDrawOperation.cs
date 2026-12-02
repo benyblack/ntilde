@@ -118,6 +118,9 @@ namespace Ntilde.Shell
         private SKPointI[]? _flushOrigins;
         private SKRect[]? _flushDest;
         private int[]? _flushGroupOf;
+        private int[]? _flushMembers;      // batch indices bucketed by group, each bucket in batch order
+        private int[]? _flushGroupStart;   // where each group's bucket starts in _flushMembers (one extra slot)
+        private int[]? _flushFill;
         private readonly List<AtlasDrawGrouping.Group> _flushGroups = new();
         private readonly List<(int Page, SKImage? Image, long Version)> _flushPublished = new();
         private long[] _alphaVersions = new long[InitialAtlasBatchCapacity];
@@ -1292,10 +1295,30 @@ namespace Ntilde.Shell
 
             AtlasDrawGrouping.Assign(images.AsSpan(0, count), dest.AsSpan(0, count), groupOf.AsSpan(0, count), _flushGroups);
 
-            int draws = 0;
-            for (int group = 0; group < _flushGroups.Count; group++)
+            // Bucket the sprites by group once (a counting sort, stable), so each group draws its own members
+            // without rescanning the batch: many delta groups in one row would otherwise make that quadratic.
+            int groups = _flushGroups.Count;
+            var start = EnsureScratchCapacity(ref _flushGroupStart, groups + 1);
+            Array.Clear(start, 0, groups + 1);
+            for (int i = 0; i < count; i++)
             {
-                draws += DrawAtlasGroup(canvas, type, _flushGroups[group].Image, group, groupOf, origins, count, rects, xforms, colors);
+                if (groupOf[i] >= 0) start[groupOf[i] + 1]++;
+            }
+
+            for (int g = 0; g < groups; g++) start[g + 1] += start[g];
+            var members = EnsureScratchCapacity(ref _flushMembers, count);
+            var fill = EnsureScratchCapacity(ref _flushFill, groups);
+            Array.Copy(start, fill, groups);
+            for (int i = 0; i < count; i++)
+            {
+                if (groupOf[i] >= 0) members[fill[groupOf[i]]++] = i;
+            }
+
+            int draws = 0;
+            for (int group = 0; group < groups; group++)
+            {
+                draws += DrawAtlasGroup(canvas, type, _flushGroups[group].Image, members, start[group], start[group + 1],
+                    origins, rects, xforms, colors);
             }
 
             return draws;
@@ -1325,37 +1348,31 @@ namespace Ntilde.Shell
             return (resolved, origin);
         }
 
-        /// <summary>The group's sprites in batch order, in exact-length chunks of at most <see cref="MaxPooledAtlasBatch"/>.</summary>
-        private int DrawAtlasGroup(SKCanvas canvas, AtlasType type, SKImage image, int groupIndex, int[] groupOf, SKPointI[] origins,
-            int count, SKRect[] rects, SKRotationScaleMatrix[] xforms, SKColor[]? colors)
+        /// <summary>
+        /// A group's sprites (<paramref name="members"/>[<paramref name="from"/>..<paramref name="to"/>), in batch
+        /// order), in exact-length chunks of at most <see cref="MaxPooledAtlasBatch"/>.
+        /// </summary>
+        private int DrawAtlasGroup(SKCanvas canvas, AtlasType type, SKImage image, int[] members, int from, int to,
+            SKPointI[] origins, SKRect[] rects, SKRotationScaleMatrix[] xforms, SKColor[]? colors)
         {
-            int members = 0;
-            SKPointI origin = default; // every sprite of an image shares its offset: 0 for a page, the region for a delta
-            for (int i = 0; i < count; i++)
-            {
-                if (groupOf[i] != groupIndex) continue;
-                if (members++ == 0) origin = origins[i];
-            }
-
+            if (from >= to) return 0;
+            SKPointI origin = origins[members[from]]; // every sprite of an image shares it: 0 for a page, the region for a delta
             int draws = 0;
-            int next = 0;
-            while (members > 0)
+            for (int chunk = from; chunk < to; chunk += MaxPooledAtlasBatch)
             {
-                int n = Math.Min(members, MaxPooledAtlasBatch);
+                int n = Math.Min(to - chunk, MaxPooledAtlasBatch);
                 // DrawAtlas draws every element of the arrays it is given, so they must be exactly this long.
                 var buffers = ExactAtlasBuffers(n);
                 var colorsOut = colors != null ? buffers.Colors : null;
-                int k = 0;
-                for (; next < count && k < n; next++)
+                for (int k = 0; k < n; k++)
                 {
-                    if (groupOf[next] != groupIndex) continue;
-                    var rect = rects[next];
+                    int i = members[chunk + k];
+                    var rect = rects[i];
                     buffers.Rects[k] = origin.X == 0 && origin.Y == 0
                         ? rect
                         : SKRect.Create(rect.Left - origin.X, rect.Top - origin.Y, rect.Width, rect.Height);
-                    buffers.Xforms[k] = xforms[next];
-                    if (colorsOut != null) colorsOut[k] = colors![next];
-                    k++;
+                    buffers.Xforms[k] = xforms[i];
+                    if (colorsOut != null) colorsOut[k] = colors![i];
                 }
 
                 if (type == AtlasType.Alpha8)
@@ -1370,7 +1387,6 @@ namespace Ntilde.Shell
                 }
 
                 draws++;
-                members -= n;
             }
 
             return draws;

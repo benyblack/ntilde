@@ -289,6 +289,27 @@ public class GlyphAtlasPagingTests
         }
     }
 
+    [Fact]
+    public void AnOversizedGlyphLeavesTheOrdinaryPageOpen()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var atlas = new GlyphAtlas();
+
+        // Small glyphs alternating with distinct long, narrow ones: each long glyph gets a page of its own, and
+        // the small ones keep filling the same ordinary page instead of a fresh 256² page per pair.
+        int? ordinary = null;
+        for (int i = 0; i < 10; i++)
+        {
+            AtlasSlot small = atlas.Pack(10, 12, AtlasType.Alpha8)!.Value;
+            ordinary ??= small.Page;
+            Assert.Equal(ordinary, small.Page);
+            Assert.NotNull(atlas.Pack(400, 12, AtlasType.Alpha8));
+        }
+
+        Assert.Equal(1 + 10, atlas.PageCount(AtlasType.Alpha8));
+    }
+
     [Theory]
     [InlineData(1 << 30, 1)]
     [InlineData(int.MaxValue, 1)]

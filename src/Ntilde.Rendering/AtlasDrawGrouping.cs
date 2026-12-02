@@ -18,8 +18,15 @@ namespace Ntilde.Rendering
     /// </remarks>
     public static class AtlasDrawGrouping
     {
-        /// <summary>One draw call: the image, and the bounds of its sprites' destinations so far.</summary>
-        public readonly record struct Group(SKImage Image, SKRect Bounds);
+        /// <summary>
+        /// How many of the latest groups a sprite looks back through for one of its image. Beyond that a heavily
+        /// fragmented batch (many deltas in one row) just appends groups in paint order: never reordering is always
+        /// safe, and it keeps the work linear.
+        /// </summary>
+        public const int MergeWindow = 32;
+
+        /// <summary>One draw call: the image, the bounds of its sprites' destinations so far, and its first sprite.</summary>
+        public readonly record struct Group(SKImage Image, SKRect Bounds, int First);
 
         /// <summary>
         /// Fills <paramref name="groupOf"/> with each sprite's group index into <paramref name="groups"/> (in paint
@@ -37,7 +44,7 @@ namespace Ntilde.Rendering
                 }
 
                 int candidate = -1;
-                for (int g = groups.Count - 1; g >= 0; g--)
+                for (int g = groups.Count - 1; g >= 0 && g >= groups.Count - MergeWindow; g--)
                 {
                     if (ReferenceEquals(groups[g].Image, image))
                     {
@@ -54,7 +61,7 @@ namespace Ntilde.Rendering
                     continue;
                 }
 
-                groups.Add(new Group(image, dest[i]));
+                groups.Add(new Group(image, dest[i], i));
                 groupOf[i] = groups.Count - 1;
             }
         }
@@ -72,7 +79,8 @@ namespace Ntilde.Rendering
             }
 
             if (!reachable) return false;
-            for (int j = 0; j < i; j++)
+            // Only sprites in groups created after the candidate matter, and none precedes the candidate's first.
+            for (int j = i - 1; j > groups[group].First; j--)
             {
                 if (groupOf[j] > group && dest[j].IntersectsWith(dest[i])) return true;
             }

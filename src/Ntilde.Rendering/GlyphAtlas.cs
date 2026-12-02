@@ -54,9 +54,6 @@ namespace Ntilde.Rendering
             public int ShelfY;
             public int MaxShelfHeight;
 
-            /// <summary>A page holding one oversized glyph takes no further glyphs.</summary>
-            public bool Closed;
-
             public Page(int width, int height)
             {
                 Width = width;
@@ -74,6 +71,11 @@ namespace Ntilde.Rendering
         private readonly List<Page> _colorPages = new();
         private long _alphaPixels;
         private long _colorPixels;
+
+        // The ordinary page each type is filling, or -1. A dedicated page for an oversized glyph never becomes it,
+        // so adding one leaves the ordinary page open for the next small glyph.
+        private int _alphaOpen = -1;
+        private int _colorOpen = -1;
 
         /// <summary>Number of pages currently allocated for <paramref name="type"/>.</summary>
         public int PageCount(AtlasType type) => Pages(type).Count;
@@ -102,17 +104,14 @@ namespace Ntilde.Rendering
                 return PackOversized(pages, type, width, height);
             }
 
-            if (pages.Count > 0)
+            ref int open = ref type == AtlasType.Alpha8 ? ref _alphaOpen : ref _colorOpen;
+            if (open >= 0 && TryPackOnPage(pages[open], pw, ph, out var rect))
             {
-                int last = pages.Count - 1;
-                var open = pages[last];
-                if (!open.Closed && TryPackOnPage(open, pw, ph, out var rect))
-                {
-                    return new AtlasSlot(last, rect);
-                }
+                return new AtlasSlot(open, rect);
             }
 
             if (!TryAddPage(pages, type, PageSize, PageSize, out int index)) return null;
+            open = index; // the previous ordinary page is full: nothing is packed into it again
             TryPackOnPage(pages[index], pw, ph, out var placed);
             return new AtlasSlot(index, placed);
         }
@@ -126,8 +125,7 @@ namespace Ntilde.Rendering
             int pageWidth = Math.Min(AtlasSize, RoundUp(width + 1));
             int pageHeight = Math.Min(AtlasSize, RoundUp(height + 1));
             if (!TryAddPage(pages, type, pageWidth, pageHeight, out int index)) return null;
-            pages[index].Closed = true;
-            return new AtlasSlot(index, SKRect.Create(0, 0, width, height));
+            return new AtlasSlot(index, SKRect.Create(0, 0, width, height)); // holds just this glyph
         }
 
         private static int RoundUp(int value) =>
@@ -143,8 +141,6 @@ namespace Ntilde.Rendering
                 return false;
             }
 
-            // The page before this one is complete; nothing is packed into it again.
-            if (pages.Count > 0) pages[^1].Closed = true;
             pages.Add(new Page(width, height));
             used += area;
             index = pages.Count - 1;
@@ -218,6 +214,8 @@ namespace Ntilde.Rendering
             DisposePages(_colorPages);
             _alphaPixels = 0;
             _colorPixels = 0;
+            _alphaOpen = -1;
+            _colorOpen = -1;
         }
 
         private List<Page> Pages(AtlasType type) => type == AtlasType.Alpha8 ? _alphaPages : _colorPages;
