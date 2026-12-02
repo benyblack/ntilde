@@ -21,16 +21,17 @@ cells will go out of date. If you spot one that has, please
 
 - **Ntilde closed most of the protocol gaps this post listed.** The full Kitty keyboard protocol,
   styled and colored underlines, Sixel scrolling, Kitty animations and Unicode placeholders, click
-  to move the cursor on the prompt, and notifications when a command finishes all shipped in
-  0.13–0.15.
+  to move the cursor on the prompt, and notifications from programs (OSC 9, 99 and 777) all shipped
+  in 0.13–0.15.
 - **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde is
   behind on bulk output speed and typing latency, and in 0.15 its memory can balloon after
   colour-heavy output. The numbers are below.
 - **The other terminals moved too.** Ghostty 1.4 added Kitty animations and hundreds of themes,
   Windows Terminal 1.25 made the Kitty keyboard protocol and window persistence stable, and iTerm2
   3.7 added AI agents that can operate your sessions, floating panes, and tabs on either side.
-- **We fixed our own version labels.** The first version of this post named Ghostty 1.3 and the
-  Windows Terminal 1.25 preview, both of which already had newer releases.
+- **We fixed our own mistakes.** The first version of this post named Ghostty 1.3 and the Windows
+  Terminal 1.25 preview, both of which already had newer releases. It also marked notifications
+  when a command finishes as missing in Ntilde, though 0.12 already had them.
 
 ## The short version
 
@@ -92,15 +93,16 @@ like the host's.
 | Styled and colored underlines | ✅ | ✅ | ✅ | ✅ |
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
 | Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 reads ask first | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
-| Shell integration (OSC 133) | ✅ includes click to move the cursor, in local tabs | ✅ includes click to move the cursor | ✅ marks | ✅ |
+| Shell integration (OSC 133) | ⚠️ marks; click to move the cursor only in non-persistent local tabs, for shells that ask (fish does) | ✅ includes click to move the cursor | ✅ marks | ✅ |
 | Notification when a command finishes | ✅ plus OSC 9, 99 and 777 from programs | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
 | Synchronized output | ✅ | ✅ | ✅ | ✅ |
 | Checked against a conformance suite in CI | ✅ | ✅ fuzzed | — | — |
 
 Ntilde refuses requests from programs to *read* your clipboard through OSC 52. Any program on any
 remote host could otherwise ask the terminal what you last copied. Programs that use kitty's newer
-clipboard protocol (OSC 5522) can ask to read it, and Ntilde shows you the request and waits for
-your answer each time, as Ghostty and iTerm2 do.
+clipboard protocol (OSC 5522) can ask to read it. Ntilde shows you the request and waits for your
+answer: *Allow once*, the default, covers that one read, while allowing it for the session lets
+the same program read again without asking until the terminal is reset or closed.
 
 ## Sessions, remote work and automation
 
@@ -133,13 +135,14 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory after 20 MB of colour-dense output | 5.9 GB in 0.15, about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+| Memory 30 s after 20 MB of colour-dense output | 2.2 GB in 0.15; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+| Peak memory during that output | 6.1 GB in 0.15; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
-in Ghostty. iTerm2 is the quickest from key press to screen. The memory problem is a 4 MB copy of
-the glyph atlas for every new glyph, which colour-heavy programs such as btop and htop trigger
-constantly; the fix ([#1158](https://github.com/benyblack/ntilde/pull/1158),
-[#1159](https://github.com/benyblack/ntilde/pull/1159)) brings it to about 240 MB.
+in Ghostty. iTerm2 is the quickest from key press to screen. The memory test writes 20 MB of text
+in which every cell has its own colours, and in 0.15 each new glyph made a 4 MB copy of the glyph
+atlas. After CJK text the same problem left 0.15 at 5.2 GB. The fix
+([#1158](https://github.com/benyblack/ntilde/pull/1158)) brings these to a few hundred megabytes.
 
 ## Where Ntilde is different
 
