@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using SkiaSharp;
 
 namespace Ntilde.Rendering
@@ -8,8 +9,8 @@ namespace Ntilde.Rendering
     /// <summary>
     /// A rasterized glyph in the atlas, and where to put it.
     /// </summary>
-    /// <param name="Rect">The glyph's pixels within its atlas surface.</param>
-    /// <param name="Type">Which surface — see <see cref="GlyphCache.WantsColorGlyph"/>.</param>
+    /// <param name="Rect">The glyph's pixels within its atlas page.</param>
+    /// <param name="Type">Which atlas — see <see cref="GlyphCache.WantsColorGlyph"/>.</param>
     /// <param name="OffsetX">
     /// Device-pixel X of the sprite's left edge relative to the pen origin. Usually 0, negative for a
     /// glyph whose ink starts left of the origin.
@@ -17,13 +18,14 @@ namespace Ntilde.Rendering
     /// <param name="OffsetY">
     /// Device-pixel Y of the sprite's top edge relative to the baseline, so normally negative.
     /// </param>
+    /// <param name="Page">Which page of that atlas; draw with <see cref="GlyphCache.GetAtlasImage(AtlasType, int)"/>.</param>
     /// <remarks>
     /// #172 item 2: the atlas used to pack every glyph into its <em>advance</em> box — advance width by
     /// font-wide ascent-to-descent — and the caller placed the sprite at (pen, baseline + ascent),
     /// which only works while ink stays inside that box. It frequently does not, so the offsets are
     /// now carried per glyph rather than assumed.
     /// </remarks>
-    public readonly record struct GlyphSprite(SKRect Rect, AtlasType Type, int OffsetX, int OffsetY);
+    public readonly record struct GlyphSprite(SKRect Rect, AtlasType Type, int OffsetX, int OffsetY, int Page = 0);
 
     public class GlyphCache : IDisposable
     {
@@ -31,6 +33,7 @@ namespace Ntilde.Rendering
         {
             public SKRect Rect;
             public AtlasType Type;
+            public int Page;
             public int OffsetX;
             public int OffsetY;
             public long LastUsed;
@@ -125,7 +128,7 @@ namespace Ntilde.Rendering
         private readonly record struct LuminanceClass(SKColor Representative, byte[] Probe);
 
         public int EntryCount => _entries.Count;
-        public static long AtlasByteSize => GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize * 4 * 2; // 2 surfaces, RGBA8888
+        public static long AtlasByteSize => GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize * 4 * 2; // the most the pages may use: 2 types, RGBA8888
 
         public GlyphCache()
         {
@@ -152,7 +155,7 @@ namespace Ntilde.Rendering
                 if (_entries.TryGetValue(key, out var entry))
                 {
                     entry.LastUsed = ++_usageCounter;
-                    return new GlyphSprite(entry.Rect, entry.Type, entry.OffsetX, entry.OffsetY);
+                    return new GlyphSprite(entry.Rect, entry.Type, entry.OffsetX, entry.OffsetY, entry.Page);
                 }
 
                 var packed = RasterizeAndPack(key, out bool tooLargeForAtlas);
@@ -184,12 +187,12 @@ namespace Ntilde.Rendering
                 {
                     Rect = sprite.Rect,
                     Type = sprite.Type,
+                    Page = sprite.Page,
                     OffsetX = sprite.OffsetX,
                     OffsetY = sprite.OffsetY,
                     LastUsed = ++_usageCounter
                 };
 
-                _needsUpdate = true;
                 return sprite;
             }
         }
@@ -363,8 +366,8 @@ namespace Ntilde.Rendering
                 return null;
             }
 
-            var rect = _atlas.Pack(w, h, type);
-            if (rect == null) return null;
+            var slot = _atlas.Pack(w, h, type);
+            if (slot == null) return null;
 
             // Draw in a colour from the glyph's luminance class, not always white: Skia shapes the
             // antialiased edge for the colour it draws in (see LuminanceClassOf). Colour glyphs stay
@@ -373,7 +376,10 @@ namespace Ntilde.Rendering
                 ? SKColors.White
                 : _luminanceClasses[key.LuminanceClass].Representative;
 
-            _atlas.DrawGlyph(rect.Value, (canvas) =>
+            // The page's current image no longer matches its pixels. Only this page needs a new one;
+            // every other page keeps the image pictures already share.
+            InvalidatePageImage(type, slot.Value.Page);
+            _atlas.DrawGlyph(slot.Value, (canvas) =>
             {
                 using var paint = new SKPaint
                 {
@@ -392,7 +398,7 @@ namespace Ntilde.Rendering
                 }
             }, type);
 
-            return new GlyphSprite(rect.Value, type, left, top);
+            return new GlyphSprite(slot.Value.Rect, type, left, top, slot.Value.Page);
         }
 
         /// <summary>
@@ -498,6 +504,7 @@ namespace Ntilde.Rendering
                 .Take(Math.Max(1, _entries.Count / 2))
                 .ToList();
 
+            RetireAllPageImages();
             _atlas.Reset();
             _entries.Clear();
 
@@ -516,41 +523,113 @@ namespace Ntilde.Rendering
                 {
                     Rect = packed.Value.Rect,
                     Type = packed.Value.Type,
+                    Page = packed.Value.Page,
                     OffsetX = packed.Value.OffsetX,
                     OffsetY = packed.Value.OffsetY,
                     LastUsed = kv.Value.LastUsed
                 };
             }
 
-            if (_alphaSnapshot != null) _disposalQueue.Add(_alphaSnapshot);
-            if (_colorSnapshot != null) _disposalQueue.Add(_colorSnapshot);
-            _alphaSnapshot = null;
-            _colorSnapshot = null;
-            _needsUpdate = true;
-
             RendererStatistics.RecordGlyphAtlasReset();
         }
 
-        private bool _needsUpdate = true;
         private bool _disposed;
-        private SKImage? _alphaSnapshot;
-        private SKImage? _colorSnapshot;
 
-        public (SKImage Alpha, SKImage Color) GetAtlasImages()
+        // One image per page, taken lazily and kept until that page is drawn into again. Index = page.
+        private readonly List<SKImage?> _alphaPageImages = new();
+        private readonly List<SKImage?> _colorPageImages = new();
+
+        // Page images of layouts dropped since the last DrainDisposals, by the epoch they belonged to.
+        private readonly Dictionary<long, (List<SKImage> Alpha, List<SKImage> Color)> _retiredLayouts = new();
+        private long _epoch;
+
+        /// <summary>
+        /// Changes whenever the atlas layout is dropped (overflow rebuild, <see cref="Clear"/>), after which
+        /// earlier sprites' pages and rects no longer describe the current pages. A caller batching sprites
+        /// draws them with <see cref="GetAtlasImage(AtlasType, int, long)"/> and the epoch it got them in.
+        /// </summary>
+        public long Epoch => Interlocked.Read(ref _epoch);
+
+        /// <summary>
+        /// The image to draw sprites on <paramref name="page"/> of the <paramref name="type"/> atlas with.
+        /// It stays the same object until a glyph is added to that page, so every picture recorded
+        /// against a full page shares one image. The cache owns it: do not dispose it.
+        /// </summary>
+        public SKImage GetAtlasImage(AtlasType type, int page)
         {
             lock (_lock)
             {
-                if (_needsUpdate)
-                {
-                    if (_alphaSnapshot != null) _disposalQueue.Add(_alphaSnapshot);
-                    if (_colorSnapshot != null) _disposalQueue.Add(_colorSnapshot);
-
-                    _alphaSnapshot = _atlas.GenerateAlphaImage();
-                    _colorSnapshot = _atlas.GenerateColorImage();
-                    _needsUpdate = false;
-                }
-                return (_alphaSnapshot!, _colorSnapshot!);
+                return CurrentPageImage(type, page);
             }
+        }
+
+        /// <summary>
+        /// As <see cref="GetAtlasImage(AtlasType, int)"/> for sprites obtained in <paramref name="epoch"/>.
+        /// An earlier epoch's images stay available until the next <see cref="DrainDisposals"/>, so a
+        /// batch that straddles an overflow rebuild still draws what it packed. Null when unknown.
+        /// </summary>
+        public SKImage? GetAtlasImage(AtlasType type, int page, long epoch)
+        {
+            lock (_lock)
+            {
+                if (epoch == _epoch)
+                {
+                    return page < _atlas.PageCount(type) ? CurrentPageImage(type, page) : null;
+                }
+
+                if (!_retiredLayouts.TryGetValue(epoch, out var layout)) return null;
+                var images = type == AtlasType.Alpha8 ? layout.Alpha : layout.Color;
+                return page < images.Count ? images[page] : null;
+            }
+        }
+
+        /// <summary>Must be called under <c>_lock</c>, for a page that exists.</summary>
+        private SKImage CurrentPageImage(AtlasType type, int page)
+        {
+            var images = PageImages(type);
+            while (images.Count <= page) images.Add(null);
+            return images[page] ??= _atlas.GeneratePageImage(type, page);
+        }
+
+        private List<SKImage?> PageImages(AtlasType type) => type == AtlasType.Alpha8 ? _alphaPageImages : _colorPageImages;
+
+        /// <summary>Must be called under <c>_lock</c>.</summary>
+        private void InvalidatePageImage(AtlasType type, int page)
+        {
+            var images = PageImages(type);
+            if (page < images.Count && images[page] is { } image)
+            {
+                _disposalQueue.Add(image);
+                images[page] = null;
+            }
+        }
+
+        /// <summary>
+        /// Must be called under <c>_lock</c>, before the atlas pages are dropped. Keeps an image of every
+        /// page (a snapshot shares the pixels, so this copies nothing) for sprites still waiting in a
+        /// caller's batch, queues them for disposal, and starts a new epoch.
+        /// </summary>
+        private void RetireAllPageImages()
+        {
+            var alpha = RetirePageImages(AtlasType.Alpha8);
+            var color = RetirePageImages(AtlasType.Color);
+            _retiredLayouts[_epoch] = (alpha, color);
+            Interlocked.Increment(ref _epoch);
+        }
+
+        private List<SKImage> RetirePageImages(AtlasType type)
+        {
+            var retired = new List<SKImage>();
+            int pages = _atlas.PageCount(type);
+            for (int page = 0; page < pages; page++)
+            {
+                var image = CurrentPageImage(type, page);
+                retired.Add(image);
+                _disposalQueue.Add(image);
+            }
+
+            PageImages(type).Clear();
+            return retired;
         }
 
         /// <summary>True once <see cref="Dispose"/> has run.</summary>
@@ -578,14 +657,8 @@ namespace Ntilde.Rendering
         private void ClearInternal()
         {
             _entries.Clear();
+            RetireAllPageImages();
             _atlas.Reset();
-
-            if (_alphaSnapshot != null) _disposalQueue.Add(_alphaSnapshot);
-            if (_colorSnapshot != null) _disposalQueue.Add(_colorSnapshot);
-
-            _alphaSnapshot = null;
-            _colorSnapshot = null;
-            _needsUpdate = true;
         }
 
         public void DrainDisposals()
@@ -593,6 +666,7 @@ namespace Ntilde.Rendering
             SKImage[] toDispose;
             lock (_lock)
             {
+                _retiredLayouts.Clear();
                 if (_disposalQueue.Count == 0) return;
                 toDispose = _disposalQueue.ToArray();
                 _disposalQueue.Clear();
@@ -611,12 +685,9 @@ namespace Ntilde.Rendering
                 if (_disposed) return;
                 _disposed = true;
                 _entries.Clear();
-                _alphaSnapshot?.Dispose();
-                _colorSnapshot?.Dispose();
-                _alphaSnapshot = null;
-                _colorSnapshot = null;
-
+                RetireAllPageImages();
                 foreach (var img in _disposalQueue) img.Dispose();
+                _retiredLayouts.Clear();
                 _disposalQueue.Clear();
 
                 _atlas.Dispose();
