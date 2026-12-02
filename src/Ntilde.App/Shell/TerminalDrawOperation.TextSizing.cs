@@ -76,7 +76,7 @@ public sealed partial class TerminalDrawOperation
                 canvas.Translate(0, -localBaseline);
             }
             paint.Color = fg;
-            canvas.DrawShapedText(resources.Shaper, block.Text, 0, localBaseline, resources.Font, paint);
+            resources.Shaper.DrawShapedText(canvas, block.Text, 0, localBaseline, resources.Font, paint);
             IncrementShapedTextRun();
             IncrementTextDrawCall();
             DrawSizedDecorations(canvas, cell, (naturalWidth, (left - x) / horizontalScale, (right - left) / horizontalScale),
