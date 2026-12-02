@@ -21,7 +21,7 @@ cells will go out of date. If you spot one that has, please
 
 - **Ntilde closed most of the protocol gaps this post listed.** The full Kitty keyboard protocol,
   styled and colored underlines, Sixel scrolling, Kitty animations and Unicode placeholders, click
-  to move the cursor on the prompt, and notifications from programs (OSC 9, 99 and 777) all shipped
+  to move the cursor on the prompt, and notifications from programs over OSC 99 and 777 all shipped
   in 0.13–0.15.
 - **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde is
   behind on bulk output speed and typing latency, and in 0.15 its memory can balloon after
@@ -92,7 +92,7 @@ like the host's.
 | iTerm2 inline images | ✅ | ❌ | ❌ | ✅ |
 | Styled and colored underlines | ✅ | ✅ | ✅ | ✅ |
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
-| Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 reads ask first | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
+| Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 reads ask first, in non-persistent tabs | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
 | Shell integration (OSC 133) | ⚠️ marks; click to move the cursor only in non-persistent local tabs, for shells that ask (fish does) | ✅ includes click to move the cursor | ✅ marks | ✅ |
 | Notification when a command finishes | ✅ plus OSC 9, 99 and 777 from programs | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
 | Synchronized output | ✅ | ✅ | ✅ | ✅ |
@@ -100,9 +100,10 @@ like the host's.
 
 Ntilde refuses requests from programs to *read* your clipboard through OSC 52. Any program on any
 remote host could otherwise ask the terminal what you last copied. Programs that use kitty's newer
-clipboard protocol (OSC 5522) can ask to read it. Ntilde shows you the request and waits for your
-answer: *Allow once*, the default, covers that one read, while allowing it for the session lets
-the same program read again without asking until the terminal is reset or closed.
+clipboard protocol (OSC 5522) can ask to read it, in tabs that don't keep their shell running after
+the window closes. Ntilde shows you the request and waits for your answer. *Allow once*, the
+default, covers that one read. *Allow this session* lets any program in that terminal that presents
+the same name and password read again without asking, until the terminal is reset or closed.
 
 ## Sessions, remote work and automation
 
@@ -140,9 +141,12 @@ on Windows, so it isn't in this table. The method and raw data are in
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
 in Ghostty. iTerm2 is the quickest from key press to screen. The memory test writes 20 MB of text
-in which every cell has its own colours, and in 0.15 each new glyph made a 4 MB copy of the glyph
-atlas. After CJK text the same problem left 0.15 at 5.2 GB. The fix
-([#1158](https://github.com/benyblack/ntilde/pull/1158)) brings these to a few hundred megabytes.
+in which every cell has its own colours. In 0.15, drawing new glyphs into the glyph atlas while
+cached rows still referenced it made Skia copy all 4 MB of it, hundreds of times per burst. After
+CJK text the same problem left 0.15 at 5.2 GB. The fix
+([#1158](https://github.com/benyblack/ntilde/pull/1158), which now also carries
+[#1159](https://github.com/benyblack/ntilde/pull/1159)) brings these to a few hundred megabytes;
+the figures above are for both changes together.
 
 ## Where Ntilde is different
 
