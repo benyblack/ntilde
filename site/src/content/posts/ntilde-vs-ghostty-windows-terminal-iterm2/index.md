@@ -125,7 +125,8 @@ paste, the program can fetch that paste's contents without a second prompt.
 
 We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each at
 12 pt, running the same shell script. The throughput, latency and memory runs used a 120×40
-window; cold start used each app's own launch size. Ntilde and Ghostty ran with their default
+window; cold start launched Ghostty at 120×40 from its command
+line and Ntilde and iTerm2 at their configured sizes. Ntilde and Ghostty ran with their default
 settings. iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
 instead of iTerm2's out-of-the-box Monaco. Scrollback was left at each terminal's own setting:
 10,000 lines in Ntilde, 10 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
@@ -138,7 +139,7 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB in 0.15; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB in 0.15 once another frame is drawn, 6.1 GB until then; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
 | Peak memory since launch (app process only) | 6.1 GB in 0.15; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
@@ -188,7 +189,8 @@ names the tests behind it, and CI fails the build if a claim loses its evidence.
   `xterm-ntilde` entry describes the extras, but you have to install it and switch `TERM`
   yourself, where Ghostty's `ghostty +ssh`, or its opt-in SSH integration, can install its entry
   on a remote host for you.
-- **Platforms:** no Intel Macs and no Windows on Arm, and the drop-down window works only on
+- **Platforms:** no Intel Macs and no native Windows Arm64 build (the x64 build runs on
+  Windows on Arm), and the drop-down window works only on
   Windows.
 - **tmux control mode:** iTerm2 is still the only one of the four with it.
 - **Polish:** Ghostty has a far larger theme collection, and on macOS iTerm2 and Ghostty feel more
