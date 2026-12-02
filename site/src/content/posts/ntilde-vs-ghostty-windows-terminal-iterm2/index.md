@@ -10,21 +10,36 @@ they ask the same question: what does Ntilde do that my terminal doesn't, and wh
 This post answers it with one table per area, and it covers the places where Ntilde is behind as well
 as the places where it is ahead.
 
-The comparison covers **Ntilde 0.12**, **Ghostty 1.3**, **Windows Terminal 1.25** and **iTerm2
-3.6 and later**, as of November 2026. All four move fast, so some cells will go out of date. If you
-spot one that has, please [open an issue](https://github.com/benyblack/ntilde/issues/new) and
-we'll fix it.
+*Updated 2 December 2026.* The comparison now covers **Ntilde 0.15**, **Ghostty 1.4**, **Windows
+Terminal 1.25** (with notes on the 1.26 preview) and **iTerm2 3.7.9**. All four move fast, so some
+cells will go out of date. If you spot one that has, please
+[open an issue](https://github.com/benyblack/ntilde/issues/new) and we'll fix it.
 
 **Legend:** ✅ supported · ⚠️ partial or with limits · 🛠️ in development · ❌ not supported
 
+## What changed since November
+
+- **Ntilde closed most of the protocol gaps this post listed.** The full Kitty keyboard protocol,
+  styled and colored underlines, Sixel scrolling, Kitty animations and Unicode placeholders, click
+  to move the cursor on the prompt, and notifications when a command finishes all shipped in
+  0.13–0.15.
+- **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde is
+  behind on bulk output speed and typing latency, and in 0.15 its memory can balloon after
+  colour-heavy output. The numbers are below.
+- **The other terminals moved too.** Ghostty 1.4 added Kitty animations and hundreds of themes,
+  Windows Terminal 1.25 made the Kitty keyboard protocol and window persistence stable, and iTerm2
+  3.7 added AI agents that can operate your sessions, floating panes, and tabs on either side.
+- **We fixed our own version labels.** The first version of this post named Ghostty 1.3 and the
+  Windows Terminal 1.25 preview, both of which already had newer releases.
+
 ## The short version
 
-- **Ghostty** has the deepest protocol support and feels fully native on macOS and Linux. It does not
-  run on Windows.
+- **Ghostty** has the deepest protocol support, was the fastest at bulk output in our measurements,
+  and feels fully native on macOS and Linux. It does not run on Windows.
 - **Windows Terminal** is the default on Windows. It is polished and well integrated with the OS, and
-  it now supports the Kitty keyboard protocol. It runs only on Windows.
+  it supports the Kitty keyboard protocol. It runs only on Windows.
 - **iTerm2** has the most features of the four on the Mac: tmux control mode, a Python API, triggers
-  and a built-in AI chat. It runs only on macOS.
+  and AI agents that can work in your sessions. It runs only on macOS.
 - **Ntilde** runs on Windows, macOS and Linux, with the same terminal behavior on all three. Its
   focus is on shells that outlive the window and the network connection, a built-in SSH client,
   deterministic replay, and controlled access for AI agents.
@@ -33,13 +48,13 @@ we'll fix it.
 
 | | Ntilde | Ghostty | Windows Terminal | iTerm2 |
 |---|---|---|---|---|
-| Windows | ✅ | ❌ | ✅ | ❌ |
+| Windows | ✅ x64 | ❌ | ✅ | ❌ |
 | macOS | ✅ Apple silicon | ✅ | ❌ | ✅ |
 | Linux | ✅ x64 and arm64 | ✅ | ❌ | ❌ |
 | UI toolkit | Avalonia (cross-platform) | AppKit/SwiftUI, GTK4 | WinUI | Cocoa |
 | Renderer | Skia on the GPU | Metal, OpenGL | Direct3D | Metal |
 | License | MIT | MIT | MIT | GPLv2+ |
-| Embeddable core | ❌ | ✅ libghostty | ⚠️ ConPTY / conhost | ❌ |
+| Embeddable core | ❌ | ✅ libghostty-vt | ⚠️ ConPTY / conhost | ❌ |
 
 Ghostty, Windows Terminal and iTerm2 each draw their windows with the platform's own toolkit, and
 it shows. Ntilde uses Avalonia instead, which is what lets one codebase behave identically
@@ -51,15 +66,15 @@ like the host's.
 | | Ntilde | Ghostty | Windows Terminal | iTerm2 |
 |---|---|---|---|---|
 | Tabs and split panes | ✅ with pane zoom | ✅ | ✅ | ✅ |
-| Vertical tab sidebar | ✅ with live preview | ❌ | ❌ | ⚠️ tabs on the left |
+| Vertical tab sidebar | ✅ with live preview | ❌ | ❌ | ⚠️ tabs on the left or right |
 | Command palette | ✅ | ✅ | ✅ | ✅ |
 | Drop-down (quake) window | ⚠️ Windows only | ✅ macOS and Linux | ✅ | ✅ |
 | Settings window | ✅ searchable | ❌ text file | ✅ searchable | ✅ |
 | Settings apply without restart | ✅ | ✅ | ✅ | ✅ |
 | Scrollback search | ✅ | ✅ | ✅ | ✅ |
 | Broadcast input to several panes | ✅ | ❌ | ✅ | ✅ |
-| Saved layouts | ✅ workspaces and templates | ❌ | ⚠️ startup actions | ✅ window arrangements |
-| Bundled themes | 10, plus your own | 400+ | a handful, plus your own | presets, plus import |
+| Saved layouts | ✅ workspaces and templates | ⚠️ restores the last session on macOS | ⚠️ window persistence; workspaces in the 1.26 preview | ✅ window arrangements |
+| Bundled themes | 14, plus your own | hundreds | a handful, plus your own | presets, plus import |
 | Fonts that work on a fresh install | ✅ JetBrains Mono, Nerd Font symbols | ✅ JetBrains Mono, Nerd Font symbols | ✅ Cascadia | ❌ |
 | Ligatures | ✅ off by default | ✅ | ✅ | ✅ |
 | Transparency, blur, background image | ✅ | ✅ | ✅ | ✅ |
@@ -69,22 +84,23 @@ like the host's.
 
 | | Ntilde | Ghostty | Windows Terminal | iTerm2 |
 |---|---|---|---|---|
-| `TERM` it advertises | `xterm-256color` | `xterm-ghostty`, own terminfo | `xterm-256color` | `xterm-256color` |
-| Kitty keyboard protocol | ⚠️ first level only | ✅ | ✅ new in 1.25 | ✅ |
-| Kitty graphics | ⚠️ placement incomplete | ✅ | ❌ | ✅ |
-| Sixel | ⚠️ no scrolling yet | ❌ | ✅ | ✅ |
+| `TERM` it advertises | `xterm-256color`, optional `xterm-ntilde` entry | `xterm-ghostty`, own terminfo, installed over SSH by `ghostty +ssh` | `xterm-256color` | `xterm-256color` |
+| Kitty keyboard protocol | ✅ all five enhancements | ✅ | ✅ | ✅ |
+| Kitty graphics | ⚠️ animation and Unicode placeholders; no shared-memory transfer | ✅ including animation | ❌ | ✅ |
+| Sixel | ✅ | ❌ | ✅ | ✅ |
 | iTerm2 inline images | ✅ | ❌ | ❌ | ✅ |
-| Styled and colored underlines | 🛠️ | ✅ | ✅ | ✅ |
+| Styled and colored underlines | ✅ | ✅ | ✅ | ✅ |
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
-| Clipboard from programs (OSC 52) | ⚠️ write only, by design | ✅ read asks first | ⚠️ write only | ✅ read is opt-in |
-| Shell integration (OSC 133) | ⚠️ prompt and command marks | ✅ includes click to move the cursor | ✅ marks | ✅ |
-| Notification when a command finishes | ❌ | ✅ | ❌ | ✅ |
+| Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 reads ask first | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
+| Shell integration (OSC 133) | ✅ includes click to move the cursor, in local tabs | ✅ includes click to move the cursor | ✅ marks | ✅ |
+| Notification when a command finishes | ✅ plus OSC 9, 99 and 777 from programs | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
 | Synchronized output | ✅ | ✅ | ✅ | ✅ |
 | Checked against a conformance suite in CI | ✅ | ✅ fuzzed | — | — |
 
-Ntilde refuses requests from programs to *read* your clipboard. Any program on any remote host could
-otherwise ask the terminal what you last copied, and so far no workflow we've seen needs that badly
-enough to justify the risk.
+Ntilde refuses requests from programs to *read* your clipboard through OSC 52. Any program on any
+remote host could otherwise ask the terminal what you last copied. Programs that use kitty's newer
+clipboard protocol (OSC 5522) can ask to read it, and Ntilde shows you the request and waits for
+your answer each time, as Ghostty and iTerm2 do.
 
 ## Sessions, remote work and automation
 
@@ -93,13 +109,34 @@ enough to justify the risk.
 | Shells survive closing the app | ✅ built in | ❌ | ❌ restores text, not programs | ✅ |
 | Remote shells survive a dropped network | ✅ built in | ❌ | ❌ | ⚠️ through tmux |
 | tmux control mode | ❌ | ❌ | ❌ | ✅ |
-| Built-in SSH client | ✅ | ❌ uses `ssh` | ❌ uses `ssh.exe` | ⚠️ `it2ssh` |
+| Built-in SSH client | ✅ tabs can share one connection | ❌ uses `ssh` | ❌ uses `ssh.exe` | ⚠️ `it2` over SSH |
 | Remote file browser | ✅ SFTP sidebar | ❌ | ❌ | ⚠️ upload and download |
 | Record and replay a session | ✅ deterministic, renders headless | ❌ | ❌ | ⚠️ Instant Replay, in memory |
 | Command suggestions | ✅ Command Assist | ❌ | ⚠️ experimental | ⚠️ autocomplete |
-| AI agents | ✅ MCP server, read and act opt-ins | ❌ | ⚠️ experiments only | ✅ AI chat |
+| AI agents | ✅ MCP server in every download, read and act opt-ins | ❌ | ⚠️ experiments only | ✅ AI chat that can operate sessions, agent hooks |
 | Scripting | ⚠️ CLI and MCP | ⚠️ AppleScript | ⚠️ `wt.exe` arguments | ✅ Python API, AppleScript, triggers |
 | Automatic updates | ✅ | ✅ | ✅ | ✅ |
+
+## Performance on macOS
+
+We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each with
+its default settings, the same font size and a 120×40 window, running the same shell script. Ntilde
+was the NativeAOT release build of `main` on 2 December, just after 0.15. Windows Terminal runs only
+on Windows, so it isn't in this table. The method and raw data are in
+[#1157](https://github.com/benyblack/ntilde/pull/1157).
+
+| | Ntilde | Ghostty | iTerm2 |
+|---|---|---|---|
+| Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
+| Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
+| Cold start to first output (ms) | 375 | **318** | 699 |
+| Memory after 20 MB of colour-dense output | 5.9 GB in 0.15, about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+
+Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
+in Ghostty. iTerm2 is the quickest from key press to screen. The memory problem is a 4 MB copy of
+the glyph atlas for every new glyph, which colour-heavy programs such as btop and htop trigger
+constantly; the fix ([#1158](https://github.com/benyblack/ntilde/pull/1158),
+[#1159](https://github.com/benyblack/ntilde/pull/1159)) brings it to about 240 MB.
 
 ## Where Ntilde is different
 
@@ -111,17 +148,18 @@ Ntilde builds it in, with no tmux on either end. See
 [persistent sessions](/docs/persistent-sessions/).
 
 **SSH is built in.** New connections use Ntilde's own SSH client. It stores passwords in the OS
-keychain and supports jump hosts, port forwarding and ssh-agent, and it adds an SFTP file sidebar to
-the pane. You can still choose OpenSSH for any profile. See [SSH and file transfer](/docs/ssh/).
+keychain and supports jump hosts, port forwarding and ssh-agent, lets a profile's tabs share one
+connection, and adds an SFTP file sidebar to the pane. You can still choose OpenSSH for any profile.
+See [SSH and file transfer](/docs/ssh/).
 
 **Replays are exact.** Ntilde can record a session and re-render it later to the exact same pixels,
 on any machine, with no window. That is how we test the renderer. It also lets you see what an AI
 agent did in your terminal, frame by frame.
 
-**AI agents get controlled access.** An MCP server lets Claude Code and other agents read your live
-sessions, and separately, act in them. Both permissions are off by default and turned on
-independently, SSH hosts need to be allowlisted, and every action an agent takes is logged where you
-can see it. See [agent access](/docs/agents/).
+**AI agents get controlled access.** An MCP server, included in every download, lets Claude Code
+and other agents read your live sessions, and separately, act in them. Both permissions are off by
+default and turned on independently, SSH hosts need to be allowlisted, and every action an agent
+takes is logged where you can see it. See [agent access](/docs/agents/).
 
 **Correctness is tested in CI.** Every VT feature Ntilde claims is a row in a
 [conformance matrix](https://github.com/benyblack/ntilde/blob/main/docs/vt_coverage_matrix.md) that
@@ -129,29 +167,37 @@ names the tests behind it, and CI fails the build if a claim loses its evidence.
 
 ## Where Ntilde is behind
 
-- **Keyboard:** Ntilde implements only the first level of the Kitty keyboard protocol, which
-  distinguishes keys that legacy encoding mixes up. Ghostty, iTerm2 and now Windows Terminal report
-  more, including key releases.
-- **Capability advertising:** Ntilde still presents itself as `xterm-256color`, so programs won't
-  discover features beyond what that entry describes.
-- **Graphics:** Sixel images don't scroll yet, and Kitty graphics placement is incomplete.
-- **Drop-down window:** only on Windows.
-- **Polish:** Ghostty has a far larger theme collection and more of the rarely used protocol
-  details, and on macOS iTerm2 and Ghostty feel more at home than a cross-platform UI can.
+- **Speed:** bulk output is 2.4–9.3 times slower than Ghostty, and a key press takes about 14 ms
+  longer than in iTerm2 to reach the screen.
+- **Memory in 0.15:** colour-heavy or CJK output can take Ntilde to several gigabytes. The fix is in
+  review and brings it to a few hundred megabytes.
+- **Capability advertising:** Ntilde still sets `TERM=xterm-256color` by default. Its own
+  `xterm-ntilde` entry describes the extras, but you have to install it and switch `TERM`
+  yourself, where Ghostty installs its entry for you, even over SSH.
+- **Platforms:** no Intel Macs and no Windows on Arm, and the drop-down window works only on
+  Windows.
+- **tmux control mode:** iTerm2 is still the only one of the four with it.
+- **Polish:** Ghostty has a far larger theme collection, and on macOS iTerm2 and Ghostty feel more
+  at home than a cross-platform UI can.
 
 ## What's next
 
-Our current plan closes the protocol gaps in this order: styled and colored underlines (in development now), the rest
-of the Kitty keyboard protocol, Sixel scrolling, full Kitty graphics placement, and finally an
-accurate description of what Ntilde supports, so that programs can discover it.
+Our next work is performance, in the order the measurements above put it: ship the memory fix, then
+bulk output throughput, then key-to-screen latency. We'll update this post with new numbers when
+each one lands.
 
 To try Ntilde, [install it](/#install) on Windows, macOS or Linux.
 
 ## Sources
 
-- [Ghostty 1.3.0 release notes](https://ghostty.org/docs/install/release-notes/1-3-0)
-- [Windows Terminal Preview 1.25 release](https://devblogs.microsoft.com/commandline/windows-terminal-preview-1-25-release/)
-- [iTerm2 releases](https://iterm2.com/downloads)
+- [Ghostty 1.4.0 release notes](https://ghostty.org/docs/install/release-notes/1-4-0) and
+  [configuration reference](https://ghostty.org/docs/config/reference)
+- [Windows Terminal releases](https://github.com/microsoft/terminal/releases), including 1.25.3131.0
+  and the 1.26 preview
+- [iTerm2 downloads and release notes](https://iterm2.com/downloads.html)
+- Ntilde: [CHANGELOG](https://github.com/benyblack/ntilde/blob/main/CHANGELOG.md),
+  [conformance matrix](https://github.com/benyblack/ntilde/blob/main/docs/vt_coverage_matrix.md),
+  and the [performance comparison](https://github.com/benyblack/ntilde/pull/1157)
 - Terminal compatibility tables for the
   [Kitty keyboard protocol](https://terminfo-dev.pages.dev/extensions/kitty-keyboard-protocol) and
   [Kitty graphics](https://terminfo-dev.pages.dev/extensions/kitty-graphics-protocol)
