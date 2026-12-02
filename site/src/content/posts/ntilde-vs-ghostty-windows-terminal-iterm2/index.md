@@ -104,8 +104,9 @@ remote host could otherwise ask the terminal what you last copied. Programs that
 clipboard protocol (OSC 5522) can ask to read it, in tabs that don't keep their shell running after
 the window closes. Ntilde asks you first, and closing the prompt denies the read. *Allow once*
 covers that one read. *Allow this session* lets any program in that terminal that presents the
-same name and password read again without asking, until the terminal is reset or closed. When you
-paste, the program can fetch that paste's contents without a second prompt.
+same name and password read again without asking, until the terminal is reset or closed. If a program has
+turned on kitty's paste mode for this protocol and you paste, it can fetch that paste's contents
+once, within 15 seconds, without a second prompt.
 
 ## Sessions, remote work and automation
 
