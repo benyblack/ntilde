@@ -59,15 +59,22 @@ namespace Ntilde.Rendering
             }
         }
 
+        /// <summary>
+        /// True when sprite <paramref name="i"/> overlaps a sprite already in a group drawn after <paramref name="group"/>.
+        /// One pass over the earlier sprites, and none when no later group's bounds reach it (the usual case).
+        /// </summary>
         private static bool OverlapsLaterGroups(int group, ReadOnlySpan<SKRect> dest, Span<int> groupOf, List<Group> groups, int i)
         {
-            for (int g = group + 1; g < groups.Count; g++)
+            bool reachable = false;
+            for (int g = group + 1; g < groups.Count && !reachable; g++)
             {
-                if (!groups[g].Bounds.IntersectsWith(dest[i])) continue;
-                for (int j = 0; j < i; j++)
-                {
-                    if (groupOf[j] == g && dest[j].IntersectsWith(dest[i])) return true;
-                }
+                reachable = groups[g].Bounds.IntersectsWith(dest[i]);
+            }
+
+            if (!reachable) return false;
+            for (int j = 0; j < i; j++)
+            {
+                if (groupOf[j] > group && dest[j].IntersectsWith(dest[i])) return true;
             }
 
             return false;
