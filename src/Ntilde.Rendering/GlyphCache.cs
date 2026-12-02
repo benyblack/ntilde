@@ -133,11 +133,19 @@ namespace Ntilde.Rendering
         private readonly record struct LuminanceClass(SKColor Representative, byte[] Probe);
 
         public int EntryCount => _entries.Count;
-        /// <summary>Bytes of atlas page surface allocated now (pages are created lazily, up to the per-type budget).</summary>
-        public long AllocatedAtlasBytes
-        {
-            get { lock (_lock) return _atlas.AllocatedBytes; }
-        }
+
+        /// <summary>Layouts kept for batches that straddled a rebuild, until the next drain. For tests.</summary>
+        internal int RetiredLayoutCount { get { lock (_lock) return _retiredLayouts.Count; } }
+        /// <summary>
+        /// Bytes of atlas page surface allocated now (pages are created lazily, up to the per-type budget). Read without
+        /// the cache lock, which an overflow rebuild holds while it re-rasterizes: the UI thread's memory log reads it.
+        /// </summary>
+        public long AllocatedAtlasBytes => Interlocked.Read(ref _allocatedAtlasBytes);
+
+        private long _allocatedAtlasBytes;
+
+        /// <summary>Republishes <see cref="AllocatedAtlasBytes"/> after pages were added or dropped. Under <c>_lock</c>.</summary>
+        private void NoteAtlasBytes() => Interlocked.Exchange(ref _allocatedAtlasBytes, _atlas.AllocatedBytes);
 
         public GlyphCache()
         {
@@ -171,6 +179,7 @@ namespace Ntilde.Rendering
             lock (_lock)
             {
                 epoch = _epoch;
+                if (_disposed) return null; // a disposed atlas has no pages to add to
                 byte luminanceClass = WantsColorGlyph(text) ? ColorGlyphClass : LuminanceClassOf(foreground);
                 var key = new GlyphKey(text, font.Typeface, font.Size, scale, luminanceClass, font.Embolden);
 
@@ -422,6 +431,7 @@ namespace Ntilde.Rendering
 
             // The page's published image predates this glyph: until the next one, it is drawn from a delta.
             long version = NotePageDraw(type, slot.Value.Page, slot.Value.Rect);
+            NoteAtlasBytes();
             return new GlyphSprite(slot.Value.Rect, type, left, top, slot.Value.Page, version);
         }
 
@@ -530,6 +540,7 @@ namespace Ntilde.Rendering
 
             RetireAllPageImages();
             _atlas.Reset();
+            NoteAtlasBytes();
             _entries.Clear();
 
             foreach (var kv in kept)
@@ -623,7 +634,8 @@ namespace Ntilde.Rendering
         private void PublishChangedPages(AtlasType type)
         {
             var pages = PageStates(type);
-            for (int page = 0; page < pages.Count; page++)
+            int existing = Math.Min(pages.Count, _atlas.PageCount(type));
+            for (int page = 0; page < existing; page++)
             {
                 if (pages[page].Version != pages[page].PublishedVersion || pages[page].Published == null)
                 {
@@ -636,10 +648,14 @@ namespace Ntilde.Rendering
         /// A complete, current image of one page, for reading its pixels. The cache owns it: do not
         /// dispose it. To draw sprites, use <see cref="ResolveSpriteImage"/>.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The page does not exist (now): a page number from before a <see cref="Clear"/>.</exception>
         public SKImage GetAtlasImage(AtlasType type, int page)
         {
             lock (_lock)
             {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                ArgumentOutOfRangeException.ThrowIfNegative(page);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(page, _atlas.PageCount(type));
                 return CurrentPageImage(type, page);
             }
         }
@@ -812,7 +828,9 @@ namespace Ntilde.Rendering
         {
             var alpha = RetirePageImages(AtlasType.Alpha8);
             var color = RetirePageImages(AtlasType.Color);
-            _retiredLayouts[_epoch] = (alpha, color);
+            // Only a layout with pages can have sprites waiting to be drawn from it. Repeated font changes on a hidden
+            // pane, which never drains, must not pile up empty entries.
+            if (alpha.Count > 0 || color.Count > 0) _retiredLayouts[_epoch] = (alpha, color);
             Interlocked.Increment(ref _epoch);
         }
 
@@ -862,6 +880,7 @@ namespace Ntilde.Rendering
             _entries.Clear();
             RetireAllPageImages();
             _atlas.Reset();
+            NoteAtlasBytes();
         }
 
         public void DrainDisposals()
@@ -894,6 +913,7 @@ namespace Ntilde.Rendering
                 _disposalQueue.Clear();
 
                 _atlas.Dispose();
+                NoteAtlasBytes();
                 _probeSurface?.Dispose();
                 _probeFont?.Dispose();
                 _probeSurface = null;

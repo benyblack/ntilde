@@ -1278,6 +1278,13 @@ namespace Ntilde.Shell
             int[] pages,
             long[] versions)
         {
+            // The steady state: every sprite on one page that was published with all of them. Nothing can reorder,
+            // so the batch is drawn as it is, without bounds, grouping or bucketing.
+            if (count > 0 && TryDrawFromOnePublishedPage(canvas, type, count, rects, xforms, colors, pages, versions, out int fastDraws))
+            {
+                return fastDraws;
+            }
+
             var images = EnsureScratchCapacity(ref _flushImages, count);
             var origins = EnsureScratchCapacity(ref _flushOrigins, count);
             var dest = EnsureScratchCapacity(ref _flushDest, count);
@@ -1319,6 +1326,32 @@ namespace Ntilde.Shell
             }
 
             return draws;
+        }
+
+        private bool TryDrawFromOnePublishedPage(SKCanvas canvas, AtlasType type, int count, SKRect[] rects,
+            SKRotationScaleMatrix[] xforms, SKColor[]? colors, int[] pages, long[] versions, out int draws)
+        {
+            draws = 0;
+            int page = pages[0];
+            long newest = versions[0];
+            for (int i = 1; i < count; i++)
+            {
+                if (pages[i] != page) return false;
+                if (versions[i] > newest) newest = versions[i];
+            }
+
+            if (!_glyphCache!.TryGetPublishedPage(type, page, _batchEpoch, out SKImage image, out long publishedVersion)
+                || newest > publishedVersion)
+            {
+                return false;
+            }
+
+            var all = EnsureScratchCapacity(ref _flushMembers, count);
+            for (int i = 0; i < count; i++) all[i] = i;
+            var origins = EnsureScratchCapacity(ref _flushOrigins, count);
+            origins[0] = default;
+            draws = DrawAtlasGroup(canvas, type, image, all, 0, count, origins, rects, xforms, colors);
+            return true;
         }
 
         /// <summary>The image and offset to draw one batched sprite with; the page's published image is looked up once.</summary>

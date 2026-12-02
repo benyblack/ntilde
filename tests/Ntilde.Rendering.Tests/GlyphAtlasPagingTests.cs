@@ -275,6 +275,79 @@ public class GlyphAtlasPagingTests
     }
 
     [Fact]
+    public void APageNumberFromBeforeAClearIsRejectedAndLeavesNoPhantomPage()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        using var font = new SKFont(typeface, 14f);
+        GlyphSprite sprite = cache.GetOrAdd("A", font, 1.0f)!.Value;
+
+        cache.Clear();
+        Assert.Throws<ArgumentOutOfRangeException>(() => cache.GetAtlasImage(sprite.Type, sprite.Page));
+
+        // Frame starts publish only pages that exist: nothing here, every frame, without throwing.
+        cache.BeginFrame();
+        cache.BeginFrame();
+        GlyphSprite again = cache.GetOrAdd("A", font, 1.0f)!.Value;
+        cache.BeginFrame();
+        Assert.NotNull(cache.ResolveSpriteImage(again, cache.Epoch, out _));
+    }
+
+    [Fact]
+    public void ClearingAnEmptyAtlasKeepsNoRetiredLayout()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        using var font = new SKFont(typeface, 14f);
+
+        // A hidden pane gets font changes but never draws, so never drains.
+        for (int i = 0; i < 100; i++) cache.Clear();
+        Assert.Equal(0, cache.RetiredLayoutCount);
+
+        cache.GetOrAdd("A", font, 1.0f);
+        cache.Clear();
+        Assert.Equal(1, cache.RetiredLayoutCount); // its sprites may still be waiting in a batch
+        cache.DrainDisposals();
+        Assert.Equal(0, cache.RetiredLayoutCount);
+    }
+
+    [Fact]
+    public void ADisposedAtlasAddsNoPages()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        using var font = new SKFont(typeface, 14f);
+        cache.GetOrAdd("A", font, 1.0f);
+        Assert.True(cache.AllocatedAtlasBytes > 0);
+
+        cache.Dispose();
+        Assert.Null(cache.GetOrAdd("B", font, 1.0f));
+        Assert.Equal(0, cache.AllocatedAtlasBytes);
+        cache.Dispose(); // nothing left to free
+    }
+
+    [Fact]
+    public void AllocatedAtlasBytesFollowsClear()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        using var font = new SKFont(typeface, 14f);
+        cache.GetOrAdd("A", font, 1.0f);
+        Assert.Equal(GlyphAtlas.PageSize * GlyphAtlas.PageSize * 4L, cache.AllocatedAtlasBytes);
+
+        cache.Clear();
+        Assert.Equal(0, cache.AllocatedAtlasBytes);
+    }
+
+    [Fact]
     public void TheEpochComesWithTheSprite()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
