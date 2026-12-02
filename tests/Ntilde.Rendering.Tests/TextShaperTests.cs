@@ -31,7 +31,7 @@ namespace Ntilde.Rendering.Tests
         {
             yield return new object[] { "office ffi -> != ===", 'o' };
             yield return new object[] { "中文字体渲染测试", '中' };
-            yield return new object[] { "日本語のテキスト", '日' };
+            yield return new object[] { "日本語のテキスト", 'の' };
             yield return new object[] { "مرحبا بالعالم", 'م' };
             yield return new object[] { "नमस्ते दुनिया", 'न' };
         }
@@ -41,7 +41,7 @@ namespace Ntilde.Rendering.Tests
         public void ShapesExactlyLikeSKShaper(string text, char probe)
         {
             Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-            using var typeface = TypefaceFor(probe);
+            using var typeface = CoveringTypeface(text, probe);
             using var font = new SKFont(typeface, 17f) { ScaleX = 1.1f };
             using var expectedShaper = new SKShaper(typeface);
             using var shaper = new TextShaper(typeface);
@@ -60,7 +60,7 @@ namespace Ntilde.Rendering.Tests
         public void DrawsTheSamePixelsAsDrawShapedText(string text, char probe)
         {
             Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-            using var typeface = TypefaceFor(probe);
+            using var typeface = CoveringTypeface(text, probe);
             using var expectedShaper = new SKShaper(typeface);
             using var shaper = new TextShaper(typeface);
 
@@ -85,7 +85,7 @@ namespace Ntilde.Rendering.Tests
         public void ATableIsReadStraightIntoTheBlobWithoutAManagedCopy()
         {
             Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-            using var typeface = TypefaceFor('中');
+            using var typeface = CoveringTypeface("中文字体", '中');
             using var font = new SKFont(typeface, 17f);
             using (var warm = new TextShaper(typeface)) warm.Shape("中文", font);
 
@@ -98,8 +98,20 @@ namespace Ntilde.Rendering.Tests
             Assert.True(allocated < 64 * 1024, $"creating a shaper and shaping allocated {allocated} managed bytes");
         }
 
-        private static SKTypeface TypefaceFor(char probe) =>
-            SKFontManager.Default.MatchCharacter(probe) ?? SKTypeface.Default;
+        /// <summary>
+        /// A face the host matches for <paramref name="probe"/> that has every character of <paramref name="text"/>;
+        /// the test is skipped when there is none, rather than quietly shaping the sample in the default face.
+        /// </summary>
+        private static SKTypeface CoveringTypeface(string text, char probe)
+        {
+            var typeface = SKFontManager.Default.MatchCharacter(probe);
+            Assert.SkipWhen(typeface is null, $"no font on this host covers '{probe}'");
+            using var font = new SKFont(typeface);
+            bool covers = font.ContainsGlyphs(text.Replace(" ", string.Empty, StringComparison.Ordinal));
+            if (!covers) typeface!.Dispose();
+            Assert.SkipUnless(covers, $"the font matched for '{probe}' ({typeface!.FamilyName}) lacks glyphs of \"{text}\"");
+            return typeface!;
+        }
 
         private static byte[] Render(Action<SKCanvas> draw)
         {

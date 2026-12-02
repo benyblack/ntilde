@@ -456,8 +456,6 @@ namespace Ntilde.Shell
                 // own and without the shaper cache), and a capture's caches are its caller's.
                 _glyphCache?.DrainDisposals();
                 _shaperCache?.DrainDisposals();
-                // One image per changed atlas page per frame; glyphs rasterized during the frame draw from deltas.
-                _glyphCache?.BeginFrame();
 
                 // NOTE: retired inline-image handles are intentionally NOT drained here.
                 // This draw operation is also driven by TerminalSnapshotRenderer (agent-host
@@ -519,6 +517,9 @@ namespace Ntilde.Shell
                     }
                 }
                 var frameSw = System.Diagnostics.Stopwatch.StartNew();
+                // One image per changed atlas page per frame (glyphs rasterized during the frame draw from deltas),
+                // published inside the frame's time and allocation measurement so the metrics include it.
+                _glyphCache?.BeginFrame();
                 frame.ThemeBg = new SKColor(renderSnapshot.Theme.Background.R, renderSnapshot.Theme.Background.G, renderSnapshot.Theme.Background.B, alpha);
                 frame.ThemeFg = new SKColor(renderSnapshot.Theme.Foreground.R, renderSnapshot.Theme.Foreground.G, renderSnapshot.Theme.Foreground.B, 255);
                 frame.CursorColor = new SKColor(renderSnapshot.Theme.CursorColor.R, renderSnapshot.Theme.CursorColor.G, renderSnapshot.Theme.CursorColor.B, 255);

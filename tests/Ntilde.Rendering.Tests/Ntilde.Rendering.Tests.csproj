@@ -21,4 +21,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ntilde.Rendering\Ntilde.Rendering.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- A pinned face for tests that depend on exact glyph geometry, rather than whatever the host's default is. -->
+    <None Include="..\..\src\Ntilde.App\Assets\Fonts\JetBrainsMonoNL-Regular.ttf" Link="Fonts\JetBrainsMonoNL-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

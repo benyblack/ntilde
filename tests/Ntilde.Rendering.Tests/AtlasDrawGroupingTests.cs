@@ -137,6 +137,44 @@ public class AtlasDrawGroupingTests
     }
 
     [Fact]
+    public void WalkingBackOverTheCandidatesOwnSpritesCountsAgainstTheBudget()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+        using var a = NewImage();
+        using var b = NewImage();
+
+        // A, one B whose bounds reach the next A without touching it, then a long run of A, then one more A that
+        // lies inside B's bounds. Every sprite walked back over costs budget, so past the limit the last A starts a
+        // new group instead of scanning the whole run; with a short run it is proved clear and joins group 0.
+        static (SKImage?[] Images, SKRect[] Dest) Row(SKImage a, SKImage b, int run)
+        {
+            var images = new List<SKImage?> { a, b };
+            var dest = new List<SKRect> { new(0, 0, 10, 10), new(0, 1000, 2000, 1010) };
+            for (int k = 0; k < run; k++)
+            {
+                images.Add(a);
+                dest.Add(new SKRect(20 + k * 10, 0, 30 + k * 10, 10));
+            }
+
+            // B's bounds are the B sprite itself here, so widen them with a second B far away.
+            images.Insert(2, b);
+            dest.Insert(2, new SKRect(1990, 0, 2000, 10));
+            images.Add(a);
+            dest.Add(new SKRect(1000, 500, 1010, 510));
+            return (images.ToArray(), dest.ToArray());
+        }
+
+        var (longImages, longDest) = Row(a, b, AtlasDrawGrouping.MaxOverlapChecks + 10);
+        var longRow = Assign(longImages, longDest);
+        Assert.Equal(longRow.Groups.Count - 1, longRow.GroupOf[^1]);
+        Assert.NotEqual(0, longRow.GroupOf[^1]);
+
+        var (shortImages, shortDest) = Row(a, b, 5);
+        var shortRow = Assign(shortImages, shortDest);
+        Assert.Equal(0, shortRow.GroupOf[^1]);
+    }
+
+    [Fact]
     public void ASpriteWithoutAnImageIsLeftOut()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");

@@ -225,16 +225,20 @@ public class GlyphAtlasPagingTests
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
 
-        using var typeface = SKTypeface.Default;
+        // A pinned face (not the host default, whose geometry varies) and a search over glyphs and sizes.
+        using var typeface = SKTypeface.FromFile(Path.Combine(AppContext.BaseDirectory, "Fonts", "JetBrainsMonoNL-Regular.ttf"))
+            ?? throw new InvalidOperationException("the pinned test font did not load");
         // An oversized glyph whose padded ink box is a multiple of 16 each way gets a page exactly that size, so
         // its delta (the glyph plus the one-pixel margin) is the whole page. For a whole-surface region the surface
         // hands back its cached snapshot: the same image object the next frame then publishes.
-        float size = FindSizeFillingADedicatedPage(typeface, "W");
+        var found = FindGlyphFillingADedicatedPage(typeface);
+        Assert.SkipWhen(found is null, "no glyph size in the pinned font fills a dedicated page exactly on this rasterizer");
+        var (text, size) = found!.Value;
         using var font = new SKFont(typeface, size);
         using var cache = new GlyphCache();
 
         cache.BeginFrame();
-        GlyphSprite sprite = cache.GetOrAdd("W", font, 1.0f)!.Value;
+        GlyphSprite sprite = cache.GetOrAdd(text, font, 1.0f)!.Value;
         Assert.NotNull(cache.ResolveSpriteImage(sprite, cache.Epoch, out _)); // the whole-page delta
 
         cache.BeginFrame();   // publishes the page, retiring the delta
@@ -246,22 +250,28 @@ public class GlyphAtlasPagingTests
         Assert.True(HasInk(published, sprite.Rect), "the published page lost the glyph after the drain");
     }
 
-    /// <summary>A font size whose glyph, measured as GlyphCache rasterizes it, has a padded ink box of 16k × 16m, over a page.</summary>
-    private static float FindSizeFillingADedicatedPage(SKTypeface typeface, string text)
+    /// <summary>
+    /// A glyph and size whose ink box, measured as GlyphCache rasterizes it, padded by one pixel is 16k × 16m and
+    /// wider than a page. Null when none of the candidates hits (each try is about a 1-in-256 chance).
+    /// </summary>
+    private static (string Text, float Size)? FindGlyphFillingADedicatedPage(SKTypeface typeface)
     {
-        for (float size = 300f; size < 700f; size += 0.25f)
+        foreach (string text in new[] { "W", "M", "@", "#", "&", "%", "Q", "m" })
         {
-            using var font = new SKFont(typeface, size) { Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.Full, Subpixel = true };
-            font.MeasureText(text, out SKRect bounds);
-            int left = (int)Math.Floor(bounds.Left), top = (int)Math.Floor(bounds.Top);
-            int w = (int)Math.Ceiling(bounds.Right) - left, h = (int)Math.Ceiling(bounds.Bottom) - top;
-            if (w >= GlyphAtlas.PageSize && w < GlyphAtlas.AtlasSize && h < GlyphAtlas.AtlasSize && (w + 1) % 16 == 0 && (h + 1) % 16 == 0)
+            for (float size = 300f; size < 700f; size += 0.25f)
             {
-                return size;
+                using var font = new SKFont(typeface, size) { Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.Full, Subpixel = true };
+                font.MeasureText(text, out SKRect bounds);
+                int left = (int)Math.Floor(bounds.Left), top = (int)Math.Floor(bounds.Top);
+                int w = (int)Math.Ceiling(bounds.Right) - left, h = (int)Math.Ceiling(bounds.Bottom) - top;
+                if (w >= GlyphAtlas.PageSize && w < GlyphAtlas.AtlasSize && h < GlyphAtlas.AtlasSize && (w + 1) % 16 == 0 && (h + 1) % 16 == 0)
+                {
+                    return (text, size);
+                }
             }
         }
 
-        throw new InvalidOperationException("no font size gives a glyph that exactly fills a dedicated page");
+        return null;
     }
 
     [Fact]
