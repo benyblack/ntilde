@@ -1,0 +1,398 @@
+// termperf: the GUI side of scripts/perf/run_leaders.py (macOS only).
+//
+// Build: swiftc -O scripts/perf/termperf.swift -o <dir>/termperf
+// Needs Accessibility (window placement, key events) and Screen Recording (ScreenCaptureKit) for the calling process.
+//
+//   termperf fit <pid> <tty> <cols> <rows> <x> <y>        place the app's main window and size it to an exact pty grid
+//   termperf key <pid> <spec>                            e.g. cmd+t, ctrl+shift+t; only while <pid> is the active app
+//   termperf latency <pid> <samples> <out.json>          typometer-style key-to-screen latency
+//   termperf frames <pid> <seconds> <go-file> <out.json> composited frame times of the window while output runs
+//   termperf coldstart <out.json> <timeout-s> <exe> [args...]   launch exe, time until the magenta marker is on screen
+//
+// Timing source: SCStreamFrameInfo.displayTime (mach absolute time of the composited frame) against
+// mach_absolute_time() taken immediately before the key event is posted or the process is spawned. Every
+// measurement therefore stops at the WindowServer's composited frame, not at the panel ("glass"): the
+// panel scan-out adds the same time for every app, so the comparison between apps is unaffected.
+//
+// Key events go through the HID event tap, which delivers to the active app, and each is posted only after a check
+// made immediately before it that the target is the active app; if the user brings another app forward, injection
+// waits (bounded) and then aborts, so no keystroke is sent while another application has focus. (CGEvent.postToPid
+// was tried first: it does not trigger menu shortcuts such as Cmd+T.)
+import AppKit
+import ApplicationServices
+import CoreMedia
+import Foundation
+import ScreenCaptureKit
+
+var timebase = mach_timebase_info_data_t()
+mach_timebase_info(&timebase)
+func machMs(_ ticks: Int64) -> Double { Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e6 }
+func now() -> UInt64 { mach_absolute_time() }
+func fail(_ message: String) -> Never { FileHandle.standardError.write((message + "\n").data(using: .utf8)!); exit(1) }
+func sleepMs(_ ms: Double) { usleep(useconds_t(ms * 1000)) }
+
+func writeJSON(_ object: Any, _ path: String) {
+    let data = try! JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
+    try! data.write(to: URL(fileURLWithPath: path))
+}
+
+// MARK: - Windows (AX for placement, NSWorkspace for the active-app check)
+
+func axMainWindow(_ pid: pid_t) -> AXUIElement? {
+    let app = AXUIElementCreateApplication(pid)
+    var value: CFTypeRef?
+    if AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &value) == .success, let v = value {
+        return (v as! AXUIElement)
+    }
+    if AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success, let list = value as? [AXUIElement] {
+        return list.first
+    }
+    return nil
+}
+
+func axFrame(_ window: AXUIElement) -> CGRect {
+    var pos: CFTypeRef?, size: CFTypeRef?
+    AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &pos)
+    AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &size)
+    var p = CGPoint.zero, s = CGSize.zero
+    if let pos { AXValueGetValue(pos as! AXValue, .cgPoint, &p) }
+    if let size { AXValueGetValue(size as! AXValue, .cgSize, &s) }
+    return CGRect(origin: p, size: s)
+}
+
+func axSetFrame(_ window: AXUIElement, origin: CGPoint?, size: CGSize?) {
+    if var o = origin { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &o)!) }
+    if var s = size { AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &s)!) }
+}
+
+func bringToFront(_ pid: pid_t) {
+    // AX kAXFrontmost is refused by cooperative activation for apps launched in the background; System Events
+    // (Accessibility) is not, and works for an app without a bundle id (the Ntilde build output).
+    let osa = Process()
+    osa.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+    osa.arguments = ["-e", "tell application \"System Events\" to set frontmost of (first process whose unix id is \(pid)) to true"]
+    osa.standardOutput = FileHandle.nullDevice
+    osa.standardError = FileHandle.nullDevice
+    try? osa.run()
+    osa.waitUntilExit()
+    if let w = axMainWindow(pid) { AXUIElementPerformAction(w, kAXRaiseAction as CFString) }
+}
+
+/// Pid of the active (keyboard-receiving) application. NSWorkspace updates it from run-loop notifications, so the
+/// main run loop is spun briefly first; this process does its waiting on the main thread.
+func frontmostWindowPid() -> pid_t? {
+    RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    return NSWorkspace.shared.frontmostApplication?.processIdentifier
+}
+
+func ptySize(_ ttyPath: String) -> (cols: Int, rows: Int) {
+    let fd = open(ttyPath, O_RDONLY | O_NOCTTY | O_NONBLOCK)
+    if fd < 0 { fail("cannot open \(ttyPath)") }
+    defer { close(fd) }
+    var ws = winsize()
+    if ioctl(fd, TIOCGWINSZ, &ws) != 0 { fail("TIOCGWINSZ failed") }
+    return (Int(ws.ws_col), Int(ws.ws_row))
+}
+
+func fit(pid: pid_t, tty: String, cols: Int, rows: Int, origin: CGPoint) {
+    guard let window = axMainWindow(pid) else { fail("no window for pid \(pid)") }
+    axSetFrame(window, origin: origin, size: nil)
+    sleepMs(300)
+    var frame = axFrame(window)
+    var grid = ptySize(tty)
+    // Probe the cell size with a large step, then converge on the exact grid.
+    axSetFrame(window, origin: nil, size: CGSize(width: frame.width + 240, height: frame.height + 240))
+    sleepMs(400)
+    let probeFrame = axFrame(window), probe = ptySize(tty)
+    let cellW = probe.cols != grid.cols ? (probeFrame.width - frame.width) / CGFloat(probe.cols - grid.cols) : 7
+    let cellH = probe.rows != grid.rows ? (probeFrame.height - frame.height) / CGFloat(probe.rows - grid.rows) : 15
+    frame = probeFrame; grid = probe
+    for _ in 0..<12 {
+        if grid.cols == cols && grid.rows == rows { break }
+        let w = frame.width + CGFloat(cols - grid.cols) * cellW + (grid.cols == cols ? 0 : cellW * 0.4)
+        let h = frame.height + CGFloat(rows - grid.rows) * cellH + (grid.rows == rows ? 0 : cellH * 0.4)
+        axSetFrame(window, origin: nil, size: CGSize(width: w.rounded(), height: h.rounded()))
+        sleepMs(400)
+        frame = axFrame(window); grid = ptySize(tty)
+    }
+    axSetFrame(window, origin: origin, size: nil)
+    sleepMs(200)
+    let final = axFrame(window), finalGrid = ptySize(tty)
+    print("{\"cols\":\(finalGrid.cols),\"rows\":\(finalGrid.rows),\"x\":\(final.minX),\"y\":\(final.minY),\"w\":\(final.width),\"h\":\(final.height),\"cellW\":\(cellW),\"cellH\":\(cellH)}")
+    if finalGrid.cols != cols || finalGrid.rows != rows { exit(3) }
+}
+
+// MARK: - Keys
+
+let keyCodes: [String: CGKeyCode] = ["a": 0, "s": 1, "d": 2, "f": 3, "x": 7, "t": 17, "return": 36, "w": 13, "q": 12]
+
+func post(pid: pid_t, key: CGKeyCode, flags: CGEventFlags) {
+    let source = CGEventSource(stateID: .hidSystemState)
+    // Modifiers are pressed as their own key events (a flag on the key event alone does not reach menu shortcuts).
+    let modifiers: [(CGEventFlags, CGKeyCode)] = [(.maskCommand, 55), (.maskShift, 56), (.maskControl, 59), (.maskAlternate, 58)]
+    var held: CGEventFlags = []
+    var events: [CGEvent] = []
+    for (flag, code) in modifiers where flags.contains(flag) {
+        held.insert(flag)
+        let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)!; e.flags = held; events.append(e)
+    }
+    let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)!; down.flags = held; events.append(down)
+    let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)!; up.flags = held; events.append(up)
+    for (flag, code) in modifiers.reversed() where flags.contains(flag) {
+        held.remove(flag)
+        let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)!; e.flags = held; events.append(e)
+    }
+    // Re-check immediately before posting: the HID tap delivers to the active app, so this is the guard
+    // that keeps keystrokes out of whatever the user may have switched to.
+    guard frontmostWindowPid() == pid else { fail("target pid \(pid) lost focus; refusing to type") }
+    for e in events { e.post(tap: .cghidEventTap); usleep(2000) }
+}
+
+/// Waits (bounded) until the target is the active app; never types otherwise.
+func requireFront(_ pid: pid_t, waitMs: Double = 20000) {
+    let deadline = Date().addingTimeInterval(waitMs / 1000)
+    while frontmostWindowPid() != pid {
+        if Date() > deadline { fail("target pid \(pid) is not frontmost (front: \(frontmostWindowPid() ?? -1)); refusing to type") }
+        sleepMs(50)
+    }
+}
+
+func keySpec(_ spec: String) -> (CGKeyCode, CGEventFlags) {
+    var flags: CGEventFlags = []
+    var key: CGKeyCode?
+    for part in spec.lowercased().split(separator: "+") {
+        switch part {
+        case "cmd": flags.insert(.maskCommand)
+        case "ctrl": flags.insert(.maskControl)
+        case "shift": flags.insert(.maskShift)
+        case "alt", "opt": flags.insert(.maskAlternate)
+        default: key = keyCodes[String(part)]
+        }
+    }
+    guard let key else { fail("unknown key spec \(spec)") }
+    return (key, flags)
+}
+
+// MARK: - Capture
+
+final class FrameSink: NSObject, SCStreamOutput {
+    struct Frame { let displayTime: UInt64; let arrival: UInt64; let hash: UInt64; let magenta: Int }
+    let lock = NSLock()
+    var frames: [Frame] = []
+    var countMagenta = false
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen,
+              let infos = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let info = infos.first, let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
+              let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
+        let arrival = now()
+        let displayTime = (info[.displayTime] as? UInt64) ?? arrival
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let base = CVPixelBufferGetBaseAddress(buffer)!
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer), height = CVPixelBufferGetHeight(buffer), width = CVPixelBufferGetWidth(buffer)
+        var hash: UInt64 = 1469598103934665603
+        var magenta = 0
+        for y in 0..<height {
+            let row = base.advanced(by: y * bytesPerRow)
+            let words = row.assumingMemoryBound(to: UInt64.self)
+            for i in 0..<(width * 4 / 8) { hash = (hash ^ words[i]) &* 1099511628211 }
+            if countMagenta && y % 2 == 0 {
+                let px = row.assumingMemoryBound(to: UInt8.self)
+                var x = 0
+                while x < width { // BGRA
+                    let b = px[x * 4], g = px[x * 4 + 1], r = px[x * 4 + 2]
+                    if r > 200 && b > 200 && g < 70 { magenta += 1 }
+                    x += 2
+                }
+            }
+        }
+        lock.lock(); frames.append(Frame(displayTime: displayTime, arrival: arrival, hash: hash, magenta: magenta)); lock.unlock()
+    }
+
+    func snapshot() -> [Frame] { lock.lock(); defer { lock.unlock() }; return frames }
+}
+
+func shareable() -> SCShareableContent {
+    let sem = DispatchSemaphore(value: 0)
+    var result: SCShareableContent?
+    SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, error in
+        result = content
+        if let error { FileHandle.standardError.write("shareable: \(error)\n".data(using: .utf8)!) }
+        sem.signal()
+    }
+    sem.wait()
+    guard let result else { fail("ScreenCaptureKit content unavailable (Screen Recording permission?)") }
+    return result
+}
+
+/// Capture `globalRect` (CG global coordinates, points) at native pixel density.
+func startStream(globalRect: CGRect?, display: SCDisplay, sink: FrameSink, scale: CGFloat, fps: Int32 = 240) -> SCStream {
+    let config = SCStreamConfiguration()
+    let bounds = CGDisplayBounds(display.displayID)
+    let local = globalRect.map { CGRect(x: $0.minX - bounds.minX, y: $0.minY - bounds.minY, width: $0.width, height: $0.height) }
+        ?? CGRect(origin: .zero, size: bounds.size)
+    config.sourceRect = local
+    config.width = Int(local.width * scale)
+    config.height = Int(local.height * scale)
+    config.minimumFrameInterval = CMTime(value: 1, timescale: fps)
+    config.queueDepth = 8
+    config.showsCursor = false
+    config.pixelFormat = kCVPixelFormatType_32BGRA
+    let stream = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: config, delegate: nil)
+    try! stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames-\(display.displayID)"))
+    let sem = DispatchSemaphore(value: 0)
+    var startError: Error?
+    stream.startCapture { error in startError = error; sem.signal() }
+    sem.wait()
+    if let startError { fail("startCapture: \(startError)") }
+    return stream
+}
+
+func stopStream(_ stream: SCStream) {
+    let sem = DispatchSemaphore(value: 0)
+    stream.stopCapture { _ in sem.signal() }
+    sem.wait()
+}
+
+func displayContaining(_ rect: CGRect, in content: SCShareableContent) -> SCDisplay {
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    return content.displays.first { CGDisplayBounds($0.displayID).contains(center) } ?? content.displays[0]
+}
+
+func refreshHz(_ displayID: CGDirectDisplayID) -> Double {
+    for screen in NSScreen.screens where (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID {
+        return Double(screen.maximumFramesPerSecond)
+    }
+    return 0
+}
+
+// MARK: - Commands
+
+func latency(pid: pid_t, samples: Int, out: String) {
+    guard let window = axMainWindow(pid) else { fail("no window") }
+    bringToFront(pid)
+    sleepMs(500)
+    requireFront(pid)
+    let frame = axFrame(window)
+    // Only the terminal content: drop the title bar band.
+    let region = CGRect(x: frame.minX, y: frame.minY + 40, width: frame.width, height: frame.height - 40)
+    let content = shareable()
+    let display = displayContaining(frame, in: content)
+    let sink = FrameSink()
+    let stream = startStream(globalRect: region, display: display, sink: sink, scale: 2)
+    sleepMs(800)
+    var results: [[String: Any]] = []
+    var missed = 0
+    var column = 0
+    for i in 0..<samples {
+        // Quiet: no new frame for 100 ms.
+        var stableSince = now(), lastCount = sink.snapshot().count
+        while machMs(Int64(now() - stableSince)) < 100 {
+            sleepMs(5)
+            let c = sink.snapshot().count
+            if c != lastCount { lastCount = c; stableSince = now() }
+        }
+        requireFront(pid)
+        let before = sink.snapshot()
+        let refHash = before.last?.hash ?? 0
+        if column >= 60 {
+            post(pid: pid, key: 36, flags: []) // Return, unmeasured; then wait for quiet again next loop
+            column = 0
+            sleepMs(150)
+            continue
+        }
+        let t0 = now()
+        post(pid: pid, key: 7, flags: []) // 'x'
+        column += 1
+        var found: FrameSink.Frame?
+        let deadline = t0 + UInt64(1_000_000_000.0 * Double(timebase.denom) / Double(timebase.numer))
+        while found == nil && now() < deadline {
+            sleepMs(1)
+            found = sink.snapshot().dropFirst(before.count).first { $0.displayTime >= t0 && $0.hash != refHash }
+        }
+        if let f = found {
+            results.append(["i": i, "ms": machMs(Int64(f.displayTime - t0)), "arrivalMs": machMs(Int64(f.arrival - t0))])
+        } else { missed += 1 }
+        sleepMs(Double.random(in: 40...140))
+    }
+    stopStream(stream)
+    writeJSON(["samples": results, "missed": missed, "refreshHz": refreshHz(display.displayID),
+               "region": ["x": region.minX, "y": region.minY, "w": region.width, "h": region.height]], out)
+}
+
+func frames(pid: pid_t, seconds: Double, go: String, out: String) {
+    guard let window = axMainWindow(pid) else { fail("no window") }
+    let frame = axFrame(window)
+    let region = CGRect(x: frame.minX, y: frame.minY + 40, width: frame.width, height: frame.height - 40)
+    let content = shareable()
+    let display = displayContaining(frame, in: content)
+    let sink = FrameSink()
+    let stream = startStream(globalRect: region, display: display, sink: sink, scale: 2)
+    sleepMs(500)
+    let start = now()
+    FileManager.default.createFile(atPath: go, contents: Data())
+    sleepMs(seconds * 1000)
+    stopStream(stream)
+    let list = sink.snapshot().filter { $0.displayTime >= start }
+    var changed: [Double] = []
+    var lastHash: UInt64 = 0
+    for f in list where f.hash != lastHash { changed.append(machMs(Int64(f.displayTime - start))); lastHash = f.hash }
+    writeJSON(["changedFrameMs": changed, "refreshHz": refreshHz(display.displayID)], out)
+}
+
+func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
+    let content = shareable()
+    var streams: [SCStream] = []
+    var sinks: [FrameSink] = []
+    for display in content.displays {
+        let sink = FrameSink(); sink.countMagenta = true
+        sinks.append(sink)
+        streams.append(startStream(globalRect: nil, display: display, sink: sink, scale: 0.5, fps: 120))
+    }
+    sleepMs(700)
+    if sinks.contains(where: { $0.snapshot().contains { $0.magenta > 50 } }) { fail("magenta already on screen before launch") }
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: exe)
+    process.arguments = args
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    let wall0 = Date().timeIntervalSince1970
+    let t0 = now()
+    try! process.run()
+    var hit: UInt64?
+    while hit == nil && machMs(Int64(now() - t0)) < timeout * 1000 {
+        sleepMs(2)
+        for sink in sinks {
+            if let f = sink.snapshot().first(where: { $0.magenta > 300 && $0.displayTime >= t0 }) { hit = f.displayTime }
+        }
+    }
+    for s in streams { stopStream(s) }
+    var result: [String: Any] = ["pid": process.processIdentifier, "launchWall": wall0]
+    if let hit { result["markerMs"] = machMs(Int64(hit - t0)) }
+    writeJSON(result, out)
+    print(process.processIdentifier)
+}
+
+let args = CommandLine.arguments
+guard args.count >= 2 else { fail("usage: termperf fit|key|latency|frames|coldstart ...") }
+switch args[1] {
+case "fit" where args.count == 8:
+    fit(pid: pid_t(args[2])!, tty: args[3], cols: Int(args[4])!, rows: Int(args[5])!, origin: CGPoint(x: Double(args[6])!, y: Double(args[7])!))
+case "key" where args.count == 4:
+    let pid = pid_t(args[2])!
+    bringToFront(pid)
+    requireFront(pid)
+    let (key, flags) = keySpec(args[3])
+    post(pid: pid, key: key, flags: flags)
+case "latency" where args.count == 5:
+    latency(pid: pid_t(args[2])!, samples: Int(args[3])!, out: args[4])
+case "frames" where args.count == 6:
+    frames(pid: pid_t(args[2])!, seconds: Double(args[3])!, go: args[4], out: args[5])
+case "coldstart" where args.count >= 5:
+    coldstart(out: args[2], timeout: Double(args[3])!, exe: args[4], args: Array(args.dropFirst(5)))
+default:
+    fail("bad arguments")
+}
+exit(0)

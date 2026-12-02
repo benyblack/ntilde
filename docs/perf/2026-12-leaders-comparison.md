@@ -1,0 +1,360 @@
+# Ntilde vs Ghostty vs iTerm2: performance on macOS (December 2026)
+
+Measured 2026-12-02 on one Apple Silicon Mac. The question was whether performance is where Ntilde's remaining
+gap to the market leaders lies, now that compatibility is roughly at parity (Core comparison: Ntilde 64, Ghostty 64,
+iTerm2 49 supported rows).
+
+**Short answer: partly.** Two gaps are large and users will notice them. One is moderate. Startup and baseline
+memory are not gaps.
+
+| Rank | Gap | Ntilde (AOT) | Ghostty 1.4.0 | iTerm2 3.7.9 | Will a user notice? |
+|---|---|---|---|---|---|
+| 1 | **Memory blow-up after colour-dense or CJK output** | 20 MB of attribute-dense output → **5.6 GB** footprint, still 5.6 GB after 30 s idle; end of a ~1 GB-output session **764 MB** | end of session 327 MB | end of session 338 MB | Yes: GBs from a TUI-style workload, swap pressure |
+| 2 | **Bulk output throughput** | 25–57 MB/s | 140–239 MB/s (**2.4–9.3× faster**) | 4–34 MB/s | Yes: a 50 MB build log takes 1.6 s vs 0.23 s |
+| 3 | **Key-to-screen latency** | 46.2 ms median, 55.7 ms p95 | 42.4 / 50.3 ms | **32.4 / 37.2 ms** | Sensitive typists: +14 ms vs iTerm2, +4 ms vs Ghostty |
+| 4 | Cold start (exec → first output on screen) | 375 ms | 318 ms | 699 ms | Barely: +57 ms vs Ghostty, faster than iTerm2 |
+| 5 | Frame pacing under output | ~60 updates/s, 4–16% skipped 60 Hz updates, no stall ≥ 50 ms | same band | worst (36% skipped, 21 updates/s under a flood) | No measurable gap at the resolution available |
+| — | Baseline memory | **175 MB idle, 226 MB with 4 tabs** | 230 / 260 MB | 281 / 304 MB | No gap: Ntilde is lowest |
+
+Ntilde means the NativeAOT publish of `main` at `0e635309` throughout: that is what releases ship
+(`PublishAot` in `src/Ntilde.App/Ntilde.App.csproj:11`). The plain `scripts/build.sh build -c Release` output is a JIT
+build. It is reported too, because its startup is very different.
+
+---
+
+## 1. Setup and method
+
+### Machine and apps
+
+| | |
+|---|---|
+| Hardware | Apple M5 Max (18 cores), 36 GB RAM; built-in Liquid Retina XDR (120 Hz) plus two LG UltraFine 5K (60 Hz) |
+| OS | macOS 27.0.1 (26A434) |
+| Ntilde | `main` @ `0e635309`. **AOT**: `scripts/build.sh publish src/Ntilde.App/Ntilde.App.csproj -c Release -r osx-arm64 --self-contained true -p:PublishAot=true -p:SkipCliShim=true -o <dir>` (CI's recipe). **JIT**: `scripts/build.sh build -c Release src/Ntilde.App` |
+| Ghostty | 1.4.0 (`/Applications/Ghostty.app`) |
+| iTerm2 | 3.7.9 (`/Applications/iTerm.app`) |
+
+### Configuration: defaults, with the same grid and font size
+
+- **Ghostty**: `--config-default-files=false --window-width=120 --window-height=40 --font-size=12`. The user config is
+  ignored, and the bundled JetBrains Mono is used.
+- **iTerm2**: the default profile as installed on this machine (NotoMonoForPowerline 12, 1,000 lines of scrollback).
+  The font differs from iTerm2's factory Monaco; nothing in iTerm2 was changed.
+- **Ntilde**: a private `NTILDE_APPDATA_ROOT` whose `settings.json` holds only `FontSize: 12` and
+  `AutomaticUpdateChecks: false`. Everything else is default: JetBrains Mono NL, `MaxHistory` 10,000
+  (`src/Ntilde.App/Shell/TerminalSettings.cs:15`), and `SessionPersistence = KeepOnClose`
+  (`TerminalSettings.cs:125`), so shells run in the `ntilde mux serve` daemon. Each launch starts with no daemon running
+  (the first-launch path), and the daemon is stopped after each launch.
+- Every window was moved to the built-in 120 Hz display and sized through Accessibility to an exact **120×40** pty grid
+  (checked with `TIOCGWINSZ`) before anything was timed.
+- Every app ran the login `zsh` with a private `ZDOTDIR`. Its `.zshrc` hands the session to `scripts/perf/term_job.py`,
+  so the shell, prompt and environment were identical in all three apps and no app's configuration had to be changed.
+- Default scrollback differs by app and was left at the defaults: Ghostty 10 MB, iTerm2 1,000 lines, Ntilde 10,000 lines.
+
+### What each axis measures
+
+1. **Throughput.** `cat` of each payload, timed from just before `cat` until the terminal answers a DA1 query
+   (`ESC [ c`) sent right after it. A terminal answers only after it has parsed everything before the query, so the time
+   covers consumption of the whole payload, not just the kernel accepting it into the pty buffer. 5 repetitions × 3
+   sessions = 15 samples per workload per app. Payloads come from `scripts/perf/gen_workloads.py` (fixed seeds;
+   SHA-256 in `data/2026-12-leaders/workloads-manifest.json`):
+   - `ascii_ansi_50m`: 50 MiB of log-like text with 16-, 256- and truecolour SGR, bold and underline.
+   - `unicode_cjk_20m`: 20 MiB of CJK, kana, Hangul, emoji (with VS16 and ZWJ), combining marks and box drawing.
+   - Five *vtebench-style* payloads of 10–20 MiB each: `vt_scroll_plain`, `vt_dense_cells` (every cell a different
+     256-colour fg/bg plus an attribute), `vt_light_cells`, `vt_cursor_motion` and `vt_scroll_region` (a bottom
+     DECSTBM region).
+
+   These are original re-implementations of the kinds of load vtebench uses. vtebench itself was not installed, to
+   avoid building and running third-party code.
+2. **Key-to-screen latency** (typometer method). `scripts/perf/termperf.swift` posts an `x` key event through the HID
+   event tap, then streams the window region with ScreenCaptureKit and reports `displayTime` of the first composited
+   frame whose pixels differ, minus `mach_absolute_time()` taken just before the post. The terminal runs canonical-mode
+   `read` with kernel echo, so no shell or line editor is in the path. The cursor is a steady block (DECSCUSR 2), so a
+   blinking cursor can't produce a false change. Each sample waits for 100 ms of screen quiet plus a 40–140 ms random gap.
+   200 samples × 3 sessions per app. The figure stops at the WindowServer's composited frame, not at the panel. Panel
+   scan-out adds the same time for every app, so the comparison between apps holds, but absolute numbers are not "glass"
+   latency. Safety: every key event is posted only after an immediate check that the target app is the active app. If
+   it isn't, injection waits and then aborts.
+3. **Cold start**: from `exec` of the app binary to the first composited frame showing a magenta block printed by
+   `.zshrc` (ScreenCaptureKit on every display). The shell's own start time is recorded too (`$EPOCHREALTIME` against
+   the launch wall clock). There is one unmeasured warm-up launch per app, then 10 launches interleaved in a random
+   order so drift affects every app alike. Ntilde's own phase checkpoints come from `NTILDE_STARTUP_METRICS`.
+4. **Memory**: `footprint` (physical footprint, which is Activity Monitor's "Memory" column and includes GPU memory
+   charged to the process), median of 3 readings 1 s apart after a 6 s settle. The figure includes the process that
+   hosts the ptys: Ntilde's `mux serve` daemon, or iTerm2's `iTermServer`. Ghostty hosts its ptys in-process. Two
+   protocols:
+   - **Clean states** on a fresh launch (3 launches per app): idle; then 4 tabs with no output; then after 200 MB of
+     `ascii_ansi` output in the first tab.
+   - **During the main session**: after start, after 100k lines (`lines_100k.txt`), and at the end of the session.
+     The end-of-session reading comes after the throughput, pacing and latency steps (about 1 GB of mixed output)
+     with 3 extra tabs.
+5. **Frame pacing**: the same window capture during (a) a paced build-log stream of 2,000 coloured lines/s for 6 s, and
+   (b) a full-speed `cat` of 20 MiB. For Ntilde, `NTILDE_RENDER_METRICS` per-frame `FrameTimeMs` was also recorded, in
+   separate sessions so the logging couldn't affect the other numbers.
+
+Everything ran under the shared desktop lease (`scripts/perf/with-desktop-lock.mjs` →
+`scripts/terminfo/desktop-lock.mjs`), so no terminfo GUI collection overlapped. The lease was released only after a
+check that no launched app survived. The Mac was otherwise in normal use: other apps were open but idle.
+
+### Limits
+
+- **Capture tops out at ~60 composited updates/s**, for all three apps, even on the 120 Hz panel. Latency samples are
+  therefore effectively quantised to about one 60 Hz frame. Medians over 591 samples per app are stable (see IQRs).
+  Differences under about 5 ms should be read as "roughly equal".
+- Whether an app can draw faster than 60 Hz on a 120 Hz panel was **not measurable** here.
+- Ghostty finishes the 20 MiB flood in about 90 ms, too short to say anything about pacing during a flood.
+- Fonts differ (JetBrains Mono, JetBrains Mono NL, NotoMonoForPowerline), all at 12 pt.
+
+---
+
+## 2. Results
+
+Median, with the inter-quartile range in brackets. Raw numbers are in `docs/perf/data/2026-12-leaders/`.
+
+### Throughput (MB/s, higher is better)
+
+| Workload | Ntilde (AOT) | Ntilde (JIT build) | Ntilde AOT, mux off (diag.) | Ghostty 1.4.0 | iTerm2 3.7.9 |
+|---|---|---|---|---|---|
+| ascii_ansi_50m | 32.3 (31.7–32.7) | 40.6 (38.1–40.8) | 30.8 (30.8–30.9) | **227.5** (224.6–231.1) | 14.6 (14.6–14.7) |
+| unicode_cjk_20m | 29.9 (28.7–30.9) | 35.4 (32.7–36.8) | 26.5 (26.4–26.8) | **185.9** (175.6–188.2) | 10.7 (10.6–10.7) |
+| vt_scroll_plain | 24.7 (24.0–25.1) | 31.3 (28.4–31.9) | 23.6 (23.2–23.9) | **229.2** (227.1–235.4) | 15.7 (15.6–15.7) |
+| vt_dense_cells | 57.1 (56.7–58.0) | 57.1 (55.4–58.1) | 74.2 (73.8–74.6) | **139.7** (137.0–147.0) | 29.8 (29.7–30.0) |
+| vt_light_cells | 30.2 (29.5–30.8) | 39.8 (37.6–39.9) | 29.3 (29.1–29.7) | **238.7** (236.1–243.0) | 34.4 (34.1–34.9) |
+| vt_cursor_motion | 42.9 (42.6–43.1) | 54.0 (52.8–54.6) | 40.0 (39.6–40.7) | **165.0** (161.7–168.8) | 4.4 (4.4–4.4) |
+| vt_scroll_region | 26.8 (26.2–27.1) | 34.5 (32.8–34.9) | 25.9 (25.8–26.1) | **221.9** (216.7–224.7) | 5.7 (5.7–5.8) |
+
+Ghostty is 2.4–9.3× faster than Ntilde AOT. Ntilde beats iTerm2 on 6 of 7 workloads (by 1.6–9.7×; iTerm2 is ahead
+on `vt_light_cells`). The JIT build is 18–32% faster than AOT on text-heavy payloads (why was not investigated).
+
+### Key-to-screen latency (ms, injection → composited frame)
+
+| App | samples | median | p25–p75 | p95 | max |
+|---|---|---|---|---|---|
+| Ntilde (AOT) | 591 | 46.2 | 41.3–51.0 | 55.7 | 94.5 |
+| Ntilde (JIT build) | 591 | 47.1 | 42.2–51.5 | 56.4 | 93.3 |
+| Ntilde AOT, mux off (diag.) | 394 | 46.4 | 40.3–51.1 | 58.1 | 93.0 |
+| Ghostty 1.4.0 | 591 | 42.4 | 37.3–46.1 | 50.3 | 82.9 |
+| iTerm2 3.7.9 | 591 | **32.4** | 29.7–34.1 | 37.2 | 677.2 (one outlier) |
+
+No sample was missed in any app.
+
+### Cold start (ms from exec)
+
+| App | runs | first output on screen: median (IQR) | min–max | shell started (median) |
+|---|---|---|---|---|
+| Ntilde (AOT) | 10 | 375 (375–379) | 358–388 | 262 |
+| Ntilde AOT, mux off (diag.) | 5 | 357 (339–359) | 315–424 | 254 |
+| Ntilde (JIT build) | 10 | 992 (929–1008) | 895–1076 | 771 |
+| Ghostty 1.4.0 | 10 | **318** (309–330) | 307–475 | 192 |
+| iTerm2 3.7.9 | 10 | 699 (650–738) | 637–765 | 589 |
+
+Ntilde AOT's own checkpoints (median of 10 runs, ms from process start; data in `ntilde-aot-startup-metrics.json`):
+
+| `MainWindow.AfterInitializeComponent` | `MainWindowConstructed` | `WindowOpened` | `FirstTerminalReady` |
+|---|---|---|---|
+| 153 | 214 | 240 | 269 |
+
+### Memory (MB, physical footprint incl. pty-host process)
+
+Clean states, fresh launches, median (min–max):
+
+| App | idle | 4 tabs, no output | after 200 MB of output in one tab |
+|---|---|---|---|
+| Ntilde (AOT) | **175** (175–175) | **226** (226–226) | 295 (290–295) |
+| Ghostty 1.4.0 | 230 (226–231) | 260 (260–262) | **263** (262–263) |
+| iTerm2 3.7.9 | 281 (281–283) | 304 (299–305) | 562 (295–829) |
+
+During the main session:
+
+| App | after start | after 100k lines | end of session (+3 tabs, ~1 GB of mixed output) |
+|---|---|---|---|
+| Ntilde (AOT) | 175 | 261 | **764** (726–769) |
+| Ntilde AOT, mux off (diag.) | 154 | 206 | 666 (662–670) |
+| Ntilde (JIT build) | 266 | 370 | 851 (831–855) |
+| Ghostty 1.4.0 | 230 | 231 | 327 (326–332) |
+| iTerm2 3.7.9 | 286 | 285 | 338 (331–350) |
+
+Where Ntilde's memory sits:
+
+- With the mux on, the daemon holds a second copy of the history: AOT daemon 22 MB idle → 51 MB after 100k lines.
+- **Per-workload trace** (AOT, fresh launch, one `cat` of each workload in turn, footprint 3 s after each): 436 MB after
+  `ascii_ansi` → **2,691 MB after `unicode_cjk`** → 712 → **4,422 MB after `vt_dense_cells`** → 777 MB after the
+  remaining three.
+- In a separate fresh launch, one 20 MB `vt_dense_cells` alone took the footprint from 192 MB to **6.0 GB (peak 5.9–6.0
+  GB), still 5.6–5.8 GB after 10–30 s idle**.
+- After the whole set, the settled footprint was dominated by `Malloc Large` (452 MB, native allocations), not the GC
+  heap.
+
+### Frame pacing (window capture; gaps between screen updates during the payload)
+
+| App | workload | updates/s | gap median / p95 (ms) | gaps ≥ 24 ms (skipped 60 Hz update) | gaps ≥ 50 ms | worst (ms) |
+|---|---|---|---|---|---|---|
+| Ntilde (AOT) | paced 2,000 lines/s | 60 | 16.7 / 25.0 | 16.0% | 0% | 33 |
+| Ntilde (AOT) | flood | 60 | 16.7 / 16.7 | 4.0% | 0% | 25 |
+| Ntilde (JIT build) | paced | 60 | 16.7 / 25.0 | 7.2% | 0% | 25 |
+| Ntilde (JIT build) | flood | 60 | 16.7 / 25.0 | 6.5% | 0% | 25 |
+| Ghostty 1.4.0 | paced | 60 | 16.7 / 25.0 | 5.6% | 0% | 33 |
+| Ghostty 1.4.0 | flood | — | finished in ~90 ms | — | — | — |
+| iTerm2 3.7.9 | paced | 58 | 16.7 / 25.0 | 36.1% | 0% | 42 |
+| iTerm2 3.7.9 | flood | 21 | 50.0 / 66.7 | 100% | 50% | 67 |
+
+Ntilde's own render metrics (AOT, 1,304 frames over the paced and flood workloads): `FrameTimeMs` median 2.54, p95
+3.60, max 23.8; 0.5% of frames over 8.3 ms and 0.2% over 16.7 ms. Rendering a frame fits comfortably in a 120 Hz budget.
+
+---
+
+## 3. The gaps, ranked by how much a user would notice, with the likely code paths
+
+### Gap 1: native memory balloons after colour-dense or CJK output and is not given back
+
+**Evidence.**
+- One 20 MB `vt_dense_cells` cat (a full-screen redraw where every cell has its own 256-colour fg/bg and an attribute)
+  took Ntilde AOT from 192 MB to 6.0 GB, and it stayed at 5.6 GB for at least 30 s.
+- `unicode_cjk` took it to 2.7 GB.
+- Ghostty and iTerm2 stay at about 330 MB after the same sessions.
+- Real TUIs (btop, htop, vim/neovim with truecolour themes, `lazygit`) produce exactly this kind of attribute churn,
+  so this is the gap most likely to show up as "Ntilde is using 5 GB".
+
+**Attribution.** `malloc_history -callTree -invert` on the AOT build after the dense-cells cat (raw excerpt in
+`data/2026-12-leaders/malloc-dense-cells.txt`). Of 3.8 GB of live allocations with stacks, two branches hold almost
+all of it. Both are inside the per-row "record an `SKPicture`, then replay it" block
+(`src/Ntilde.App/Shell/TerminalDrawOperation.cs:774-800`):
+
+- **1.83 GB**: `SKCanvas.DrawText` under `GlyphCache.GetOrAdd` (`src/Ntilde.Rendering/GlyphCache.cs:158`) →
+  `RasterizeAndPack` (`GlyphCache.cs:376`) → `GlyphAtlas.DrawGlyph` (`src/Ntilde.Rendering/GlyphAtlas.cs:92`) → the
+  `DrawText` into the atlas surface (`GlyphCache.cs:384`). It is reached from `DrawRowTextFromSnapshot`
+  (`TerminalDrawOperation.cs:1906`) while a row picture is being recorded (`TerminalDrawOperation.cs:781`).
+- **1.82 GB**: `SKCanvas.DrawPicture` replaying the freshly recorded row picture (`TerminalDrawOperation.cs:798`).
+
+**Likely mechanism (a hypothesis that fits the stacks; not yet proven).**
+- The glyph atlas is two 1024² RGBA raster surfaces of 4 MiB each (`GlyphAtlas.cs:33-34`).
+- Whenever glyphs are added, `GetAtlasImages` takes fresh `Snapshot()`s of both (`GlyphCache.cs:539-553`, via
+  `GlyphAtlas.cs:96-97`). The row pictures record `DrawAtlas` calls against those snapshot images
+  (`TerminalDrawOperation.cs:1236`, `:1265`).
+- The row-picture cache keeps up to 150 such pictures (`src/Ntilde.Rendering/RowCache.cs:29`), and each keeps its
+  snapshot images alive. Skia copies a raster surface on the next write while a snapshot of it is still referenced,
+  so the next `DrawText` into the atlas allocates a new 4 MiB copy (the 1.83 GB branch).
+- Dense attribute output adds glyph variants (bold, italic, luminance classes) on nearly every frame, so nearly every
+  frame pins another generation.
+- Nothing in `src` sets a Skia cache limit (no `SKGraphics.*` calls).
+
+The confirming experiment is to count live atlas snapshot generations, or to stop row pictures referencing the live
+atlas, and watch the footprint.
+
+**Secondary contributor.** With the default `KeepOnClose`, the daemon keeps its own full parser and buffer per session
+(`src/Ntilde.Mux/HeadlessTerminalSession.cs:38-39`, built at `:157-165`). History is therefore held twice: the
+daemon's part grew from 22 to 51 MB with 100k lines. This is small next to the above.
+
+### Gap 2: bulk output throughput, 2.4–9.3× behind Ghostty
+
+**Evidence.**
+- 25–57 MB/s against Ghostty's 140–239 MB/s, on every workload. The ratio is largest for plain scrolling text (9.3×)
+  and smallest for attribute-dense redraws (2.4×).
+- Turning the mux daemon off makes almost no difference (23.6–74.2 MB/s). So the second parse in the daemon, and the
+  IPC, are not what sets the ceiling.
+- A 5 s `sample` of the AOT daemon during an `ascii_ansi` flood (`data/2026-12-leaders/profile-flood-sample.txt`):
+  - the single `MuxParse` thread spends about 92% of its samples in `ProcessChunk`;
+  - most of that is `AnsiParser.ProcessOutput → FlushText → TerminalBuffer.WriteContent → WriteContentCore`, then
+    `WriteGraphemeInternal`, `TerminalRow.SetHyperlink` and `SetUnderline`, `UnicodeWidth.IsZeroWidthGraphemeComponent`,
+    `Rune.GetUnicodeCategory` and `NextTextElementLength`;
+  - the `PtyRead` thread spends its time blocked, spin-waiting on the full parse queue.
+
+So the ceiling is the per-character cost of the VT write path, on one thread.
+
+**Code path.**
+- Printable bytes are widened to UTF-16 and accumulated in a `StringBuilder`, then materialised as a new `string` per
+  text run (`src/Ntilde.VT/AnsiParser.cs:371`, `_buffer.WriteContent(_textBuffer.ToString())`).
+- `WriteContentCore` then walks that string one grapheme at a time (`src/Ntilde.VT/TerminalBuffer.WritePath.cs:206-210`).
+- Every grapheme, ASCII included, goes through the full `WriteGraphemeInternal` (`TerminalBuffer.WritePath.cs:237`).
+  That means rune decode, the zero-width, regional-indicator and attachment checks, and per-cell attribute setters such
+  as `TerminalRow.SetHyperlink` and `SetUnderline` (`src/Ntilde.VT/TerminalRow.cs:135`, `:160`).
+- There is an ASCII fast path for *segmentation* (`TerminalBuffer.WritePath.cs:224-233`), but no bulk "run of ASCII
+  with the current attributes into consecutive cells" store. A bulk ASCII store is the usual source of the order-of-
+  magnitude gap between terminals.
+
+**Pipeline costs that don't set the ceiling but do burn CPU.**
+- Default mode parses every byte twice: in the daemon (`HeadlessTerminalSession.cs:998`, then broadcast at `:1010`),
+  and again in the app (`src/Ntilde.App/Controls/TerminalPane.Session.cs:802`, wired for mux sessions at `:859-860`).
+- The pty is read 4 KiB at a time (`src/Ntilde.Pty/RustPtySession.cs:1084`).
+- The parse queue is bounded at 256 chunks (`HeadlessTerminalSession.cs:34`, `:41`). Its `BlockingCollection.Add`
+  (`:852-858`) spins before blocking, which is the `SpinWait` time in the profile.
+
+### Gap 3: key-to-screen latency, +14 ms vs iTerm2, +4 ms vs Ghostty (median)
+
+**Evidence.**
+- Median 46.2 ms (p95 55.7) against iTerm2's 32.4 (37.2) and Ghostty's 42.4 (50.3).
+- With the mux off, Ntilde measures 46.4 ms, so the extra IPC hop through the daemon is not the cause.
+- Ntilde's own render time is about 2.5 ms per frame, so drawing isn't the cause either.
+
+**Code path.**
+- Output never triggers a draw directly. `TerminalView.InvalidateBuffer` only sets `_isDirty`
+  (`src/Ntilde.App/Shell/TerminalView.cs:390-401`); the comment there says it relies on the render timer as the throttle.
+- That timer is a fixed 16 ms `DispatcherTimer`, not tied to the display (`TerminalView.cs:88`). Its tick calls
+  `InvalidateVisual` (`src/Ntilde.App/Shell/TerminalView.Timers.cs:12-81`, the call at `:81`), and Avalonia then draws on
+  its own next compositor frame.
+- An echoed key therefore waits for two clocks that aren't synchronised with each other: 0–16 ms for the timer
+  (about 8 ms on average, plus timer jitter), then up to one more frame for the compositor. That matches the size of the
+  gap to iTerm2.
+- The same timer caps Ntilde at about 60 frames/s on a 120 Hz display by construction. This capture couldn't show more
+  than 60 updates/s for any app, so that part isn't verified.
+
+### Gap 4 (minor): cold start, +57 ms vs Ghostty
+
+- AOT Ntilde shows first output at 375 ms against Ghostty's 318 ms. It is well ahead of iTerm2 (699 ms).
+- The difference sits before the shell starts (262 vs 192 ms):
+  - 153 ms to `MainWindow.AfterInitializeComponent` (runtime, Avalonia platform, XAML), then 61 ms more to finish the
+    `MainWindow` constructor;
+  - on a first launch, spawning the daemon and polling for it every 50 ms
+    (`src/Ntilde.Mux/Daemon/MuxDaemonLauncher.cs:197-235`, called from
+    `src/Ntilde.App/Shell/Mux/MuxConnectionHost.cs:115`). The mux-off variant is about 18 ms faster.
+- **Not a user gap, but worth knowing:** the JIT build from `scripts/build.sh build` takes 992 ms. Anyone judging
+  startup from a dev build sees roughly 2.6× the shipped number.
+
+### Not a gap: baseline memory and frame pacing
+
+- Idle and 4-tab memory are the lowest of the three. After 200 MB of plain coloured output Ntilde (295 MB) sits between
+  Ghostty (263 MB, a byte-bounded 10 MB scrollback) and iTerm2 (295–829 MB).
+- Under paced output Ntilde holds about 60 updates/s with no stall of 50 ms or more, the same band as Ghostty.
+  iTerm2 is the outlier, at 21 updates/s under a flood.
+
+---
+
+## 4. Reproducing
+
+```bash
+scripts/build.sh publish src/Ntilde.App/Ntilde.App.csproj -c Release -r osx-arm64 --self-contained true -p:PublishAot=true -p:SkipCliShim=true -o /tmp/ntilde-aot
+```
+
+```bash
+python3 -I scripts/perf/gen_workloads.py /tmp/perf-work
+```
+
+```bash
+swiftc -O scripts/perf/termperf.swift -o /tmp/termperf
+```
+
+```bash
+node scripts/perf/with-desktop-lock.mjs -- python3 -I scripts/perf/run_leaders.py --out /tmp/perf-out --termperf /tmp/termperf --work /tmp/perf-work --ntilde-aot /tmp/ntilde-aot/Ntilde --apps ntilde-aot,ntilde,ghostty,iterm2 --sessions 3 --reps 5 --latency-samples 200 --coldstarts 10 --phases coldstart,sessions,memory,metrics
+```
+
+```bash
+python3 -I scripts/perf/analyze.py /tmp/perf-out/summary.json /tmp/perf-out/results.json
+```
+
+- The calling process needs Accessibility (window placement and key events) and Screen Recording (ScreenCaptureKit).
+- Expect about 60 minutes of desktop time for the full set. The harness types into the terminals it launches, so
+  leave the Mac alone while it runs.
+- `run_leaders.py` places windows at `PLACE` (CG global points of the built-in display in this machine's layout).
+  Adjust it for another layout.
+- The mux-off diagnostic is `--apps ntilde-aot-direct`.
+- The memory attribution used `MallocStackLogging=1` in the app's environment and
+  `malloc_history <pid> -callTree -invert -ignoreThreads -collapseRecursion -chargeSystemLibraries`. The CPU profile
+  used `sample <pid> 5` against the AOT build, whose `Ntilde.dSYM` makes managed frames readable.
+
+Raw data in `docs/perf/data/2026-12-leaders/`:
+
+- `results-*.json`: per-sample throughput, latency, cold start, memory readings and frame timestamps.
+- `summary.json` and `tables.md`: the tables above.
+- `ntilde-aot-startup-metrics.json` and `ntilde-aot-render-metrics.jsonl`.
+- `profile-flood-sample.txt` and `malloc-dense-cells.txt`.
+- `workloads-manifest.json`.

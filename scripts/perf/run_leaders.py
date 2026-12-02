@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""Measure Ntilde, Ghostty and iTerm2 on this Mac: throughput, key-to-screen latency, cold start, memory, frame pacing.
+
+Run it under the shared desktop lease, never on its own:
+
+    node scripts/perf/with-desktop-lock.mjs -- python3 -I scripts/perf/run_leaders.py --out <dir> [--sessions 3]
+
+Each app is launched by exec'ing its own binary with its default configuration (Ghostty: --config-default-files=false;
+Ntilde: a private NTILDE_APPDATA_ROOT; iTerm2: its default profile), font size 12 for Ghostty and Ntilde to match
+iTerm2's default profile, and a private ZDOTDIR whose .zshrc hands the session to term_job.py. Every window is moved to
+the built-in 120 Hz display and sized to an exact 120x40 pty grid before anything is timed. Raw results go to --out.
+"""
+import argparse
+import json
+import os
+import random
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+COLS, ROWS = 120, 40
+FONT_SIZE = 12
+# Top-left (CG global points) of the window on the built-in 120 Hz Retina display in this machine's layout.
+PLACE = (2600, 830)
+
+JOB_ZSH = r'''zmodload zsh/datetime
+if [[ -n "$PERF_COLDSTART" ]]; then
+  for i in {1..14}; do printf '\e[48;2;255;0;255m%120s\e[0m\r\n' ''; done
+  print -r -- "$EPOCHREALTIME" > "$PERF_CTRL/shell-ready-$$"
+  TMOUT=1; TRAPALRM() { [[ -f "$PERF_CTRL/quit" ]] && exit }
+  return 0
+fi
+if mkdir "$PERF_CTRL/main.claimed" 2>/dev/null; then
+  /usr/bin/python3 -I "$PERF_SCRIPTS/term_job.py" "$PERF_CTRL"
+  exit
+fi
+print -r -- "$(tty)" > "$PERF_CTRL/tab-$$"
+TMOUT=1; TRAPALRM() { [[ -f "$PERF_CTRL/quit" ]] && exit }
+'''
+
+ZSHRC = '''PROMPT='%% '
+RPROMPT=''
+printf '\\e[2 q'
+[[ -n "$PERF_JOB" && -f "$PERF_JOB" ]] && source "$PERF_JOB"
+'''
+
+
+def log(*parts):
+    print(time.strftime("%H:%M:%S"), *parts, flush=True)
+
+
+class Harness:
+    def __init__(self, out, termperf, work, ntilde_exe, ntilde_aot_exe=None):
+        self.out, self.termperf, self.work = out, termperf, work
+        self.zdot = os.path.join(out, "zdot")
+        os.makedirs(self.zdot, exist_ok=True)
+        with open(os.path.join(self.zdot, ".zshrc"), "w") as f:
+            f.write(ZSHRC)
+        self.job = os.path.join(out, "job.zsh")
+        with open(self.job, "w") as f:
+            f.write(JOB_ZSH)
+        # One private app-data root per Ntilde variant; "-direct" is the diagnostic variant with the mux daemon off.
+        self.ntilde_appdata = {}
+        for variant, extra in (("ntilde", {}), ("ntilde-aot", {}), ("ntilde-aot-direct", {"SessionPersistence": "Off"})):
+            root = os.path.join(out, f"{variant}-appdata")
+            os.makedirs(root, exist_ok=True)
+            with open(os.path.join(root, "settings.json"), "w") as f:
+                json.dump({"FontSize": FONT_SIZE, "AutomaticUpdateChecks": False, **extra}, f)
+            self.ntilde_appdata[variant] = root
+        self.apps = {
+            "ghostty": {"exe": "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+                        "args": ["--config-default-files=false", f"--window-width={COLS}", f"--window-height={ROWS}",
+                                 f"--font-size={FONT_SIZE}"],
+                        "bundle": "com.mitchellh.ghostty", "newtab": "cmd+t"},
+            "iterm2": {"exe": "/Applications/iTerm.app/Contents/MacOS/iTerm2", "args": [],
+                       "bundle": "com.googlecode.iterm2", "newtab": "cmd+t"},
+            "ntilde": {"exe": ntilde_exe, "args": [], "bundle": None, "newtab": "cmd+t"},
+            # The NativeAOT publish (what releases ship): same commit, same settings, same daemon behaviour.
+            "ntilde-aot": {"exe": ntilde_aot_exe, "args": [], "bundle": None, "newtab": "cmd+t"},
+            # Diagnostic only, not a default: SessionPersistence "Off" hosts the pty in the App (no mux daemon).
+            "ntilde-aot-direct": {"exe": ntilde_aot_exe, "args": [], "bundle": None, "newtab": "cmd+t"},
+        }
+        self.pids_file = os.environ.get("PERF_LAUNCHED_PIDS_FILE")
+
+    # ---- process control -------------------------------------------------------------------------------
+    def env(self, name, ctrl, extra=None):
+        env = dict(os.environ)
+        for key in ("TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "ITERM_SESSION_ID", "GHOSTTY_RESOURCES_DIR"):
+            env.pop(key, None)
+        env.update({"ZDOTDIR": self.zdot, "PERF_JOB": self.job, "PERF_CTRL": ctrl, "PERF_SCRIPTS": HERE,
+                    "NTILDE_APPDATA_ROOT": self.ntilde_appdata.get(name, self.ntilde_appdata["ntilde"])})
+        env.update(extra or {})
+        return env
+
+    def record_pid(self, pid):
+        if self.pids_file:
+            with open(self.pids_file, "a") as f:
+                f.write(f"{pid}\n")
+
+    @staticmethod
+    def alive(pid):
+        try:  # reap first: an exited child of this harness is a zombie that still answers kill(pid, 0)
+            if os.waitpid(pid, os.WNOHANG)[0] == pid:
+                return False
+        except ChildProcessError:
+            pass
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+
+    def helper_pids(self, name, pid):
+        """App-owned helper processes that host the shells: iTerm2's iTermServer, Ntilde's default `mux serve` daemon
+        (SessionPersistence keeps shells in it, so it outlives the window). Ghostty hosts its ptys in-process."""
+        if name == "iterm2":
+            pattern = "iTermServer-"
+        elif name.startswith("ntilde"):
+            pattern = self.apps[name]["exe"] + " mux serve"
+        else:
+            return []
+        out = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True).stdout.split()
+        return [int(p) for p in out]
+
+    def stop_ntilde_daemon(self, name):
+        """The daemon keeps the environment of the launch that started it and would serve the next launch's shells,
+        so every Ntilde launch here starts without one (the first-launch path) and the daemon is stopped after."""
+        for helper in self.helper_pids(name, 0):
+            os.kill(helper, signal.SIGTERM)
+            for _ in range(50):
+                if not self.alive(helper):
+                    break
+                time.sleep(0.1)
+            if self.alive(helper):
+                os.kill(helper, signal.SIGKILL)
+
+    def quit(self, name, pid, ctrl):
+        open(os.path.join(ctrl, "quit"), "w").close()
+        time.sleep(2.5)  # TMOUT=1 shells exit, windows close
+        bundle = self.apps[name]["bundle"]
+        if bundle and self.alive(pid):
+            subprocess.run(["osascript", "-e", f'tell application id "{bundle}" to quit'], capture_output=True, timeout=20)
+        elif self.alive(pid):
+            os.kill(pid, signal.SIGTERM)
+        for _ in range(100):
+            if not self.alive(pid):
+                break
+            time.sleep(0.1)
+        if self.alive(pid):
+            log(f"{name}: still alive after quit, SIGTERM")
+            os.kill(pid, signal.SIGTERM)
+            time.sleep(3)
+        if self.alive(pid):
+            log(f"{name}: SIGKILL")
+            os.kill(pid, signal.SIGKILL)
+            time.sleep(1)
+        if name.startswith("ntilde"):
+            self.stop_ntilde_daemon(name)
+        for helper in self.helper_pids(name, pid):
+            for _ in range(50):
+                if not self.alive(helper):
+                    break
+                time.sleep(0.1)
+
+    def launch(self, name, ctrl, extra_env=None):
+        if name.startswith("ntilde"):
+            self.stop_ntilde_daemon(name)
+        app = self.apps[name]
+        log_path = os.path.join(ctrl, "app.log")
+        proc = subprocess.Popen([app["exe"], *app["args"]], env=self.env(name, ctrl, extra_env), stdout=open(log_path, "w"),
+                                stderr=subprocess.STDOUT, start_new_session=True)
+        self.record_pid(proc.pid)
+        return proc.pid
+
+    # ---- measurement primitives --------------------------------------------------------------------------
+    def tp(self, *args, check=True, timeout=600):
+        r = subprocess.run([self.termperf, *map(str, args)], capture_output=True, text=True, timeout=timeout)
+        if check and r.returncode != 0:
+            raise RuntimeError(f"termperf {args[0]} failed ({r.returncode}): {r.stderr.strip()} {r.stdout.strip()}")
+        return r
+
+    def footprint(self, pid):
+        r = subprocess.run(["footprint", "-p", str(pid)], capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            if "Footprint:" in line:
+                value, unit = line.split("Footprint:")[1].split()[:2]
+                return float(value) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[unit]
+        return None
+
+    def rss(self, pid):
+        r = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return int(r) / 1024 if r else None
+
+    def memory(self, name, pid, samples=3):
+        """Median of `samples` readings 1 s apart: footprint (Activity Monitor's "Memory") swings while GPU surfaces
+        are released after a resize, so a single reading is not trusted."""
+        readings = []
+        for i in range(samples):
+            if i:
+                time.sleep(1.0)
+            reading = {"footprintMB": self.footprint(pid), "rssMB": self.rss(pid), "helpers": []}
+            for helper in self.helper_pids(name, pid):
+                reading["helpers"].append({"pid": helper, "footprintMB": self.footprint(helper), "rssMB": self.rss(helper)})
+            reading["totalFootprintMB"] = (reading["footprintMB"] or 0) + sum(h["footprintMB"] or 0 for h in reading["helpers"])
+            reading["totalRssMB"] = (reading["rssMB"] or 0) + sum(h["rssMB"] or 0 for h in reading["helpers"])
+            readings.append(reading)
+        return {"readings": readings,
+                "totalFootprintMB": statistics.median(r["totalFootprintMB"] for r in readings),
+                "totalRssMB": statistics.median(r["totalRssMB"] for r in readings)}
+
+    # ---- cold start ------------------------------------------------------------------------------------
+    def coldstart(self, name, index):
+        ctrl = os.path.join(self.out, "coldstart", f"{name}-{index:02d}")
+        os.makedirs(ctrl)
+        app = self.apps[name]
+        if name.startswith("ntilde"):
+            self.stop_ntilde_daemon(name)
+        extra = {"PERF_COLDSTART": "1"}
+        if name.startswith("ntilde"):  # Ntilde's own phase timestamps (docs/performance/startup-measurement.md)
+            extra.update({"NTILDE_STARTUP_METRICS": "1", "NTILDE_STARTUP_METRICS_OUT": os.path.join(ctrl, "startup_metrics.jsonl")})
+        env = self.env(name, ctrl, extra)
+        result_path = os.path.join(ctrl, "coldstart.json")
+        r = subprocess.run([self.termperf, "coldstart", result_path, "20", app["exe"], *app["args"]], env=env,
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError(f"coldstart failed: {r.stderr}")
+        with open(result_path) as f:
+            result = json.load(f)
+        pid = result["pid"]
+        self.record_pid(pid)
+        time.sleep(1.0)
+        ready = [p for p in os.listdir(ctrl) if p.startswith("shell-ready-")]
+        if ready:
+            with open(os.path.join(ctrl, ready[0])) as f:
+                result["shellStartedMs"] = (float(f.read().strip()) - result["launchWall"]) * 1000
+        self.quit(name, pid, ctrl)
+        result.update({"app": name, "index": index})
+        return result
+
+    # ---- main session ------------------------------------------------------------------------------------
+    def command(self, ctrl, state, cmd, timeout=900):
+        n = state["n"]
+        tmp = os.path.join(ctrl, f".cmd-{n}.json")
+        with open(tmp, "w") as f:
+            json.dump(cmd, f)
+        os.rename(tmp, os.path.join(ctrl, f"cmd-{n}.json"))
+        state["n"] += 1
+        if cmd["op"] == "exit":
+            return None
+        res = os.path.join(ctrl, f"res-{n}.json")
+        deadline = time.time() + timeout
+        while not os.path.exists(res):
+            if time.time() > deadline:
+                raise TimeoutError(f"no result for {cmd['op']}")
+            time.sleep(0.05)
+        with open(res) as f:
+            result = json.load(f)
+        if not result.get("ok"):
+            raise RuntimeError(f"{cmd['op']} failed: {result}")
+        return result
+
+    def wait_file(self, path, timeout=60):
+        deadline = time.time() + timeout
+        while not os.path.exists(path):
+            if time.time() > deadline:
+                raise TimeoutError(path)
+            time.sleep(0.05)
+
+    def session(self, name, index, throughput_reps, latency_samples, metrics=False):
+        ctrl = os.path.join(self.out, "sessions", f"{name}-{index:02d}" + ("-metrics" if metrics else ""))
+        os.makedirs(ctrl)
+        extra = {}
+        if metrics:
+            extra = {"NTILDE_RENDER_METRICS": "1", "NTILDE_RENDER_METRICS_OUT": os.path.join(ctrl, "render_metrics.jsonl")}
+        pid = self.launch(name, ctrl, extra)
+        state = {"n": 0}
+        result = {"app": name, "index": index, "pid": pid}
+        try:
+            self.wait_file(os.path.join(ctrl, "job-ready"), 60)
+            with open(os.path.join(ctrl, "job-ready")) as f:
+                tty = json.load(f)["tty"]
+            time.sleep(1.5)
+            fit = self.tp("fit", pid, tty, COLS, ROWS, *PLACE, check=False)
+            result["fit"] = fit.stdout.strip()
+            size = self.command(ctrl, state, {"op": "size", "cols": COLS, "rows": ROWS, "timeout": 10})
+            if (size["cols"], size["rows"]) != (COLS, ROWS):
+                raise RuntimeError(f"grid is {size['cols']}x{size['rows']}, fit said {fit.stdout} {fit.stderr}")
+            log(f"{name}#{index}: grid {COLS}x{ROWS} ok, pid {pid}")
+            if metrics:
+                result["frames"] = self.frame_runs(name, pid, ctrl, state)
+                return result
+            time.sleep(6)
+            result["memIdle"] = self.memory(name, pid)
+            self.command(ctrl, state, {"op": "lines", "file": os.path.join(self.work, "lines_100k.txt")})
+            time.sleep(6)
+            result["mem100k"] = self.memory(name, pid)
+            log(f"{name}#{index}: memory idle {result['memIdle']['totalFootprintMB']:.0f} MB, 100k {result['mem100k']['totalFootprintMB']:.0f} MB")
+            files = [os.path.join(self.work, f) for f in THROUGHPUT_FILES]
+            result["throughput"] = self.command(ctrl, state, {"op": "throughput", "files": files, "reps": throughput_reps},
+                                                timeout=3600)["runs"]
+            log(f"{name}#{index}: throughput done")
+            result["frames"] = self.frame_runs(name, pid, ctrl, state)
+            result["latency"] = self.latency(name, pid, ctrl, state, latency_samples)
+            result["memTabs"] = self.tabs(name, pid, ctrl)
+            log(f"{name}#{index}: 4 tabs {result['memTabs']['totalFootprintMB']:.0f} MB")
+        finally:
+            try:
+                self.command(ctrl, state, {"op": "exit"})
+            except Exception:
+                pass
+            self.quit(name, pid, ctrl)
+        return result
+
+    def memory_session(self, name, index):
+        """Clean memory states on a fresh launch: idle; 4 tabs with no output; after 200 MB of output in the first tab.
+        (The main session's last reading follows its throughput/latency workloads, so it mixes tab cost with retained
+        history; this phase separates the two.)"""
+        ctrl = os.path.join(self.out, "memory", f"{name}-{index:02d}")
+        os.makedirs(ctrl)
+        pid = self.launch(name, ctrl)
+        state = {"n": 0}
+        result = {"app": name, "index": index, "pid": pid}
+        try:
+            self.wait_file(os.path.join(ctrl, "job-ready"), 60)
+            with open(os.path.join(ctrl, "job-ready")) as f:
+                tty = json.load(f)["tty"]
+            time.sleep(1.5)
+            self.tp("fit", pid, tty, COLS, ROWS, *PLACE, check=False)
+            time.sleep(6)
+            result["idle"] = self.memory(name, pid)
+            result["tabs4"] = self.tabs(name, pid, ctrl)
+            # The output goes to the first tab's tty whichever tab is in front, so no tab switch is needed.
+            files = [os.path.join(self.work, "ascii_ansi_50m.txt")]
+            self.command(ctrl, state, {"op": "throughput", "files": files, "reps": 4, "pause": 0.2}, timeout=1800)
+            time.sleep(6)
+            result["after200MB"] = self.memory(name, pid)
+            log(f"{name}#{index} memory: idle {result['idle']['totalFootprintMB']:.0f}, 4 tabs {result['tabs4']['totalFootprintMB']:.0f}, "
+                f"after 200 MB {result['after200MB']['totalFootprintMB']:.0f}")
+        finally:
+            try:
+                self.command(ctrl, state, {"op": "exit"})
+            except Exception:
+                pass
+            self.quit(name, pid, ctrl)
+        return result
+
+    def frame_runs(self, name, pid, ctrl, state):
+        runs = {}
+        for label, cmd, seconds in (
+                ("flood", {"op": "cat", "file": os.path.join(self.work, "vt_scroll_plain.txt")}, 10),
+                ("paced", {"op": "paced", "file": os.path.join(self.work, "ascii_ansi_50m.txt"), "lines_per_sec": 2000,
+                           "seconds": 6}, 8)):
+            go = os.path.join(ctrl, f"go-{label}")
+            cmd = {**cmd, "go": go}
+            out = os.path.join(ctrl, f"frames-{label}.json")
+            n = state["n"]
+            # Start the payload command first (it blocks on the go file), then the recorder creates the go file.
+            tmp = os.path.join(ctrl, f".cmd-{n}.json")
+            with open(tmp, "w") as f:
+                json.dump(cmd, f)
+            os.rename(tmp, os.path.join(ctrl, f"cmd-{n}.json"))
+            state["n"] += 1
+            time.sleep(1.0)
+            self.tp("frames", pid, seconds, go, out)
+            res = os.path.join(ctrl, f"res-{n}.json")
+            self.wait_file(res, 600)
+            with open(res) as f:
+                payload = json.load(f)
+            with open(out) as f:
+                frames = json.load(f)
+            runs[label] = {"payload": payload, **frames}
+        return runs
+
+    def latency(self, name, pid, ctrl, state, samples):
+        stop = os.path.join(ctrl, "stop-echo")
+        n = state["n"]
+        tmp = os.path.join(ctrl, f".cmd-{n}.json")
+        with open(tmp, "w") as f:
+            json.dump({"op": "echo", "stop": stop}, f)
+        os.rename(tmp, os.path.join(ctrl, f"cmd-{n}.json"))
+        state["n"] += 1
+        time.sleep(1.5)
+        out = os.path.join(ctrl, "latency.json")
+        try:
+            self.tp("latency", pid, samples, out, timeout=1800)
+        finally:
+            open(stop, "w").close()
+            self.wait_file(os.path.join(ctrl, f"res-{n}.json"), 30)
+        with open(out) as f:
+            data = json.load(f)
+        ms = [s["ms"] for s in data["samples"]]
+        log(f"{name}: latency median {statistics.median(ms):.1f} ms over {len(ms)} (missed {data['missed']})")
+        return data
+
+    def tabs(self, name, pid, ctrl):
+        for i in range(3):
+            self.tp("key", pid, self.apps[name]["newtab"])
+            time.sleep(2.0)
+        deadline = time.time() + 20
+        while len([p for p in os.listdir(ctrl) if p.startswith("tab-")]) < 3 and time.time() < deadline:
+            time.sleep(0.2)
+        count = len([p for p in os.listdir(ctrl) if p.startswith("tab-")])
+        time.sleep(6)
+        sample = self.memory(name, pid)
+        sample["extraTabs"] = count
+        return sample
+
+
+THROUGHPUT_FILES = ["ascii_ansi_50m.txt", "unicode_cjk_20m.txt", "vt_scroll_plain.txt", "vt_dense_cells.txt",
+                    "vt_light_cells.txt", "vt_cursor_motion.txt", "vt_scroll_region.txt"]
+
+
+def guarded(run, name, index):
+    """A failed session (e.g. the user took focus during the latency step) is recorded, not fatal."""
+    try:
+        return run()
+    except Exception as error:
+        log(f"{name}#{index}: FAILED {error!r}")
+        return {"app": name, "index": index, "error": repr(error)}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--termperf", required=True)
+    parser.add_argument("--work", required=True, help="directory written by gen_workloads.py")
+    parser.add_argument("--ntilde", default=os.path.join(REPO, "src/Ntilde.App/bin/Release/net10.0/Ntilde"))
+    parser.add_argument("--ntilde-aot", default=None, help="NativeAOT publish of the same commit (app name ntilde-aot)")
+    parser.add_argument("--apps", default="ntilde,ghostty,iterm2")
+    parser.add_argument("--sessions", type=int, default=3)
+    parser.add_argument("--reps", type=int, default=5)
+    parser.add_argument("--latency-samples", type=int, default=200)
+    parser.add_argument("--coldstarts", type=int, default=10)
+    parser.add_argument("--phases", default="coldstart,sessions,metrics")
+    args = parser.parse_args()
+    if not os.environ.get("PERF_DESKTOP_LEASE"):
+        sys.exit("run under scripts/perf/with-desktop-lock.mjs")
+    os.makedirs(args.out, exist_ok=True)
+    h = Harness(os.path.abspath(args.out), args.termperf, args.work, args.ntilde, args.ntilde_aot)
+    apps = args.apps.split(",")
+    phases = args.phases.split(",")
+    results_path = os.path.join(args.out, "results.json")
+    results = json.load(open(results_path)) if os.path.exists(results_path) else {"coldstart": [], "sessions": [], "metrics": []}
+
+    def save():
+        with open(results_path, "w") as f:
+            json.dump(results, f, indent=1)
+
+    if "coldstart" in phases:
+        # One unmeasured launch per app warms the page cache, then round-robin so drift hits every app alike.
+        for name in apps:
+            h.coldstart(name, 0)
+        for i in range(1, args.coldstarts + 1):
+            order = apps[:]
+            random.Random(i).shuffle(order)
+            for name in order:
+                r = h.coldstart(name, i)
+                log(f"coldstart {name}#{i}: marker {r.get('markerMs')} ms, shell {r.get('shellStartedMs')} ms")
+                results["coldstart"].append(r)
+                save()
+    if "sessions" in phases:
+        for i in range(args.sessions):
+            for name in apps:
+                results["sessions"].append(guarded(lambda: h.session(name, i, args.reps, args.latency_samples), name, i))
+                save()
+    if "memory" in phases:
+        results.setdefault("memory", [])
+        for i in range(args.sessions):
+            for name in apps:
+                results["memory"].append(guarded(lambda: h.memory_session(name, i), name, i))
+                save()
+    for name in [a for a in apps if a.startswith("ntilde")] if "metrics" in phases else []:
+        for i in range(args.sessions):
+            results["metrics"].append(guarded(lambda: h.session(name, i, 0, 0, metrics=True), name, i))
+            save()
+    log("done")
+
+
+if __name__ == "__main__":
+    main()

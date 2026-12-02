@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Summarise one or more run_leaders.py result files into Markdown tables (stdout) and summary.json.
+
+Usage: python3 -I scripts/perf/analyze.py OUT_JSON RESULTS.json [RESULTS.json ...]
+Later files override earlier ones per app (so an extra ntilde-aot run can be merged in).
+"""
+import json
+import os
+import statistics
+import sys
+
+ORDER = ["ntilde-aot", "ntilde-aot-direct", "ntilde", "ghostty", "iterm2"]
+LABEL = {"ntilde-aot": "Ntilde (AOT)", "ntilde-aot-direct": "Ntilde AOT, mux off (diag.)", "ntilde": "Ntilde (JIT build)", "ghostty": "Ghostty 1.4.0", "iterm2": "iTerm2 3.7.9"}
+
+
+def q(values, p):
+    values = sorted(values)
+    if not values:
+        return float("nan")
+    k = (len(values) - 1) * p
+    lo, hi = int(k), min(int(k) + 1, len(values) - 1)
+    return values[lo] + (values[hi] - values[lo]) * (k - lo)
+
+
+def stats(values):
+    return {"n": len(values), "median": q(values, 0.5), "p25": q(values, 0.25), "p75": q(values, 0.75),
+            "p95": q(values, 0.95), "min": min(values) if values else None, "max": max(values) if values else None}
+
+
+def fmt(s, digits=0):
+    f = f"{{:.{digits}f}}"
+    return f"{f.format(s['median'])} ({f.format(s['p25'])}–{f.format(s['p75'])})"
+
+
+def load(paths):
+    merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}}
+    for path in paths:
+        data = json.load(open(path))
+        for kind in merged:
+            per_app = {}
+            for entry in data.get(kind, []):
+                entry["_base"] = os.path.dirname(os.path.abspath(path))
+                per_app.setdefault(entry["app"], []).append(entry)
+            merged[kind].update(per_app)
+    return merged
+
+
+def frame_stats(run):
+    """Composited-frame intervals inside the payload window (go file -> payload end)."""
+    end_ms = run["payload"]["seconds"] * 1000
+    times = [t for t in run["changedFrameMs"] if 100 <= t <= end_ms - 50]
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    # Every app tops out at ~60 composited updates/s in this capture even on the 120 Hz panel, so a gap of
+    # >= 24 ms is at least one skipped 60 Hz update and >= 50 ms a visible stall.
+    return {"updatesPerSec": len(times) / max((end_ms - 150) / 1000, 1e-9), "gaps": gaps,
+            "skipShare": sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan"),
+            "stallShare": sum(g >= 50 for g in gaps) / len(gaps) if gaps else float("nan"),
+            "maxGap": max(gaps) if gaps else float("nan")}
+
+
+def main():
+    out_json, paths = sys.argv[1], sys.argv[2:]
+    data = load(paths)
+    apps = [a for a in ORDER if a in data["sessions"] or a in data["coldstart"]]
+    summary = {}
+    lines = []
+
+    # Throughput
+    files = []
+    for app in apps:
+        for s in data["sessions"].get(app, []):
+            for r in s.get("throughput", []):
+                if r["file"] not in files:
+                    files.append(r["file"])
+    lines.append("### Throughput (MB/s, median (IQR); higher is better)\n")
+    lines.append("| Workload | " + " | ".join(LABEL[a] for a in apps) + " |")
+    lines.append("|---|" + "---|" * len(apps))
+    for f in files:
+        row = [f]
+        for app in apps:
+            rates = [r["bytes"] / r["seconds"] / 1e6 for s in data["sessions"].get(app, []) for r in s.get("throughput", []) if r["file"] == f]
+            st = stats(rates) if rates else None
+            summary.setdefault(app, {}).setdefault("throughput", {})[f] = {**st, "raw": rates} if st else None
+            row.append(fmt(st, 1) if st else "–")
+        lines.append("| " + " | ".join(row) + " |")
+
+    # Latency
+    lines.append("\n### Key-to-screen latency (ms; injection → composited frame)\n")
+    lines.append("| App | samples | median | p25–p75 | p95 | max | missed |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for app in apps:
+        ms = [x["ms"] for s in data["sessions"].get(app, []) for x in s.get("latency", {}).get("samples", [])]
+        missed = sum(s.get("latency", {}).get("missed", 0) for s in data["sessions"].get(app, []))
+        if not ms:
+            continue
+        st = stats(ms)
+        summary.setdefault(app, {})["latency"] = {**st, "missed": missed}
+        lines.append(f"| {LABEL[app]} | {st['n']} | {st['median']:.1f} | {st['p25']:.1f}–{st['p75']:.1f} | {st['p95']:.1f} | {st['max']:.1f} | {missed} |")
+
+    # Cold start
+    lines.append("\n### Cold start (ms from exec to first output visible)\n")
+    lines.append("| App | runs | marker on screen: median (IQR) | min–max | shell started: median |")
+    lines.append("|---|---|---|---|---|")
+    for app in apps:
+        runs = [r for r in data["coldstart"].get(app, []) if r.get("markerMs") is not None]
+        if not runs:
+            continue
+        st = stats([r["markerMs"] for r in runs])
+        shell = [r["shellStartedMs"] for r in runs if r.get("shellStartedMs") is not None]
+        summary.setdefault(app, {})["coldstart"] = {**st, "shellMedian": statistics.median(shell) if shell else None,
+                                                     "raw": [r["markerMs"] for r in runs]}
+        lines.append(f"| {LABEL[app]} | {st['n']} | {fmt(st)} | {st['min']:.0f}–{st['max']:.0f} | "
+                     f"{statistics.median(shell):.0f} |" if shell else "| – |")
+
+    # Memory
+    lines.append("\n### Memory during the main session (MB, physical footprint incl. pty-host helper; median over sessions (min–max))\n")
+    lines.append("| App | after start | after 100k lines | end of session (+3 tabs, after ~1 GB of output) | extra tabs opened |")
+    lines.append("|---|---|---|---|---|")
+    for app in apps:
+        sess = [s for s in data["sessions"].get(app, []) if "memIdle" in s]
+        if not sess:
+            continue
+        cells = []
+        for key in ("memIdle", "mem100k", "memTabs"):
+            vals = [s[key]["totalFootprintMB"] for s in sess if key in s]
+            summary.setdefault(app, {})[key] = {"values": vals,
+                                                "rss": [s[key]["totalRssMB"] for s in sess if key in s]}
+            cells.append(f"{statistics.median(vals):.0f} ({min(vals):.0f}–{max(vals):.0f})" if vals else "–")
+        tabs = [s["memTabs"].get("extraTabs") for s in sess if "memTabs" in s]
+        lines.append(f"| {LABEL[app]} | " + " | ".join(cells) + f" | {tabs} |")
+
+    # Clean memory phase (fresh launch per state set)
+    if data["memory"]:
+        lines.append("\n### Memory, clean states (MB, physical footprint incl. pty-host helper; median (min–max) of fresh launches)\n")
+        lines.append("| App | idle | 4 tabs, no output | after 200 MB of output in one tab |")
+        lines.append("|---|---|---|---|")
+        for app in apps:
+            sess = [s for s in data["memory"].get(app, []) if "idle" in s]
+            if not sess:
+                continue
+            cells = []
+            for key in ("idle", "tabs4", "after200MB"):
+                vals = [s[key]["totalFootprintMB"] for s in sess if key in s]
+                summary.setdefault(app, {}).setdefault("memoryClean", {})[key] = vals
+                cells.append(f"{statistics.median(vals):.0f} ({min(vals):.0f}–{max(vals):.0f})" if vals else "–")
+            lines.append(f"| {LABEL[app]} | " + " | ".join(cells) + " |")
+
+    # Frame pacing (screen capture)
+    lines.append("\n### Frame pacing under output (screen capture of the window, 120 Hz display)\n")
+    lines.append("| App | workload | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for app in apps:
+        for label in ("paced", "flood"):
+            fs = [frame_stats(s["frames"][label]) for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
+            if not fs:
+                continue
+            gaps = [g for f in fs for g in f["gaps"]]
+            if not gaps:
+                lines.append(f"| {LABEL[app]} | {label} | payload finished before two screen updates; too short to measure | | | | |")
+                continue
+            ups = statistics.median(f["updatesPerSec"] for f in fs)
+            skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")
+            stall = sum(g >= 50 for g in gaps) / len(gaps) if gaps else float("nan")
+            worst = max(f["maxGap"] for f in fs)
+            summary.setdefault(app, {}).setdefault("frames", {})[label] = {"updatesPerSec": ups, "gapMedian": q(gaps, 0.5),
+                                                                            "gapP95": q(gaps, 0.95), "skipShare": skip,
+                                                                            "stallShare": stall, "worst": worst, "nGaps": len(gaps)}
+            lines.append(f"| {LABEL[app]} | {label} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
+
+    # Ntilde render metrics
+    for app in [a for a in apps if a.startswith("ntilde")]:
+        ft = []
+        for s in data["metrics"].get(app, []):
+            path = os.path.join(s["_base"], "sessions", f"{app}-{s['index']:02d}-metrics", "render_metrics.jsonl")
+            if "error" not in s and os.path.exists(path):
+                ft += [json.loads(l)["FrameTimeMs"] for l in open(path) if l.strip()]
+        if ft:
+            st = stats(ft)
+            summary.setdefault(app, {})["renderFrameTimeMs"] = {**st, "over8ms": sum(t > 8.33 for t in ft) / len(ft),
+                                                                "over16ms": sum(t > 16.7 for t in ft) / len(ft)}
+            lines.append(f"\n{LABEL[app]} render metrics (FrameTimeMs, {st['n']} frames over the flood + paced workloads): "
+                         f"median {st['median']:.2f}, p95 {st['p95']:.2f}, max {st['max']:.1f} ms; "
+                         f"{summary[app]['renderFrameTimeMs']['over8ms'] * 100:.1f}% over 8.3 ms, "
+                         f"{summary[app]['renderFrameTimeMs']['over16ms'] * 100:.1f}% over 16.7 ms")
+
+    json.dump(summary, open(out_json, "w"), indent=1)
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
