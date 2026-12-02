@@ -87,7 +87,7 @@ like the host's.
 |---|---|---|---|---|
 | `TERM` it advertises | `xterm-256color`, optional `xterm-ntilde` entry | `xterm-ghostty`, own terminfo, installed over SSH by `ghostty +ssh` | `xterm-256color` | `xterm-256color` |
 | Kitty keyboard protocol | ⚠️ all five enhancements, with a few key-combination limits | ✅ | ✅ | ✅ |
-| Kitty graphics | ⚠️ animation and Unicode placeholders; no shared-memory transfer | ✅ including animation | ❌ | ✅ |
+| Kitty graphics | ⚠️ animation and Unicode placeholders; no relative placement or shared-memory transfer | ✅ including animation | ❌ | ✅ |
 | Sixel | ✅ on macOS and Linux; ⚠️ on Windows, where ConPTY can filter it | ❌ | ✅ | ✅ |
 | iTerm2 inline images | ✅ | ❌ | ❌ | ✅ |
 | Styled and colored underlines | ✅ | ✅ | ✅ | ✅ |
@@ -117,14 +117,15 @@ paste, the program can fetch that paste's contents without a second prompt.
 | Remote file browser | ✅ SFTP sidebar | ❌ | ❌ | ⚠️ upload and download |
 | Record and replay a session | ✅ deterministic, renders headless | ❌ | ❌ | ⚠️ Instant Replay, in memory |
 | Command suggestions | ✅ Command Assist | ❌ | ⚠️ experimental | ⚠️ autocomplete |
-| AI agents | ✅ MCP server in every download, read and act opt-ins | ❌ | ⚠️ experiments only | ✅ AI chat that can operate sessions, agent hooks |
+| AI agents | ✅ MCP server with read and act opt-ins (on Linux, use the `.deb` or tarball) | ❌ | ⚠️ experiments only | ✅ AI chat that can operate sessions, agent hooks |
 | Scripting | ⚠️ CLI and MCP | ⚠️ AppleScript | ⚠️ `wt.exe` arguments | ✅ Python API, AppleScript, triggers |
 | Automatic updates | ✅ | ✅ | ✅ | ✅ |
 
 ## Performance on macOS
 
 We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each at
-12 pt in a 120×40 window, running the same shell script. Ntilde and Ghostty ran with their default
+12 pt, running the same shell script. The throughput, latency and memory runs used a 120×40
+window; cold start used each app's own launch size. Ntilde and Ghostty ran with their default
 settings. iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
 instead of iTerm2's out-of-the-box Monaco. Scrollback was left at each terminal's own setting:
 10,000 lines in Ntilde, 10 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
@@ -167,7 +168,8 @@ See [SSH and file transfer](/docs/ssh/).
 on any machine, with no window. That is how we test the renderer. It also lets you see what an AI
 agent did in your terminal, frame by frame.
 
-**AI agents get controlled access.** An MCP server, included in every download, lets Claude Code
+**AI agents get controlled access.** An MCP server, included with Ntilde (on Linux, in the `.deb`
+and the tarball rather than the AppImage), lets Claude Code
 and other agents read your live sessions, and separately, act in them. Both permissions are off by
 default and turned on independently, SSH hosts need to be allowlisted, and every action an agent
 takes is logged where you can see it. See [agent access](/docs/agents/).
