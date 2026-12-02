@@ -52,7 +52,7 @@ build. It is reported too, because its startup is very different.
   (checked with `TIOCGWINSZ`) before anything was timed.
 - Every app ran the login `zsh` with a private `ZDOTDIR`. Its `.zshrc` hands the session to `scripts/perf/term_job.py`,
   so the shell, prompt and environment were identical in all three apps and no app's configuration had to be changed.
-- Default scrollback differs by app and was left at the defaults: Ghostty 10 MB, iTerm2 1,000 lines, Ntilde 10,000 lines.
+- Default scrollback differs by app and was left at the defaults: Ghostty 50 MB (`scrollback-limit-bytes = 50000000` in `ghostty +show-config --default`), iTerm2 1,000 lines, Ntilde 10,000 lines.
 
 ### What each axis measures
 
@@ -412,7 +412,7 @@ So the ceiling is the per-character cost of the VT write path, on one thread.
 ### Not a gap: baseline memory and frame pacing
 
 - Idle and 4-tab memory are the lowest of the three. After 200 MB of plain coloured output Ntilde (295 MB) sits between
-  Ghostty (263 MB, a byte-bounded 10 MB scrollback) and iTerm2 (295–829 MB).
+  Ghostty (263 MB, a byte-bounded 50 MB scrollback) and iTerm2 (295–829 MB).
 - Under paced output Ntilde holds about 60 updates/s with no stall of 50 ms or more, the same band as Ghostty.
   iTerm2 is the outlier, at 21 updates/s under a flood.
 
