@@ -158,18 +158,36 @@ public class GlyphAtlasPagingTests
             $"delta is {delta.Width}x{delta.Height}, not a small region");
         var inDelta = SKRect.Create(later.Rect.Left - origin.X, later.Rect.Top - origin.Y, later.Rect.Width, later.Rect.Height);
         Assert.True(HasInk(delta, inDelta), "the delta lost the glyph's pixels");
-
-        // Older glyphs keep the published image, and resolving again reuses the same delta.
-        Assert.Same(published, cache.ResolveSpriteImage(first, cache.Epoch, out _));
-        Assert.Same(delta, cache.ResolveSpriteImage(later, cache.Epoch, out _));
+        // Same pixels as the page, including the one-pixel margin sampling can reach past the rect.
+        SKImage page = cache.GetAtlasImage(later.Type, later.Page);
+        Assert.Equal(Pixels(page, SKRectI.Inflate(SKRectI.Ceiling(later.Rect), 1, 1)),
+            Pixels(delta, SKRectI.Inflate(SKRectI.Ceiling(inDelta), 1, 1)));
 
         // The next frame publishes the page once; both glyphs come from it.
         cache.BeginFrame();
         SKImage next = cache.ResolveSpriteImage(later, cache.Epoch, out SKPointI nextOrigin)!;
-        Assert.NotSame(published, next);
         Assert.Equal(default, nextOrigin);
         Assert.Same(next, cache.ResolveSpriteImage(first, cache.Epoch, out _));
         Assert.True(HasInk(next, later.Rect));
+    }
+
+    [Fact]
+    public void WithinAFrameOlderGlyphsKeepThePublishedImageAndANewGlyphReusesItsDelta()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        using var font = new SKFont(typeface, 24f);
+
+        GlyphSprite first = cache.GetOrAdd("M", font, 1.0f)!.Value;
+        cache.BeginFrame();
+        SKImage published = cache.ResolveSpriteImage(first, cache.Epoch, out _)!;
+        GlyphSprite later = cache.GetOrAdd("W", font, 1.0f)!.Value;
+        SKImage delta = cache.ResolveSpriteImage(later, cache.Epoch, out _)!;
+
+        Assert.Same(published, cache.ResolveSpriteImage(first, cache.Epoch, out _));
+        Assert.Same(delta, cache.ResolveSpriteImage(later, cache.Epoch, out _));
     }
 
     [Fact]
@@ -214,6 +232,22 @@ public class GlyphAtlasPagingTests
         using var font = new SKFont(typeface, 30f + i / 26);
         char c = (char)('A' + i % 26);
         return cache.GetOrAdd(c.ToString(), font, 1.0f) ?? throw new InvalidOperationException($"glyph {i} not cached");
+    }
+
+    private static SKColor[] Pixels(SKImage image, SKRectI rect)
+    {
+        using SKBitmap bitmap = SKBitmap.FromImage(image);
+        var pixels = new List<SKColor>();
+        for (int y = rect.Top; y < rect.Bottom; y++)
+        {
+            for (int x = rect.Left; x < rect.Right; x++)
+            {
+                bool inside = x >= 0 && y >= 0 && x < bitmap.Width && y < bitmap.Height;
+                pixels.Add(inside ? bitmap.GetPixel(x, y) : SKColors.Empty);
+            }
+        }
+
+        return pixels.ToArray();
     }
 
     private static bool HasInk(SKImage image, SKRect rect)

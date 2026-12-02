@@ -672,7 +672,8 @@ namespace Ntilde.Rendering
             }
 
             if (bounds.IsEmpty) return null;
-            var delta = new Delta(from, state.Version, _atlas.GenerateRegionImage(type, page, bounds), bounds);
+            SKImage image = _atlas.GenerateRegionImage(type, page, ref bounds);
+            var delta = new Delta(from, state.Version, image, bounds);
             state.Deltas.Add(delta);
             return delta;
         }

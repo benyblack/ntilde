@@ -177,10 +177,16 @@ namespace Ntilde.Rendering
         /// <summary>An immutable image of one page; Skia shares the pixels until the page is next drawn into.</summary>
         public SKImage GeneratePageImage(AtlasType type, int page) => Pages(type)[page].Surface.Snapshot();
 
-        /// <summary>A copy of one region of a page: unlike a whole-page image, later draws never copy the page for it.</summary>
-        public SKImage GenerateRegionImage(AtlasType type, int page, SKRectI bounds)
+        /// <summary>
+        /// A copy of one region of a page, grown by a pixel and clipped to the page; <paramref name="bounds"/> becomes the
+        /// region actually copied. Unlike a whole-page image, later draws never copy the page for it.
+        /// </summary>
+        public SKImage GenerateRegionImage(AtlasType type, int page, ref SKRectI bounds)
         {
             var p = Pages(type)[page];
+            // Sampling can reach a pixel past a sprite's rect. On the page that is the transparent gutter (or a
+            // neighbour's), so keep it in the copy: a tight crop would clamp to the glyph's edge pixels instead.
+            bounds.Inflate(1, 1);
             bounds.Intersect(new SKRectI(0, 0, p.Size, p.Size));
             return p.Surface.Snapshot(bounds);
         }
