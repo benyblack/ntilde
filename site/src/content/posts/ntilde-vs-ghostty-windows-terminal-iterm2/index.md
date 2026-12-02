@@ -19,7 +19,7 @@ cells will go out of date. If you spot one that has, please
 
 ## What changed since November
 
-- **Ntilde closed most of the protocol gaps this post listed.** The full Kitty keyboard protocol,
+- **Ntilde closed most of the protocol gaps this post listed.** All five Kitty keyboard enhancements,
   styled and colored underlines, Sixel scrolling, Kitty animations and Unicode placeholders, click
   to move the cursor on the prompt, and notifications from programs over OSC 99 and 777 all shipped
   in 0.13–0.15.
@@ -86,7 +86,7 @@ like the host's.
 | | Ntilde | Ghostty | Windows Terminal | iTerm2 |
 |---|---|---|---|---|
 | `TERM` it advertises | `xterm-256color`, optional `xterm-ntilde` entry | `xterm-ghostty`, own terminfo, installed over SSH by `ghostty +ssh` | `xterm-256color` | `xterm-256color` |
-| Kitty keyboard protocol | ✅ all five enhancements | ✅ | ✅ | ✅ |
+| Kitty keyboard protocol | ⚠️ all five enhancements, with a few key-combination limits | ✅ | ✅ | ✅ |
 | Kitty graphics | ⚠️ animation and Unicode placeholders; no shared-memory transfer | ✅ including animation | ❌ | ✅ |
 | Sixel | ✅ | ❌ | ✅ | ✅ |
 | iTerm2 inline images | ✅ | ❌ | ❌ | ✅ |
@@ -101,7 +101,8 @@ like the host's.
 Ntilde refuses requests from programs to *read* your clipboard through OSC 52. Any program on any
 remote host could otherwise ask the terminal what you last copied. Programs that use kitty's newer
 clipboard protocol (OSC 5522) can ask to read it, in tabs that don't keep their shell running after
-the window closes. Ntilde shows you the request and waits for your answer. *Allow once*, the
+the window closes. When a program asks on its own, Ntilde shows you the request and waits for your
+answer; a read that follows your own paste needs no second confirmation. *Allow once*, the
 default, covers that one read. *Allow this session* lets any program in that terminal that presents
 the same name and password read again without asking, until the terminal is reset or closed.
 
@@ -136,8 +137,8 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory 30 s after 20 MB of colour-dense output | 2.2 GB in 0.15; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
-| Peak memory during that output | 6.1 GB in 0.15; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
+| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB in 0.15; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+| Peak memory since launch (app process only) | 6.1 GB in 0.15; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
 in Ghostty. iTerm2 is the quickest from key press to screen. The memory test writes 20 MB of text
@@ -183,7 +184,8 @@ names the tests behind it, and CI fails the build if a claim loses its evidence.
   review and brings it to a few hundred megabytes.
 - **Capability advertising:** Ntilde still sets `TERM=xterm-256color` by default. Its own
   `xterm-ntilde` entry describes the extras, but you have to install it and switch `TERM`
-  yourself, where Ghostty installs its entry for you, even over SSH.
+  yourself, where Ghostty's `ghostty +ssh`, or its opt-in SSH integration, can install its entry
+  on a remote host for you.
 - **Platforms:** no Intel Macs and no Windows on Arm, and the drop-down window works only on
   Windows.
 - **tmux control mode:** iTerm2 is still the only one of the four with it.
