@@ -133,7 +133,11 @@ namespace Ntilde.Rendering
         private readonly record struct LuminanceClass(SKColor Representative, byte[] Probe);
 
         public int EntryCount => _entries.Count;
-        public static long AtlasByteSize => GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize * 4 * 2; // the most the pages may use: 2 types, RGBA8888
+        /// <summary>Bytes of atlas page surface allocated now (pages are created lazily, up to the per-type budget).</summary>
+        public long AllocatedAtlasBytes
+        {
+            get { lock (_lock) return _atlas.AllocatedBytes; }
+        }
 
         public GlyphCache()
         {
@@ -148,18 +152,32 @@ namespace Ntilde.Rendering
         /// Looks a glyph up as it will be drawn in <paramref name="foreground"/>. Alpha8 sprites are
         /// still tinted by the caller; the colour only selects which edge shaping the mask gets.
         /// </summary>
-        public GlyphSprite? GetOrAdd(string text, SKFont font, float scale, SKColor foreground)
+        public GlyphSprite? GetOrAdd(string text, SKFont font, float scale, SKColor foreground) =>
+            GetOrAdd(text, font, scale, foreground, out _);
+
+        /// <summary>
+        /// As <see cref="GetOrAdd(string, SKFont, float, SKColor)"/>, also giving the <see cref="Epoch"/> the sprite
+        /// belongs to, read under the same lock: a <see cref="Clear"/> on another thread just after this returns
+        /// starts a new epoch, and the sprite must still be drawn against the layout it was packed into.
+        /// </summary>
+        public GlyphSprite? GetOrAdd(string text, SKFont font, float scale, SKColor foreground, out long epoch)
         {
-            if (string.IsNullOrEmpty(text)) return null;
+            if (string.IsNullOrEmpty(text))
+            {
+                epoch = Epoch;
+                return null;
+            }
 
             lock (_lock)
             {
+                epoch = _epoch;
                 byte luminanceClass = WantsColorGlyph(text) ? ColorGlyphClass : LuminanceClassOf(foreground);
                 var key = new GlyphKey(text, font.Typeface, font.Size, scale, luminanceClass, font.Embolden);
 
                 if (_entries.TryGetValue(key, out var entry))
                 {
                     entry.LastUsed = ++_usageCounter;
+                    epoch = _epoch;
                     return new GlyphSprite(entry.Rect, entry.Type, entry.OffsetX, entry.OffsetY, entry.Page, entry.Version);
                 }
 
@@ -198,6 +216,7 @@ namespace Ntilde.Rendering
                     OffsetY = sprite.OffsetY,
                     LastUsed = ++_usageCounter
                 };
+                epoch = _epoch; // an overflow rebuild above started a new epoch
 
                 return sprite;
             }
@@ -556,13 +575,22 @@ namespace Ntilde.Rendering
             public long PublishedVersion;
             public long Version;
             public readonly List<(long Version, SKRectI Rect)> Pending = new();
+
+            /// <summary>How many of <see cref="Pending"/> a delta already covers (they are in version order).</summary>
+            public int CoveredPending;
+
+            /// <summary>Contiguous, ascending version ranges, so a lookup is a binary search.</summary>
             public readonly List<Delta> Deltas = new();
         }
 
         private readonly record struct Delta(long FromExclusive, long ToInclusive, SKImage Image, SKRectI Bounds);
 
-        /// <summary>A page with this many deltas is published at once rather than at the next frame start.</summary>
-        private const int MaxDeltasPerPage = 32;
+        /// <summary>
+        /// Deltas a page may collect before it is published mid-frame. A live view publishes at every frame start
+        /// (<see cref="BeginFrame"/>) and makes at most one delta per batch flush, far fewer than this; the bound
+        /// only keeps a cache that never sees a frame from growing without limit.
+        /// </summary>
+        private const int MaxDeltasWithoutAFrame = 4096;
 
         private readonly List<PageState> _alphaPages = new();
         private readonly List<PageState> _colorPages = new();
@@ -639,16 +667,13 @@ namespace Ntilde.Rendering
                 var state = pages[sprite.Page];
                 if (state.Published != null && sprite.Version <= state.PublishedVersion) return state.Published;
 
-                foreach (var delta in state.Deltas)
+                if (FindDelta(state.Deltas, sprite.Version) is { } found)
                 {
-                    if (sprite.Version > delta.FromExclusive && sprite.Version <= delta.ToInclusive)
-                    {
-                        origin = new SKPointI(delta.Bounds.Left, delta.Bounds.Top);
-                        return delta.Image;
-                    }
+                    origin = new SKPointI(found.Bounds.Left, found.Bounds.Top);
+                    return found.Image;
                 }
 
-                if (state.Deltas.Count >= MaxDeltasPerPage)
+                if (state.Deltas.Count >= MaxDeltasWithoutAFrame)
                 {
                     return Publish(sprite.Type, sprite.Page);
                 }
@@ -660,18 +685,70 @@ namespace Ntilde.Rendering
             }
         }
 
-        /// <summary>Copies the region drawn into since the last image. Must be called under <c>_lock</c>.</summary>
+        private static Delta? FindDelta(List<Delta> deltas, long version)
+        {
+            int lo = 0, hi = deltas.Count - 1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) >>> 1;
+                var delta = deltas[mid];
+                if (version <= delta.FromExclusive) hi = mid - 1;
+                else if (version > delta.ToInclusive) lo = mid + 1;
+                else return delta;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The image a page was published with at frame start and the newest version it holds, for drawing every
+        /// sprite at or below that version with one lookup. Sprites newer than that need
+        /// <see cref="ResolveSpriteImage"/>. An earlier epoch's layout is complete, so its version is unbounded.
+        /// False when there is no such image.
+        /// </summary>
+        public bool TryGetPublishedPage(AtlasType type, int page, long epoch, out SKImage image, out long version)
+        {
+            lock (_lock)
+            {
+                if (epoch != _epoch)
+                {
+                    version = long.MaxValue;
+                    var retired = _retiredLayouts.TryGetValue(epoch, out var layout) ? (type == AtlasType.Alpha8 ? layout.Alpha : layout.Color) : null;
+                    image = retired != null && page < retired.Count ? retired[page] : null!;
+                    return image != null;
+                }
+
+                var pages = PageStates(type);
+                if (page < pages.Count && pages[page].Published is { } published)
+                {
+                    image = published;
+                    version = pages[page].PublishedVersion;
+                    return true;
+                }
+
+                image = null!;
+                version = 0;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Copies the region drawn into since the last image or delta: only glyphs no delta covers yet, so a frame
+        /// that rasterizes many glyphs copies each region once. Must be called under <c>_lock</c>.
+        /// </summary>
         private Delta? AddDelta(AtlasType type, int page, PageState state)
         {
             long from = state.Deltas.Count > 0 ? state.Deltas[^1].ToInclusive : (state.Published != null ? state.PublishedVersion : 0);
             SKRectI bounds = SKRectI.Empty;
-            foreach (var (version, rect) in state.Pending)
+            for (int i = state.CoveredPending; i < state.Pending.Count; i++)
             {
+                var (version, rect) = state.Pending[i];
                 if (version <= from) continue;
                 bounds = bounds.IsEmpty ? rect : SKRectI.Union(bounds, rect);
             }
 
             if (bounds.IsEmpty) return null;
+            state.CoveredPending = state.Pending.Count;
             SKImage image = _atlas.GenerateRegionImage(type, page, ref bounds);
             var delta = new Delta(from, state.Version, image, bounds);
             state.Deltas.Add(delta);
@@ -693,6 +770,7 @@ namespace Ntilde.Rendering
             foreach (var delta in state.Deltas) _disposalQueue.Add(delta.Image);
             state.Deltas.Clear();
             state.Pending.Clear();
+            state.CoveredPending = 0;
             state.Published = _atlas.GeneratePageImage(type, page);
             state.PublishedVersion = state.Version;
             return state.Published;

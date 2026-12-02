@@ -1,4 +1,5 @@
 using HarfBuzzSharp;
+using Ntilde.Rendering;
 using Ntilde.VT;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;

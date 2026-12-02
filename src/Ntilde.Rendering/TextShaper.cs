@@ -5,7 +5,7 @@ using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 using Buffer = HarfBuzzSharp.Buffer;
 
-namespace Ntilde.Shell
+namespace Ntilde.Rendering
 {
     /// <summary>
     /// <see cref="SKShaper"/>, except that HarfBuzz reads the typeface's tables one at a time as shaping needs them.
@@ -125,6 +125,13 @@ namespace Ntilde.Shell
             canvas.DrawText(blob, 0, 0, paint);
         }
 
-        public void Dispose() => _hbFont.Dispose();
+        /// <summary>True once <see cref="Dispose"/> has run.</summary>
+        public bool IsDisposed { get; private set; }
+
+        public void Dispose()
+        {
+            IsDisposed = true;
+            _hbFont.Dispose();
+        }
     }
 }

@@ -112,8 +112,14 @@ namespace Ntilde.Shell
         // The glyph-cache epoch the pending batch's sprites were packed in, and the distinct atlas pages of
         // the batch being flushed with the batch indices on the page being drawn.
         private long _batchEpoch;
-        private readonly List<int> _flushPages = new();
-        private int[]? _flushPageMembers;
+        // Per flush: each sprite's resolved atlas image and its offset, its destination rect, the draw group it
+        // joins, the groups in paint order, and each page's published image (looked up once).
+        private SKImage?[]? _flushImages;
+        private SKPointI[]? _flushOrigins;
+        private SKRect[]? _flushDest;
+        private int[]? _flushGroupOf;
+        private readonly List<AtlasDrawGrouping.Group> _flushGroups = new();
+        private readonly List<(int Page, SKImage? Image, long Version)> _flushPublished = new();
         private long[] _alphaVersions = new long[InitialAtlasBatchCapacity];
         private long[] _colorVersions = new long[InitialAtlasBatchCapacity];
         private int _alphaCount;
@@ -442,10 +448,17 @@ namespace Ntilde.Shell
             {
                 // Render-thread safe boundary: drain deferred disposals & apply clear requests.
                 _rowCache?.DrainDisposalsAndApplyClearIfRequested();
-                _glyphCache?.DrainDisposals();
-                _shaperCache?.DrainDisposals();
-                // One image per changed atlas page per frame; glyphs rasterized during the frame draw from deltas.
-                _glyphCache?.BeginFrame();
+                if (!_isolatedSnapshot)
+                {
+                    // Only a live frame owns these boundaries. An isolated pass (RenderOffscreen on the UI thread, an
+                    // agent capture) can run while the render thread is drawing with the same glyph cache, and a
+                    // drain here could dispose an atlas image or shaper that frame still holds. Its sprites resolve
+                    // from deltas instead of a frame-start publication, which draws the same pixels.
+                    _glyphCache?.DrainDisposals();
+                    _shaperCache?.DrainDisposals();
+                    // One image per changed atlas page per frame; glyphs rasterized during the frame draw from deltas.
+                    _glyphCache?.BeginFrame();
+                }
 
                 // NOTE: retired inline-image handles are intentionally NOT drained here.
                 // This draw operation is also driven by TerminalSnapshotRenderer (agent-host
@@ -1242,7 +1255,6 @@ namespace Ntilde.Shell
                 _colorCount = 0;
             }
 
-            _batchEpoch = _glyphCache.Epoch;
 
             if (atlasDrawCalls > 0)
             {
@@ -1251,11 +1263,11 @@ namespace Ntilde.Shell
         }
 
         /// <summary>
-        /// Draws one batch with a <c>DrawAtlas</c> per atlas page it uses, in order of first use. Within a page,
-        /// sprites rasterized since the page was last published come from a small delta image
-        /// (<see cref="GlyphCache.ResolveSpriteImage"/>); the page's sprites are then drawn as consecutive runs in
-        /// batch order, so overlapping ink composites the same whether a glyph was new this frame or not.
+        /// Draws one batch with as few <c>DrawAtlas</c> calls as paint order allows: one per atlas image the sprites
+        /// resolve to (a page's image published at frame start, or a small delta for glyphs rasterized since; see
+        /// <see cref="GlyphCache.ResolveSpriteImage"/>).
         /// </summary>
+        /// <remarks>Overlapping sprites keep their batch order: see <see cref="AtlasDrawGrouping"/>.</remarks>
         private int DrawAtlasPages(
             SKCanvas canvas,
             AtlasType type,
@@ -1266,77 +1278,102 @@ namespace Ntilde.Shell
             int[] pages,
             long[] versions)
         {
-            _flushPages.Clear();
+            var images = EnsureScratchCapacity(ref _flushImages, count);
+            var origins = EnsureScratchCapacity(ref _flushOrigins, count);
+            var dest = EnsureScratchCapacity(ref _flushDest, count);
+            var groupOf = EnsureScratchCapacity(ref _flushGroupOf, count);
+            _flushPublished.Clear();
+
             for (int i = 0; i < count; i++)
             {
-                if (!_flushPages.Contains(pages[i])) _flushPages.Add(pages[i]);
+                (images[i], origins[i]) = ResolveBatchSprite(type, rects[i], pages[i], versions[i]);
+                dest[i] = AtlasDrawGrouping.DestinationBounds(rects[i], xforms[i]);
             }
 
-            var members = EnsureScratchCapacity(ref _flushPageMembers, count);
+            AtlasDrawGrouping.Assign(images.AsSpan(0, count), dest.AsSpan(0, count), groupOf.AsSpan(0, count), _flushGroups);
+
             int draws = 0;
-            foreach (int page in _flushPages)
+            for (int group = 0; group < _flushGroups.Count; group++)
             {
-                int m = 0;
-                for (int i = 0; i < count; i++)
-                {
-                    if (pages[i] == page) members[m++] = i;
-                }
-
-                int runStart = 0;
-                SKImage? runImage = null;
-                SKPointI runOrigin = default;
-                for (int j = 0; j < m; j++)
-                {
-                    int i = members[j];
-                    var sprite = new GlyphSprite(rects[i], type, 0, 0, page, versions[i]);
-                    SKImage? image = _glyphCache!.ResolveSpriteImage(sprite, _batchEpoch, out SKPointI origin);
-                    if (j > 0 && !ReferenceEquals(image, runImage))
-                    {
-                        draws += DrawAtlasRun(canvas, type, runImage, runOrigin, members, runStart, j, rects, xforms, colors);
-                        runStart = j;
-                    }
-
-                    runImage = image;
-                    runOrigin = origin;
-                }
-
-                draws += DrawAtlasRun(canvas, type, runImage, runOrigin, members, runStart, m, rects, xforms, colors);
+                draws += DrawAtlasGroup(canvas, type, _flushGroups[group].Image, group, groupOf, origins, count, rects, xforms, colors);
             }
 
             return draws;
         }
 
-        private int DrawAtlasRun(SKCanvas canvas, AtlasType type, SKImage? atlas, SKPointI origin, int[] members, int start, int end,
-            SKRect[] rects, SKRotationScaleMatrix[] xforms, SKColor[]? colors)
+        /// <summary>The image and offset to draw one batched sprite with; the page's published image is looked up once.</summary>
+        private (SKImage? Image, SKPointI Origin) ResolveBatchSprite(AtlasType type, SKRect rect, int page, long version)
         {
-            int n = end - start;
-            if (atlas == null || n <= 0) return 0;
-
-            // DrawAtlas draws every element of the arrays it is given, so they must be exactly this long.
-            var buffers = ExactAtlasBuffers(n);
-            var rectsOut = buffers.Rects;
-            var xformsOut = buffers.Xforms;
-            var colorsOut = colors != null ? buffers.Colors : null;
-            for (int k = 0; k < n; k++)
+            int known = -1;
+            for (int p = 0; p < _flushPublished.Count; p++)
             {
-                int i = members[start + k];
-                rectsOut[k] = origin.X == 0 && origin.Y == 0 ? rects[i] : SKRect.Create(rects[i].Left - origin.X, rects[i].Top - origin.Y, rects[i].Width, rects[i].Height);
-                xformsOut[k] = xforms[i];
-                if (colorsOut != null) colorsOut[k] = colors![i];
+                if (_flushPublished[p].Page == page) { known = p; break; }
             }
 
-            if (type == AtlasType.Alpha8)
+            if (known < 0)
             {
-                canvas.DrawAtlas(atlas, rectsOut, xformsOut, colorsOut, SKBlendMode.Modulate,
-                    new SKSamplingOptions(SKFilterMode.Nearest), _atlasAlphaPaint);
-            }
-            else
-            {
-                canvas.DrawAtlas(atlas, rectsOut, xformsOut, null, SKBlendMode.SrcOver,
-                    new SKSamplingOptions(SKFilterMode.Linear), _atlasColorPaint);
+                bool has = _glyphCache!.TryGetPublishedPage(type, page, _batchEpoch, out SKImage published, out long publishedVersion);
+                _flushPublished.Add((page, has ? published : null, has ? publishedVersion : -1));
+                known = _flushPublished.Count - 1;
             }
 
-            return 1;
+            var (image, upTo) = (_flushPublished[known].Image, _flushPublished[known].Version);
+            if (image != null && version <= upTo) return (image, default);
+
+            var sprite = new GlyphSprite(rect, type, 0, 0, page, version);
+            SKImage? resolved = _glyphCache!.ResolveSpriteImage(sprite, _batchEpoch, out SKPointI origin);
+            return (resolved, origin);
+        }
+
+        /// <summary>The group's sprites in batch order, in exact-length chunks of at most <see cref="MaxPooledAtlasBatch"/>.</summary>
+        private int DrawAtlasGroup(SKCanvas canvas, AtlasType type, SKImage image, int groupIndex, int[] groupOf, SKPointI[] origins,
+            int count, SKRect[] rects, SKRotationScaleMatrix[] xforms, SKColor[]? colors)
+        {
+            int members = 0;
+            SKPointI origin = default; // every sprite of an image shares its offset: 0 for a page, the region for a delta
+            for (int i = 0; i < count; i++)
+            {
+                if (groupOf[i] != groupIndex) continue;
+                if (members++ == 0) origin = origins[i];
+            }
+
+            int draws = 0;
+            int next = 0;
+            while (members > 0)
+            {
+                int n = Math.Min(members, MaxPooledAtlasBatch);
+                // DrawAtlas draws every element of the arrays it is given, so they must be exactly this long.
+                var buffers = ExactAtlasBuffers(n);
+                var colorsOut = colors != null ? buffers.Colors : null;
+                int k = 0;
+                for (; next < count && k < n; next++)
+                {
+                    if (groupOf[next] != groupIndex) continue;
+                    var rect = rects[next];
+                    buffers.Rects[k] = origin.X == 0 && origin.Y == 0
+                        ? rect
+                        : SKRect.Create(rect.Left - origin.X, rect.Top - origin.Y, rect.Width, rect.Height);
+                    buffers.Xforms[k] = xforms[next];
+                    if (colorsOut != null) colorsOut[k] = colors![next];
+                    k++;
+                }
+
+                if (type == AtlasType.Alpha8)
+                {
+                    canvas.DrawAtlas(image, buffers.Rects, buffers.Xforms, colorsOut, SKBlendMode.Modulate,
+                        new SKSamplingOptions(SKFilterMode.Nearest), _atlasAlphaPaint);
+                }
+                else
+                {
+                    canvas.DrawAtlas(image, buffers.Rects, buffers.Xforms, null, SKBlendMode.SrcOver,
+                        new SKSamplingOptions(SKFilterMode.Linear), _atlasColorPaint);
+                }
+
+                draws++;
+                members -= n;
+            }
+
+            return draws;
         }
 
         /// <summary>Batch arrays of one exact length. DrawAtlas has no count parameter.</summary>
@@ -1348,7 +1385,8 @@ namespace Ntilde.Shell
         }
 
         // Exact-length arrays per batch size, kept per render thread: draw operations are built per frame.
-        // Batches are at most a row's sprites, so up to MaxPooledAtlasBatch they cost at most ~1.2 MB in all.
+        // Batches are at most a row's sprites, so up to MaxPooledAtlasBatch they cost at most ~1.2 MB in all;
+        // DrawAtlasGroup draws a longer group (a row wider than 256 cells) in chunks of this size.
         private const int MaxPooledAtlasBatch = 256;
         [ThreadStatic] private static AtlasBatchBuffers?[]? t_atlasBatchBuffers;
 
@@ -1359,7 +1397,6 @@ namespace Ntilde.Shell
         /// </summary>
         private static AtlasBatchBuffers ExactAtlasBuffers(int length)
         {
-            if (length > MaxPooledAtlasBatch) return new AtlasBatchBuffers(length);
             var pool = t_atlasBatchBuffers ??= new AtlasBatchBuffers?[MaxPooledAtlasBatch + 1];
             return pool[length] ??= new AtlasBatchBuffers(length);
         }
@@ -1994,13 +2031,19 @@ namespace Ntilde.Shell
                                 }
 
                                 // Atlas sprites are rasterized at the cell size; a scaled row draws its glyphs as text instead.
-                                GlyphSprite? cached = _suppressGlyphAtlas ? null : _glyphCache.GetOrAdd(grapheme, glyphFont, (float)_renderScaling, fg);
+                                long spriteEpoch = _batchEpoch;
+                                GlyphSprite? cached = _suppressGlyphAtlas ? null : _glyphCache.GetOrAdd(grapheme, glyphFont, (float)_renderScaling, fg, out spriteEpoch);
 
                                 if (cached != null)
                                 {
-                                    // An overflow rebuild inside GetOrAdd re-laid the pages out: draw what is
-                                    // already batched against the layout it was packed in, then carry on.
-                                    if (_glyphCache.Epoch != _batchEpoch) FlushBatches(canvas);
+                                    // An overflow rebuild inside GetOrAdd, or a font change clearing the cache on the
+                                    // UI thread, re-laid the pages out: draw what is already batched against the layout
+                                    // it was packed in, then batch this sprite under the epoch it came with.
+                                    if (spriteEpoch != _batchEpoch)
+                                    {
+                                        FlushBatches(canvas);
+                                        _batchEpoch = spriteEpoch;
+                                    }
 
                                     var sprite = cached.Value;
 

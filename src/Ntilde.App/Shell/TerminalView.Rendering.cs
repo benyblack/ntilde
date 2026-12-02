@@ -276,7 +276,9 @@ namespace Ntilde.Shell
                 isolatedSnapshot: offscreen,
                 minimumContrast: _minimumContrast,
                 cacheLease: cacheLease,
-                shaperCache: cacheLease?.Shapers,
+                // Like the row cache: the shaper cache's disposal drain belongs to the render thread, and this
+                // UI-thread pass could otherwise dispose a shaper a live frame is still shaping with.
+                shaperCache: offscreen ? null : cacheLease?.Shapers,
                 requestImageFrame: offscreen ? null : () => Dispatcher.UIThread.Post(InvalidateVisual, DispatcherPriority.Render),
                 preferredCursorStyle: _preferredCursorStyle,
                 textBlinkVisible: _textBlink.ForegroundVisible,

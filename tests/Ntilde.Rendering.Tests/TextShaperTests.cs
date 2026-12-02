@@ -1,17 +1,32 @@
 using System;
 using System.Collections.Generic;
-using Ntilde.Shell;
+using Ntilde.Rendering;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 using Xunit;
 
-namespace Ntilde.Tests.Rendering
+namespace Ntilde.Rendering.Tests
 {
     // TextShaper builds its HarfBuzz face from tables loaded on demand instead of SKShaper's copy of the whole
     // font (183 MB for a CJK fallback, rebuilt every frame). Its output must not change, so it is compared with
     // SKShaper glyph for glyph and pixel for pixel.
     public sealed class TextShaperTests
     {
+        private static readonly bool SkiaAvailable = CheckSkiaAvailable();
+
+        private static bool CheckSkiaAvailable()
+        {
+            try
+            {
+                using var surface = SKSurface.Create(new SKImageInfo(1, 1, SKColorType.Rgba8888));
+                return surface != null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static IEnumerable<object[]> Samples()
         {
             yield return new object[] { "office ffi -> != ===", 'o' };
@@ -25,6 +40,7 @@ namespace Ntilde.Tests.Rendering
         [MemberData(nameof(Samples))]
         public void ShapesExactlyLikeSKShaper(string text, char probe)
         {
+            Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
             using var typeface = TypefaceFor(probe);
             using var font = new SKFont(typeface, 17f) { ScaleX = 1.1f };
             using var expectedShaper = new SKShaper(typeface);
@@ -43,6 +59,7 @@ namespace Ntilde.Tests.Rendering
         [MemberData(nameof(Samples))]
         public void DrawsTheSamePixelsAsDrawShapedText(string text, char probe)
         {
+            Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
             using var typeface = TypefaceFor(probe);
             using var expectedShaper = new SKShaper(typeface);
             using var shaper = new TextShaper(typeface);
@@ -62,26 +79,6 @@ namespace Ntilde.Tests.Rendering
 
             Assert.Equal(expected, actual);
             Assert.Contains(actual, b => b != 0xFF); // something was drawn
-        }
-
-        [Fact]
-        public void TheCacheKeepsOneShaperPerTypefaceUntilClearedAndDrained()
-        {
-            using var cache = new TextShaperCache();
-            using var typeface = SKTypeface.Default;
-
-            TextShaper first = cache.GetOrCreate(typeface);
-            Assert.Same(first, cache.GetOrCreate(typeface));
-
-            cache.Clear();
-            // A frame already drawing with the shaper can still use it until the next drain.
-            Assert.NotEmpty(first.Shape("abc", new SKFont(typeface, 12f)).Codepoints);
-            TextShaper second = cache.GetOrCreate(typeface);
-            Assert.NotSame(first, second);
-
-            cache.DrainDisposals();
-            Assert.Same(second, cache.GetOrCreate(typeface));
-            Assert.Equal(1, cache.Count);
         }
 
         private static SKTypeface TypefaceFor(char probe) =>

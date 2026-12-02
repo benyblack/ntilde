@@ -42,10 +42,14 @@ namespace Ntilde.Rendering
 
         private const long PixelBudgetPerType = (long)AtlasSize * AtlasSize;
 
+        /// <summary>Oversized pages are rounded up to this many pixels in each dimension.</summary>
+        private const int OversizedPageGranularity = 16;
+
         private sealed class Page
         {
             public readonly SKSurface Surface;
-            public readonly int Size;
+            public readonly int Width;
+            public readonly int Height;
             public int NextX;
             public int ShelfY;
             public int MaxShelfHeight;
@@ -53,14 +57,15 @@ namespace Ntilde.Rendering
             /// <summary>A page holding one oversized glyph takes no further glyphs.</summary>
             public bool Closed;
 
-            public Page(int size)
+            public Page(int width, int height)
             {
-                Size = size;
+                Width = width;
+                Height = height;
                 // Rgba8888 for both types: DrawAtlas with SKBlendMode.Modulate multiplies texture RGB
                 // (must be white=255) by vertex color to tint glyphs. Alpha8 would give RGB=(0,0,0),
                 // so every glyph would render black.
-                Surface = SKSurface.Create(new SKImageInfo(size, size, SKColorType.Rgba8888))
-                    ?? throw new InvalidOperationException($"Could not create a {size}x{size} glyph atlas page.");
+                Surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888))
+                    ?? throw new InvalidOperationException($"Could not create a {width}x{height} glyph atlas page.");
                 Surface.Canvas.Clear(SKColors.Transparent);
             }
         }
@@ -73,12 +78,19 @@ namespace Ntilde.Rendering
         /// <summary>Number of pages currently allocated for <paramref name="type"/>.</summary>
         public int PageCount(AtlasType type) => Pages(type).Count;
 
+        /// <summary>Bytes of page surface allocated now, both types (each page is RGBA8888).</summary>
+        public long AllocatedBytes => (_alphaPixels + _colorPixels) * 4;
+
         /// <summary>
         /// Reserves room for a <paramref name="width"/> × <paramref name="height"/> glyph, or returns
-        /// null when the type's pixel budget is spent (the caller evicts and retries).
+        /// null when the type's pixel budget is spent (the caller evicts and retries). A glyph that is
+        /// empty or reaches <see cref="AtlasSize"/> in either dimension is never packed.
         /// </summary>
         public AtlasSlot? Pack(int width, int height, AtlasType type)
         {
+            // Before any padding or rounding, which would overflow for dimensions near int.MaxValue.
+            if (width < 1 || height < 1 || width >= AtlasSize || height >= AtlasSize) return null;
+
             var pages = Pages(type);
 
             // Add 1px padding to avoid bleeding.
@@ -100,25 +112,30 @@ namespace Ntilde.Rendering
                 }
             }
 
-            if (!TryAddPage(pages, type, PageSize, out int index)) return null;
+            if (!TryAddPage(pages, type, PageSize, PageSize, out int index)) return null;
             TryPackOnPage(pages[index], pw, ph, out var placed);
             return new AtlasSlot(index, placed);
         }
 
+        /// <summary>
+        /// A page of its own, sized to the padded glyph (rounded up to <see cref="OversizedPageGranularity"/>), not a
+        /// square: a long, narrow glyph must not spend the whole budget and evict the working set.
+        /// </summary>
         private AtlasSlot? PackOversized(List<Page> pages, AtlasType type, int width, int height)
         {
-            int side = PageSize;
-            while (side < width + 1 || side < height + 1) side *= 2;
-            if (side > AtlasSize) return null;
-
-            if (!TryAddPage(pages, type, side, out int index)) return null;
+            int pageWidth = Math.Min(AtlasSize, RoundUp(width + 1));
+            int pageHeight = Math.Min(AtlasSize, RoundUp(height + 1));
+            if (!TryAddPage(pages, type, pageWidth, pageHeight, out int index)) return null;
             pages[index].Closed = true;
             return new AtlasSlot(index, SKRect.Create(0, 0, width, height));
         }
 
-        private bool TryAddPage(List<Page> pages, AtlasType type, int size, out int index)
+        private static int RoundUp(int value) =>
+            (value + OversizedPageGranularity - 1) / OversizedPageGranularity * OversizedPageGranularity;
+
+        private bool TryAddPage(List<Page> pages, AtlasType type, int width, int height, out int index)
         {
-            long area = (long)size * size;
+            long area = (long)width * height;
             ref long used = ref type == AtlasType.Alpha8 ? ref _alphaPixels : ref _colorPixels;
             if (used + area > PixelBudgetPerType)
             {
@@ -128,7 +145,7 @@ namespace Ntilde.Rendering
 
             // The page before this one is complete; nothing is packed into it again.
             if (pages.Count > 0) pages[^1].Closed = true;
-            pages.Add(new Page(size));
+            pages.Add(new Page(width, height));
             used += area;
             index = pages.Count - 1;
             return true;
@@ -143,7 +160,7 @@ namespace Ntilde.Rendering
             int y = page.ShelfY;
             int shelfHeight = page.MaxShelfHeight;
 
-            if (x + pw > page.Size)
+            if (x + pw > page.Width)
             {
                 // Would overflow this shelf — move to the next one.
                 y += shelfHeight;
@@ -151,7 +168,7 @@ namespace Ntilde.Rendering
                 shelfHeight = 0;
             }
 
-            if (y + ph > page.Size)
+            if (y + ph > page.Height)
             {
                 rect = default;
                 return false;
@@ -187,7 +204,7 @@ namespace Ntilde.Rendering
             // Sampling can reach a pixel past a sprite's rect. On the page that is the transparent gutter (or a
             // neighbour's), so keep it in the copy: a tight crop would clamp to the glyph's edge pixels instead.
             bounds.Inflate(1, 1);
-            bounds.Intersect(new SKRectI(0, 0, p.Size, p.Size));
+            bounds.Intersect(new SKRectI(0, 0, p.Width, p.Height));
             return p.Surface.Snapshot(bounds);
         }
 

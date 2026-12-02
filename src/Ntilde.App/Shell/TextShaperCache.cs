@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Ntilde.Rendering;
 using SkiaSharp;
 
 namespace Ntilde.Shell
