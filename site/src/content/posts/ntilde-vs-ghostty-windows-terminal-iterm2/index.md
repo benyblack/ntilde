@@ -88,7 +88,7 @@ like the host's.
 | `TERM` it advertises | `xterm-256color`, optional `xterm-ntilde` entry | `xterm-ghostty`, own terminfo, installed over SSH by `ghostty +ssh` | `xterm-256color` | `xterm-256color` |
 | Kitty keyboard protocol | ⚠️ all five enhancements, with a few key-combination limits | ✅ | ✅ | ✅ |
 | Kitty graphics | ⚠️ animation and Unicode placeholders; no shared-memory transfer | ✅ including animation | ❌ | ✅ |
-| Sixel | ✅ | ❌ | ✅ | ✅ |
+| Sixel | ✅ on macOS and Linux; ⚠️ on Windows, where ConPTY can filter it | ❌ | ✅ | ✅ |
 | iTerm2 inline images | ✅ | ❌ | ❌ | ✅ |
 | Styled and colored underlines | ✅ | ✅ | ✅ | ✅ |
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
@@ -101,10 +101,10 @@ like the host's.
 Ntilde refuses requests from programs to *read* your clipboard through OSC 52. Any program on any
 remote host could otherwise ask the terminal what you last copied. Programs that use kitty's newer
 clipboard protocol (OSC 5522) can ask to read it, in tabs that don't keep their shell running after
-the window closes. When a program asks on its own, Ntilde shows you the request and waits for your
-answer; a read that follows your own paste needs no second confirmation. *Allow once*, the
-default, covers that one read. *Allow this session* lets any program in that terminal that presents
-the same name and password read again without asking, until the terminal is reset or closed.
+the window closes. Ntilde asks you first, and closing the prompt denies the read. *Allow once*
+covers that one read. *Allow this session* lets any program in that terminal that presents the
+same name and password read again without asking, until the terminal is reset or closed. When you
+paste, the program can fetch that paste's contents without a second prompt.
 
 ## Sessions, remote work and automation
 
@@ -113,7 +113,7 @@ the same name and password read again without asking, until the terminal is rese
 | Shells survive closing the app | ✅ built in | ❌ | ❌ restores text, not programs | ✅ |
 | Remote shells survive a dropped network | ✅ built in | ❌ | ❌ | ⚠️ through tmux |
 | tmux control mode | ❌ | ❌ | ❌ | ✅ |
-| Built-in SSH client | ✅ tabs can share one connection | ❌ uses `ssh` | ❌ uses `ssh.exe` | ⚠️ `it2` over SSH |
+| Built-in SSH client | ✅ tabs can share one connection | ❌ uses `ssh` | ❌ uses `ssh.exe` | ⚠️ `it2ssh` wraps the system `ssh` |
 | Remote file browser | ✅ SFTP sidebar | ❌ | ❌ | ⚠️ upload and download |
 | Record and replay a session | ✅ deterministic, renders headless | ❌ | ❌ | ⚠️ Instant Replay, in memory |
 | Command suggestions | ✅ Command Assist | ❌ | ⚠️ experimental | ⚠️ autocomplete |
