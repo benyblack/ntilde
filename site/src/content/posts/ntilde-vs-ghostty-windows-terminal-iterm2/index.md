@@ -24,8 +24,9 @@ cells will go out of date. If you spot one that has, please
   styled and colored underlines, Sixel scrolling, Kitty animations and Unicode placeholders, click
   to move the cursor on the prompt, and notifications from programs over OSC 99 and 777 all shipped
   in 0.13–0.15.
-- **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde is
-  behind on bulk output speed and typing latency, and in 0.15 its memory can balloon after
+- **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde
+  trails Ghostty on bulk output speed (it is faster than iTerm2 on most workloads) and both on
+  typing latency, and in 0.15 its memory can balloon after
   colour-heavy output. The numbers are below.
 - **The other terminals moved too.** Ghostty 1.4 added Kitty animations and hundreds of themes,
   Windows Terminal 1.25 made the Kitty keyboard protocol and window persistence stable, and iTerm2
@@ -95,7 +96,7 @@ like the host's.
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
 | Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 content reads ask first, in non-persistent tabs | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
 | Shell integration (OSC 133) | ⚠️ marks; click to move the cursor only in non-persistent local tabs, for shells that ask (fish does) | ✅ includes click to move the cursor | ✅ marks | ✅ |
-| Notification when a command finishes | ✅ plus OSC 9, 99 and 777 from programs | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
+| Notification when a command finishes | ✅ opt-in, for commands of 30 s or more (needs shell integration); program toasts (OSC 9, 99, 777) are a separate opt-in | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
 | Synchronized output | ✅ | ✅ | ✅ | ✅ |
 | Checked against a conformance suite in CI | ✅ | ✅ fuzzed | — | — |
 
