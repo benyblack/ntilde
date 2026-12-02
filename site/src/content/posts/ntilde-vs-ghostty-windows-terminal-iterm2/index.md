@@ -177,7 +177,8 @@ connection, and adds an SFTP file sidebar to the pane. You can still choose Open
 See [SSH and file transfer](/docs/ssh/).
 
 **Replays are exact.** Ntilde can record a session and re-render it later to the exact same pixels,
-on any machine, with no window (a Kitty animation replays as its first frame). That is how we test
+on any machine, with no window (two exceptions: Kitty animations don't play in a replay, and a
+Kitty image a program sent as a file path isn't in the recording). That is how we test
 the renderer. It also lets you see what an AI
 agent did in your terminal, frame by frame.
 
