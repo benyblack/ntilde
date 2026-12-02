@@ -25,8 +25,8 @@ cells will go out of date. If you spot one that has, please
   to move the cursor on the prompt, and notifications from programs over OSC 99 and 777 all shipped
   in 0.13–0.15.
 - **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde
-  trails Ghostty on bulk output speed (it is faster than iTerm2 on most workloads) and both on
-  typing latency, and in 0.15 its memory can balloon after
+  trails Ghostty on bulk output speed (it is faster than iTerm2 on most workloads) and iTerm2 on
+  typing latency, where it and Ghostty are within the measurement's resolution of each other, and in 0.15 its memory can balloon after
   colour-heavy output. The numbers are below.
 - **The other terminals moved too.** Ghostty 1.4 added Kitty animations and hundreds of themes,
   Windows Terminal 1.25 made the Kitty keyboard protocol and window persistence stable, and iTerm2
@@ -96,7 +96,7 @@ like the host's.
 | Hyperlinks (OSC 8) | ✅ | ✅ | ✅ | ✅ |
 | Clipboard from programs | ⚠️ OSC 52 writes only; kitty's OSC 5522 content reads ask first, in non-persistent tabs | ✅ reads ask first | ⚠️ write only | ✅ reads are opt-in |
 | Shell integration (OSC 133) | ⚠️ marks; click to move the cursor only in non-persistent local tabs, for shells that ask (fish does) | ✅ includes click to move the cursor | ✅ marks | ✅ |
-| Notification when a command finishes | ✅ opt-in, for commands of 30 s or more (needs shell integration); program toasts (OSC 9, 99, 777) are a separate opt-in | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
+| Notification when a command finishes | ✅ opt-in, for commands of 30 s or more in a pane you aren't looking at (needs shell integration); program toasts (OSC 9, 99, 777) are a separate opt-in | ✅ | ❌ OSC 777 in the 1.26 preview | ✅ |
 | Synchronized output | ✅ | ✅ | ✅ | ✅ |
 | Checked against a conformance suite in CI | ✅ | ✅ fuzzed | — | — |
 
@@ -153,7 +153,8 @@ Before the fix, Ntilde only fell to that 2.2 GB once it drew another frame. In r
 frame followed, the app alone stayed at about 6.1 GB, after peaking at 6.3 GB.
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
-in Ghostty. iTerm2 is the quickest from key press to screen. The memory test writes 20 MB of text
+in Ghostty. iTerm2 is the quickest from key press to screen; the 4 ms between Ntilde and Ghostty is within
+the capture's resolution of about 5 ms. The memory test writes 20 MB of text
 in which every cell has its own colours. Before the fix, drawing new glyphs into the glyph atlas while
 cached rows still referenced it made Skia copy all 4 MB of it, hundreds of times per burst. After
 CJK text the same problem left Ntilde at 5.2 GB. The fix
