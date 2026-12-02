@@ -117,7 +117,7 @@ paste, the program can fetch that paste's contents without a second prompt.
 | Remote file browser | ✅ SFTP sidebar | ❌ | ❌ | ⚠️ upload and download |
 | Record and replay a session | ✅ deterministic, renders headless | ❌ | ❌ | ⚠️ Instant Replay, in memory |
 | Command suggestions | ✅ Command Assist | ❌ | ⚠️ experimental | ⚠️ autocomplete |
-| AI agents | ✅ MCP server with read and act opt-ins (on Linux, use the `.deb` or tarball) | ❌ | ⚠️ experiments only | ✅ AI chat that can operate sessions, agent hooks |
+| AI agents | ✅ MCP server with read and act opt-ins (not from the Linux AppImage) | ❌ | ⚠️ experiments only | ✅ AI chat that can operate sessions, agent hooks |
 | Scripting | ⚠️ CLI and MCP | ⚠️ AppleScript | ⚠️ `wt.exe` arguments | ✅ Python API, AppleScript, triggers |
 | Automatic updates | ✅ | ✅ | ✅ | ✅ |
 
@@ -126,11 +126,13 @@ paste, the program can fetch that paste's contents without a second prompt.
 We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each at
 12 pt, running the same shell script. The throughput, latency and memory runs used a 120×40
 window; cold start launched Ghostty at 120×40 from its command
-line and Ntilde and iTerm2 at their configured sizes. Ntilde and Ghostty ran with their default
-settings. iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
+line and Ntilde and iTerm2 at their configured sizes. Ntilde and Ghostty otherwise ran with
+their default settings, apart from turning Ntilde's update checks off (its default font size is 14). iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
 instead of iTerm2's out-of-the-box Monaco. Scrollback was left at each terminal's own setting:
 10,000 lines in Ntilde, 10 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
-after long output. Ntilde was the NativeAOT release build of `main` on 2 December, just after 0.15. Windows Terminal runs only
+after long output. Ntilde was the NativeAOT release build of `main`
+at `0e635309`, 17 commits after the `v0.15.0` tag. None of those commits change the glyph atlas or
+the drawing code, so 0.15 has the same memory problem, but we did not measure the release itself. Windows Terminal runs only
 on Windows, so it isn't in this table. The method and raw data are in
 [#1157](https://github.com/benyblack/ntilde/pull/1157).
 
@@ -139,14 +141,14 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB in 0.15 once another frame is drawn, 6.1 GB until then; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
-| Peak memory since launch (app process only) | 6.1 GB in 0.15; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
+| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix once another frame is drawn, 6.1 GB until then; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
+| Peak memory since launch (app process only) | 6.1 GB before the fix; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
 in Ghostty. iTerm2 is the quickest from key press to screen. The memory test writes 20 MB of text
-in which every cell has its own colours. In 0.15, drawing new glyphs into the glyph atlas while
+in which every cell has its own colours. Before the fix, drawing new glyphs into the glyph atlas while
 cached rows still referenced it made Skia copy all 4 MB of it, hundreds of times per burst. After
-CJK text the same problem left 0.15 at 5.2 GB. The fix
+CJK text the same problem left Ntilde at 5.2 GB. The fix
 ([#1158](https://github.com/benyblack/ntilde/pull/1158), which now also carries
 [#1159](https://github.com/benyblack/ntilde/pull/1159)) brings these to a few hundred megabytes;
 the figures above are for both changes together.
@@ -169,8 +171,8 @@ See [SSH and file transfer](/docs/ssh/).
 on any machine, with no window. That is how we test the renderer. It also lets you see what an AI
 agent did in your terminal, frame by frame.
 
-**AI agents get controlled access.** An MCP server, included with Ntilde (on Linux, in the `.deb`
-and the tarball rather than the AppImage), lets Claude Code
+**AI agents get controlled access.** An MCP server, included with Ntilde (on Linux, from the `.deb`, the
+Arch package or the tarball, not the AppImage), lets Claude Code
 and other agents read your live sessions, and separately, act in them. Both permissions are off by
 default and turned on independently, SSH hosts need to be allowlisted, and every action an agent
 takes is logged where you can see it. See [agent access](/docs/agents/).
