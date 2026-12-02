@@ -119,9 +119,12 @@ your answer each time, as Ghostty and iTerm2 do.
 
 ## Performance on macOS
 
-We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each with
-its default settings, the same font size and a 120×40 window, running the same shell script. Ntilde
-was the NativeAOT release build of `main` on 2 December, just after 0.15. Windows Terminal runs only
+We measured Ntilde, Ghostty 1.4.0 and iTerm2 3.7.9 on one Apple M5 Max running macOS 27, each at
+12 pt in a 120×40 window, running the same shell script. Ntilde and Ghostty ran with their default
+settings. iTerm2 ran with the profile already installed on that Mac, whose font is Noto Mono
+instead of iTerm2's out-of-the-box Monaco. Scrollback was left at each terminal's own setting:
+10,000 lines in Ntilde, 10 MB in Ghostty and 1,000 lines in iTerm2, which favours iTerm2 on memory
+after long output. Ntilde was the NativeAOT release build of `main` on 2 December, just after 0.15. Windows Terminal runs only
 on Windows, so it isn't in this table. The method and raw data are in
 [#1157](https://github.com/benyblack/ntilde/pull/1157).
 
