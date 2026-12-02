@@ -26,10 +26,11 @@ cells will go out of date. If you spot one that has, please
   in 0.13–0.15.
 - **We added a performance section.** We measured Ntilde, Ghostty and iTerm2 on one Mac. Ntilde
   trails Ghostty on bulk output speed (it is faster than iTerm2 on most workloads) and iTerm2 on
-  typing latency, where it and Ghostty are within the measurement's resolution of each other, and in 0.15 its memory can balloon after
+  typing latency, where it and Ghostty are close enough to count as a tie, and in 0.15 its memory can balloon after
   colour-heavy output. The numbers are below.
 - **The other terminals moved too.** Ghostty 1.4 added Kitty animations and hundreds of themes,
-  Windows Terminal 1.25 made the Kitty keyboard protocol and window persistence stable, and iTerm2
+  Windows Terminal 1.25 made the Kitty keyboard protocol stable and can now restore a window's
+  layout without its contents, and iTerm2
   3.7 added AI agents that can operate your sessions, floating panes, and tabs on either side.
 - **We fixed our own mistakes.** The first version of this post named Ghostty 1.3 and the Windows
   Terminal 1.25 preview, both of which already had newer releases. It also marked notifications
@@ -153,8 +154,8 @@ Before the fix, Ntilde only fell to that 2.2 GB once it drew another frame. In r
 frame followed, the app alone stayed at about 6.1 GB, after peaking at 6.3 GB.
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
-in Ghostty. iTerm2 is the quickest from key press to screen; the 4 ms between Ntilde and Ghostty is within
-the capture's resolution of about 5 ms. The memory test writes 20 MB of text
+in Ghostty. iTerm2 is the quickest from key press to screen; the 4 ms between Ntilde and Ghostty is below the
+5 ms the benchmark treats as a tie. The memory test writes 20 MB of text
 in which every cell has its own colours. Before the fix, drawing new glyphs into the glyph atlas while
 cached rows still referenced it made Skia copy all 4 MB of it, hundreds of times per burst. After
 CJK text the same problem left Ntilde at 5.2 GB. The fix
