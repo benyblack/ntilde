@@ -60,7 +60,7 @@ public sealed partial class TerminalDrawOperation
         var run = builder.AllocatePositionedRun(font, positions.Length);
         var glyphs = run.Glyphs;
         var points = run.Positions;
-        float fontScale = font.Size / 512f; // SKShaper's HarfBuzz coordinate scale.
+        float fontScale = font.Size / TextShaper.FontSizeScale; // the shaper's HarfBuzz coordinate scale.
         uint lastCluster = uint.MaxValue;
         float advance = 0;
         for (int i = 0; i < positions.Length; i++)

@@ -18,14 +18,18 @@ namespace Ntilde.Rendering
     /// <param name="OffsetY">
     /// Device-pixel Y of the sprite's top edge relative to the baseline, so normally negative.
     /// </param>
-    /// <param name="Page">Which page of that atlas; draw with <see cref="GlyphCache.GetAtlasImage(AtlasType, int)"/>.</param>
+    /// <param name="Page">Which page of that atlas.</param>
+    /// <param name="Version">
+    /// The page's draw count once this glyph was in it, which decides the image it is drawn from: see
+    /// <see cref="GlyphCache.ResolveSpriteImage"/>.
+    /// </param>
     /// <remarks>
     /// #172 item 2: the atlas used to pack every glyph into its <em>advance</em> box — advance width by
     /// font-wide ascent-to-descent — and the caller placed the sprite at (pen, baseline + ascent),
     /// which only works while ink stays inside that box. It frequently does not, so the offsets are
     /// now carried per glyph rather than assumed.
     /// </remarks>
-    public readonly record struct GlyphSprite(SKRect Rect, AtlasType Type, int OffsetX, int OffsetY, int Page = 0);
+    public readonly record struct GlyphSprite(SKRect Rect, AtlasType Type, int OffsetX, int OffsetY, int Page = 0, long Version = 0);
 
     public class GlyphCache : IDisposable
     {
@@ -34,6 +38,7 @@ namespace Ntilde.Rendering
             public SKRect Rect;
             public AtlasType Type;
             public int Page;
+            public long Version;
             public int OffsetX;
             public int OffsetY;
             public long LastUsed;
@@ -155,7 +160,7 @@ namespace Ntilde.Rendering
                 if (_entries.TryGetValue(key, out var entry))
                 {
                     entry.LastUsed = ++_usageCounter;
-                    return new GlyphSprite(entry.Rect, entry.Type, entry.OffsetX, entry.OffsetY, entry.Page);
+                    return new GlyphSprite(entry.Rect, entry.Type, entry.OffsetX, entry.OffsetY, entry.Page, entry.Version);
                 }
 
                 var packed = RasterizeAndPack(key, out bool tooLargeForAtlas);
@@ -188,6 +193,7 @@ namespace Ntilde.Rendering
                     Rect = sprite.Rect,
                     Type = sprite.Type,
                     Page = sprite.Page,
+                    Version = sprite.Version,
                     OffsetX = sprite.OffsetX,
                     OffsetY = sprite.OffsetY,
                     LastUsed = ++_usageCounter
@@ -376,9 +382,6 @@ namespace Ntilde.Rendering
                 ? SKColors.White
                 : _luminanceClasses[key.LuminanceClass].Representative;
 
-            // The page's current image no longer matches its pixels. Only this page needs a new one;
-            // every other page keeps the image pictures already share.
-            InvalidatePageImage(type, slot.Value.Page);
             _atlas.DrawGlyph(slot.Value, (canvas) =>
             {
                 using var paint = new SKPaint
@@ -398,7 +401,9 @@ namespace Ntilde.Rendering
                 }
             }, type);
 
-            return new GlyphSprite(slot.Value.Rect, type, left, top, slot.Value.Page);
+            // The page's published image predates this glyph: until the next one, it is drawn from a delta.
+            long version = NotePageDraw(type, slot.Value.Page, slot.Value.Rect);
+            return new GlyphSprite(slot.Value.Rect, type, left, top, slot.Value.Page, version);
         }
 
         /// <summary>
@@ -524,6 +529,7 @@ namespace Ntilde.Rendering
                     Rect = packed.Value.Rect,
                     Type = packed.Value.Type,
                     Page = packed.Value.Page,
+                    Version = packed.Value.Version,
                     OffsetX = packed.Value.OffsetX,
                     OffsetY = packed.Value.OffsetY,
                     LastUsed = kv.Value.LastUsed
@@ -535,9 +541,31 @@ namespace Ntilde.Rendering
 
         private bool _disposed;
 
-        // One image per page, taken lazily and kept until that page is drawn into again. Index = page.
-        private readonly List<SKImage?> _alphaPageImages = new();
-        private readonly List<SKImage?> _colorPageImages = new();
+        /// <summary>
+        /// Per page: the image published at the last frame start, and what was drawn into the page since.
+        /// </summary>
+        /// <remarks>
+        /// Sprites rasterized before the page was published are drawn from <see cref="Published"/>. Those
+        /// added since are drawn from small <see cref="Deltas"/>: copies of just the region drawn into since
+        /// the last image. So a frame that rasterizes many glyphs copies, uploads and lets pictures keep at
+        /// most one image of each page plus a few small regions, instead of one page image per flush.
+        /// </remarks>
+        private sealed class PageState
+        {
+            public SKImage? Published;
+            public long PublishedVersion;
+            public long Version;
+            public readonly List<(long Version, SKRectI Rect)> Pending = new();
+            public readonly List<Delta> Deltas = new();
+        }
+
+        private readonly record struct Delta(long FromExclusive, long ToInclusive, SKImage Image, SKRectI Bounds);
+
+        /// <summary>A page with this many deltas is published at once rather than at the next frame start.</summary>
+        private const int MaxDeltasPerPage = 32;
+
+        private readonly List<PageState> _alphaPages = new();
+        private readonly List<PageState> _colorPages = new();
 
         // Page images of layouts dropped since the last DrainDisposals, by the epoch they belonged to.
         private readonly Dictionary<long, (List<SKImage> Alpha, List<SKImage> Color)> _retiredLayouts = new();
@@ -546,14 +574,39 @@ namespace Ntilde.Rendering
         /// <summary>
         /// Changes whenever the atlas layout is dropped (overflow rebuild, <see cref="Clear"/>), after which
         /// earlier sprites' pages and rects no longer describe the current pages. A caller batching sprites
-        /// draws them with <see cref="GetAtlasImage(AtlasType, int, long)"/> and the epoch it got them in.
+        /// draws them with <see cref="ResolveSpriteImage"/> and the epoch it got them in.
         /// </summary>
         public long Epoch => Interlocked.Read(ref _epoch);
 
         /// <summary>
-        /// The image to draw sprites on <paramref name="page"/> of the <paramref name="type"/> atlas with.
-        /// It stays the same object until a glyph is added to that page, so every picture recorded
-        /// against a full page shares one image. The cache owns it: do not dispose it.
+        /// Frame start, after <see cref="DrainDisposals"/>: publishes one image of each page drawn into since
+        /// its last image. Optional: without it, sprites are served from delta images alone.
+        /// </summary>
+        public void BeginFrame()
+        {
+            lock (_lock)
+            {
+                if (_disposed) return;
+                PublishChangedPages(AtlasType.Alpha8);
+                PublishChangedPages(AtlasType.Color);
+            }
+        }
+
+        private void PublishChangedPages(AtlasType type)
+        {
+            var pages = PageStates(type);
+            for (int page = 0; page < pages.Count; page++)
+            {
+                if (pages[page].Version != pages[page].PublishedVersion || pages[page].Published == null)
+                {
+                    Publish(type, page);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A complete, current image of one page, for reading its pixels. The cache owns it: do not
+        /// dispose it. To draw sprites, use <see cref="ResolveSpriteImage"/>.
         /// </summary>
         public SKImage GetAtlasImage(AtlasType type, int page)
         {
@@ -564,50 +617,108 @@ namespace Ntilde.Rendering
         }
 
         /// <summary>
-        /// As <see cref="GetAtlasImage(AtlasType, int)"/> for sprites obtained in <paramref name="epoch"/>.
-        /// An earlier epoch's images stay available until the next <see cref="DrainDisposals"/>, so a
-        /// batch that straddles an overflow rebuild still draws what it packed. Null when unknown.
+        /// The image to draw <paramref name="sprite"/> from, obtained in <paramref name="epoch"/>, and the
+        /// offset to subtract from its rect. Null when that layout is gone. An earlier epoch's images stay
+        /// available until the next <see cref="DrainDisposals"/>, so a batch that straddles an overflow
+        /// rebuild still draws what it packed. The cache owns the image: do not dispose it.
         /// </summary>
-        public SKImage? GetAtlasImage(AtlasType type, int page, long epoch)
+        public SKImage? ResolveSpriteImage(GlyphSprite sprite, long epoch, out SKPointI origin)
         {
+            origin = default;
             lock (_lock)
             {
-                if (epoch == _epoch)
+                if (epoch != _epoch)
                 {
-                    return page < _atlas.PageCount(type) ? CurrentPageImage(type, page) : null;
+                    if (!_retiredLayouts.TryGetValue(epoch, out var layout)) return null;
+                    var retired = sprite.Type == AtlasType.Alpha8 ? layout.Alpha : layout.Color;
+                    return sprite.Page < retired.Count ? retired[sprite.Page] : null;
                 }
 
-                if (!_retiredLayouts.TryGetValue(epoch, out var layout)) return null;
-                var images = type == AtlasType.Alpha8 ? layout.Alpha : layout.Color;
-                return page < images.Count ? images[page] : null;
+                var pages = PageStates(sprite.Type);
+                if (sprite.Page >= pages.Count) return null;
+                var state = pages[sprite.Page];
+                if (state.Published != null && sprite.Version <= state.PublishedVersion) return state.Published;
+
+                foreach (var delta in state.Deltas)
+                {
+                    if (sprite.Version > delta.FromExclusive && sprite.Version <= delta.ToInclusive)
+                    {
+                        origin = new SKPointI(delta.Bounds.Left, delta.Bounds.Top);
+                        return delta.Image;
+                    }
+                }
+
+                if (state.Deltas.Count >= MaxDeltasPerPage)
+                {
+                    return Publish(sprite.Type, sprite.Page);
+                }
+
+                var added = AddDelta(sprite.Type, sprite.Page, state);
+                if (added is not { } d) return CurrentPageImage(sprite.Type, sprite.Page);
+                origin = new SKPointI(d.Bounds.Left, d.Bounds.Top);
+                return d.Image;
             }
+        }
+
+        /// <summary>Copies the region drawn into since the last image. Must be called under <c>_lock</c>.</summary>
+        private Delta? AddDelta(AtlasType type, int page, PageState state)
+        {
+            long from = state.Deltas.Count > 0 ? state.Deltas[^1].ToInclusive : (state.Published != null ? state.PublishedVersion : 0);
+            SKRectI bounds = SKRectI.Empty;
+            foreach (var (version, rect) in state.Pending)
+            {
+                if (version <= from) continue;
+                bounds = bounds.IsEmpty ? rect : SKRectI.Union(bounds, rect);
+            }
+
+            if (bounds.IsEmpty) return null;
+            var delta = new Delta(from, state.Version, _atlas.GenerateRegionImage(type, page, bounds), bounds);
+            state.Deltas.Add(delta);
+            return delta;
         }
 
         /// <summary>Must be called under <c>_lock</c>, for a page that exists.</summary>
         private SKImage CurrentPageImage(AtlasType type, int page)
         {
-            var images = PageImages(type);
-            while (images.Count <= page) images.Add(null);
-            return images[page] ??= _atlas.GeneratePageImage(type, page);
+            var state = StateOf(type, page);
+            return state.Published != null && state.PublishedVersion == state.Version ? state.Published : Publish(type, page);
         }
 
-        private List<SKImage?> PageImages(AtlasType type) => type == AtlasType.Alpha8 ? _alphaPageImages : _colorPageImages;
-
-        /// <summary>Must be called under <c>_lock</c>.</summary>
-        private void InvalidatePageImage(AtlasType type, int page)
+        /// <summary>Replaces the page's image with a current one and drops its deltas. Must be called under <c>_lock</c>.</summary>
+        private SKImage Publish(AtlasType type, int page)
         {
-            var images = PageImages(type);
-            if (page < images.Count && images[page] is { } image)
-            {
-                _disposalQueue.Add(image);
-                images[page] = null;
-            }
+            var state = StateOf(type, page);
+            if (state.Published != null) _disposalQueue.Add(state.Published);
+            foreach (var delta in state.Deltas) _disposalQueue.Add(delta.Image);
+            state.Deltas.Clear();
+            state.Pending.Clear();
+            state.Published = _atlas.GeneratePageImage(type, page);
+            state.PublishedVersion = state.Version;
+            return state.Published;
+        }
+
+        private List<PageState> PageStates(AtlasType type) => type == AtlasType.Alpha8 ? _alphaPages : _colorPages;
+
+        private PageState StateOf(AtlasType type, int page)
+        {
+            var pages = PageStates(type);
+            while (pages.Count <= page) pages.Add(new PageState());
+            return pages[page];
+        }
+
+        /// <summary>Records a glyph drawn into a page and returns its version. Must be called under <c>_lock</c>.</summary>
+        private long NotePageDraw(AtlasType type, int page, SKRect rect)
+        {
+            var state = StateOf(type, page);
+            state.Version++;
+            state.Pending.Add((state.Version, SKRectI.Ceiling(rect)));
+            return state.Version;
         }
 
         /// <summary>
-        /// Must be called under <c>_lock</c>, before the atlas pages are dropped. Keeps an image of every
-        /// page (a snapshot shares the pixels, so this copies nothing) for sprites still waiting in a
-        /// caller's batch, queues them for disposal, and starts a new epoch.
+        /// Must be called under <c>_lock</c>, before the atlas pages are dropped. Keeps a complete image of
+        /// every page for sprites still waiting in a caller's batch, queues every image for disposal, and
+        /// starts a new epoch.
         /// </summary>
         private void RetireAllPageImages()
         {
@@ -623,12 +734,16 @@ namespace Ntilde.Rendering
             int pages = _atlas.PageCount(type);
             for (int page = 0; page < pages; page++)
             {
-                var image = CurrentPageImage(type, page);
-                retired.Add(image);
-                _disposalQueue.Add(image);
+                retired.Add(CurrentPageImage(type, page));
             }
 
-            PageImages(type).Clear();
+            foreach (var state in PageStates(type))
+            {
+                if (state.Published != null) _disposalQueue.Add(state.Published);
+                foreach (var delta in state.Deltas) _disposalQueue.Add(delta.Image);
+            }
+
+            PageStates(type).Clear();
             return retired;
         }
 

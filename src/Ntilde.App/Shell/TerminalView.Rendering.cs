@@ -276,6 +276,7 @@ namespace Ntilde.Shell
                 isolatedSnapshot: offscreen,
                 minimumContrast: _minimumContrast,
                 cacheLease: cacheLease,
+                shaperCache: cacheLease?.Shapers,
                 requestImageFrame: offscreen ? null : () => Dispatcher.UIThread.Post(InvalidateVisual, DispatcherPriority.Render),
                 preferredCursorStyle: _preferredCursorStyle,
                 textBlinkVisible: _textBlink.ForegroundVisible,

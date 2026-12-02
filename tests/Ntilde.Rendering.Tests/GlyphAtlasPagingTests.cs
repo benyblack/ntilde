@@ -116,19 +116,81 @@ public class GlyphAtlasPagingTests
 
         GlyphSprite sprite = cache.GetOrAdd("M", font, 1.0f)!.Value;
         long epoch = cache.Epoch;
-        SKImage image = cache.GetAtlasImage(sprite.Type, sprite.Page, epoch)!;
+        SKImage image = cache.GetAtlasImage(sprite.Type, sprite.Page);
 
         cache.Clear();
 
         Assert.NotEqual(epoch, cache.Epoch);
-        SKImage? retired = cache.GetAtlasImage(sprite.Type, sprite.Page, epoch);
+        SKImage? retired = cache.ResolveSpriteImage(sprite, epoch, out SKPointI origin);
         Assert.Same(image, retired);
+        Assert.Equal(default, origin);
         Assert.True(HasInk(retired!, sprite.Rect), "the retired page image lost the glyph's pixels");
-        Assert.Null(cache.GetAtlasImage(sprite.Type, sprite.Page + 1, cache.Epoch));
+        Assert.Null(cache.ResolveSpriteImage(sprite, cache.Epoch, out _)); // that page is gone from the new layout
 
         cache.DrainDisposals();
 
-        Assert.Null(cache.GetAtlasImage(sprite.Type, sprite.Page, epoch));
+        Assert.Null(cache.ResolveSpriteImage(sprite, epoch, out _));
+    }
+
+    [Fact]
+    public void GlyphsAddedDuringAFrameDrawFromASmallDeltaUntilTheNextFrame()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        using var font = new SKFont(typeface, 24f);
+
+        cache.BeginFrame();
+        GlyphSprite first = cache.GetOrAdd("M", font, 1.0f)!.Value;
+        cache.BeginFrame();
+        SKImage published = cache.ResolveSpriteImage(first, cache.Epoch, out SKPointI firstOrigin)!;
+        GlyphSprite later = cache.GetOrAdd("W", font, 1.0f)!.Value;
+
+        Assert.Equal(first.Page, later.Page);
+        Assert.Equal(GlyphAtlas.PageSize, published.Width);
+        Assert.Equal(default, firstOrigin);
+
+        // The published image predates the new glyph, so it is drawn from a copy of just its region.
+        SKImage delta = cache.ResolveSpriteImage(later, cache.Epoch, out SKPointI origin)!;
+        Assert.NotSame(published, delta);
+        Assert.True(delta.Width < GlyphAtlas.PageSize && delta.Height < GlyphAtlas.PageSize,
+            $"delta is {delta.Width}x{delta.Height}, not a small region");
+        var inDelta = SKRect.Create(later.Rect.Left - origin.X, later.Rect.Top - origin.Y, later.Rect.Width, later.Rect.Height);
+        Assert.True(HasInk(delta, inDelta), "the delta lost the glyph's pixels");
+
+        // Older glyphs keep the published image, and resolving again reuses the same delta.
+        Assert.Same(published, cache.ResolveSpriteImage(first, cache.Epoch, out _));
+        Assert.Same(delta, cache.ResolveSpriteImage(later, cache.Epoch, out _));
+
+        // The next frame publishes the page once; both glyphs come from it.
+        cache.BeginFrame();
+        SKImage next = cache.ResolveSpriteImage(later, cache.Epoch, out SKPointI nextOrigin)!;
+        Assert.NotSame(published, next);
+        Assert.Equal(default, nextOrigin);
+        Assert.Same(next, cache.ResolveSpriteImage(first, cache.Epoch, out _));
+        Assert.True(HasInk(next, later.Rect));
+    }
+
+    [Fact]
+    public void AFrameThatAddsManyGlyphsPublishesEachPageOnlyOnce()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var cache = new GlyphCache();
+        using var typeface = SKTypeface.Default;
+        cache.BeginFrame();
+        var images = new HashSet<SKImage>(ReferenceEqualityComparer.Instance);
+
+        // One "flush" after every new glyph, the worst case the old atlas turned into a page copy each.
+        for (int i = 0; i < 40; i++)
+        {
+            GlyphSprite sprite = AddDistinct(cache, typeface, i);
+            images.Add(cache.ResolveSpriteImage(sprite, cache.Epoch, out _)!);
+        }
+
+        long fullPages = images.Count(image => image.Width == GlyphAtlas.PageSize && image.Height == GlyphAtlas.PageSize);
+        Assert.True(fullPages <= 1, $"{fullPages} whole-page images in one frame");
     }
 
     private static GlyphSprite AddUntilPage(GlyphCache cache, SKTypeface typeface, int page, out int next)

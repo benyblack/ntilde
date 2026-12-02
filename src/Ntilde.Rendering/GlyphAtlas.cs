@@ -177,6 +177,14 @@ namespace Ntilde.Rendering
         /// <summary>An immutable image of one page; Skia shares the pixels until the page is next drawn into.</summary>
         public SKImage GeneratePageImage(AtlasType type, int page) => Pages(type)[page].Surface.Snapshot();
 
+        /// <summary>A copy of one region of a page: unlike a whole-page image, later draws never copy the page for it.</summary>
+        public SKImage GenerateRegionImage(AtlasType type, int page, SKRectI bounds)
+        {
+            var p = Pages(type)[page];
+            bounds.Intersect(new SKRectI(0, 0, p.Size, p.Size));
+            return p.Surface.Snapshot(bounds);
+        }
+
         /// <summary>
         /// Drops every page. Images already taken of them stay valid: each holds its own reference to
         /// the pixels, which is what keeps pictures recorded against them correct.

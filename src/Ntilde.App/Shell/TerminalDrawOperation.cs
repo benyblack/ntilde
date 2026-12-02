@@ -67,6 +67,7 @@ namespace Ntilde.Shell
         private Dictionary<(uint Fg, uint Bg, uint Overlay), SKColor>? _contrastAdjusted;
         private readonly GlyphCache? _glyphCache;
         private IDisposable? _cacheLease; // the view's caches (TerminalRenderCaches), held until Dispose
+        private readonly TextShaperCache? _shaperCache; // the view's shapers, kept across frames; null builds per frame
         private readonly int _cellWidthDevicePx;
         private readonly int _cellHeightDevicePx;
         private readonly PixelGrid _pixelGrid;
@@ -108,10 +109,13 @@ namespace Ntilde.Shell
         private SKRotationScaleMatrix[] _colorXforms = new SKRotationScaleMatrix[InitialAtlasBatchCapacity];
         private int[] _colorPages = new int[InitialAtlasBatchCapacity];
 
-        // The glyph-cache epoch the pending batch's sprites were packed in, and the distinct atlas
-        // pages of the batch being flushed (one DrawAtlas each).
+        // The glyph-cache epoch the pending batch's sprites were packed in, and the atlas images the
+        // batch being flushed resolves to (one DrawAtlas each), with each sprite's image index.
         private long _batchEpoch;
-        private readonly List<int> _flushPages = new();
+        private readonly List<(SKImage Image, SKPointI Origin)> _flushImages = new();
+        private int[]? _flushEntryImage;
+        private long[] _alphaVersions = new long[InitialAtlasBatchCapacity];
+        private long[] _colorVersions = new long[InitialAtlasBatchCapacity];
         private SKRect[]? _alphaRectsScratch;
         private SKRotationScaleMatrix[]? _alphaXformsScratch;
         private SKColor[]? _alphaColorsScratch;
@@ -180,13 +184,17 @@ namespace Ntilde.Shell
 
         private sealed class ShapingResources
         {
-            public SKShaper Shaper { get; }
+            public TextShaper Shaper { get; }
             public SKFont Font { get; }
 
-            public ShapingResources(SKShaper shaper, SKFont font)
+            /// <summary>True when this operation built the shaper (no view cache), so it disposes it too.</summary>
+            public bool OwnsShaper { get; }
+
+            public ShapingResources(TextShaper shaper, SKFont font, bool ownsShaper)
             {
                 Shaper = shaper;
                 Font = font;
+                OwnsShaper = ownsShaper;
             }
         }
 
@@ -254,6 +262,7 @@ namespace Ntilde.Shell
             bool isolatedSnapshot = false,
             double minimumContrast = 1.0,
             IDisposable? cacheLease = null,
+            TextShaperCache? shaperCache = null,
             Action? requestImageFrame = null,
             CursorStyle? preferredCursorStyle = null,
             bool textBlinkVisible = true,
@@ -275,6 +284,7 @@ namespace Ntilde.Shell
             _bounds = bounds;
             _preferredCursorStyle = preferredCursorStyle;
             _cacheLease = cacheLease;
+            _shaperCache = shaperCache;
             _buffer = buffer;
             _scrollOffset = scrollOffset;
             _selection = selection;
@@ -442,6 +452,9 @@ namespace Ntilde.Shell
                 // Render-thread safe boundary: drain deferred disposals & apply clear requests.
                 _rowCache?.DrainDisposalsAndApplyClearIfRequested();
                 _glyphCache?.DrainDisposals();
+                _shaperCache?.DrainDisposals();
+                // One image per changed atlas page per frame; glyphs rasterized during the frame draw from deltas.
+                _glyphCache?.BeginFrame();
 
                 // NOTE: retired inline-image handles are intentionally NOT drained here.
                 // This draw operation is also driven by TerminalSnapshotRenderer (agent-host
@@ -1225,7 +1238,7 @@ namespace Ntilde.Shell
                 _atlasAlphaPaint.Style = SKPaintStyle.Fill;
                 _atlasAlphaPaint.IsAntialias = false;
                 atlasDrawCalls += DrawAtlasPages(
-                    canvas, AtlasType.Alpha8, alphaGlyphs, _alphaRects, _alphaXforms, _alphaColors, _alphaPages,
+                    canvas, AtlasType.Alpha8, alphaGlyphs, _alphaRects, _alphaXforms, _alphaColors, _alphaPages, _alphaVersions,
                     ref _alphaRectsScratch, ref _alphaXformsScratch, ref _alphaColorsScratch, ref _alphaScratchPrevCount);
                 _alphaCount = 0;
             }
@@ -1236,7 +1249,7 @@ namespace Ntilde.Shell
                 _atlasColorPaint.IsAntialias = false;
                 SKColor[]? noColors = null;
                 atlasDrawCalls += DrawAtlasPages(
-                    canvas, AtlasType.Color, colorGlyphs, _colorRects, _colorXforms, null, _colorPages,
+                    canvas, AtlasType.Color, colorGlyphs, _colorRects, _colorXforms, null, _colorPages, _colorVersions,
                     ref _colorRectsScratch, ref _colorXformsScratch, ref noColors, ref _colorScratchPrevCount);
                 _colorCount = 0;
             }
@@ -1250,8 +1263,9 @@ namespace Ntilde.Shell
         }
 
         /// <summary>
-        /// Draws one batch with a <c>DrawAtlas</c> per atlas page it uses, in order of first use. Sprites
-        /// almost always share the open page, which takes the single-copy path.
+        /// Draws one batch with a <c>DrawAtlas</c> per atlas image its sprites resolve to, in order of
+        /// first use: the page image published at frame start, or a small delta for glyphs rasterized
+        /// since (see <see cref="GlyphCache.ResolveSpriteImage"/>). Usually that is one image.
         /// </summary>
         private int DrawAtlasPages(
             SKCanvas canvas,
@@ -1261,45 +1275,53 @@ namespace Ntilde.Shell
             SKRotationScaleMatrix[] xforms,
             SKColor[]? colors,
             int[] pages,
+            long[] versions,
             ref SKRect[]? rectsScratch,
             ref SKRotationScaleMatrix[]? xformsScratch,
             ref SKColor[]? colorsScratch,
             ref int scratchPrevCount)
         {
-            _flushPages.Clear();
+            _flushImages.Clear();
+            var groups = EnsureScratchCapacity(ref _flushEntryImage, count);
             for (int i = 0; i < count; i++)
             {
-                if (!_flushPages.Contains(pages[i])) _flushPages.Add(pages[i]);
+                var sprite = new GlyphSprite(rects[i], type, 0, 0, pages[i], versions[i]);
+                SKImage? image = _glyphCache!.ResolveSpriteImage(sprite, _batchEpoch, out SKPointI origin);
+                int group = -1;
+                if (image != null)
+                {
+                    for (int g = 0; g < _flushImages.Count; g++)
+                    {
+                        if (ReferenceEquals(_flushImages[g].Image, image)) { group = g; break; }
+                    }
+
+                    if (group < 0)
+                    {
+                        _flushImages.Add((image, origin));
+                        group = _flushImages.Count - 1;
+                    }
+                }
+                groups[i] = group;
             }
 
             var rectsOut = EnsureScratchCapacity(ref rectsScratch, count);
             var xformsOut = EnsureScratchCapacity(ref xformsScratch, count);
             var colorsOut = colors != null ? EnsureScratchCapacity(ref colorsScratch, count) : null;
             int draws = 0;
-            foreach (int page in _flushPages)
+            for (int group = 0; group < _flushImages.Count; group++)
             {
-                int n;
-                if (_flushPages.Count == 1)
+                var (atlas, origin) = _flushImages[group];
+                int n = 0;
+                for (int i = 0; i < count; i++)
                 {
-                    Array.Copy(rects, rectsOut, count);
-                    Array.Copy(xforms, xformsOut, count);
-                    if (colorsOut != null) Array.Copy(colors!, colorsOut, count);
-                    n = count;
-                }
-                else
-                {
-                    n = 0;
-                    for (int i = 0; i < count; i++)
-                    {
-                        if (pages[i] != page) continue;
-                        rectsOut[n] = rects[i];
-                        xformsOut[n] = xforms[i];
-                        if (colorsOut != null) colorsOut[n] = colors![i];
-                        n++;
-                    }
+                    if (groups[i] != group) continue;
+                    rectsOut[n] = origin.X == 0 && origin.Y == 0 ? rects[i] : SKRect.Create(rects[i].Left - origin.X, rects[i].Top - origin.Y, rects[i].Width, rects[i].Height);
+                    xformsOut[n] = xforms[i];
+                    if (colorsOut != null) colorsOut[n] = colors![i];
+                    n++;
                 }
 
-                // DrawAtlas takes whole arrays, so entries past this page's count must be empty sprites.
+                // DrawAtlas takes whole arrays, so entries past this group's count must be empty sprites.
                 if (scratchPrevCount > n)
                 {
                     int tailLength = scratchPrevCount - n;
@@ -1308,9 +1330,6 @@ namespace Ntilde.Shell
                     if (colorsOut != null) Array.Clear(colorsOut, n, tailLength);
                 }
                 scratchPrevCount = n;
-
-                SKImage? atlas = _glyphCache!.GetAtlasImage(type, page, _batchEpoch);
-                if (atlas == null) continue;
 
                 if (type == AtlasType.Alpha8)
                 {
@@ -1328,7 +1347,7 @@ namespace Ntilde.Shell
             return draws;
         }
 
-        private void AddAlphaBatchEntry(SKRect rect, SKRotationScaleMatrix xform, SKColor color, int page)
+        private void AddAlphaBatchEntry(SKRect rect, SKRotationScaleMatrix xform, SKColor color, int page, long version)
         {
             EnsureAlphaBatchCapacity(_alphaCount + 1);
             int index = _alphaCount++;
@@ -1336,15 +1355,17 @@ namespace Ntilde.Shell
             _alphaXforms[index] = xform;
             _alphaColors[index] = color;
             _alphaPages[index] = page;
+            _alphaVersions[index] = version;
         }
 
-        private void AddColorBatchEntry(SKRect rect, SKRotationScaleMatrix xform, int page)
+        private void AddColorBatchEntry(SKRect rect, SKRotationScaleMatrix xform, int page, long version)
         {
             EnsureColorBatchCapacity(_colorCount + 1);
             int index = _colorCount++;
             _colorRects[index] = rect;
             _colorXforms[index] = xform;
             _colorPages[index] = page;
+            _colorVersions[index] = version;
         }
 
         private void EnsureAlphaBatchCapacity(int requiredCount)
@@ -1360,6 +1381,7 @@ namespace Ntilde.Shell
             Array.Resize(ref _alphaXforms, newCapacity);
             Array.Resize(ref _alphaColors, newCapacity);
             Array.Resize(ref _alphaPages, newCapacity);
+            Array.Resize(ref _alphaVersions, newCapacity);
         }
 
         private void EnsureColorBatchCapacity(int requiredCount)
@@ -1374,6 +1396,7 @@ namespace Ntilde.Shell
             Array.Resize(ref _colorRects, newCapacity);
             Array.Resize(ref _colorXforms, newCapacity);
             Array.Resize(ref _colorPages, newCapacity);
+            Array.Resize(ref _colorVersions, newCapacity);
         }
 
         private static T[] EnsureScratchCapacity<T>(ref T[]? buffer, int requiredCount)
@@ -1424,8 +1447,8 @@ namespace Ntilde.Shell
             }
 
             var font = new SKFont(tf, (float)_fontSize) { Edging = SKFontEdging.Antialias };
-            var shaper = new SKShaper(tf);
-            var created = new ShapingResources(shaper, font);
+            var shaper = _shaperCache?.GetOrCreate(tf) ?? new TextShaper(tf);
+            var created = new ShapingResources(shaper, font, ownsShaper: _shaperCache == null);
             _shapingCache[tf] = created;
             return created;
         }
@@ -1454,7 +1477,7 @@ namespace Ntilde.Shell
 
             foreach (var resources in _shapingCache.Values)
             {
-                resources.Shaper.Dispose();
+                if (resources.OwnsShaper) resources.Shaper.Dispose();
                 resources.Font.Dispose();
             }
 
@@ -1766,7 +1789,7 @@ namespace Ntilde.Shell
                         shapedFont.Embolden = runIsBold;
                         var shaper = shapingResources.Shaper;
                         LogBoxRunDiagnostics(runText, totalRunWidth, shapedFont, shapedFont.MeasureText(runText));
-                        canvas.DrawShapedText(shaper, runText, rx, baselineYDip, shapedFont, fgPaint);
+                        shaper.DrawShapedText(canvas, runText, rx, baselineYDip, shapedFont, fgPaint);
                         _fallbackRunCapture?.Record(rowIndex, c, totalRunWidth, shapedFont.Typeface, primaryTf);
                         IncrementShapedTextRun();
                         IncrementTextDrawCall();
@@ -1972,11 +1995,11 @@ namespace Ntilde.Shell
                                     var xform = SKRotationScaleMatrix.Create(invScale, 0, spriteX, spriteY, 0, 0);
                                     if (sprite.Type == AtlasType.Alpha8)
                                     {
-                                        AddAlphaBatchEntry(sprite.Rect, xform, fg, sprite.Page);
+                                        AddAlphaBatchEntry(sprite.Rect, xform, fg, sprite.Page, sprite.Version);
                                     }
                                     else
                                     {
-                                        AddColorBatchEntry(sprite.Rect, xform, sprite.Page);
+                                        AddColorBatchEntry(sprite.Rect, xform, sprite.Page, sprite.Version);
                                     }
                                 }
                                 else
