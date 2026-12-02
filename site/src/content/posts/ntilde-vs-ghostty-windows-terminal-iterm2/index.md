@@ -76,7 +76,7 @@ like the host's.
 | Settings apply without restart | ✅ | ✅ | ✅ | ✅ |
 | Scrollback search | ✅ | ✅ | ✅ | ✅ |
 | Broadcast input to several panes | ✅ | ❌ | ✅ | ✅ |
-| Saved layouts | ✅ workspaces and templates | ⚠️ restores the last session on macOS | ⚠️ window persistence; workspaces in the 1.26 preview | ✅ window arrangements |
+| Saved layouts | ✅ workspaces and templates | ⚠️ can restore its window layout on macOS (`window-save-state`) | ⚠️ window persistence; workspaces in the 1.26 preview | ✅ window arrangements |
 | Bundled themes | 14, plus your own | hundreds | a handful, plus your own | presets, plus import |
 | Fonts that work on a fresh install | ✅ JetBrains Mono, Nerd Font symbols | ✅ JetBrains Mono, Nerd Font symbols | ✅ Cascadia | ❌ |
 | Ligatures | ✅ off by default | ✅ | ✅ | ✅ |
@@ -177,7 +177,8 @@ connection, and adds an SFTP file sidebar to the pane. You can still choose Open
 See [SSH and file transfer](/docs/ssh/).
 
 **Replays are deterministic.** Ntilde can record a session and rebuild the terminal's state from
-it later, on any machine and with no window, so text and colours come back exactly as they were.
+it later, on any machine and with no window, so the text and its attributes come back exactly as they were
+(colours follow the viewer's theme).
 That is how we test the renderer, and it lets you see what an AI agent did in your terminal, frame
 by frame. Images are the weak spot: Kitty animations don't play in a replay, and some Kitty images
 don't come back at all.
