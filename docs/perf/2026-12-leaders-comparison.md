@@ -16,6 +16,9 @@ memory are not gaps.
 | 5 | Frame pacing under output | ~60 updates/s, 4–16% skipped 60 Hz updates, no stall ≥ 50 ms | same band | worst (36% skipped, 21 updates/s under a flood) | No measurable gap at the resolution available |
 | — | Baseline memory | **175 MB idle, 226 MB with 4 tabs** | 230 / 260 MB | 281 / 304 MB | No gap: Ntilde is lowest |
 
+Gap 1 now has a confirmed cause and two open fix PRs: benyblack/ntilde#1158 and #1159. With both, the dense and CJK
+cats settle at 0.24 and 0.35 GB instead of 2.2–5.3 GB; see Gap 1, "Fixes in review".
+
 Ntilde means the NativeAOT publish of `main` at `0e635309` throughout: that is what releases ship
 (`PublishAot` in `src/Ntilde.App/Ntilde.App.csproj:11`). The plain `scripts/build.sh build -c Release` output is a JIT
 build. It is reported too, because its startup is very different.
@@ -304,6 +307,38 @@ launch per run and one `cat` per launch (`atlas_exp.py`).
    - When a frame created atlas generations, schedule one more render shortly after output stops. Or call
      `GRContext.PurgeUnlockedResources` through the lease (`TerminalDrawOperation.cs:384-385`) on the next idle tick.
    - One later frame gave back about 3.7 GB in the runs above.
+
+**Fixes in review (open, not in the `main` measured here).** Two stacked PRs take a different route to fix 1. A
+pre-pass would run the row-drawing path twice per frame, and that path is already Gap 2, so they shrink each
+generation instead:
+- [benyblack/ntilde#1158](https://github.com/benyblack/ntilde/pull/1158) splits the atlas into 256² pages. Only the
+  open page is drawn into, so a new glyph copies and uploads 256 KiB instead of 4 MiB, and full pages keep one shared
+  image.
+- [benyblack/ntilde#1159](https://github.com/benyblack/ntilde/pull/1159), stacked on #1158, makes three more changes:
+  - It publishes one image per changed page at frame start, and draws glyphs added mid-frame from small delta images.
+  - It stops `SKShaper` from copying the whole font into HarfBuzz every frame (183 MB for PingFang). It does this with a
+    lazy-table shaper that is cached per view.
+  - It sizes `DrawAtlas` arrays exactly, so calls no longer draw a tail of empty sprites.
+
+They were measured with this harness: NativeAOT, a fresh launch per run, and two reps per cell. "Settled" is 30 s after
+the cat, and "peak" is the app's lifetime peak.
+
+| Workload (MB) | `main` settled / peak | #1158 settled / peak | #1159 settled / peak | Ghostty 1.4.0 settled / peak | iTerm2 3.7.9 settled / peak |
+| --- | --- | --- | --- | --- | --- |
+| `vt_dense_cells` | 2,212–2,216 / 6,142–6,143 | 393–395 / 818–820 | **237–238 / 472–474** | 77–229 / 247–255 | 743–748 / 572–885 |
+| `unicode_cjk_20m` | 5,157–5,272 / 6,737–7,200 | 902–932 / 1,236–1,279 | **351–352 / 562–571** | 98–119 / 286–302 | 109–148 / 352–393 |
+
+- Full-screen frame time during these bursts fell from a median of 214 ms (dense) and 379 ms (CJK) on `main` to 11 and
+  18 ms with #1159.
+- What #1159 leaves, as attributed in its description:
+  - About 285 MB of the peak is the GPU driver's per-process working pool. It appears after any frame that follows an
+    idle period, even after a 1 KB cat, and is released about 1–1.5 s after the GPU goes idle. Ghostty (149 MB) and
+    iTerm2 (150 MB) carry the same category. Ntilde's excess there is about 135 MB, not the whole pool.
+  - The mux daemon's copy of the terminal, which is the secondary contributor below.
+  - 72–146 MB of settled growth: Skia and Avalonia flush memory, malloc fragmentation, and, for CJK, the managed
+    scrollback.
+- Fix 2 (evict row pictures that pin an older generation) is not in either PR. It matters less now that each
+  generation is a 256 KiB page.
 
 **Secondary contributor.** With the default `KeepOnClose`, the daemon keeps its own full parser and buffer per session
 (`src/Ntilde.Mux/HeadlessTerminalSession.cs:38-39`, built at `:157-165`). History is therefore held twice: the
