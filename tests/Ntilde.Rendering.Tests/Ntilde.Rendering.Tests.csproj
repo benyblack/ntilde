@@ -10,6 +10,8 @@
     <PackageReference Include="coverlet.collector" />
     <!-- Match the centrally pinned App asset without changing shipping dependencies. -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" />
+    <!-- TextShaper's HarfBuzz on Linux; the App gets it from Avalonia. -->
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" />
   </ItemGroup>
 
   <ItemGroup>
