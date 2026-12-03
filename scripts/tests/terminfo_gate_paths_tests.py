@@ -64,12 +64,15 @@ CASES = [
     (['site/scripts/modern-summary.mjs'], 'true'),
     # Read as a directory plus a name: pixels-png.test.mjs builds '.../Golden/shared/' + name + '.png'.
     (['tests/Ntilde.App.Tests/Baselines/Golden/shared/NewSurface.png'], 'true'),
-    (['src/Ntilde.Rendering/GlyphCache.cs', 'src/Ntilde.Rendering/GlyphAtlas.cs'], 'false'),
+    # Made-up names no terminfo test reads, so a test that starts reading a real file (and names it,
+    # as CONTRIBUTING asks) never breaks these cases. detector_problems covers the same in a
+    # scratch repository.
+    (['src/Ntilde.Rendering/NotReadByTerminfo.cs', 'src/Ntilde.Rendering/AlsoNotRead.cs'], 'false'),
     (['tests/Ntilde.VT.Tests/NotATerminfoInput.cs'], 'false'),
-    (['packaging/arch/build-arch.sh'], 'false'),
-    (['.github/workflows/release.yml'], 'false'),
+    (['packaging/arch/not-read-by-terminfo.sh'], 'false'),
+    (['.github/workflows/not-read-by-terminfo.yml'], 'false'),
     (['site/src/content/posts/x/index.md'], 'false'),
-    (['src/Ntilde.Rendering/GlyphCache.cs', 'scripts/terminfo/x.mjs'], 'true'),
+    (['src/Ntilde.Rendering/NotReadByTerminfo.cs', 'scripts/terminfo/x.mjs'], 'true'),
     # Git's quoting of a non-ASCII name: the prefixes cannot see it, so it runs.
     (['"scripts/terminfo/caf\\303\\251.test.mjs"'], 'true'),
     (['"src/Ntilde.Rendering/caf\\303\\251.cs"'], 'true'),
