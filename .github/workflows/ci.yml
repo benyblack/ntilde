@@ -91,6 +91,53 @@ jobs:
           echo "$result" >> "$GITHUB_OUTPUT"
           echo ".NET gate decision: $result"
 
+  # Whether this PR can change a terminfo self-test result. The terminfo node tests (565 files in
+  # the Script self-tests' shards and three jobs of their own) were about 60% of every PR's
+  # runner-minutes and its longest jobs (2026-12-03: 100 of 166 runner-minutes on #1158, which
+  # touched no terminfo file, and an 18m43s Windows shard), while most PRs change app code they
+  # never read.
+  #
+  # The rule is scripts/ci/terminfo-gate-paths.sh: run on any change under scripts/ or docs/qa/,
+  # to the Node package files, a .gitattributes, ci.yml, a terminfo workflow or .github/actions/,
+  # on a path git had to quote, and on any other
+  # file a terminfo script names, found with `git grep` at the PR's head. The jobs it gates carry
+  # `needs: terminfo_detect`; inside the Script self-tests only the terminfo steps skip, so the
+  # quick CI checks of the rest shard always run. Pushes to main, the nightly schedule and manual
+  # runs always run everything, which catches a read the rule cannot see. The Unit Tests roll-up
+  # takes a skip as a pass only when this job said run=false.
+  #
+  # Depth 2 for the same reason as dotnet_detect: the merge commit and the base it was merged onto.
+  terminfo_detect:
+    name: Terminfo (detect)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.detect.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      - name: Detect changes that can affect a terminfo self-test result
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "$EVENT_NAME: always runs the terminfo self-tests."
+            exit 0
+          fi
+          # --no-renames, as in dotnet_detect: a moved file must count at its old path too.
+          changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
+          echo "Changed files against the base:"
+          echo "$changed"
+          result="$(bash scripts/ci/terminfo-gate-paths.sh <<<"$changed")"
+          echo "$result" >> "$GITHUB_OUTPUT"
+          echo "Terminfo gate decision: $result"
+
   # Native FFI unit/integration tests (handle registry, abuse suite, alloc balance).
   # The per-OS build job only `cargo build`s the crates; the cargo test suites
   # (rusty_ssh fail-closed handle tests + rusty_pty cancel tests) run here.
@@ -152,6 +199,12 @@ jobs:
   # needs this job, so a failure here reads "Unit Tests (<os>)" red as it always did.
   script_self_tests:
     name: Script self-tests (${{ matrix.os }}, ${{ matrix.shard }})
+    # terminfo_detect decides only the terminfo steps below (`!= 'false'`, so a missing decision
+    # runs them); the CI checks of the rest shard run either way. `!cancelled()` so a failed
+    # terminfo_detect still runs everything here, all four shards; the roll-up then fails on the
+    # missing decision.
+    needs: terminfo_detect
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     # The Windows timing artifacts (node-tests-durations.json) measure about 2070 s per balanced shard;
     # a windows shard's wall time is about that divided by 2.5 plus checkout overhead, which left the old
@@ -168,7 +221,9 @@ jobs:
         # scripts/ci/node-tests-shard.py balances by each file's measured duration (MUST MATCH its
         # `--list`; checked by scripts/tests/node_tests_shard_tests.py). The quick checks run once,
         # in the rest shard, which the cut gives a head start for them.
-        shard: [a, b, c, rest]
+        # Only `rest`, which also runs the quick CI checks, when terminfo_detect said run=false: the
+        # other shards hold nothing but terminfo tests. A missing decision keeps them all.
+        shard: ${{ fromJSON(needs.terminfo_detect.outputs.run == 'false' && '["rest"]' || '["a","b","c","rest"]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -241,6 +296,7 @@ jobs:
       # every byte against that pin. The publication self-tests below rederive from them, and
       # evidence-store.test.mjs fails if git starts tracking one again.
       - name: Fetch the retained QA evidence archives
+        if: needs.terminfo_detect.outputs.run != 'false'
         shell: bash
         run: node scripts/terminfo/evidence-store.mjs fetch
 
@@ -257,7 +313,7 @@ jobs:
           "$py" scripts/tests/node_tests_shard_tests.py
 
       - name: Self-test the pinned terminfo triage inventory
-        if: matrix.shard == 'rest'
+        if: matrix.shard == 'rest' && needs.terminfo_detect.outputs.run != 'false'
         shell: bash
         run: |
           py=python3
@@ -266,7 +322,7 @@ jobs:
           "$py" scripts/terminfo-triage.py --check
 
       - name: Self-test the pinned Core baseline evidence map
-        if: matrix.shard == 'rest'
+        if: matrix.shard == 'rest' && needs.terminfo_detect.outputs.run != 'false'
         shell: bash
         run: |
           py=python3
@@ -275,6 +331,7 @@ jobs:
           "$py" scripts/terminfo-core-report.py --check
 
       - name: Self-test terminfo cell observations without a desktop or collector installation
+        if: needs.terminfo_detect.outputs.run != 'false'
         shell: bash
         run: |
           py=python3
@@ -342,10 +399,25 @@ jobs:
           command -v "$py" >/dev/null 2>&1 || py=python
           "$py" scripts/tests/dotnet_gate_paths_tests.py
 
+      # terminfo_detect decides whether the terminfo tests run, and the roll-up passes their jobs'
+      # skips on its word: scripts/tests/terminfo_gate_paths_tests.py proves the path rule against
+      # this repository's own terminfo scripts, the wiring and the roll-up's verdicts. Not gated by
+      # terminfo_detect itself, so a PR the gate skips still runs it.
+      - name: Self-test the terminfo gate
+        if: matrix.shard == 'rest'
+        shell: bash
+        run: |
+          py=python3
+          command -v "$py" >/dev/null 2>&1 || py=python
+          "$py" scripts/tests/terminfo_gate_paths_tests.py
+
   # Preserve the existing portable lane's bounded budget. Frozen v11 publication
-  # rederivation runs independently on every CI event and gates the same required roll-up.
+  # rederivation runs independently on every CI event terminfo_detect runs it for, and gates the same
+  # required roll-up.
   query_publication_guards:
     name: Query publication guards (${{ matrix.os }})
+    needs: terminfo_detect
+    if: needs.terminfo_detect.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -373,6 +445,8 @@ jobs:
   # Fresh pinned installs are mandatory; missing preparation fails instead of skipping.
   terminfo_real_bundle:
     name: Terminfo real-bundle replay (Node 24)
+    needs: terminfo_detect
+    if: needs.terminfo_detect.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -410,6 +484,8 @@ jobs:
 
   private_clipboard_owned:
     name: Owned private clipboard controls (${{ matrix.os }})
+    needs: terminfo_detect
+    if: needs.terminfo_detect.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -1070,7 +1146,7 @@ jobs:
   # the shards and Analyzers never ran, and only then does "skipped" count.
   unit_tests:
     name: Unit Tests (${{ matrix.os }})
-    needs: [dotnet_detect, build_and_unit_tests, script_self_tests, query_publication_guards, private_clipboard_owned, terminfo_real_bundle, analyzers]
+    needs: [dotnet_detect, terminfo_detect, build_and_unit_tests, script_self_tests, query_publication_guards, private_clipboard_owned, terminfo_real_bundle, analyzers]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -1083,6 +1159,7 @@ jobs:
         shell: bash
         env:
           dotnet: ${{ needs.dotnet_detect.outputs.run }}
+          terminfo: ${{ needs.terminfo_detect.outputs.run }}
           result: ${{ needs.build_and_unit_tests.result }}
           scripts: ${{ needs.script_self_tests.result }}
           clipboard: ${{ needs.private_clipboard_owned.result }}
@@ -1090,10 +1167,15 @@ jobs:
           replay: ${{ needs.terminfo_real_bundle.result }}
           analyzers: ${{ needs.analyzers.result }}
         run: |
-          echo ".NET gate: ${dotnet:-<no decision>}; Unit Tests shards: $result; script self-tests: $scripts; query publication: $publication; analyzers: $analyzers"
+          echo ".NET gate: ${dotnet:-<no decision>}; terminfo gate: ${terminfo:-<no decision>}; Unit Tests shards: $result; script self-tests: $scripts; query publication: $publication; analyzers: $analyzers"
           if [ "$dotnet" = false ] && [ "$result" = skipped ] && [ "$analyzers" = skipped ]; then
             echo "dotnet_detect: this PR cannot change a .NET result, so the shards and Analyzers did not run."
             result=success; analyzers=success
+          fi
+          [ "$terminfo" = true ] || [ "$terminfo" = false ] || { echo "::error::terminfo_detect made no decision (${terminfo:-empty}); see the 'Terminfo (detect)' job."; exit 1; }
+          if [ "$terminfo" = false ] && [ "$publication" = skipped ] && [ "$replay" = skipped ] && [ "$clipboard" = skipped ]; then
+            echo "terminfo_detect: this PR cannot change a terminfo self-test result, so the terminfo jobs did not run."
+            publication=success; replay=success; clipboard=success
           fi
           [ "$result" = success ] || { echo "::error::A Unit Tests shard did not succeed ($result); see the 'Unit Tests (<os>, <shard>)' jobs."; exit 1; }
           [ "$scripts" = success ] || { echo "::error::The CI script self-tests did not succeed ($scripts); see the 'Script self-tests (<os>, <shard>)' jobs."; exit 1; }
