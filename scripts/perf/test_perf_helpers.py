@@ -91,6 +91,11 @@ class CleanupAcknowledgement(unittest.TestCase):
         mentions = lambda: users() + [(78, "/usr/bin/grep")]  # an argument naming iTermServer- is not a helper  # noqa: E731
         self.assertTrue(rl.cleanup_is_complete(path, lambda pid: False, lambda: [], programs=mentions))
 
+    def test_a_live_pid_whose_start_time_cannot_be_read_still_counts_as_running(self):
+        self.assertTrue(rl.same_process(100, 1796309078, lambda pid: True, start_of=lambda pid: None))
+        self.assertFalse(rl.same_process(100, 1796309078, lambda pid: True, start_of=lambda pid: 1796309999))
+        self.assertTrue(rl.same_process(100, 1796309078, lambda pid: True, start_of=lambda pid: 1796309079))
+
     def test_the_record_parses_pids_with_and_without_start_tokens(self):
         pids, exes, helpers = rl.parse_launch_record(f"launch {EXE}\n100 1796309078\n101\nhelpers iTermServer- -\n1\n")
         self.assertEqual(pids, [(100, 1796309078.0), (101, None)])
@@ -171,6 +176,40 @@ class ResumeAndAppData(unittest.TestCase):
             self.addCleanup(rl.shutil.rmtree, h.private, True)
             self.assertTrue(all(root.startswith(h.private) for root in h.ntilde_appdata.values()))
             self.assertEqual(os.listdir(out), [])
+
+
+class InheritedEnvironment(unittest.TestCase):
+    def test_no_ntilde_variable_leaks_in_from_the_caller(self):
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness(out, "termperf", "work", EXE, EXE)
+            self.addCleanup(rl.shutil.rmtree, h.private, True)
+            saved = dict(os.environ)
+            self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
+            os.environ.update({"NTILDE_RENDER_METRICS": "1", "NTILDE_RENDER_METRICS_OUT": "/tmp/x", "NTILDE_MUX_SESSION": "s"})
+            env = h.env("ntilde", out)
+            self.assertEqual([k for k in env if k.startswith("NTILDE_")], ["NTILDE_APPDATA_ROOT"])
+            metrics = h.env("ntilde", out, {"NTILDE_RENDER_METRICS": "1"})
+            self.assertEqual(metrics["NTILDE_RENDER_METRICS"], "1")  # a phase that asks for it still gets it
+
+
+@unittest.skipUnless(os.name == "posix", "the harness runs on macOS only")
+class ColdStartEarlyExit(unittest.TestCase):
+    def test_an_app_that_exits_before_drawing_the_marker_is_a_failed_attempt(self):
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness(out, "termperf", "work", EXE, EXE)
+            self.addCleanup(rl.shutil.rmtree, h.private, True)
+            import subprocess
+            gone = subprocess.Popen(["true"])
+            gone.wait()  # reaped: its pid names no process
+            fake = os.path.join(h.private, "termperf")
+            with open(fake, "w") as f:
+                f.write(f"#!/bin/sh\necho '{{\"pid\": {gone.pid}, \"launchWall\": '$(date +%s)'}}' > \"$2\"\n")
+            os.chmod(fake, 0o700)
+            h.termperf, h.pids_file = fake, None
+            h.require_no_other_instance = h.note_preexisting_helpers = lambda name: None
+            h.quit = lambda name, pid, ctrl: None
+            result = h.coldstart("ghostty", 1)
+            self.assertIn("exited before drawing the marker", result["error"])
 
 
 class FullScalePayload(unittest.TestCase):
@@ -443,6 +482,34 @@ class Analyze(unittest.TestCase):
                 sys.argv = argv
             with open(results) as f:
                 self.assertEqual(json.load(f), {"memory": []})
+
+    def test_a_run_too_short_to_analyse_does_not_feed_the_pooled_rates(self):
+        normal = {"payload": {"seconds": 2.0}, "changedFrameMs": [100 + 17 * i for i in range(100)]}
+        short = {"payload": {"seconds": 0.2}, "changedFrameMs": [100, 140]}  # a 50 ms window with one 40 ms gap
+        alone = json.loads(self.run_analyze({"sessions": [{"app": "ghostty", "index": 0, "frames": {"flood": normal}}]}))
+        both = json.loads(self.run_analyze({"sessions": [{"app": "ghostty", "index": 0, "frames": {"flood": normal}},
+                                                         {"app": "ghostty", "index": 1, "frames": {"flood": short}}]}))
+        pooled = both["ghostty"]["frames"]["flood"]
+        self.assertEqual(pooled["nGaps"], alone["ghostty"]["frames"]["flood"]["nGaps"])
+        self.assertEqual((pooled["skipShare"], pooled["shortSessions"]), (0.0, 1))
+        self.assertIn("1 session(s) left out", self.printed)
+
+    def test_a_render_metrics_file_is_never_taken_as_the_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            results, metrics = os.path.join(d, "results.json"), os.path.join(d, "ntilde-render-metrics.jsonl")
+            with open(results, "w") as f:
+                json.dump({"metrics": [{"app": "ntilde", "index": 0}]}, f)
+            with open(metrics, "w") as f:
+                f.write('{"FrameTimeMs": 4.0}\n')
+            argv = sys.argv
+            try:
+                sys.argv = ["analyze.py", metrics, results]
+                with self.assertRaises(SystemExit):
+                    analyze.main()
+            finally:
+                sys.argv = argv
+            with open(metrics) as f:
+                self.assertEqual(f.read(), '{"FrameTimeMs": 4.0}\n')
 
     def test_a_window_too_short_to_show_a_missed_update_is_not_called_frozen(self):
         runs = [{"payload": {"seconds": 0.16}, "changedFrameMs": [30, 140]}]

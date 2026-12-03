@@ -528,6 +528,12 @@ python3 -I ../../../../scripts/perf/analyze.py --versions ghostty=1.4.0,iterm2=3
 - The harness refuses to start while Ntilde (the same executable), iTerm2 or Ghostty is already running, and it quits
   only the processes it launched. It stops its own Ntilde daemon with `mux kill-server` on its private app-data root.
 - Desktop-free self-checks: `python3 -I scripts/perf/test_perf_helpers.py` and `node --test scripts/perf/lease-release.test.mjs`.
+
+### Known limitations of the harness
+
+- **The new-tab shortcut (Cmd+T) checks the app, not the fitted window.** Every window of the app is the harness's own,
+  since it refuses to start beside a running instance, and the memory reading covers the whole process. Binding the key
+  to one window would also need checking on Ghostty, whose native tabs are separate windows, and that needs a desktop run.
 - Expect about 60 minutes of desktop time for the full set. The harness types into the terminals it launches, so
   leave the Mac alone while it runs.
 - `run_leaders.py` places windows at `PLACE` (CG global points of the built-in display in this machine's layout).

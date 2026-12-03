@@ -127,6 +127,17 @@ def too_short_reason(runs, label="flood"):
     return "fewer than two screen updates during the payload"
 
 
+def same_file(a, b):
+    """By file identity, not path text: a case-insensitive volume or a hard link can make two paths one file."""
+    return os.path.realpath(a) == os.path.realpath(b) or (os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b))
+
+
+def refuse_input(out_json, inputs):
+    """Stop before anything is read further or written when the output is one of the inputs (results or metrics)."""
+    if any(same_file(out_json, path) for path in inputs):
+        sys.exit(f"{out_json} is also an input; refusing to overwrite results")
+
+
 def main():
     argv = sys.argv[1:]
     versions = {}
@@ -136,10 +147,7 @@ def main():
     if len(argv) < 2:  # "analyze.py results.json" would otherwise write {} over the results
         sys.exit("usage: analyze.py [--versions APP=VER,...] OUT_JSON RESULTS.json [RESULTS.json ...]")
     out_json, paths = argv[0], argv[1:]
-    # By file identity, not path text: a case-insensitive volume or a hard link can make two paths one file.
-    if any(os.path.realpath(out_json) == os.path.realpath(path)
-           or (os.path.exists(out_json) and os.path.exists(path) and os.path.samefile(out_json, path)) for path in paths):
-        sys.exit(f"{out_json} is also an input; refusing to overwrite results")
+    refuse_input(out_json, paths)
     data = load(paths, versions)
     for app, version in data["versions"].items():
         if app in LABEL and version:
@@ -276,15 +284,19 @@ def main():
     lines.append("|---|---|---|---|---|---|---|---|---|")
     for app in apps:
         for label in ("paced", "flood"):
-            fs = [frame_stats(s["frames"][label], label) for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
-            if not fs:
+            captured = [s["frames"][label] for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
+            if not captured:
                 continue
+            # A run whose analysis window is shorter than MIN_WINDOW_MS cannot show a missed update: its few intervals
+            # would still move the pooled rates, so only runs with a full window are pooled.
+            runs_here = [run for run in captured if usable_ms(run, label) >= MIN_WINDOW_MS]
+            fs = [frame_stats(run, label) for run in runs_here]
             gaps = [g for f in fs for g in f["gaps"]]
-            runs_here = [s["frames"][label] for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
-            rates = sorted({r.get("refreshHz") for r in runs_here if r.get("refreshHz")})
+            short = len(captured) - len(runs_here)
+            rates = sorted({r.get("refreshHz") for r in runs_here or captured if r.get("refreshHz")})
             hz = "/".join(f"{r:g}" for r in rates) + (" (mixed)" if len(rates) > 1 else "") if rates else "?"
             if not gaps:
-                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})], label)} | | | | | |")
+                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason(runs_here or captured, label)} | | | | | |")
                 continue
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")
@@ -300,6 +312,8 @@ def main():
             summary[app]["frames"][label]["truncatedSessions"] = truncated
             shown = label + (f" (capture shorter than the payload in {truncated} session(s); overlap only)" if truncated else "")
             shown += f" ({frozen} session(s) froze: under two updates in the analysis window)" if frozen else ""
+            shown += f" ({short} session(s) left out: analysis window under {MIN_WINDOW_MS} ms)" if short else ""
+            summary[app]["frames"][label]["shortSessions"] = short
             summary[app]["frames"][label]["refreshHz"] = rates
             lines.append(f"| {LABEL[app]} | {shown} | {hz} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} | {edge:.0f} |")
 
@@ -310,6 +324,7 @@ def main():
         for s in runs:
             path = os.path.join(s["_base"], "sessions", f"{app}-{s['index']:02d}-metrics", "render_metrics.jsonl")
             if os.path.exists(path):
+                refuse_input(out_json, [path])
                 with open(path, encoding="utf-8") as f:
                     ft += [json.loads(l)["FrameTimeMs"] for l in f if l.strip()]
                 sources.append(path)
@@ -317,6 +332,7 @@ def main():
             for base in sorted({s["_base"] for s in runs}):
                 path = os.path.join(base, f"{app}-render-metrics.jsonl")
                 if os.path.exists(path):
+                    refuse_input(out_json, [path])
                     with open(path, encoding="utf-8") as f:
                         ft += [json.loads(l)["FrameTimeMs"] for l in f if l.strip()]
                     sources.append(os.path.basename(path))

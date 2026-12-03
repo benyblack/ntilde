@@ -311,6 +311,7 @@
     "nGaps": 1049,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -325,6 +326,7 @@
     "nGaps": 124,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -561,6 +563,7 @@
     "nGaps": 700,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -575,6 +578,7 @@
     "nGaps": 84,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -846,6 +850,7 @@
     "nGaps": 1051,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -860,6 +865,7 @@
     "nGaps": 92,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -1178,6 +1184,7 @@
     "nGaps": 1045,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -1496,6 +1503,7 @@
     "nGaps": 1024,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]
@@ -1510,6 +1518,7 @@
     "nGaps": 72,
     "frozenSessions": 0,
     "truncatedSessions": 0,
+    "shortSessions": 0,
     "refreshHz": [
      120
     ]

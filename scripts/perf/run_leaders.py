@@ -109,14 +109,18 @@ def ancestors(pid, limit=64):
     return chain
 
 
-def same_process(pid, start, alive):
-    """Alive and, when the record has a start time, still the process that started then (not a reused pid)."""
+def same_process(pid, start, alive, start_of=None):
+    """Alive and, when the record has a start time, still the process that started then (not a reused pid). A live pid
+    whose start time cannot be read counts as the recorded process: only a readable, different start time shows reuse,
+    and keeping the lease is the safe error."""
     if not alive(pid):
         return False
     if start is None:
         return True
-    actual = process_start_epoch(pid)
-    return actual is not None and abs(actual - start) < 2.5
+    actual = (start_of or process_start_epoch)(pid)
+    if actual is None:
+        return alive(pid)  # unreadable: still running unless it exited meanwhile
+    return abs(actual - start) < 2.5
 
 
 def is_helper(program, pattern):
@@ -214,6 +218,11 @@ class Harness:
         env = dict(os.environ)
         for key in ("TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "ITERM_SESSION_ID", "GHOSTTY_RESOURCES_DIR"):
             env.pop(key, None)
+        # Ntilde reads its diagnostics and overrides from NTILDE_* variables (render or startup metrics, log level, the
+        # mux session of a shell running inside Ntilde): none may leak in from the caller, or an ordinary session would
+        # run instrumented or attach elsewhere. The phases that want one pass it in `extra`.
+        for key in [k for k in env if k.startswith("NTILDE_")]:
+            env.pop(key)
         env.update({"ZDOTDIR": self.zdot, "PERF_JOB": self.job, "PERF_CTRL": ctrl, "PERF_SCRIPTS": HERE,
                     "NTILDE_APPDATA_ROOT": self.ntilde_appdata.get(name, self.ntilde_appdata["ntilde"])})
         env.update(extra or {})
@@ -563,6 +572,11 @@ class Harness:
                 raise RuntimeError(f"coldstart failed: {r.stderr}")
             with open(result_path) as f:
                 result = json.load(f)
+            if result.get("markerMs") is None:  # no marker: a timeout, or an app that quit (crashed) before drawing it
+                pid = int(result["pid"])
+                self.remember_app(pid, app["exe"], result["launchWall"] - 1, result["launchWall"] + 3)
+                if not self.is_our_app(pid):
+                    raise RuntimeError(f"{name}: the app exited before drawing the marker")
             time.sleep(1.0)
             ready = [p for p in os.listdir(ctrl) if p.startswith("shell-ready-")]
             if ready:

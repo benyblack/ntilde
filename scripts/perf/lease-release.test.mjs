@@ -36,6 +36,13 @@ test('a recorded pid now reused by a process that started at another time does n
     assert.equal(decision.release, true);
 });
 
+test('a live recorded pid whose start time cannot be read keeps the lease', () => {
+    const record = { pids: [{ pid: 11, start: 500 }], exes: [], helpers: [] };
+    const decision = releaseDecision({ record, acknowledged: true, alive: () => true, startOf: noStart, processes: [], markedSurvivors: [] });
+    assert.equal(decision.release, false);
+    assert.match(decision.reason, /launched pids still alive: 11/);
+});
+
 test('an acknowledged cleanup with nothing alive releases', () => {
     const decision = releaseDecision({ record: { pids: [{ pid: 10 }], exes: [exe], helpers: [] }, acknowledged: true, alive: dead,
         startOf: noStart, processes: [], markedSurvivors: [] });

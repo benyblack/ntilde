@@ -34,12 +34,17 @@ export function parseLstart(text) {
     return new Date(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])).getTime() / 1000;
 }
 
-/** A recorded pid still names the recorded process: alive and, when a start time was recorded, started then. */
+/**
+ * A recorded pid still names the recorded process: alive and, when a start time was recorded, started then. A live pid
+ * whose start time cannot be read is assumed to be the recorded process: only a readable, different start time shows
+ * the pid was reused, and keeping the lease is the safe error.
+ */
 const stillRunning = ({ pid, start }, alive, startOf) => {
     if (!alive(pid)) return false;
     if (start === undefined) return true;
     const actual = startOf(pid);
-    return actual !== undefined && Math.abs(actual - start) < 2.5;
+    if (actual === undefined) return alive(pid); // unreadable: still running unless it exited meanwhile
+    return Math.abs(actual - start) < 2.5;
 };
 
 /**
