@@ -200,8 +200,8 @@ names the tests behind it, and CI fails the build if a claim loses its evidence.
 
 - **Speed:** bulk output is 2.4–9.3 times slower than Ghostty, and a key press takes about 14 ms
   longer than in iTerm2 to reach the screen.
-- **Memory in 0.15:** colour-heavy or CJK output can take Ntilde to several gigabytes. The fix is in
-  review and brings it to a few hundred megabytes.
+- **Memory in 0.15:** colour-heavy or CJK output can take Ntilde to several gigabytes. The fix is on
+  `main` for the next release and brings it to a few hundred megabytes.
 - **Capability advertising:** Ntilde still sets `TERM=xterm-256color` by default. Its own
   `xterm-ntilde` entry describes the extras, but you have to install it and switch `TERM`
   yourself, where Ghostty's `ghostty +ssh`, or its opt-in SSH integration, can install its entry
