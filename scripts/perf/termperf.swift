@@ -36,6 +36,22 @@ func writeJSON(_ object: Any, _ path: String) {
     try! data.write(to: URL(fileURLWithPath: path))
 }
 
+/// Appends one line to the lease's launched-pids file ($PERF_LAUNCHED_PIDS_FILE), when there is one.
+func appendToPidsFile(_ line: String) {
+    guard let path = ProcessInfo.processInfo.environment["PERF_LAUNCHED_PIDS_FILE"] else { return }
+    if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+    guard let h = FileHandle(forWritingAtPath: path) else { fail("cannot append to \(path)") }
+    h.seekToEndOfFile()
+    h.write((line + "\n").data(using: .utf8)!)
+    h.closeFile()
+}
+
+/// Under the lease (PERF_DESKTOP_LEASE set), stop as soon as the harness that started this tool is gone (re-parented to
+/// launchd): a tool outliving its harness must neither launch an app nor keep typing.
+func requireHarness() {
+    if ProcessInfo.processInfo.environment["PERF_DESKTOP_LEASE"] != nil && getppid() == 1 { fail("the harness is gone; stopping") }
+}
+
 // MARK: - Windows (AX for placement, NSWorkspace for the active-app check)
 
 func axMainWindow(_ pid: pid_t) -> AXUIElement? {
@@ -311,6 +327,7 @@ func latency(pid: pid_t, samples: Int, out: String) {
             let h = sink.snapshot().last?.hash ?? 0
             if h != lastHash { lastHash = h; stableSince = now() }
         }
+        requireHarness()
         requireFront(pid)
         let before = sink.snapshot()
         let refHash = before.last?.hash ?? 0
@@ -389,14 +406,11 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
     process.standardError = FileHandle.nullDevice
     let wall0 = Date().timeIntervalSince1970
     let t0 = now()
+    requireHarness()
+    appendToPidsFile("launch \(exe)")
     try! process.run()
     // Record the pid for the desktop lease at once, so a crash or timeout of this tool cannot leave an unrecorded app.
-    if let pidsFile = ProcessInfo.processInfo.environment["PERF_LAUNCHED_PIDS_FILE"], let h = FileHandle(forWritingAtPath: pidsFile)
-        ?? (FileManager.default.createFile(atPath: pidsFile, contents: nil) ? FileHandle(forWritingAtPath: pidsFile) : nil) {
-        h.seekToEndOfFile()
-        h.write("\(process.processIdentifier)\n".data(using: .utf8)!)
-        h.closeFile()
-    }
+    appendToPidsFile("\(process.processIdentifier)")
     var hit: UInt64?
     while hit == nil && machMs(Int64(now() - t0)) < timeout * 1000 {
         sleepMs(2)

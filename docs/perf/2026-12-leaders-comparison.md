@@ -479,6 +479,9 @@ python3 -I scripts/perf/analyze.py /tmp/perf-out/summary.json /tmp/perf-out/resu
 ```
 
 - The calling process needs Accessibility (window placement and key events) and Screen Recording (ScreenCaptureKit).
+- The harness refuses to start while Ntilde (the same executable), iTerm2 or Ghostty is already running, and it quits
+  only the processes it launched. It stops its own Ntilde daemon with `mux kill-server` on its private app-data root.
+- Desktop-free self-checks: `python3 -I scripts/perf/test_perf_helpers.py` and `node --test scripts/perf/lease-release.test.mjs`.
 - Expect about 60 minutes of desktop time for the full set. The harness types into the terminals it launches, so
   leave the Mac alone while it runs.
 - `run_leaders.py` places windows at `PLACE` (CG global points of the built-in display in this machine's layout).

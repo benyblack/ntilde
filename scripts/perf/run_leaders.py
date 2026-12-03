@@ -50,6 +50,48 @@ printf '\\e[2 q'
 '''
 
 
+def process_table():
+    """(pid, full command line) for every process; -ww so a long command line is never cut at the terminal width."""
+    rows = []
+    for line in subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
+        pid_text, _, command = line.strip().partition(" ")
+        if pid_text.isdigit():
+            rows.append((int(pid_text), command.strip()))
+    return rows
+
+
+def runs_executable(command, exe):
+    """Whether a command line runs `exe` itself (not one that merely names the path as an argument)."""
+    return command == exe or command.startswith(exe + " ")
+
+
+def process_start_epoch(pid):
+    """Start time of `pid` in seconds since the epoch (`ps` reports whole seconds), or None if it is gone."""
+    text = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True,
+                          env={**os.environ, "LC_ALL": "C"}).stdout.strip()
+    if not text:
+        return None
+    return time.mktime(time.strptime(" ".join(text.split()), "%a %b %d %H:%M:%S %Y"))
+
+
+DOTNET_EPOCH_TICKS = 621355968000000000  # .NET ticks (100 ns) at 1970-01-01T00:00:00Z
+
+
+def is_described_daemon(pid, exe, start_ticks, command=None, start_epoch=None):
+    """The identity rule of docs/MODULE_OWNERSHIP.md (Ntilde.Mux.Contracts): the pid runs `<exe> mux serve` and started
+    when the descriptor says (its UTC ticks, here within the 1 s resolution of `ps`). A recycled pid fails the start
+    time even when it is another daemon of the same build."""
+    if command is None:
+        command = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    if not (runs_executable(command, exe) and command[len(exe):].split()[:2] == ["mux", "serve"]):
+        return False
+    if start_epoch is None:
+        start_epoch = process_start_epoch(pid)
+    if start_epoch is None:
+        return False
+    return abs(start_epoch - (start_ticks - DOTNET_EPOCH_TICKS) / 1e7) < 1.5
+
+
 def log(*parts):
     print(time.strftime("%H:%M:%S"), *parts, flush=True)
 
@@ -103,6 +145,14 @@ class Harness:
             with open(self.pids_file, "a") as f:
                 f.write(f"{pid}\n")
 
+    def record_intent(self, exe):
+        """Written before every launch, so the lease wrapper knows which executables this run may have started even if
+        it is interrupted between the spawn and record_pid: without a cleanup acknowledgement it then checks that none
+        of them is running before it releases the lease."""
+        if self.pids_file:
+            with open(self.pids_file, "a") as f:
+                f.write(f"launch {exe}\n")
+
     @staticmethod
     def alive(pid):
         try:  # reap first: an exited child of this harness is a zombie that still answers kill(pid, 0)
@@ -139,12 +189,12 @@ class Harness:
             with open(os.path.join(root, "mux", "mux-endpoint.json")) as f:
                 descriptor = json.load(f)
             daemon = int(descriptor.get("pid") or descriptor.get("Pid") or 0)  # MuxJsonContext writes camelCase
+            start_ticks = descriptor.get("startTime")
         except (OSError, ValueError):
             return None
-        if daemon <= 1:
+        if daemon <= 1 or not start_ticks:
             return None
-        command = subprocess.run(["ps", "-o", "command=", "-p", str(daemon)], capture_output=True, text=True).stdout.strip()
-        return daemon if command.startswith(self.apps[name]["exe"] + " ") and " mux serve" in command else None
+        return daemon if is_described_daemon(daemon, self.apps[name]["exe"], start_ticks) else None
 
     def other_instances(self, name):
         """Processes of the same app that this harness did not launch. The harness refuses to run beside them, so it can
@@ -154,11 +204,10 @@ class Harness:
         # an argument, such as this harness's own, does not count. iTerm2 and Ghostty match from any install location.
         suffix = {"iterm2": "/Contents/MacOS/iTerm2", "ghostty": "/Contents/MacOS/ghostty"}.get(name)
         found = []
-        for line in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
-            pid_text, _, command = line.strip().partition(" ")
+        for pid, command in process_table():
             first = command.split(" ", 1)[0]
-            if (suffix and first.endswith(suffix)) or (not suffix and first == exe):
-                found.append(int(pid_text))
+            if (suffix and first.endswith(suffix)) or (not suffix and runs_executable(command, exe)):
+                found.append(pid)
         return found
 
     def require_no_other_instance(self, name):
@@ -180,15 +229,18 @@ class Harness:
 
     def stop_ntilde_daemon(self, name):
         """The daemon keeps the environment of the launch that started it and would serve the next launch's shells,
-        so every Ntilde launch here starts without one (the first-launch path) and the daemon is stopped after."""
-        for helper in self.helper_pids(name, 0):
-            os.kill(helper, signal.SIGTERM)
-            for _ in range(50):
-                if not self.alive(helper):
-                    break
-                time.sleep(0.1)
-            if self.alive(helper):
-                os.kill(helper, signal.SIGKILL)
+        so every Ntilde launch here starts without one (the first-launch path) and the daemon is stopped after.
+        Stopped through the app's own `mux kill-server` on this variant's private root, never by signalling a pid: it
+        asks the daemon listening on that root's endpoint to shut down, and only a version-mismatched daemon is ever
+        terminated, after the CLI re-verifies its identity (`MuxDaemonStop.Terminate`). A stale descriptor whose pid
+        was recycled by another daemon, the user's included, is never signalled."""
+        root = self.ntilde_appdata.get(name, self.ntilde_appdata["ntilde"])
+        if not os.path.exists(os.path.join(root, "mux", "mux-endpoint.json")):
+            return
+        env = {**os.environ, "NTILDE_APPDATA_ROOT": root}
+        r = subprocess.run([self.apps[name]["exe"], "mux", "kill-server"], env=env, capture_output=True, text=True, timeout=60)
+        if r.returncode != 0 and "No multiplexer is running" not in r.stderr:
+            raise RuntimeError(f"{name}: mux kill-server failed ({r.returncode}): {r.stderr.strip()}")
 
     def quit(self, name, pid, ctrl):
         self.record_helpers(name, pid)
@@ -235,6 +287,7 @@ class Harness:
         self.note_preexisting_helpers(name)
         app = self.apps[name]
         log_path = os.path.join(ctrl, "app.log")
+        self.record_intent(app["exe"])
         proc = subprocess.Popen([app["exe"], *app["args"]], env=self.env(name, ctrl, extra_env), stdout=open(log_path, "w"),
                                 stderr=subprocess.STDOUT, start_new_session=True)
         self.record_pid(proc.pid)
@@ -266,15 +319,31 @@ class Harness:
         for i in range(samples):
             if i:
                 time.sleep(1.0)
-            reading = {"footprintMB": self.footprint(pid), "rssMB": self.rss(pid), "helpers": []}
-            for helper in self.helper_pids(name, pid):
-                reading["helpers"].append({"pid": helper, "footprintMB": self.footprint(helper), "rssMB": self.rss(helper)})
-            reading["totalFootprintMB"] = (reading["footprintMB"] or 0) + sum(h["footprintMB"] or 0 for h in reading["helpers"])
-            reading["totalRssMB"] = (reading["rssMB"] or 0) + sum(h["rssMB"] or 0 for h in reading["helpers"])
-            readings.append(reading)
+            reading = None
+            for _ in range(3):  # footprint occasionally fails to attach; a failed reading is retried, never counted as 0
+                reading = self.memory_reading(name, pid)
+                if reading is not None:
+                    break
+                time.sleep(0.5)
+            if reading is not None:
+                readings.append(reading)
+        if not readings:
+            raise RuntimeError(f"{name}: footprint unavailable for pid {pid} or a helper")
         return {"readings": readings,
                 "totalFootprintMB": statistics.median(r["totalFootprintMB"] for r in readings),
                 "totalRssMB": statistics.median(r["totalRssMB"] for r in readings)}
+
+    def memory_reading(self, name, pid):
+        """One reading of the app plus its helpers, or None when any footprint or RSS could not be read."""
+        reading = {"footprintMB": self.footprint(pid), "rssMB": self.rss(pid), "helpers": []}
+        for helper in self.helper_pids(name, pid):
+            reading["helpers"].append({"pid": helper, "footprintMB": self.footprint(helper), "rssMB": self.rss(helper)})
+        parts = [reading] + reading["helpers"]
+        if any(part["footprintMB"] is None or part["rssMB"] is None for part in parts):
+            return None
+        reading["totalFootprintMB"] = sum(part["footprintMB"] for part in parts)
+        reading["totalRssMB"] = sum(part["rssMB"] for part in parts)
+        return reading
 
     # ---- cold start ------------------------------------------------------------------------------------
     def coldstart(self, name, index):
@@ -291,6 +360,7 @@ class Harness:
         env = self.env(name, ctrl, extra)
         result_path = os.path.join(ctrl, "coldstart.json")
         # termperf appends the app's pid to PERF_LAUNCHED_PIDS_FILE itself, right after spawning it.
+        self.record_intent(app["exe"])
         r = subprocess.run([self.termperf, "coldstart", result_path, "20", app["exe"], *app["args"]], env=env,
                            capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
@@ -465,6 +535,8 @@ class Harness:
             self.wait_file(res, 600)
             with open(res) as f:
                 payload = json.load(f)
+            if not payload.get("ok"):
+                raise RuntimeError(f"{label} payload failed: {payload}")
             with open(out) as f:
                 frames = json.load(f)
             runs[label] = {"payload": payload, **frames}
@@ -499,6 +571,8 @@ class Harness:
         while len([p for p in os.listdir(ctrl) if p.startswith("tab-")]) < 3 and time.time() < deadline:
             time.sleep(0.2)
         count = len([p for p in os.listdir(ctrl) if p.startswith("tab-")])
+        if count != 3:
+            raise RuntimeError(f"{name}: {count} extra tabs confirmed, not 3; the 4-tab reading would be wrong")
         time.sleep(6)
         sample = self.memory(name, pid)
         sample["extraTabs"] = count
@@ -518,7 +592,35 @@ def guarded(run, name, index):
         return {"app": name, "index": index, "error": repr(error)}
 
 
+def carry_lease_marker():
+    """Put the lease's worker marker on this process's own command line (re-exec once). Lease recovery
+    (scripts/terminfo/desktop-lock.mjs, findMarkedProcesses) scans command lines for it, so a harness still running
+    after its wrapper died keeps the lease from being recovered. Returns the marker."""
+    marker = os.environ.get("PERF_LEASE_MARKER", "")
+    if not marker.startswith("--ntilde-terminfo-"):
+        sys.exit("run under scripts/perf/with-desktop-lock.mjs (no lease marker)")
+    if marker not in sys.argv[1:]:
+        os.execv(sys.executable, [sys.executable, "-I", os.path.abspath(__file__), *sys.argv[1:], marker])
+    return marker
+
+
+def cleanup_is_complete(pids_file, alive, table):
+    """True when every pid the run recorded has exited and no executable it set out to launch is running. `alive` and
+    `table` are injected so the check can be tested without processes."""
+    pids, exes = [], []
+    if pids_file and os.path.exists(pids_file):
+        for line in open(pids_file).read().splitlines():
+            if line.startswith("launch "):
+                exes.append(line[len("launch "):])
+            elif line.strip().isdigit():
+                pids.append(int(line))
+    if any(alive(pid) for pid in pids):
+        return False
+    return not any(runs_executable(command, exe) for _, command in table() for exe in exes)
+
+
 def main():
+    marker = carry_lease_marker()
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--termperf", required=True)
@@ -531,7 +633,9 @@ def main():
     parser.add_argument("--latency-samples", type=int, default=200)
     parser.add_argument("--coldstarts", type=int, default=10)
     parser.add_argument("--phases", default="coldstart,sessions,metrics")
-    args = parser.parse_args()
+    args, extra = parser.parse_known_args()
+    if extra != [marker]:
+        parser.error(f"unrecognized arguments: {' '.join(a for a in extra if a != marker)}")
     if not os.environ.get("PERF_DESKTOP_LEASE"):
         sys.exit("run under scripts/perf/with-desktop-lock.mjs")
     os.makedirs(args.out, exist_ok=True)
@@ -543,9 +647,11 @@ def main():
     results_path = os.path.join(args.out, "results.json")
     results = json.load(open(results_path)) if os.path.exists(results_path) else {"coldstart": [], "sessions": [], "metrics": []}
 
-    def save():
-        with open(results_path, "w") as f:
+    def save():  # temp file + rename, so an interrupted dump never destroys the checkpoint
+        tmp = results_path + ".tmp"
+        with open(tmp, "w") as f:
             json.dump(results, f, indent=1)
+        os.replace(tmp, results_path)
 
     try:
         run_phases(h, apps, phases, args, results, save)
@@ -553,6 +659,10 @@ def main():
         for name in apps:  # leave no daemon of ours behind, whatever failed
             if name.startswith("ntilde"):
                 h.stop_ntilde_daemon(name)
+        # The wrapper releases the lease on this acknowledgement; without it, it checks independently or retains.
+        ack = os.environ.get("PERF_CLEANUP_ACK")
+        if ack and cleanup_is_complete(h.pids_file, Harness.alive, process_table):
+            open(ack, "w").close()
     log("done")
 
 
