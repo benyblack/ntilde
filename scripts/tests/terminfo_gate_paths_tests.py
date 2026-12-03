@@ -118,8 +118,8 @@ def wiring(text):
         if 'terminfo_detect' not in needs(block) or re.findall(r'^    if: (.*)$', block, re.M) != [JOB_GATE]:
             found.append(f'{name} does not wait for terminfo_detect and skip only on run=false')
     scripts = all_jobs.get('script_self_tests', '')
-    if 'terminfo_detect' not in needs(scripts) or re.search(r'^    if:', scripts, re.M):
-        found.append('script_self_tests must wait for terminfo_detect without skipping as a whole')
+    if 'terminfo_detect' not in needs(scripts) or re.findall(r'^    if: (.*)$', scripts, re.M) != ['${{ !cancelled() }}']:
+        found.append('script_self_tests must wait for terminfo_detect, run even when it failed, and never skip as a whole')
     if MATRIX not in scripts:
         found.append('script_self_tests does not keep every shard unless terminfo_detect said run=false')
     seen = set()
@@ -265,7 +265,8 @@ def main():
         'a quick check that skips with it': wiring(text.replace(
             "      - name: Self-test the NuGet cache paths\n        if: matrix.shard == 'rest'\n",
             f"      - name: Self-test the NuGet cache paths\n        if: matrix.shard == 'rest' && {STEP_GATE}\n", 1)),
-        'the whole self-test job skipping': wiring(text.replace(scripts, scripts.replace('    needs: terminfo_detect\n', f'    needs: terminfo_detect\n    if: {JOB_GATE}\n', 1), 1)),
+        'the whole self-test job skipping': wiring(text.replace(scripts, scripts.replace('    if: ${{ !cancelled() }}\n', f'    if: {JOB_GATE}\n', 1), 1)),
+        'the self-test job skipping when detection failed': wiring(text.replace(scripts, scripts.replace('    if: ${{ !cancelled() }}\n', '', 1), 1)),
         'a diff that detects renames': wiring(text.replace(
             'changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"\n          echo "Changed files against the base:"\n          echo "$changed"\n          result="$(bash scripts/ci/terminfo-gate-paths.sh',
             'changed="$(git diff --name-only HEAD^1 HEAD)"\n          echo "Changed files against the base:"\n          echo "$changed"\n          result="$(bash scripts/ci/terminfo-gate-paths.sh', 1)),

@@ -51,7 +51,7 @@ def main():
     mutants = [
         real.replace('          scripts/terminfo/osc5-grading-collector.test.mjs\n', ''),
         real.replace('  terminfo_real_bundle:\n', '  terminfo_real_bundle:\n    if: false\n'),
-        real.replace(f'    needs: terminfo_detect\n    if: {TERMINFO_GATE}\n', '    if: false\n', 2),
+        real.replace(jobs(real)['terminfo_real_bundle'], jobs(real)['terminfo_real_bundle'].replace(f'    if: {TERMINFO_GATE}\n', '    if: false\n', 1), 1),
         real.replace("NTILDE_TERMINFO_REAL_BUNDLE_REQUIRED: '1'", "NTILDE_TERMINFO_REAL_BUNDLE_REQUIRED: '0'"),
         real.replace(', terminfo_real_bundle, analyzers]', ', analyzers]'),
         real.replace('needs.terminfo_real_bundle.result', 'needs.terminfo_real_bundle.outputs'),
