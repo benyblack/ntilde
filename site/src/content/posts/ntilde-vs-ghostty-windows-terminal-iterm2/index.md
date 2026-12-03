@@ -147,7 +147,7 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix; about 230 MB with it | **77–229 MB** | about 745 MB |
+| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix (the app alone, after one more frame); about 230 MB with it | **77–229 MB** | about 745 MB |
 | Peak memory since launch (app process only) | 6.1 GB before the fix; about 470 MB with it | **247–255 MB** | 572–885 MB |
 
 Before the fix, Ntilde only fell to that 2.2 GB once it drew another frame. In runs where no
@@ -162,7 +162,7 @@ CJK text the same problem left Ntilde at 5.2 GB. The fix
 ([#1158](https://github.com/benyblack/ntilde/pull/1158), which also carries
 [#1159](https://github.com/benyblack/ntilde/pull/1159)) is merged for the next release and brings these
 to a few hundred megabytes. The "with it" figures come from the NativeAOT build of `main` at `9b11d0a30`,
-after the merge, measured the same way. [From 5.2 GB to 320 MB](/blog/memory-after-colour-heavy-output/) tells how we found and
+after the merge. [From 5.2 GB to 320 MB](/blog/memory-after-colour-heavy-output/) tells how we found and
 fixed it.
 
 ## Where Ntilde is different
