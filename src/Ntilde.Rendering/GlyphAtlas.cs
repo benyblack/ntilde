@@ -41,8 +41,20 @@ namespace Ntilde.Rendering
         public const int PageSize = 256;
 
         private readonly AtlasPacker _packer = new();
+        private readonly Func<SKImageInfo, SKSurface?> _createSurface;
         private readonly List<SKSurface> _alphaPages = new();
         private readonly List<SKSurface> _colorPages = new();
+
+        public GlyphAtlas()
+            : this(info => SKSurface.Create(info))
+        {
+        }
+
+        /// <summary>For tests: how a page's surface is made, so a failed allocation can be simulated.</summary>
+        internal GlyphAtlas(Func<SKImageInfo, SKSurface?> createSurface)
+        {
+            _createSurface = createSurface;
+        }
 
         /// <summary>Number of pages currently allocated for <paramref name="type"/>.</summary>
         public int PageCount(AtlasType type) => Pages(type).Count;
@@ -63,8 +75,14 @@ namespace Ntilde.Rendering
                 // Rgba8888 for both types: DrawAtlas with SKBlendMode.Modulate multiplies texture RGB (must be
                 // white=255) by vertex color to tint glyphs. Alpha8 would give RGB=(0,0,0), so every glyph would
                 // render black.
-                var surface = SKSurface.Create(new SKImageInfo(placement.PageWidth, placement.PageHeight, SKColorType.Rgba8888))
-                    ?? throw new InvalidOperationException($"Could not create a {placement.PageWidth}x{placement.PageHeight} glyph atlas page.");
+                var surface = _createSurface(new SKImageInfo(placement.PageWidth, placement.PageHeight, SKColorType.Rgba8888));
+                if (surface is null)
+                {
+                    // Undo the reservation first, or a later glyph is placed on a page with no surface.
+                    _packer.UndoNewPage(type);
+                    throw new InvalidOperationException($"Could not create a {placement.PageWidth}x{placement.PageHeight} glyph atlas page.");
+                }
+
                 surface.Canvas.Clear(SKColors.Transparent);
                 Pages(type).Add(surface);
             }

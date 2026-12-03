@@ -393,7 +393,7 @@ namespace Ntilde.Rendering
                 h = Math.Max(1, (int)Math.Ceiling(bounds.Bottom) - top);
             }
 
-            // Pack() adds a 1px gutter, so the usable maximum is one less than the surface.
+            // The old single surface's limit, kept: such a glyph is drawn without the atlas.
             if (w >= GlyphAtlas.AtlasSize || h >= GlyphAtlas.AtlasSize)
             {
                 tooLargeForAtlas = true;

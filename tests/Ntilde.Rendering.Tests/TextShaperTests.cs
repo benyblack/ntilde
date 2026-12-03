@@ -108,8 +108,13 @@ namespace Ntilde.Rendering.Tests
             Assert.SkipWhen(typeface is null, $"no font on this host covers '{probe}'");
             using var font = new SKFont(typeface);
             bool covers = font.ContainsGlyphs(text.Replace(" ", string.Empty, StringComparison.Ordinal));
-            if (!covers) typeface!.Dispose();
-            Assert.SkipUnless(covers, $"the font matched for '{probe}' ({typeface!.FamilyName}) lacks glyphs of \"{text}\"");
+            if (!covers)
+            {
+                string family = typeface!.FamilyName; // read before Dispose: the getter goes through the native handle
+                typeface.Dispose();
+                Assert.Skip($"the font matched for '{probe}' ({family}) lacks glyphs of \"{text}\"");
+            }
+
             return typeface!;
         }
 

@@ -81,12 +81,12 @@ public class GlyphAtlasPagingTests
     }
 
     [Fact]
-    public void PagesStopAtTheSamePixelBudgetAsTheOldSingleSurface()
+    public void PagesStopAtTheGlyphBudget()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
 
         using var atlas = new GlyphAtlas();
-        int pagesInBudget = GlyphAtlas.AtlasSize / GlyphAtlas.PageSize * (GlyphAtlas.AtlasSize / GlyphAtlas.PageSize);
+        int pagesInBudget = (int)(AtlasPacker.GlyphAreaBudget / (GlyphAtlas.PageSize * GlyphAtlas.PageSize));
 
         // With its 1px gutter, a (PageSize - 1)² glyph fills a page by itself.
         for (int i = 0; i < pagesInBudget; i++)
@@ -102,7 +102,62 @@ public class GlyphAtlasPagingTests
         atlas.Reset();
         Assert.Equal(0, atlas.PageCount(AtlasType.Alpha8));
         Assert.NotNull(atlas.Pack(GlyphAtlas.AtlasSize - 1, GlyphAtlas.AtlasSize - 1, AtlasType.Alpha8));
-        Assert.Null(atlas.Pack(1, 1, AtlasType.Alpha8));
+        Assert.Null(atlas.Pack(GlyphAtlas.AtlasSize - 1, GlyphAtlas.AtlasSize - 1, AtlasType.Alpha8));
+    }
+
+    [Fact]
+    public void APageWhoseSurfaceCannotBeMadeIsNotReserved()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        bool fail = false;
+        using var atlas = new GlyphAtlas(info => fail ? null : SKSurface.Create(info));
+        AtlasSlot first = atlas.Pack(10, 10, AtlasType.Alpha8)!.Value;
+
+        fail = true;
+        Assert.Throws<InvalidOperationException>(() => atlas.Pack(200, 200, AtlasType.Alpha8));
+        Assert.Equal(1, atlas.PageCount(AtlasType.Alpha8));
+        Assert.Equal(GlyphAtlas.PageSize * GlyphAtlas.PageSize * 4L, atlas.AllocatedBytes);
+
+        // Once memory is back, the next page gets the index of the one that failed, and has a surface to draw on.
+        fail = false;
+        AtlasSlot large = atlas.Pack(200, 200, AtlasType.Alpha8)!.Value;
+        Assert.Equal(1, large.Page);
+        atlas.DrawGlyph(large, canvas => canvas.Clear(SKColors.White), AtlasType.Alpha8);
+        Assert.Equal(first.Page, atlas.Pack(10, 10, AtlasType.Alpha8)!.Value.Page);
+    }
+
+    [Fact]
+    public void AColourSpriteSamplesTransparentPixelsOnEverySideWhereverItIsPacked()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        // Colour sprites are drawn with linear filtering, so the ring of pixels round each one is what an edge
+        // sample blends with. It must be transparent at a page's top-left corner as much as in the interior.
+        using var atlas = new GlyphAtlas();
+        var slots = new List<AtlasSlot>();
+        for (int i = 0; i < 12; i++) slots.Add(atlas.Pack(30, 30, AtlasType.Color)!.Value);
+        slots.Add(atlas.Pack(200, 30, AtlasType.Color)!.Value);
+        foreach (var slot in slots) atlas.DrawGlyph(slot, canvas => canvas.Clear(SKColors.Red), AtlasType.Color);
+
+        foreach (var slot in slots)
+        {
+            using var page = atlas.GeneratePageImage(AtlasType.Color, slot.Page);
+            using var bitmap = SKBitmap.FromImage(page);
+            var r = SKRectI.Round(slot.Rect);
+            Assert.True(r.Left >= 1 && r.Top >= 1 && r.Right < bitmap.Width && r.Bottom < bitmap.Height, $"{r} touches its {bitmap.Width}x{bitmap.Height} page's edge");
+            for (int x = r.Left - 1; x <= r.Right; x++)
+            {
+                Assert.Equal(0, bitmap.GetPixel(x, r.Top - 1).Alpha);
+                Assert.Equal(0, bitmap.GetPixel(x, r.Bottom).Alpha);
+            }
+
+            for (int y = r.Top - 1; y <= r.Bottom; y++)
+            {
+                Assert.Equal(0, bitmap.GetPixel(r.Left - 1, y).Alpha);
+                Assert.Equal(0, bitmap.GetPixel(r.Right, y).Alpha);
+            }
+        }
     }
 
     [Fact]
@@ -317,27 +372,6 @@ public class GlyphAtlasPagingTests
         {
             Assert.NotNull(atlas.Pack(GlyphAtlas.PageSize - 1, GlyphAtlas.PageSize - 1, AtlasType.Alpha8));
         }
-    }
-
-    [Theory]
-    [InlineData(128, 128)] // padded 129²: more than half a page, so a page of exactly that size
-    [InlineData(127, 127)] // padded 128²: exactly half, four to an ordinary page
-    [InlineData(200, 100)] // over half one way only: a page of its own too
-    [InlineData(129, 10)]  // long and short
-    [InlineData(40, 40)]   // ordinary
-    [InlineData(100, 100)] // padded 101²: four to a page, so the budget is glyph area, not page area
-    [InlineData(85, 85)]   // the worst page waste (86² padded)
-    public void LargeGlyphsFitAtLeastAsManyAsTheOldSingleSurface(int width, int height)
-    {
-        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-
-        using var atlas = new GlyphAtlas();
-        int fitted = 0;
-        while (atlas.Pack(width, height, AtlasType.Alpha8) != null) fitted++;
-
-        // The old atlas was one 1024² shelf-packed surface with the same one-pixel gutter.
-        int oldSurface = (GlyphAtlas.AtlasSize / (width + 1)) * (GlyphAtlas.AtlasSize / (height + 1));
-        Assert.True(fitted >= oldSurface, $"{fitted} glyphs of {width}x{height} fit, the old 1024² surface held {oldSurface}");
     }
 
     [Fact]

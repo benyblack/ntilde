@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SkiaSharp;
 
@@ -5,26 +6,34 @@ namespace Ntilde.Rendering
 {
     /// <summary>
     /// Where glyphs go in a paged atlas, with no pixels: <see cref="GlyphAtlas"/> creates a surface for each new page
-    /// this reports. Kept free of Skia surfaces so its capacity can be checked for every glyph size.
+    /// this reports. Kept free of Skia surfaces so its capacity can be checked for every glyph size and mix.
     /// </summary>
     /// <remarks>
     /// The atlas used to be one 1024² surface per type, shelf-packed. Pages make glyph additions cheap, but a fixed
-    /// page size wastes the ends of shelves differently from one big surface, so counting the budget in page area
-    /// held fewer glyphs of some sizes than the old surface did (and a working set between the two re-rasterized
-    /// every pass). So the budget is the glyph area the old surface could hold, <see cref="GlyphAtlas.AtlasSize"/>²
-    /// padded pixels per type: for any uniform glyph size, as many fit as fitted before. A separate cap on page area
-    /// bounds the memory that shelf waste costs; the worst uniform size (86×86 padded) needs 1.94 times the old
-    /// surface's area to hold the old count, so the cap is twice it.
+    /// page size wastes the ends of shelves differently from one big surface, so a working set the old surface held
+    /// could overflow the pages (and a working set between the two re-rasterizes every pass). Two limits stop that
+    /// and still bound memory: the padded glyph pixels a type may hold, <see cref="GlyphAreaBudget"/>, and the page
+    /// pixels it may allocate, <see cref="PageAreaCap"/>. Both carry headroom over the old surface instead of
+    /// matching it exactly, because a packer that differs from the old one can always be beaten by some mix of
+    /// sizes: the glyph budget covers colour sprites' wider gutter, and the page cap covers shelf waste, which for
+    /// two widths alternating on one shelf height reaches 2.4 times the old surface's area. Neither limit costs
+    /// memory until a working set needs it; at the cap a type holds 10 MiB of pages, against the old 4 MiB.
+    /// The capacity tests check a seeded random set of mixes against a model of the old surface.
     /// </remarks>
     internal sealed class AtlasPacker
     {
         public const int PageSize = GlyphAtlas.PageSize;
 
-        /// <summary>Padded glyph pixels a type may hold: what the old 1024² surface held at most.</summary>
-        public const long GlyphAreaBudget = (long)GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize;
+        /// <summary>
+        /// Padded glyph pixels a type may hold: half as much again as the old 1024² surface's area, which covers the
+        /// extra gutter of colour sprites down to the smallest (a 6×7 sprite pads to 1.29 times its old area).
+        /// </summary>
+        public const long GlyphAreaBudget = (long)GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize * 3 / 2;
 
-        /// <summary>Page pixels a type may allocate: the glyph budget plus room for shelf waste.</summary>
-        public const long PageAreaCap = 2 * GlyphAreaBudget;
+        /// <summary>
+        /// Page pixels a type may allocate, which is what bounds its memory: 2.5 times the old surface, 10 MiB.
+        /// </summary>
+        public const long PageAreaCap = (long)GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize * 5 / 2;
 
         public readonly record struct Placement(int Page, SKRect Rect, bool NewPage, int PageWidth, int PageHeight);
 
@@ -45,6 +54,9 @@ namespace Ntilde.Rendering
 
             // The ordinary page being filled, or -1. A page of its own for a large glyph never becomes it.
             public int Open = -1;
+
+            // What the last Pack changed when it added a page, so a page whose surface could not be made is undone.
+            public (long GlyphArea, long PageArea, int Open)? BeforeNewPage;
         }
 
         private readonly TypeState _alpha = new();
@@ -53,6 +65,15 @@ namespace Ntilde.Rendering
         public int PageCount(AtlasType type) => State(type).Pages.Count;
 
         public long PageArea(AtlasType type) => State(type).PageArea;
+
+        /// <summary>
+        /// Transparent pixels kept on the top and left of a sprite. Every sprite has one on its right and bottom,
+        /// which is the left or top one of its neighbour, so alpha sprites (drawn unfiltered, at the cell's exact
+        /// size) need nothing more. Colour sprites are drawn with linear filtering and may be scaled: at a page's
+        /// top or left edge Skia would clamp to the sprite's own edge pixels where an interior sprite samples the
+        /// gutter, so where the packer put it would change the pixels drawn.
+        /// </summary>
+        public static int Inset(AtlasType type) => type == AtlasType.Color ? 1 : 0;
 
         /// <summary>
         /// Room for a <paramref name="width"/> × <paramref name="height"/> glyph, or null when it can never fit or the
@@ -64,8 +85,10 @@ namespace Ntilde.Rendering
             if (width < 1 || height < 1 || width >= GlyphAtlas.AtlasSize || height >= GlyphAtlas.AtlasSize) return null;
 
             var state = State(type);
-            int pw = width + 1; // a one-pixel gutter against bleeding
-            int ph = height + 1;
+            state.BeforeNewPage = null;
+            int inset = Inset(type);
+            int pw = width + 1 + inset; // a one-pixel gutter against bleeding, and the inset
+            int ph = height + 1 + inset;
             long area = (long)pw * ph;
             if (state.GlyphArea + area > GlyphAreaBudget) return null;
 
@@ -74,17 +97,19 @@ namespace Ntilde.Rendering
             if (pw > PageSize / 2 || ph > PageSize / 2)
             {
                 if (state.PageArea + area > PageAreaCap) return null;
+                state.BeforeNewPage = (state.GlyphArea, state.PageArea, state.Open);
                 state.Pages.Add(new Page(pw, ph));
                 state.PageArea += area;
                 state.GlyphArea += area;
-                return new Placement(state.Pages.Count - 1, SKRect.Create(0, 0, width, height), true, pw, ph);
+                return new Placement(state.Pages.Count - 1, SKRect.Create(inset, inset, width, height), true, pw, ph);
             }
 
             bool newPage = false;
-            if (state.Open < 0 || !TryPlace(state.Pages[state.Open], pw, ph, out _))
+            if (state.Open < 0 || !TryPlace(state.Pages[state.Open], pw, ph, out _, out _))
             {
                 long pageArea = (long)PageSize * PageSize;
                 if (state.PageArea + pageArea > PageAreaCap) return null;
+                state.BeforeNewPage = (state.GlyphArea, state.PageArea, state.Open);
                 state.Pages.Add(new Page(PageSize, PageSize));
                 state.PageArea += pageArea;
                 state.Open = state.Pages.Count - 1; // the previous ordinary page is full: nothing goes there again
@@ -92,38 +117,45 @@ namespace Ntilde.Rendering
             }
 
             var page = state.Pages[state.Open];
-            TryPlace(page, pw, ph, out SKRect rect);
-            Commit(page, rect, pw, ph);
+            TryPlace(page, pw, ph, out int x, out int y);
+            Commit(page, x, y, pw, ph);
             state.GlyphArea += area;
-            return new Placement(state.Open, rect, newPage, page.Width, page.Height);
+            return new Placement(state.Open, SKRect.Create(x + inset, y + inset, width, height), newPage, page.Width, page.Height);
         }
 
-        /// <summary>Where the glyph would go on <paramref name="page"/>, without moving its cursor.</summary>
-        private static bool TryPlace(Page page, int pw, int ph, out SKRect rect)
+        /// <summary>
+        /// Undoes the last <see cref="Pack"/> of <paramref name="type"/>, which must have reported a new page: for
+        /// when that page's surface could not be created, so no later placement points at a page that is not there.
+        /// </summary>
+        public void UndoNewPage(AtlasType type)
         {
-            int x = page.NextX;
-            int y = page.ShelfY;
-            int shelfHeight = page.MaxShelfHeight;
+            var state = State(type);
+            if (state.BeforeNewPage is not { } before)
+            {
+                throw new InvalidOperationException("The last placement of this type did not add a page.");
+            }
+
+            state.Pages.RemoveAt(state.Pages.Count - 1);
+            (state.GlyphArea, state.PageArea, state.Open) = before;
+            state.BeforeNewPage = null;
+        }
+
+        /// <summary>Where a padded glyph would go on <paramref name="page"/>, without moving its cursor.</summary>
+        private static bool TryPlace(Page page, int pw, int ph, out int x, out int y)
+        {
+            x = page.NextX;
+            y = page.ShelfY;
             if (x + pw > page.Width)
             {
-                y += shelfHeight; // would overflow this shelf: start the next one
+                y += page.MaxShelfHeight; // would overflow this shelf: start the next one
                 x = 0;
             }
 
-            if (y + ph > page.Height)
-            {
-                rect = default;
-                return false;
-            }
-
-            rect = SKRect.Create(x, y, pw - 1, ph - 1);
-            return true;
+            return y + ph <= page.Height;
         }
 
-        private static void Commit(Page page, SKRect rect, int pw, int ph)
+        private static void Commit(Page page, int x, int y, int pw, int ph)
         {
-            int x = (int)rect.Left;
-            int y = (int)rect.Top;
             if (y != page.ShelfY) page.MaxShelfHeight = 0; // a new shelf
             page.NextX = x + pw;
             page.ShelfY = y;
@@ -138,6 +170,7 @@ namespace Ntilde.Rendering
                 state.GlyphArea = 0;
                 state.PageArea = 0;
                 state.Open = -1;
+                state.BeforeNewPage = null;
             }
         }
 
