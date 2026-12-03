@@ -43,7 +43,10 @@ def load(paths):
     for path in paths:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        merged["versions"].update(data.get("versions", {}))
+        for app, version in data.get("versions", {}).items():  # one label per app: refuse to merge two versions
+            if merged["versions"].get(app, version) != version:
+                sys.exit(f"{path}: {app} {version} conflicts with {merged['versions'][app]} from an earlier file")
+            merged["versions"][app] = version
         for kind in [k for k in merged if k != "versions"]:
             per_app = {}
             for entry in data.get(kind, []):
@@ -126,6 +129,9 @@ def main():
         ms = [x["ms"] for s in data["sessions"].get(app, []) for x in s.get("latency", {}).get("samples", [])]
         missed = sum(s.get("latency", {}).get("missed", 0) for s in data["sessions"].get(app, []))
         if not ms:
+            if missed:  # every key missed: show it, never drop the app
+                summary.setdefault(app, {})["latency"] = {"n": 0, "missed": missed}
+                lines.append(f"| {LABEL[app]} | 0 | – | – | – | – | {missed} |")
             continue
         st = stats(ms)
         summary.setdefault(app, {})["latency"] = {**st, "missed": missed}
@@ -140,6 +146,10 @@ def main():
             runs = [s for s in data["latency"].get(app, []) if "latency" in s]
             samples = [x for s in runs for x in s["latency"]["samples"]]
             if not samples:
+                missed = sum(s["latency"].get("missed", 0) for s in runs)
+                if missed:  # every key missed: show it, never drop the app
+                    summary.setdefault(app, {})["latencyPhase"] = {"n": 0, "missed": missed, "sessions": len(runs)}
+                    lines.append(f"| {LABEL[app]} | 0 | – | – | – | – | {missed} | – | – |")
                 continue
             st = stats([x["ms"] for x in samples])
             old = [x["oldMs"] for x in samples if "oldMs" in x]

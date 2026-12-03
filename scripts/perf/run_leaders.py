@@ -113,6 +113,8 @@ def process_start_epoch(pid):
 
 
 ITERM_HELPER_PATTERN = "iTermServer-"
+TARGETED_COMMANDS = ("fit", "key", "latency", "frames", "terminate")
+MEMORY_PAYLOAD_BYTES = 4 * 52_428_800  # the clean-memory phase's "after 200 MB": 4 x ascii_ansi_50m at full scale
 MUX_ON_VARIANTS = ("ntilde", "ntilde-aot")  # default SessionPersistence (KeepOnClose); "ntilde-aot-direct" is off
 DOTNET_EPOCH_TICKS = 621355968000000000  # .NET ticks (100 ns) at 1970-01-01T00:00:00Z
 
@@ -396,6 +398,10 @@ class Harness:
 
     # ---- measurement primitives --------------------------------------------------------------------------
     def tp(self, *args, check=True, timeout=600):
+        # Every command that focuses, sizes, types into or quits a pid first checks it is still the app this harness
+        # launched (executable and start time): a pid reused by another app is never brought forward or sent input.
+        if args[0] in TARGETED_COMMANDS and not self.is_our_app(int(args[1])):
+            raise RuntimeError(f"termperf {args[0]}: pid {args[1]} is no longer the launched app")
         r = subprocess.run([self.termperf, *map(str, args)], capture_output=True, text=True, timeout=timeout)
         if check and r.returncode != 0:
             raise RuntimeError(f"termperf {args[0]} failed ({r.returncode}): {r.stderr.strip()} {r.stdout.strip()}")
@@ -622,7 +628,10 @@ class Harness:
             result["tabs4"] = self.tabs(name, pid, ctrl)
             # The output goes to the first tab's tty whichever tab is in front, so no tab switch is needed.
             files = [os.path.join(self.work, "ascii_ansi_50m.txt")]
-            self.command(ctrl, state, {"op": "throughput", "files": files, "reps": 4, "pause": 0.2}, timeout=1800)
+            if os.path.getsize(files[0]) * 4 != MEMORY_PAYLOAD_BYTES:  # a --scale smoke workload: the label would lie
+                raise RuntimeError(f"the after-200 MB reading needs the full-scale ascii_ansi_50m.txt, not {os.path.getsize(files[0])} bytes")
+            written = self.command(ctrl, state, {"op": "throughput", "files": files, "reps": 4, "pause": 0.2}, timeout=1800)
+            result["after200MBBytes"] = sum(run["bytes"] for run in written["runs"])
             time.sleep(6)
             result["after200MB"] = self.memory(name, pid)
             log(f"{name}#{index} memory: idle {result['idle']['totalFootprintMB']:.0f}, 4 tabs {result['tabs4']['totalFootprintMB']:.0f}, "
@@ -685,7 +694,8 @@ class Harness:
         with open(out) as f:
             data = json.load(f)
         ms = [s["ms"] for s in data["samples"]]
-        log(f"{name}: latency median {statistics.median(ms):.1f} ms over {len(ms)} (missed {data['missed']})")
+        median = f"{statistics.median(ms):.1f} ms" if ms else "unavailable (no sample observed)"
+        log(f"{name}: latency median {median} over {len(ms)} (missed {data['missed']})")
         return data
 
     def tabs(self, name, pid, ctrl):

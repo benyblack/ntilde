@@ -124,6 +124,15 @@ class WorkDirectory(unittest.TestCase):
             self.assertEqual(h.work, os.path.abspath("perf-work"))
 
 
+class TargetedCommands(unittest.TestCase):
+    def test_a_pid_that_is_no_longer_the_launched_app_gets_no_input(self):
+        h = rl.Harness.__new__(rl.Harness)
+        h.identity, h.termperf = {}, "/nonexistent/termperf"
+        for command in rl.TARGETED_COMMANDS:
+            with self.assertRaises(RuntimeError):
+                h.tp(command, 1, "x")
+
+
 class OtherInstances(unittest.TestCase):
     def test_an_install_path_with_spaces_is_recognised_from_the_executable_not_the_command_line(self):
         h = rl.Harness.__new__(rl.Harness)
@@ -217,6 +226,21 @@ class Analyze(unittest.TestCase):
         self.assertEqual((summary["ghostty"]["coldstart"]["n"], summary["ghostty"]["coldstart"]["attempted"]), (2, 3))
         self.assertEqual(summary["iterm2"]["coldstart"], {"n": 0, "attempted": 1})
         self.assertIn("| iTerm2 | 0 / 1 |", self.printed)
+
+    def test_a_latency_step_where_every_key_missed_shows_zero_samples(self):
+        summary = json.loads(self.run_analyze({"sessions": [{"app": "ghostty", "index": 0, "latency": {"samples": [], "missed": 200}}]}))
+        self.assertEqual(summary["ghostty"]["latency"], {"n": 0, "missed": 200})
+        self.assertIn("| Ghostty | 0 | – | – | – | – | 200 |", self.printed)
+
+    def test_two_versions_of_one_app_are_not_merged_under_one_label(self):
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for version in ("1.4.0", "1.5.0"):
+                paths.append(os.path.join(d, f"{version}.json"))
+                with open(paths[-1], "w") as f:
+                    json.dump({"versions": {"ghostty": version}}, f)
+            with self.assertRaises(SystemExit):
+                analyze.load(paths)
 
     def test_labels_name_only_the_versions_the_results_record(self):
         self.run_analyze({"versions": {"ghostty": "9.9.9"}, "coldstart": [{"app": "ghostty", "index": 1, "markerMs": 1.0},
