@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" role="img" aria-labelledby="t" style="font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#11161d">
+<title id="t">Memory after 20 MB of colour-heavy output, before and after</title>
+<rect width="760" height="400" fill="#11161d"/>
+<text x="60" y="30" font-size="16" font-weight="600" fill="#e4e7eb">Memory after 20 MB of colour-heavy output, before and after</text>
+<text x="60" y="52" font-size="12" fill="#9aa5b1">Settled physical footprint 30 s after the output, MB, including helper processes. Apple M5 Max, macOS 27.</text>
+<rect x="60" y="62" width="10" height="10" fill="#52606d"/>
+<text x="75" y="71" font-size="11" fill="#9aa5b1">Before</text>
+<rect x="139" y="62" width="10" height="10" fill="#3fb984"/>
+<text x="154" y="71" font-size="11" fill="#9aa5b1">Now</text>
+<rect x="197" y="62" width="10" height="10" fill="#5b8def"/>
+<text x="212" y="71" font-size="11" fill="#9aa5b1">Ghostty</text>
+<rect x="283" y="62" width="10" height="10" fill="#c792ea"/>
+<text x="298" y="71" font-size="11" fill="#9aa5b1">iTerm2</text>
+<line x1="60" x2="740" y1="330" y2="330" stroke="#616e7c"/>
+<rect x="112.0" y="232.7" width="50" height="97.3" fill="#52606d"/>
+<text x="137.0" y="226.7" font-size="11" text-anchor="middle" fill="#e4e7eb">2,200</text>
+<rect x="174.0" y="319.7" width="50" height="10.3" fill="#3fb984" fill-opacity="0.85"/>
+<text x="199.0" y="313.7" font-size="11" text-anchor="middle" fill="#e4e7eb">228–233</text>
+<rect x="236.0" y="326.6" width="50" height="3.4" fill="#5b8def" fill-opacity="0.85"/>
+<text x="261.0" y="320.6" font-size="11" text-anchor="middle" fill="#e4e7eb">77</text>
+<rect x="298.0" y="297.0" width="50" height="33.0" fill="#c792ea" fill-opacity="0.85"/>
+<text x="323.0" y="291.0" font-size="11" text-anchor="middle" fill="#e4e7eb">~745</text>
+<text x="230.0" y="352" font-size="12" text-anchor="middle" fill="#9aa5b1">Every cell its own colours</text>
+<rect x="452.0" y="100.0" width="50" height="230.0" fill="#52606d"/>
+<text x="477.0" y="94.0" font-size="11" text-anchor="middle" fill="#e4e7eb">5,200</text>
+<rect x="514.0" y="315.8" width="50" height="14.2" fill="#3fb984" fill-opacity="0.85"/>
+<text x="539.0" y="309.8" font-size="11" text-anchor="middle" fill="#e4e7eb">320–322</text>
+<rect x="576.0" y="324.7" width="50" height="5.3" fill="#5b8def" fill-opacity="0.85"/>
+<text x="601.0" y="318.7" font-size="11" text-anchor="middle" fill="#e4e7eb">98–119</text>
+<rect x="638.0" y="323.5" width="50" height="6.5" fill="#c792ea" fill-opacity="0.85"/>
+<text x="663.0" y="317.5" font-size="11" text-anchor="middle" fill="#e4e7eb">109–148</text>
+<text x="570.0" y="352" font-size="12" text-anchor="middle" fill="#9aa5b1">CJK text and emoji</text>
+</svg>
