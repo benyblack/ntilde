@@ -47,10 +47,12 @@ def load(paths, legacy_versions=None):
     for path in paths:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        if data.get("workloads") is not None:  # results from different workload sets never share a row
-            if workloads not in (None, data["workloads"]):
-                sys.exit(f"{path}: measured on another workload set than an earlier file")
-            workloads = data["workloads"]
+        # Results from different workload sets never share a row, and verified ones never share it with results of
+        # unknown provenance (files that predate the field): those are analysed only among themselves.
+        mine = data.get("workloads", "unknown")
+        if workloads not in (None, mine):
+            sys.exit(f"{path}: its workload set ({'unknown' if mine == 'unknown' else 'verified'}) differs from an earlier file's")
+        workloads = mine
         present = {entry["app"] for kind in merged if kind != "versions" for entry in data.get(kind, [])}
         for app in sorted(present):
             version = data.get("versions", {}).get(app) or (legacy_versions or {}).get(app)
@@ -87,7 +89,10 @@ def frame_stats(run, label):
     gaps = [b - a for a, b in zip(times, times[1:])]
     # Every app tops out at ~60 composited updates/s in this capture even on the 120 Hz panel, so a gap of
     # >= 24 ms is at least one skipped 60 Hz update and >= 50 ms a visible stall.
-    return {"updatesPerSec": len(times) / max((end_ms - 150) / 1000, 1e-9), "gaps": gaps,
+    # The quiet stretches at the window's edges (before the first update, after the last) are not intervals between
+    # updates, but a terminal that stops updating mid-payload shows up only there, so they are reported too.
+    edges = [times[0] - 100, end_ms - 50 - times[-1]] if times else [max(end_ms - 150, 0)]
+    return {"updatesPerSec": len(times) / max((end_ms - 150) / 1000, 1e-9), "gaps": gaps, "edgeQuietMs": max(edges),
             "skipShare": sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan"),
             "stallShare": sum(g >= 50 for g in gaps) / len(gaps) if gaps else float("nan"),
             "maxGap": max(gaps) if gaps else float("nan"), "truncated": payload_ms > capture_ms}
@@ -206,7 +211,8 @@ def main():
             lines.append(f"| {LABEL[app]} | 0 / {len(attempted)} | – | – | – |")
             continue
         st = stats([r["markerMs"] for r in runs])
-        shell = [r["shellStartedMs"] for r in runs if r.get("shellStartedMs") is not None]
+        # The shell's own start is independent of whether the marker was seen: taken from every attempt that has it.
+        shell = [r["shellStartedMs"] for r in attempted if r.get("shellStartedMs") is not None]
         summary.setdefault(app, {})["coldstart"] = {**st, "shellMedian": statistics.median(shell) if shell else None,
                                                      "raw": [r["markerMs"] for r in runs], "attempted": len(attempted)}
         shell_cell = f"{statistics.median(shell):.0f}" if shell else "–"
@@ -252,8 +258,8 @@ def main():
 
     # Frame pacing (screen capture)
     lines.append("\n### Frame pacing under output (screen capture of the window; the display's maximum refresh rate per row)\n")
-    lines.append("| App | workload | display max Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |")
-    lines.append("|---|---|---|---|---|---|---|---|")
+    lines.append("| App | workload | display max Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) | longest quiet at the window's edges (ms) |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
     for app in apps:
         for label in ("paced", "flood"):
             fs = [frame_stats(s["frames"][label], label) for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
@@ -264,7 +270,7 @@ def main():
             rates = sorted({r.get("refreshHz") for r in runs_here if r.get("refreshHz")})
             hz = "/".join(f"{r:g}" for r in rates) + (" (mixed)" if len(rates) > 1 else "") if rates else "?"
             if not gaps:
-                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})], label)} | | | | |")
+                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})], label)} | | | | | |")
                 continue
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")
@@ -273,6 +279,7 @@ def main():
             summary.setdefault(app, {}).setdefault("frames", {})[label] = {"updatesPerSec": ups, "gapMedian": q(gaps, 0.5),
                                                                             "gapP95": q(gaps, 0.95), "skipShare": skip,
                                                                             "stallShare": stall, "worst": worst, "nGaps": len(gaps)}
+            edge = max(f["edgeQuietMs"] for f in fs)
             truncated = sum(f["truncated"] for f in fs)
             frozen = sum(1 for f, run in zip(fs, runs_here) if not f["gaps"] and usable_ms(run, label) > 0)
             summary[app]["frames"][label]["frozenSessions"] = frozen
@@ -280,7 +287,7 @@ def main():
             shown = label + (f" (capture shorter than the payload in {truncated} session(s); overlap only)" if truncated else "")
             shown += f" ({frozen} session(s) froze: under two updates in the analysis window)" if frozen else ""
             summary[app]["frames"][label]["refreshHz"] = rates
-            lines.append(f"| {LABEL[app]} | {shown} | {hz} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
+            lines.append(f"| {LABEL[app]} | {shown} | {hz} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} | {edge:.0f} |")
 
     # Ntilde render metrics
     for app in [a for a in apps if a.startswith("ntilde")]:

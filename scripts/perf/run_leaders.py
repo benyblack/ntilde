@@ -571,15 +571,18 @@ class Harness:
         finally:
             # Whatever failed after the spawn (termperf crashing or timing out included), stop the app it launched:
             # the pid comes from termperf's result, or from the lines it appended to the launched-pids file.
-            if result and result.get("pid"):
-                pids = [int(result["pid"])]
-            elif self.pids_file and os.path.exists(self.pids_file):
+            # Identity comes from the launch, not from cleanup time: termperf's `<pid> <launch epoch>` line (or its
+            # result's launchWall), so a pid reused while the capture ran is never taken for the app.
+            launched = []
+            if self.pids_file and os.path.exists(self.pids_file):
                 with open(self.pids_file) as f:
                     f.seek(offset)
-                    # `<pid> <start epoch>` lines; is_our_app below still checks the executable and start window.
-                    pids = [pid for pid, _ in parse_launch_record(f.read())[0]]
-            for pid in pids:
-                self.remember_app(pid, app["exe"], earliest, time.time())
+                    launched = [(pid, start) for pid, start in parse_launch_record(f.read())[0] if start is not None]
+            if result and result.get("pid") and not launched:
+                launched = [(int(result["pid"]), result.get("launchWall", earliest))]
+            pids = [pid for pid, _ in launched]
+            for pid, start in launched:
+                self.remember_app(pid, app["exe"], start - 1, start + 3)  # spawned within moments of the token
                 self.quit(name, pid, ctrl)
         survivors = [pid for pid in pids if self.is_our_app(pid)]
         if survivors:  # cleanup not verified: stop the run (the lease wrapper then retains the lease)
@@ -912,8 +915,8 @@ def main():
     # The workload set too: a smoke set and a full-scale set share file names, so results from both must never land in
     # one checkpoint (or one table row).
     workloads = h.workload_digests()
-    if results.get("workloads") not in (None, workloads):
-        sys.exit(f"{args.out} holds results for another workload set; use a new --out")
+    if results.get("workloads") not in (None, workloads) or (results.get("workloads") is None and measured):
+        sys.exit(f"{args.out} holds results for another or an unrecorded workload set; use a new --out")
     results["workloads"] = workloads
 
     def save():  # a fresh, exclusively created temp file + rename: atomic, and never writes through a planted entry

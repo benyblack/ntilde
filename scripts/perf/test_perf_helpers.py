@@ -383,6 +383,26 @@ class Analyze(unittest.TestCase):
         self.assertEqual(summary["ghostty"]["frames"]["paced"]["frozenSessions"], 1)
         self.assertIn("1 session(s) froze", self.printed)
 
+    def test_a_terminal_that_stops_updating_mid_window_shows_a_long_quiet_edge(self):
+        stats = analyze.frame_stats({"payload": {"seconds": 6.0}, "changedFrameMs": [200, 217]}, "paced")
+        self.assertEqual(stats["maxGap"], 17)
+        self.assertAlmostEqual(stats["edgeQuietMs"], 5950 - 217)
+
+    def test_shell_start_is_kept_when_the_marker_was_not_seen(self):
+        summary = json.loads(self.run_analyze({"coldstart": [{"app": "ghostty", "index": 1, "shellStartedMs": 190.0},
+                                                             {"app": "ghostty", "index": 2, "markerMs": 300.0}]}))
+        self.assertEqual(summary["ghostty"]["coldstart"]["shellMedian"], 190.0)
+
+    def test_files_of_unknown_and_verified_workloads_are_not_merged(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, new = os.path.join(d, "old.json"), os.path.join(d, "new.json")
+            with open(old, "w") as f:
+                json.dump({"sessions": [{"app": "ghostty", "index": 0}]}, f)
+            with open(new, "w") as f:
+                json.dump({"workloads": {"a.txt": "00"}, "sessions": [{"app": "iterm2", "index": 0}]}, f)
+            with self.assertRaises(SystemExit):
+                analyze.load([old, new])
+
     def test_a_payload_longer_than_the_capture_is_analysed_over_the_overlap_only(self):
         # 2 s of payload, but the capture ended at 1 s: 20 updates in the first second.
         times = [100 + 50 * i for i in range(17)]

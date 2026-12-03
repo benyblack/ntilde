@@ -493,6 +493,14 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String, fitted: String
     let sink = FrameSink()
     let stream = startStream(globalRect: region, display: display, sink: sink, scale: 2)
     sleepMs(500)
+    // A display-stamped baseline frame first: without one, a stream that delivers nothing would read as a terminal
+    // that never updated. Its hash starts the change detection, so a repeat of the baseline is not an update.
+    let waitStart = now()
+    while sink.snapshot().isEmpty {
+        if machMs(Int64(now() - waitStart)) > 5000 { stopStream(stream); fail("no captured frame of the window within 5 s") }
+        sleepMs(20)
+    }
+    let baselineHash = sink.snapshot().last!.hash
     let start = now()
     FileManager.default.createFile(atPath: go, contents: Data())
     // Coverage is checked throughout, not only at the ends: a notification that comes and goes mid-capture would
@@ -506,7 +514,7 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String, fitted: String
     if occluded(pid, region, window: frame) { fail("another window covered the measured region during the capture") }
     let list = sink.snapshot().filter { $0.displayTime >= start }
     var changed: [Double] = []
-    var lastHash: UInt64 = 0
+    var lastHash = baselineHash
     for f in list where f.hash != lastHash { changed.append(machMs(Int64(f.displayTime - start))); lastHash = f.hash }
     writeJSON(["changedFrameMs": changed, "captureMs": captureMs, "framesWithoutDisplayTime": sink.missingDisplayTime,
                "refreshHz": refreshHz(display.displayID)], out)
