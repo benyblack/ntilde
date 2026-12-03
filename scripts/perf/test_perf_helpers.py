@@ -103,6 +103,9 @@ class OutputDirectory(unittest.TestCase):
             os.chmod(d, 0o777)
             with self.assertRaises(SystemExit):
                 rl.require_private_dir(d)
+            os.chmod(d, 0o755)  # readable by others: they could enter the control directories
+            with self.assertRaises(SystemExit):
+                rl.require_private_dir(d)
             os.chmod(d, 0o700)
             rl.require_private_dir(d)
             fresh = os.path.join(d, "new")

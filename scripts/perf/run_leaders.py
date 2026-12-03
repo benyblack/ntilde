@@ -88,12 +88,13 @@ def already_collected(out, apps, phases):
 
 def require_private_dir(path):
     """The output directory holds the shells' control files: create it owner-only, or accept an existing one only when
-    this user owns it and no one else can write to it (a shared /tmp path controlled by another account is refused)."""
+    this user owns it and no one else can enter it (mode 0700). Callers also set umask 077, so every control directory
+    created inside it is owner-only too, whatever the user's umask."""
     if not os.path.exists(path):
         os.makedirs(path, mode=0o700)
     st = os.lstat(path)
-    if not os.path.isdir(path) or os.path.islink(path) or st.st_uid != os.getuid() or st.st_mode & 0o022:
-        sys.exit(f"--out {path} must be a directory owned by this user and writable by no one else")
+    if not os.path.isdir(path) or os.path.islink(path) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+        sys.exit(f"--out {path} must be a directory owned by this user and accessible to no one else (chmod 700)")
 
 
 def ancestors(pid, limit=64):
@@ -513,7 +514,7 @@ class Harness:
         self.record_intent(app["exe"])
         offset = os.path.getsize(self.pids_file) if self.pids_file and os.path.exists(self.pids_file) else 0
         earliest = time.time()
-        result, pids = None, []
+        result, pids, error = None, [], None
         try:
             r = subprocess.run([self.termperf, "coldstart", result_path, "20", app["exe"], *app["args"]], env=env,
                                capture_output=True, text=True, timeout=60)
@@ -530,6 +531,8 @@ class Harness:
                 if not ready:
                     raise RuntimeError(f"{name}: no shell-ready file, so the shell's host cannot be checked")
                 self.require_mux_daemon(name, int(ready[0][len("shell-ready-"):]))
+        except Exception as failure:  # a failed attempt is still an attempt: recorded below once cleanup is verified
+            error = repr(failure)
         finally:
             # Whatever failed after the spawn (termperf crashing or timing out included), stop the app it launched:
             # the pid comes from termperf's result, or from the lines it appended to the launched-pids file.
@@ -543,6 +546,11 @@ class Harness:
             for pid in pids:
                 self.remember_app(pid, app["exe"], earliest, time.time())
                 self.quit(name, pid, ctrl)
+        survivors = [pid for pid in pids if self.is_our_app(pid)]
+        if survivors:  # cleanup not verified: stop the run (the lease wrapper then retains the lease)
+            raise RuntimeError(f"{name}: launched app {survivors} survived quit; {error or 'no measurement error'}")
+        if error:
+            return {"app": name, "index": index, "error": error}
         result.update({"app": name, "index": index})
         return result
 
@@ -836,6 +844,7 @@ def main():
         parser.error(f"unrecognized arguments: {' '.join(a for a in extra if a != marker)}")
     if not os.environ.get("PERF_DESKTOP_LEASE"):
         sys.exit("run under scripts/perf/with-desktop-lock.mjs")
+    os.umask(0o077)  # every directory and file this run creates is owner-only
     require_private_dir(args.out)
     h = Harness(os.path.abspath(args.out), args.termperf, args.work, args.ntilde, args.ntilde_aot)
     apps = args.apps.split(",")
@@ -852,6 +861,10 @@ def main():
     # one app in one results file (the tables label each app with a single version).
     installed = {name: v for name in apps if (v := h.installed_version(name))}
     recorded = results.setdefault("versions", {})
+    measured = {entry["app"] for value in results.values() if isinstance(value, list) for entry in value}
+    unverifiable = sorted(name for name in installed if name in measured and name not in recorded)
+    if unverifiable:  # existing measurements of these apps carry no version: today's would be stamped onto them
+        sys.exit(f"{args.out} holds unversioned results for {unverifiable}; use a new --out")
     conflicts = {name: (recorded[name], v) for name, v in installed.items() if recorded.get(name) not in (None, v)}
     if conflicts:
         sys.exit(f"{args.out} holds results for other versions {conflicts}; use a new --out")

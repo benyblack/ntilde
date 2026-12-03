@@ -106,21 +106,34 @@ func frontmostWindowPid() -> pid_t? {
 /// ScreenCaptureKit captures the display region, so such a window would be measured instead of the terminal. The
 /// WindowServer's own overlays (menu bar, cursor-sized items) and the Dock's display-sized layer are system chrome
 /// that the window placement keeps clear of, and are not counted. True when the target has no on-screen window.
-func occluded(_ pid: pid_t, _ region: CGRect) -> Bool {
+func occluded(_ pid: pid_t, _ region: CGRect, window: CGRect) -> Bool {
     guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return true }
     for w in list { // front to back
         let owner = w[kCGWindowOwnerPID as String] as? pid_t ?? -1
         let layer = w[kCGWindowLayer as String] as? Int ?? 0
-        if owner == pid {
-            if layer == 0 { return false } else { continue }
-        }
-        let ownerName = w[kCGWindowOwnerName as String] as? String ?? ""
-        if ownerName == "Window Server" || ownerName == "Dock" { continue }
-        if (w[kCGWindowAlpha as String] as? Double ?? 1) == 0 { continue }
         guard let b = w[kCGWindowBounds as String], let rect = CGRect(dictionaryRepresentation: b as! CFDictionary) else { continue }
+        // The measured window is the target's normal-layer window with the fitted bounds; any other window in front of
+        // it, the same app's other windows included, covers the region if it overlaps it.
+        if owner == pid && layer == 0 && sameFrame(rect, window) { return false }
+        let ownerName = w[kCGWindowOwnerName as String] as? String ?? ""
+        if owner != pid && (ownerName == "Window Server" || ownerName == "Dock") { continue }
+        if (w[kCGWindowAlpha as String] as? Double ?? 1) == 0 { continue }
         if rect.intersects(region) { return true }
     }
     return true
+}
+
+func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
+    abs(a.minX - b.minX) <= 2 && abs(a.minY - b.minY) <= 2 && abs(a.width - b.width) <= 2 && abs(a.height - b.height) <= 2
+}
+
+/// Whether the app's focused window is `window` (the one fitted and measured), still at `frame`: keys typed for a
+/// sample must reach that window's shell, not another window of the same app.
+func measuredWindowFocused(_ pid: pid_t, _ window: AXUIElement, _ frame: CGRect) -> Bool {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute as CFString, &value) == .success,
+          let value, CFEqual(value, window) else { return false }
+    return sameFrame(axFrame(window), frame)
 }
 
 /// On-screen, normal-layer window bounds of `pid` (CG global coordinates).
@@ -387,7 +400,8 @@ func latency(pid: pid_t, samples: Int, out: String) {
         }
         requireHarness()
         requireFront(pid)
-        if occluded(pid, region) {
+        if !measuredWindowFocused(pid, window, frame) { stopStream(stream); fail("the measured window lost focus or moved") }
+        if occluded(pid, region, window: frame) {
             if occludedSince == nil { occludedSince = now() }
             if machMs(Int64(now() - occludedSince!)) > 20000 { stopStream(stream); fail("another window covers the measured region") }
             sleepMs(200)
@@ -425,7 +439,7 @@ func latency(pid: pid_t, samples: Int, out: String) {
             // after t0, cannot be the key's echo (and would make arrival - t0 negative).
             found = frames.dropFirst(before.count).first { $0.displayTime >= t0 && $0.arrival >= t0 && $0.hash != baseline }
         }
-        if occluded(pid, region) { discarded += 1; attempts -= 1; continue } // covered after the keystroke: not a sample
+        if occluded(pid, region, window: frame) { discarded += 1; attempts -= 1; continue } // covered after the keystroke: not a sample
         if let f = found {
             let after = sink.snapshot().dropFirst(before.count)
             let inCheck = after.filter { $0.displayTime >= tOld && $0.displayTime < t0 && $0.hash != refHash }
@@ -450,7 +464,7 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String) {
     let region = CGRect(x: frame.minX, y: frame.minY + 40, width: frame.width, height: frame.height - 40)
     bringToFront(pid)
     requireFront(pid)
-    if occluded(pid, region) { fail("another window covers the measured region") }
+    if occluded(pid, region, window: frame) { fail("another window covers the measured region") }
     let content = shareable()
     let display = displayContaining(frame, in: content)
     let sink = FrameSink()
@@ -462,11 +476,11 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String) {
     // otherwise count its own animation as terminal updates.
     while machMs(Int64(now() - start)) < seconds * 1000 {
         sleepMs(100)
-        if occluded(pid, region) { stopStream(stream); fail("another window covered the measured region during the capture") }
+        if occluded(pid, region, window: frame) { stopStream(stream); fail("another window covered the measured region during the capture") }
     }
     let captureMs = machMs(Int64(now() - start)) // analyze.py reads only the part of the payload the capture covered
     stopStream(stream)
-    if occluded(pid, region) { fail("another window covered the measured region during the capture") }
+    if occluded(pid, region, window: frame) { fail("another window covered the measured region during the capture") }
     let list = sink.snapshot().filter { $0.displayTime >= start }
     var changed: [Double] = []
     var lastHash: UInt64 = 0

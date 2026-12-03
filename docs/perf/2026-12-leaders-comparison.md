@@ -156,8 +156,12 @@ on `vt_light_cells`). The JIT build is 18–32% faster than AOT on text-heavy pa
 
 ### Key-to-screen latency (ms, injection → composited frame)
 
-**Re-measurement, corrected harness `f23d620f1`** (2026-12-03; Ntilde = NativeAOT publish of `main` at `45473722`,
-whose `src/` matches the build measured below; data in `data/2026-12-leaders/results-latency-f23d620f1.json`):
+**Re-measurement, corrected harness `f23d620f1`** (2026-12-03; Ntilde = NativeAOT publish of `main` at `45473722`;
+data in `data/2026-12-leaders/results-latency-f23d620f1.json`). This is a newer `main` than the first harness measured
+(`0e635309`): 13 files under `src/` differ, including the glyph-atlas fix (benyblack/ntilde#1158) and the atlas draw
+path in `src/Ntilde.App/Shell/TerminalDrawOperation.cs`. So the two runs differ in both harness and renderer. The
+old-origin versus new-origin comparison below uses the same keystrokes and holds; a comparison between the runs does
+not isolate the harness:
 
 | App | samples | median | p25–p75 | p95 | max | per-session medians | same keys, first harness's origin: median |
 |---|---|---|---|---|---|---|---|
@@ -176,8 +180,8 @@ whose `src/` matches the build measured below; data in `data/2026-12-leaders/res
   and requiring the echo to arrive after it. Every echo arrived at least 11.9 ms after the key-down.
 - **Gaps:** Ntilde's median is 12.8 ms above iTerm2's and 11.0 ms above Ghostty's. Ntilde had the slowest median in
   each of the three sessions, but sessions vary more than the gaps do. Per session, Ntilde was 3.5 to 22.0 ms behind
-  iTerm2 and 0.1 to 15.3 ms behind Ghostty. Both runs agree on the iTerm2 gap (+13.8 then, +12.8 now). The Ghostty gap
-  does not reproduce well: +3.8 then, +11.0 now.
+  iTerm2 and 0.1 to 15.3 ms behind Ghostty. Against the first run, which measured an older Ntilde, the iTerm2 gap is
+  similar (+13.8 then, +12.8 now) and the Ghostty gap is not (+3.8 then, +11.0 now).
 
 **First harness** (2026-12-02, main sessions; origin before the focus check, so each figure includes about 11.8 ms of
 harness time):
@@ -441,9 +445,9 @@ So on the text-heavy workloads the ceiling is the per-character cost of the VT w
 
 **Evidence.**
 - Re-measured with the corrected harness: median 44.7 ms (p95 66.1) against iTerm2's 31.9 (51.1) and Ghostty's 33.7
-  (63.8). The first harness measured 46.2, 32.4 and 42.4, each including about 11.8 ms of harness time. The iTerm2 gap
-  is consistent across both runs (+13.8, +12.8 ms); the Ghostty gap is not (+3.8, +11.0 ms), and per-session medians
-  spread widely (section 2).
+  (63.8). The first harness measured 46.2, 32.4 and 42.4, each including about 11.8 ms of harness time, on an older
+  `main` (section 2). The iTerm2 gap is similar in both runs (+13.8, +12.8 ms); the Ghostty gap is not (+3.8, +11.0 ms),
+  and per-session medians spread widely.
 - With the mux off, Ntilde measured 46.4 ms in the first harness's runs (against 46.2 mux on), so the extra IPC hop
   through the daemon is not the cause. The re-measurement did not repeat the mux-off variant.
 - Ntilde's own render time is about 2.5 ms per frame, so drawing isn't the cause either.
