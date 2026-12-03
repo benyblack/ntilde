@@ -14,7 +14,9 @@ So this proves:
     does not wait on the decision at all;
   - the Unit Tests roll-up's verdict: the terminfo jobs' skips pass only after run=false, and a
     missing decision fails;
-  - that terminfo_detect diffs the merge commit against its base with rename detection off.
+  - that terminfo_detect's own script, run on scratch merge commits, writes the rule's decision
+    to GITHUB_OUTPUT (run=false only for a pull request changing a file nothing reads), and diffs
+    the merge commit against its base with rename detection off.
 Then that each of those checks refuses a mutated workflow.
 """
 import os
@@ -160,6 +162,58 @@ def rollup_problems(script, bash):
     return found
 
 
+def detector_script(text):
+    """terminfo_detect's run script, as bash would get it."""
+    block = jobs(text).get('terminfo_detect', '')
+    match = re.search(r'^        run: \|\n((?:          .*\n|\n)+)', block, re.M)
+    return '\n'.join(line[10:] for line in match[1].splitlines()) + '\n' if match else ''
+
+
+def detector_problems(text, bash):
+    """Runs terminfo_detect's own script on scratch merge commits and reads what it writes to
+    GITHUB_OUTPUT: run=true for a terminfo change and on a push, run=false for a change nothing
+    reads. The path cases test the rule alone, so this is what ties its result to the job output."""
+    script = detector_script(text)
+    if not script:
+        return ['terminfo_detect has no run script']
+    found = []
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
+               'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.invalid',
+               'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@example.invalid'}
+        repo = Path(tmp) / 'repo'
+
+        def git(*args):
+            subprocess.run(['git', *args], cwd=repo, env=env, check=True, capture_output=True)
+
+        (repo / 'scripts/ci').mkdir(parents=True)
+        shutil.copy(SCRIPT, repo / 'scripts/ci/terminfo-gate-paths.sh')
+        (repo / 'scripts/terminfo').mkdir(parents=True)
+        (repo / 'scripts/terminfo/x.test.mjs').write_text("readFileSync('src/Read.cs');\n", encoding='utf-8')
+        (repo / 'src').mkdir()
+        for name in ('Read.cs', 'Unread.cs'):
+            (repo / 'src' / name).write_text('class A { }\n', encoding='utf-8')
+        git('init', '-q', '-b', 'main')
+        git('add', '-A')
+        git('commit', '-q', '-m', 'base')
+        for changed, expected in (('src/Unread.cs', 'false'), ('src/Read.cs', 'true')):
+            git('checkout', '-q', '-b', f'pr-{expected}', 'main')
+            (repo / changed).write_text('class B { }\n', encoding='utf-8')
+            git('commit', '-q', '-am', 'change')
+            git('checkout', '-q', 'main')
+            git('merge', '-q', '--no-ff', '-m', 'merge', f'pr-{expected}')
+            for event, want in (('pull_request', expected), ('push', 'true')):
+                output = Path(tmp) / 'output'
+                output.write_text('', encoding='utf-8')
+                ran = subprocess.run([bash, '-c', script], cwd=repo, capture_output=True, text=True,
+                                     env={**env, 'EVENT_NAME': event, 'GITHUB_OUTPUT': str(output)})
+                got = output.read_text(encoding='utf-8')
+                if ran.returncode != 0 or got != f'run={want}\n':
+                    found.append(f'terminfo_detect on a {event} changing {changed} wrote {got.strip()!r} (exit {ran.returncode}), wanted run={want}')
+            git('reset', '-q', '--hard', 'HEAD^1')
+    return found
+
+
 def outside_repository(bash):
     """A git grep that cannot run (no repository) must not read as "nothing matched"."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -180,13 +234,18 @@ def main():
     text = WORKFLOW.read_text(encoding='utf-8')
     problems = wiring(text)
     assert not problems, problems
+    problems = detector_problems(text, bash)
+    assert not problems, problems
     script = rollup_script(text)
     problems = rollup_problems(script, bash)
     assert not problems, problems
     assert '"$py" scripts/tests/terminfo_gate_paths_tests.py' in jobs(text)['script_self_tests'], 'CI runs this test'
 
     scripts = jobs(text)['script_self_tests']
+    detect = jobs(text)['terminfo_detect']
     mutants = {
+        'a detector that ignores the rule': detector_problems(text.replace(
+            detect, detect.replace('echo "$result" >> "$GITHUB_OUTPUT"', 'echo "run=false" >> "$GITHUB_OUTPUT"', 1), 1), bash),
         'a terminfo job without the gate': wiring(text.replace(f'    needs: terminfo_detect\n    if: {JOB_GATE}\n', '', 1)),
         'the node tests without the gate': wiring(text.replace(
             f'      - name: Self-test terminfo cell observations without a desktop or collector installation\n        if: {STEP_GATE}\n',
@@ -210,7 +269,7 @@ def main():
     # A mutation that did not apply leaves the text valid, so it shows up here as accepted too.
     accepted = [label for label, found in mutants.items() if not found]
     assert not accepted, f'accepted: {accepted}'
-    print(f'{len(CASES)} path cases, {len(GATED)} gated jobs, {len(ROLLUP)} roll-up verdicts; {len(mutants)} refusals passed')
+    print(f'{len(CASES)} path cases, 4 detector runs, {len(GATED)} gated jobs, {len(ROLLUP)} roll-up verdicts; {len(mutants)} refusals passed')
 
 
 if __name__ == '__main__':
