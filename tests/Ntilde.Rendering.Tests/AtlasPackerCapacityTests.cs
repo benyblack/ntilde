@@ -46,13 +46,15 @@ public class AtlasPackerCapacityTests
     [Fact]
     public void MixedSizesFitAtLeastAsManyAsTheOldSingleSurface()
     {
-        var mixes = new List<(int W, int H)[]>
+        // Each mix with whether its sizes arrive in strict rotation (shelf occupancy depends on arrival order) or
+        // in a seeded random order.
+        var mixes = new List<((int W, int H)[] Sizes, bool Cyclic)>
         {
             // Two widths alternating on one shelf height: a 256-wide page fits two of each per shelf and two
             // shelves, where the old surface fitted seven pairs a shelf across eleven shelves.
-            new[] { (114, 85), (29, 85) },
-            new[] { (127, 85), (1, 85) },
-            new[] { (100, 63), (27, 63) },
+            (new[] { (114, 85), (29, 85) }, true),
+            (new[] { (127, 85), (1, 85) }, true),
+            (new[] { (100, 63), (27, 63) }, true),
         };
 
         var random = new Random(1158);
@@ -60,15 +62,19 @@ public class AtlasPackerCapacityTests
         {
             var sizes = new (int W, int H)[random.Next(1, 5)];
             for (int s = 0; s < sizes.Length; s++) sizes[s] = (Dimension(random), Dimension(random));
-            mixes.Add(sizes);
+            mixes.Add((sizes, sizes.Length == 1));
         }
 
-        // Every two-width alternation on the heights that waste most of a page (two or three shelves).
+        // Every two-width alternation, both ways round, on the heights that waste most of a page (three or two
+        // shelves).
         foreach (int height in new[] { 63, 85 })
         {
             for (int a = 8; a < AtlasPacker.PageSize / 2; a += 3)
             {
-                for (int b = a; b < AtlasPacker.PageSize / 2; b += 3) mixes.Add(new[] { (a, height), (b, height) });
+                for (int b = 8; b < AtlasPacker.PageSize / 2; b += 3)
+                {
+                    if (a != b) mixes.Add((new[] { (a, height), (b, height) }, true));
+                }
             }
         }
 
@@ -79,14 +85,14 @@ public class AtlasPackerCapacityTests
         {
             for (int m = 0; m < mixes.Count; m++)
             {
-                // Cycle through the mix in a seeded order, the same sequence for both packers.
+                // The same sequence for both packers.
                 var order = new Random(m);
-                var sizes = mixes[m];
+                var (sizes, cyclic) = mixes[m];
                 var sequence = new List<(int W, int H)>();
                 var oldSurface = new OldSurface();
                 while (true)
                 {
-                    var size = sizes.Length == 1 || m < 3 ? sizes[sequence.Count % sizes.Length] : sizes[order.Next(sizes.Length)];
+                    var size = cyclic ? sizes[sequence.Count % sizes.Length] : sizes[order.Next(sizes.Length)];
                     if (!oldSurface.Pack(size.W, size.H)) break;
                     sequence.Add(size);
                 }

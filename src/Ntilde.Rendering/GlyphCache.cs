@@ -136,6 +136,11 @@ namespace Ntilde.Rendering
 
         /// <summary>Layouts kept for batches that straddled a rebuild, until the next drain. For tests.</summary>
         internal int RetiredLayoutCount { get { lock (_lock) return _retiredLayouts.Count; } }
+
+        /// <summary>Whole-page images taken so far, for tests.</summary>
+        internal int PagePublications { get { lock (_lock) return _pagePublications; } }
+
+        private int _pagePublications;
         /// <summary>
         /// Bytes of atlas page surface allocated now (pages are created lazily, up to the per-type budget). Read without
         /// the cache lock, which an overflow rebuild holds while it re-rasterizes: the UI thread's memory log reads it.
@@ -787,6 +792,7 @@ namespace Ntilde.Rendering
             // delta that covered the whole page is that same image. It must not be queued for disposal with the
             // images it replaces.
             SKImage published = _atlas.GeneratePageImage(type, page);
+            _pagePublications++;
             if (state.Published != null && !ReferenceEquals(state.Published, published)) _disposalQueue.Add(state.Published);
             foreach (var delta in state.Deltas)
             {
@@ -907,7 +913,17 @@ namespace Ntilde.Rendering
                 if (_disposed) return;
                 _disposed = true;
                 _entries.Clear();
-                RetireAllPageImages();
+
+                // Unlike a clear, nothing can draw from this layout afterwards, so its images go now rather than
+                // being retired: snapshotting a page drawn into since its last publication would only be thrown away.
+                foreach (var state in _alphaPages.Concat(_colorPages))
+                {
+                    state.Published?.Dispose();
+                    foreach (var delta in state.Deltas) delta.Image.Dispose();
+                }
+
+                _alphaPages.Clear();
+                _colorPages.Clear();
                 foreach (var img in _disposalQueue) img.Dispose();
                 _retiredLayouts.Clear();
                 _disposalQueue.Clear();

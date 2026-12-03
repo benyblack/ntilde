@@ -276,6 +276,32 @@ public class GlyphAtlasPagingTests
     }
 
     [Fact]
+    public void DisposingTheCacheTakesNoNewPageImageAndFreesThoseHandedOut()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var typeface = SKTypeface.Default;
+        var cache = new GlyphCache();
+
+        // A published page drawn into since, as a one-shot capture leaves it: its newest glyph is in a delta.
+        GlyphSprite seed = AddSmall(cache, typeface, 0);
+        cache.BeginFrame();
+        SKImage published = cache.ResolveSpriteImage(seed, cache.Epoch, out _)!;
+        GlyphSprite fresh = AddSmall(cache, typeface, 1);
+        SKImage delta = cache.ResolveSpriteImage(fresh, cache.Epoch, out _)!;
+        Assert.NotSame(published, delta);
+        int publications = cache.PagePublications;
+
+        cache.Dispose();
+
+        // Nothing can draw from the layout after this, so the dirty page is not snapshotted just to be destroyed.
+        Assert.Equal(publications, cache.PagePublications);
+        Assert.Equal(IntPtr.Zero, published.Handle);
+        Assert.Equal(IntPtr.Zero, delta.Handle);
+        Assert.Equal(0, cache.AllocatedAtlasBytes);
+    }
+
+    [Fact]
     public void APageImageStaysDrawableAfterTheDrainWhenADeltaCoveredTheWholePage()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
