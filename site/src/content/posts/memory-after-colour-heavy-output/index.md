@@ -5,7 +5,7 @@ date: 2026-12-03
 author: Behnam
 ---
 
-By the end of November Ntilde, a cross-platform terminal emulator, had matched Ghostty's count and passed iTerm2's on the shared compatibility tests: 64 supported rows each for Ntilde and Ghostty, 49 for iTerm2. That made it a good time to look at something else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, and it kept gigabytes of it.
+By the end of November Ntilde, a cross-platform terminal emulator, supported 74 of the 80 rows of the shared compatibility tests, and Ghostty and iTerm2 supported 69 each. That made it a good time to look at something else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, and it kept gigabytes of it.
 
 Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes are merged into `main` and will be in the next release.
 
@@ -38,7 +38,7 @@ Two gaps stood out. Bulk output ran at 25–57 MB/s against Ghostty's 140–239 
 - **1.83 GB** under drawing a new glyph into the glyph atlas, the 1024×1024 image that holds every glyph shape Ntilde has drawn.
 - **1.82 GB** under replaying a cached row picture.
 
-That suggested a mechanism. To draw text, each batch of glyphs takes a snapshot of the atlas. Skia images are copy-on-write: if a snapshot is still referenced when the next glyph is drawn into the atlas, Skia copies the whole 4 MB surface first. And Ntilde caches recorded row pictures, which hold on to the snapshots they drew from. Colour-dense output adds new glyph variants on almost every row, so almost every row pinned another 4 MB copy.
+That suggested a mechanism. To draw text, each batch of glyphs draws from a snapshot of the atlas, and the first batch after the atlas changes takes a new one. Skia images are copy-on-write: if a snapshot is still referenced when the next glyph is drawn into the atlas, Skia copies the whole 4 MB surface first. And Ntilde caches recorded row pictures, which hold on to the snapshots they drew from. Colour-dense output adds new glyph variants on almost every row, so almost every row pinned another 4 MB copy.
 
 A hypothesis that fits the stacks is still a hypothesis, so we tested it by switching pieces off:
 
@@ -79,7 +79,7 @@ CJK was the largest remaining gap: about 915 MB, against 98–148 MB for the lea
 
 1. **One page copy per batch.** Every batch of glyphs after a new glyph still snapshotted the open 256 KB page, and CJK produced hundreds of batches per burst: 196 MB pinned by row pictures, plus a GPU upload each. The glyph cache now publishes one image per changed page at the start of each frame. Glyphs added during the frame draw from small images that copy only the region drawn since.
 2. **The whole font, every frame.** SkiaSharp's HarfBuzz shaper hands HarfBuzz the entire font file. For the CJK fallback font, PingFang, that is a single 183 MB allocation, and Ntilde built and threw away its shapers on every frame. A new shaper loads font tables on demand, matches SkiaSharp's output glyph for glyph and pixel for pixel, and is kept per view across frames.
-3. **Empty sprites in every atlas draw.** Skia's `DrawAtlas` has no count parameter. Ntilde passed scratch arrays that only grew, so every call drew, and every row picture recorded, as many empty sprites as the largest batch so far: 55 MB of picture data in the dense run. Batches now use arrays of the exact length.
+3. **Empty sprites in every atlas draw.** Skia's `DrawAtlas` has no count parameter. Ntilde passed scratch arrays that only grew, sized for the largest batch so far, so every smaller batch also drew, and every row picture recorded, the empty entries at the end of the arrays: 55 MB of picture data in the dense run. Batches now use arrays of the exact length.
 
 Frames got faster again: the median frame went from 14.1 to 11.0 ms for dense colours and from 30.0 to 18.1 ms for CJK, and the slowest frame dropped by two to three times.
 
