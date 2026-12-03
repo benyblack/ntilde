@@ -7,7 +7,7 @@ author: Behnam
 
 By the end of November Ntilde, a cross-platform terminal emulator, supported 74 of the 80 rows of the shared compatibility tests, and Ghostty and iTerm2 supported 69 each. That made it a good time to look at something else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, and it kept gigabytes of it.
 
-Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes are merged into `main` and will be in the next release.
+Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes shipped in Ntilde 0.15.1.
 
 ## Memory after each change
 
