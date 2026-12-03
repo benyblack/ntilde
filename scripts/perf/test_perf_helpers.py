@@ -212,6 +212,103 @@ class ColdStartEarlyExit(unittest.TestCase):
             self.assertIn("exited before drawing the marker", result["error"])
 
 
+class WorkloadManifestCoverage(unittest.TestCase):
+    def test_a_manifest_that_omits_a_consumed_workload_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            import hashlib
+            files = {}
+            for name in rl.CONSUMED_WORKLOADS:
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(name.encode())
+                files[name] = {"bytes": len(name), "sha256": hashlib.sha256(name.encode()).hexdigest()}
+            h = rl.Harness.__new__(rl.Harness)
+            h.work = d
+            with open(os.path.join(d, "manifest.json"), "w") as f:
+                json.dump({"scale": 1.0, "files": files}, f)
+            self.assertEqual(set(h.workload_digests()), set(rl.CONSUMED_WORKLOADS))
+            del files["lines_100k.txt"]  # still on disk, but no longer described
+            with open(os.path.join(d, "manifest.json"), "w") as f:
+                json.dump({"scale": 1.0, "files": files}, f)
+            with self.assertRaisesRegex(RuntimeError, "no entry for lines_100k.txt"):
+                h.workload_digests()
+
+
+class CheckpointVersions(unittest.TestCase):
+    def test_an_app_the_checkpoint_labels_must_be_identified_again(self):
+        results = {"versions": {"ghostty": "1.4.0"}, "sessions": [{"app": "ghostty", "index": 0}]}
+        self.assertIn("cannot identify", rl.merge_versions(results, ["ghostty"], {"ghostty": None}))
+        self.assertIn("other versions", rl.merge_versions(results, ["ghostty"], {"ghostty": "1.5.0"}))
+        self.assertIsNone(rl.merge_versions(results, ["ghostty", "iterm2"], {"ghostty": "1.4.0", "iterm2": "3.7.9"}))
+        self.assertEqual(results["versions"], {"ghostty": "1.4.0", "iterm2": "3.7.9"})
+
+    def test_a_new_checkpoint_accepts_an_unidentified_app(self):
+        results = {}
+        self.assertIsNone(rl.merge_versions(results, ["ntilde"], {"ntilde": None}))
+        self.assertEqual(results["versions"], {})
+
+
+class MetricsRecords(unittest.TestCase):
+    def test_only_valid_records_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "render_metrics.jsonl")
+            self.assertEqual(rl.render_records(path), 0)  # missing: the app opened no writer
+            with open(path, "w") as f:
+                f.write("\n{truncated\n[]\n{\"FrameTimeMs\": \"4\"}\n")
+            self.assertEqual(rl.render_records(path), 0)
+            with open(path, "a") as f:
+                f.write('{"FrameTimeMs": 4.2}\n')
+            self.assertEqual(rl.render_records(path), 1)
+
+    def test_a_metrics_session_without_records_is_a_failure(self):
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness.__new__(rl.Harness)
+            h.out = out
+            h.session = lambda name, index, reps, samples, metrics: {"app": name, "index": index}
+            with self.assertRaisesRegex(RuntimeError, "no render-metrics record"):
+                h.metrics_session("ntilde", 0)
+            folder = os.path.join(out, "sessions", "ntilde-00-metrics")
+            os.makedirs(folder)
+            with open(os.path.join(folder, "render_metrics.jsonl"), "w") as f:
+                f.write('{"FrameTimeMs": 4.2}\n')
+            self.assertEqual(h.metrics_session("ntilde", 0), {"app": "ntilde", "index": 0})
+
+
+@unittest.skipUnless(os.name == "posix", "the harness runs on macOS only")
+class Cancellation(unittest.TestCase):
+    def setUp(self):
+        import signal
+        saved = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+        self.addCleanup(lambda: [signal.signal(sig, handler) for sig, handler in saved.items()])
+
+    def test_sigterm_unwinds_a_session_through_quit_and_is_not_recorded_as_a_failure(self):
+        import signal
+        rl.install_cancellation()
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness.__new__(rl.Harness)
+            h.out, quits = out, []
+            h.launch = lambda name, ctrl, extra: 4242
+            h.wait_file = lambda path, timeout: os.kill(os.getpid(), signal.SIGTERM)  # cancelled mid-session
+            h.command = lambda ctrl, state, cmd: None
+            h.quit = lambda name, pid, ctrl: quits.append(pid) or os.kill(os.getpid(), signal.SIGTERM)  # a second one
+            with self.assertRaises(rl.Cancelled):
+                rl.guarded(lambda: h.session("ghostty", 0, 1, 1), "ghostty", 0)
+            self.assertEqual(quits, [4242])  # the quit ran, and the second signal did not cut it short
+
+    def test_an_interrupted_quit_is_finished_by_stop_launched(self):
+        import signal
+        h = rl.Harness.__new__(rl.Harness)
+        h.identity = {77: ("/x", 0, 0)}
+        sent, state = [], {"alive": True}
+        h.is_our_app = lambda pid: state["alive"]
+        original = rl.os.kill
+        rl.os.kill = lambda pid, sig: (sent.append((pid, sig)), state.update(alive=False))
+        try:
+            h.stop_launched()
+        finally:
+            rl.os.kill = original
+        self.assertEqual(sent, [(77, signal.SIGTERM)])
+
+
 class FullScalePayload(unittest.TestCase):
     def test_a_file_that_does_not_match_its_full_scale_manifest_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -493,6 +590,14 @@ class Analyze(unittest.TestCase):
         self.assertEqual(pooled["nGaps"], alone["ghostty"]["frames"]["flood"]["nGaps"])
         self.assertEqual((pooled["skipShare"], pooled["shortSessions"]), (0.0, 1))
         self.assertIn("1 session(s) left out", self.printed)
+
+    def test_a_workload_that_froze_in_every_session_stays_in_the_summary(self):
+        frozen = {"payload": {"seconds": 6.0}, "changedFrameMs": [20], "refreshHz": 120}
+        summary = json.loads(self.run_analyze({"sessions": [{"app": "ghostty", "index": i, "frames": {"paced": frozen}} for i in (0, 1)]}))
+        paced = summary["ghostty"]["frames"]["paced"]
+        self.assertEqual((paced["frozenSessions"], paced["nGaps"], paced["gapMedian"], paced["refreshHz"]), (2, 0, None, [120]))
+        self.assertIn("did not keep updating", paced["reason"])
+        self.assertNotIn("NaN", json.dumps(summary))
 
     def test_a_render_metrics_file_is_never_taken_as_the_output(self):
         with tempfile.TemporaryDirectory() as d:

@@ -328,9 +328,13 @@ class Harness:
             raise RuntimeError(f"{path} does not match its full-scale manifest entry; regenerate the workloads")
 
     def workload_digests(self):
-        """{file: sha256} of the workload set, from its manifest; the files on disk must match it."""
+        """{file: sha256} of the workload set, from its manifest; the files on disk must match it. Every file a session
+        reads must have an entry: one the manifest omits would be measured without its contents being checked."""
         with open(os.path.join(self.work, "manifest.json")) as f:
             manifest = json.load(f)
+        missing = [name for name in CONSUMED_WORKLOADS if name not in manifest.get("files", {})]
+        if missing:
+            raise RuntimeError(f"{self.work}/manifest.json has no entry for {', '.join(missing)}; regenerate the workloads")
         digests = {}
         for name, entry in manifest.get("files", {}).items():
             digest = hashlib.sha256()
@@ -471,6 +475,19 @@ class Harness:
                 if not self.alive(helper):
                     break
                 time.sleep(0.1)
+
+    def stop_launched(self):
+        """After a cancellation: a launched app that is still ours (its quit was cut short by the signal) gets SIGTERM,
+        then SIGKILL, each only after the identity check."""
+        for pid in list(self.identity):
+            for sig, polls in ((signal.SIGTERM, 50), (signal.SIGKILL, 10)):
+                if not self.is_our_app(pid):
+                    break
+                os.kill(pid, sig)
+                for _ in range(polls):
+                    if not self.is_our_app(pid):
+                        break
+                    time.sleep(0.1)
 
     def launch(self, name, ctrl, extra_env=None):
         if name.startswith("ntilde"):
@@ -697,6 +714,15 @@ class Harness:
             self.quit(name, pid, ctrl)
         return result
 
+    def metrics_session(self, name, index):
+        """A render-metrics session; usable only if the app wrote at least one render-metrics record. Ntilde opens no
+        writer when its output cannot be created, so a session without one is a failure, not an empty table row."""
+        result = self.session(name, index, 0, 0, metrics=True)
+        path = os.path.join(self.out, "sessions", f"{name}-{index:02d}-metrics", "render_metrics.jsonl")
+        if render_records(path) == 0:  # read after quit: the app has exited and flushed
+            raise RuntimeError(f"{name}: the metrics session wrote no render-metrics record to {path}")
+        return result
+
     def latency_session(self, name, index, samples):
         """Key-to-screen latency alone on a fresh launch (the "latency" phase), for re-measuring it without the
         throughput, pacing and memory steps of the main session."""
@@ -830,6 +856,47 @@ class Harness:
 
 THROUGHPUT_FILES = ["ascii_ansi_50m.txt", "unicode_cjk_20m.txt", "vt_scroll_plain.txt", "vt_dense_cells.txt",
                     "vt_light_cells.txt", "vt_cursor_motion.txt", "vt_scroll_region.txt"]
+# Every workload file a phase reads: the throughput set (which includes the pacing and memory payloads) and the
+# scrollback-memory step's lines.
+CONSUMED_WORKLOADS = THROUGHPUT_FILES + ["lines_100k.txt"]
+
+
+def render_records(path):
+    """How many lines of a render-metrics file are valid records (JSON with a numeric FrameTimeMs); 0 if it is missing."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [line for line in f if line.strip()]
+    except OSError:
+        return 0
+    count = 0
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        count += isinstance(record, dict) and isinstance(record.get("FrameTimeMs"), (int, float))
+    return count
+
+
+class Cancelled(BaseException):
+    """SIGTERM or SIGINT: unwinds every session through its `finally` (which quits the app it launched) and main's cleanup.
+    A BaseException, so `guarded` (which catches Exception) records it as nothing and lets it through."""
+
+
+def install_cancellation():
+    """The first SIGTERM/SIGINT raises Cancelled; later ones only log, so they cannot interrupt the cleanup it starts.
+    A handler, not SIG_IGN: child processes start with default dispositions either way, but an ignored signal would be
+    inherited by every tool the cleanup spawns."""
+    def again(signum, _frame):
+        log(f"{signal.Signals(signum).name} while cancelling: cleanup continues")
+
+    def cancel(signum, _frame):
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, again)
+        raise Cancelled(signal.Signals(signum).name)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, cancel)
 
 
 def guarded(run, name, index):
@@ -888,6 +955,27 @@ def cleanup_is_complete(pids_file, alive, table, same=same_process, programs=lam
                    for pid, program in programs() for pattern, baseline in helpers)
 
 
+def merge_versions(results, apps, current):
+    """Stamp this run's app versions (`current`: name -> version, None when unidentified) into a checkpoint, or return
+    why not. A checkpoint keeps the versions of apps not in this run and never mixes two versions of one app (the tables
+    label each app with a single version); an app it already labels must be identified again now, or today's unknown
+    build would be filed under the old label."""
+    recorded = results.setdefault("versions", {})
+    measured = {entry["app"] for value in results.values() if isinstance(value, list) for entry in value}
+    installed = {name: version for name, version in current.items() if version}
+    unidentified = sorted(name for name in apps if name in recorded and name not in installed)
+    if unidentified:
+        return f"labels {unidentified} with a version this run cannot identify"
+    unverifiable = sorted(name for name in installed if name in measured and name not in recorded)
+    if unverifiable:  # existing measurements of these apps carry no version: today's would be stamped onto them
+        return f"holds unversioned results for {unverifiable}"
+    conflicts = {name: (recorded[name], v) for name, v in installed.items() if recorded.get(name) not in (None, v)}
+    if conflicts:
+        return f"holds results for other versions {conflicts}"
+    recorded.update(installed)
+    return None
+
+
 def main():
     marker = carry_lease_marker()
     parser = argparse.ArgumentParser()
@@ -922,16 +1010,10 @@ def main():
 
     # What this run measures. A checkpoint keeps the versions of apps not in this run, and refuses to mix two versions of
     # one app in one results file (the tables label each app with a single version).
-    installed = {name: v for name in apps if (v := h.installed_version(name))}
-    recorded = results.setdefault("versions", {})
+    refusal = merge_versions(results, apps, {name: h.installed_version(name) for name in apps})
+    if refusal:
+        sys.exit(f"{args.out} {refusal}; use a new --out")
     measured = {entry["app"] for value in results.values() if isinstance(value, list) for entry in value}
-    unverifiable = sorted(name for name in installed if name in measured and name not in recorded)
-    if unverifiable:  # existing measurements of these apps carry no version: today's would be stamped onto them
-        sys.exit(f"{args.out} holds unversioned results for {unverifiable}; use a new --out")
-    conflicts = {name: (recorded[name], v) for name, v in installed.items() if recorded.get(name) not in (None, v)}
-    if conflicts:
-        sys.exit(f"{args.out} holds results for other versions {conflicts}; use a new --out")
-    recorded.update(installed)
     # The workload set too: a smoke set and a full-scale set share file names, so results from both must never land in
     # one checkpoint (or one table row).
     workloads = h.workload_digests()
@@ -954,9 +1036,14 @@ def main():
     collected = already_collected(args.out, apps, phases)
     if collected:
         sys.exit(f"{args.out} already holds {', '.join(collected[:6])}; a run never reuses a session directory, use a new --out")
-    usable = 0
+    usable, cancelled = 0, None
+    install_cancellation()
     try:
         usable = run_phases(h, apps, phases, args, results, save)
+    except Cancelled as signal_name:
+        cancelled = str(signal_name)
+        log(f"{cancelled}: cancelled; the sessions quit their apps on the way out")
+        h.stop_launched()  # in case the signal cut a quit short
     finally:
         for name in apps:  # leave no daemon of ours behind, whatever failed
             if name.startswith("ntilde"):
@@ -971,6 +1058,8 @@ def main():
         if complete:
             open(ack, "w").close()
         shutil.rmtree(h.private, ignore_errors=True)
+    if cancelled:
+        sys.exit(128 + getattr(signal, cancelled))
     if usable == 0:  # every requested session failed: the error records are saved, but this is not a success
         log("no usable measurement was collected")
         sys.exit(1)
@@ -1014,7 +1103,7 @@ def run_phases(h, apps, phases, args, results, save):
                 keep("memory", guarded(lambda: h.memory_session(name, i), name, i))
     for name in [a for a in apps if a.startswith("ntilde")] if "metrics" in phases else []:
         for i in range(args.sessions):
-            keep("metrics", guarded(lambda: h.session(name, i, 0, 0, metrics=True), name, i))
+            keep("metrics", guarded(lambda: h.metrics_session(name, i), name, i))
     return usable
 
 

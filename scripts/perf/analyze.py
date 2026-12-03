@@ -296,7 +296,17 @@ def main():
             rates = sorted({r.get("refreshHz") for r in runs_here or captured if r.get("refreshHz")})
             hz = "/".join(f"{r:g}" for r in rates) + (" (mixed)" if len(rates) > 1 else "") if rates else "?"
             if not gaps:
-                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason(runs_here or captured, label)} | | | | | |")
+                reason = too_short_reason(runs_here or captured, label)
+                # Kept in the JSON too, with the interval statistics unavailable (null): a workload that froze in every
+                # session (or was too short in all of them) must not look like one that was never run.
+                frozen = sum(1 for f in fs if not f["gaps"])
+                summary.setdefault(app, {}).setdefault("frames", {})[label] = {
+                    "updatesPerSec": statistics.median(f["updatesPerSec"] for f in fs) if fs else None,
+                    "gapMedian": None, "gapP95": None, "skipShare": None, "stallShare": None, "worst": None, "nGaps": 0,
+                    "frozenSessions": frozen, "shortSessions": short,
+                    "truncatedSessions": sum(f["truncated"] for f in fs), "refreshHz": rates,
+                    "windowMs": max(0.0, max(usable_ms(run, label) for run in captured)), "reason": reason}
+                lines.append(f"| {LABEL[app]} | {label} | {hz} | {reason} | | | | | |")
                 continue
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")

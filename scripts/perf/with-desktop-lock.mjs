@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireDesktopLease, findMarkedProcesses } from '../terminfo/desktop-lock.mjs';
-import { parseLaunchRecord, parseLstart, releaseDecision } from './lease-release.mjs';
+import { createCanceller, parseLaunchRecord, parseLstart, releaseDecision } from './lease-release.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const separator = process.argv.indexOf('--');
@@ -45,18 +45,24 @@ const signalGroup = (pgid, signal) => { try { process.kill(-pgid, signal); retur
 const groupAlive = pgid => signalGroup(pgid, 0);
 // The command runs under a tiny node supervisor whose own command line carries the marker, for any wrapped collector
 // (one that does not put the marker on its own command line too): while it lives, lease recovery sees a marked process.
+// It shares the command's process group, which the wrapper signals as a whole: it ignores SIGINT/SIGTERM (so it outlives
+// the command and keeps the marker visible) and does not forward them, or the command would receive each signal twice.
 const supervisor = `const { spawn } = require('node:child_process');
 const [, , ...command] = process.argv;
 const child = spawn(command[0], command.slice(1), { stdio: 'inherit' });
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {});
 child.on('error', error => { console.error('[perf-lock] could not start ' + command[0] + ': ' + error.message); process.exit(127); });
 child.on('exit', (status, signal) => process.exit(status ?? (signal ? 128 : 1)));`;
 const child = spawn(process.execPath, ['-e', supervisor, '--', marker, ...command], { stdio: 'inherit', detached: true,
     env: { ...process.env, PERF_LAUNCHED_PIDS_FILE: pidsFile, PERF_CLEANUP_ACK: ackFile, PERF_DESKTOP_LEASE: lease.leaseId,
         PERF_LEASE_MARKER: marker } });
-const forward = signal => () => { if (child.pid) signalGroup(child.pid, signal); };
-process.on('SIGINT', forward('SIGINT'));
-process.on('SIGTERM', forward('SIGTERM'));
+// The harness quits each app it launched on the way out (up to about a minute for one stubborn app); past this, or on a
+// second signal, the group is killed and the survivor check below decides about the lease.
+const CANCEL_GRACE_MS = 120_000;
+const cancel = createCanceller({ signalGroup: signal => child.pid && signalGroup(child.pid, signal),
+    groupAlive: () => Boolean(child.pid) && groupAlive(child.pid), graceMs: CANCEL_GRACE_MS });
+process.on('SIGINT', () => cancel('SIGINT'));
+process.on('SIGTERM', () => cancel('SIGTERM'));
 const code = await new Promise(done => {
     child.on('error', error => { console.error(`[perf-lock] could not start ${command[0]}: ${error.message}`); done(127); });
     child.on('exit', (status, signal) => done(status ?? (signal ? 128 : 1)));

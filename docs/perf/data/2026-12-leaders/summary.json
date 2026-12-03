@@ -1188,6 +1188,23 @@
     "refreshHz": [
      120
     ]
+   },
+   "flood": {
+    "updatesPerSec": null,
+    "gapMedian": null,
+    "gapP95": null,
+    "skipShare": null,
+    "stallShare": null,
+    "worst": null,
+    "nGaps": 0,
+    "frozenSessions": 0,
+    "shortSessions": 3,
+    "truncatedSessions": 0,
+    "refreshHz": [
+     120
+    ],
+    "windowMs": 0.0,
+    "reason": "payload too short for the analysis window (at most 102 ms, 5 screen updates; the first 100 ms and last 50 ms are excluded)"
    }
   }
  },

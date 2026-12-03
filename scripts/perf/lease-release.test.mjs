@@ -1,7 +1,7 @@
 // node --test scripts/perf/lease-release.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseLaunchRecord, parseLstart, releaseDecision, runsExecutable } from './lease-release.mjs';
+import { createCanceller, parseLaunchRecord, parseLstart, releaseDecision, runsExecutable } from './lease-release.mjs';
 
 const exe = '/Applications/iTerm.app/Contents/MacOS/iTerm2';
 const dead = () => false;
@@ -81,4 +81,24 @@ test('ps lstart text parses as local time, and anything else as unknown', () => 
     assert.equal(parseLstart('Thu Dec  3 15:44:38 2026'), new Date(2026, 11, 3, 15, 44, 38).getTime() / 1000);
     assert.equal(parseLstart(''), undefined);
     assert.equal(parseLstart('garbage'), undefined);
+});
+
+test('cancellation signals the group once, starts its deadline at once, and kills on expiry or a second signal', () => {
+    const sent = [], timers = [];
+    let alive = true;
+    const cancel = createCanceller({ signalGroup: signal => sent.push(signal), groupAlive: () => alive, graceMs: 120000,
+        setTimer: (run, ms) => timers.push({ run, ms }) });
+    assert.equal(cancel('SIGTERM'), 'signalled');
+    assert.deepEqual(sent, ['SIGTERM']);
+    assert.deepEqual(timers.map(t => t.ms), [120000]); // armed on the signal, not after the group exits
+    timers[0].run(); // the collector ignored SIGTERM: the deadline kills the group
+    assert.deepEqual(sent, ['SIGTERM', 'SIGKILL']);
+    assert.equal(cancel('SIGINT'), 'killed'); // a second signal does not restart the grace period
+    assert.deepEqual(sent, ['SIGTERM', 'SIGKILL', 'SIGKILL']);
+    assert.equal(timers.length, 1);
+    alive = false;
+    const quiet = [], later = [];
+    createCanceller({ signalGroup: signal => quiet.push(signal), groupAlive: () => false, graceMs: 1, setTimer: run => later.push(run) })('SIGINT');
+    later[0]();
+    assert.deepEqual(quiet, ['SIGINT']); // a group that already exited is not killed
 });

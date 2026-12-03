@@ -1,5 +1,5 @@
-// When the perf lease wrapper in this directory may release its lease after the perf harness exits. Pure, so it can
-// be tested without processes (lease-release.test.mjs).
+// When the perf lease wrapper in this directory may release its lease after the perf harness exits, and how it cancels
+// the harness. Free of real processes, so it can be tested without them (lease-release.test.mjs).
 //
 // The harness writes its launched-pids file as lines of three kinds (run_leaders.py's parse_launch_record reads the
 // same file):
@@ -70,4 +70,24 @@ export function releaseDecision({ record, acknowledged, alive, startOf, processe
     if (helpers.length) return { release: false, reason: `no cleanup acknowledgement, and a helper newer than the baseline runs: ${helpers.map(h => h.pid).join(',')}` };
     return { release: true, reason: `no cleanup acknowledgement; independent check: ${record.pids.length} launched pids exited and none of `
         + `${record.exes.length} launched executables or new helpers is running` };
+}
+
+/**
+ * The wrapper's cancellation of the wrapped process group. The first signal goes to the group once (the supervisor does
+ * not forward it again, so the harness receives it once and unwinds through its cleanup) and starts the deadline at
+ * once: a group still alive `graceMs` later, or a second signal, gets SIGKILL. Waiting for the group to exit therefore
+ * cannot hold the lease forever when a collector ignores SIGTERM or stalls in its shutdown. Returns what it did.
+ */
+export function createCanceller({ signalGroup, groupAlive, graceMs, setTimer = setTimeout }) {
+    let cancelling = false;
+    return signal => {
+        if (cancelling) {
+            signalGroup('SIGKILL');
+            return 'killed';
+        }
+        cancelling = true;
+        signalGroup(signal);
+        setTimer(() => { if (groupAlive()) signalGroup('SIGKILL'); }, graceMs)?.unref?.();
+        return 'signalled';
+    };
 }
