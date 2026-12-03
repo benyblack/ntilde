@@ -403,6 +403,26 @@ class Analyze(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 analyze.load([old, new])
 
+    def test_a_single_argument_or_an_output_that_is_an_input_never_overwrites_results(self):
+        with tempfile.TemporaryDirectory() as d:
+            results = os.path.join(d, "results.json")
+            with open(results, "w") as f:
+                json.dump({"memory": []}, f)
+            argv = sys.argv
+            try:
+                for args in (["analyze.py", results], ["analyze.py", results, results]):
+                    sys.argv = args
+                    with self.assertRaises(SystemExit):
+                        analyze.main()
+            finally:
+                sys.argv = argv
+            with open(results) as f:
+                self.assertEqual(json.load(f), {"memory": []})
+
+    def test_a_window_too_short_to_show_a_missed_update_is_not_called_frozen(self):
+        runs = [{"payload": {"seconds": 0.16}, "changedFrameMs": [30, 140]}]
+        self.assertIn("too short to tell", analyze.too_short_reason(runs, "flood"))
+
     def test_a_payload_longer_than_the_capture_is_analysed_over_the_overlap_only(self):
         # 2 s of payload, but the capture ended at 1 s: 20 updates in the first second.
         times = [100 + 50 * i for i in range(17)]

@@ -98,6 +98,10 @@ def frame_stats(run, label):
             "maxGap": max(gaps) if gaps else float("nan"), "truncated": payload_ms > capture_ms}
 
 
+# The shortest analysis window that can show a missed update: at ~60 updates/s, 100 ms should hold about six.
+MIN_WINDOW_MS = 100
+
+
 def usable_ms(run, label):
     """Length of frame_stats' analysis window: the payload (cut at the capture's end) minus its first 100 / last 50 ms."""
     return min(run["payload"]["seconds"] * 1000, run.get("captureMs", CAPTURE_MS[label])) - 150
@@ -108,6 +112,8 @@ def too_short_reason(runs, label="flood"):
     first 100 ms and last 50 ms. When that window is empty, the payload was too short; when it is not, the screen simply
     did not update twice inside it, which is a finding (a frozen display), not a short payload."""
     usable = max(min(run["payload"]["seconds"] * 1000, run.get("captureMs", CAPTURE_MS[label])) - 150 for run in runs)
+    if 0 < usable < MIN_WINDOW_MS:
+        return f"analysis window only {usable:.0f} ms: too short to tell a missed update"
     if usable > 0:
         inside = max(sum(1 for t in run["changedFrameMs"]
                          if 100 <= t <= min(run["payload"]["seconds"] * 1000, run.get("captureMs", CAPTURE_MS[label])) - 50)
@@ -127,7 +133,11 @@ def main():
     if argv[:1] == ["--versions"]:
         versions = dict(item.split("=", 1) for item in argv[1].split(",") if item)
         argv = argv[2:]
+    if len(argv) < 2:  # "analyze.py results.json" would otherwise write {} over the results
+        sys.exit("usage: analyze.py [--versions APP=VER,...] OUT_JSON RESULTS.json [RESULTS.json ...]")
     out_json, paths = argv[0], argv[1:]
+    if any(os.path.realpath(out_json) == os.path.realpath(path) for path in paths):
+        sys.exit(f"{out_json} is also an input; refusing to overwrite results")
     data = load(paths, versions)
     for app, version in data["versions"].items():
         if app in LABEL and version:
@@ -281,7 +291,7 @@ def main():
                                                                             "stallShare": stall, "worst": worst, "nGaps": len(gaps)}
             edge = max(f["edgeQuietMs"] for f in fs)
             truncated = sum(f["truncated"] for f in fs)
-            frozen = sum(1 for f, run in zip(fs, runs_here) if not f["gaps"] and usable_ms(run, label) > 0)
+            frozen = sum(1 for f, run in zip(fs, runs_here) if not f["gaps"] and usable_ms(run, label) >= MIN_WINDOW_MS)
             summary[app]["frames"][label]["frozenSessions"] = frozen
             summary[app]["frames"][label]["truncatedSessions"] = truncated
             shown = label + (f" (capture shorter than the payload in {truncated} session(s); overlap only)" if truncated else "")

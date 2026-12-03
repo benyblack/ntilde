@@ -340,10 +340,13 @@ class Harness:
             # does not.
             try:
                 folder = os.path.dirname(exe)
-                parts = [exe] + sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith((".dll", ".dylib")))
+                # Recursively: the native rendering libraries (libSkiaSharp, libHarfBuzzSharp, libAvaloniaNative) load
+                # from runtimes/osx*/native/, not from beside the apphost.
+                parts = [exe] + sorted(os.path.join(root, n) for root, _, names in os.walk(folder)
+                                       for n in names if n.endswith((".dll", ".dylib")))
                 digest = hashlib.sha256()
                 for path in parts:
-                    digest.update(os.path.basename(path).encode() + b"\0")
+                    digest.update(os.path.relpath(path, folder).encode() + b"\0")
                     with open(path, "rb") as f:
                         for block in iter(lambda: f.read(1 << 20), b""):
                             digest.update(block)
@@ -928,8 +931,9 @@ def main():
     collected = already_collected(args.out, apps, phases)
     if collected:
         sys.exit(f"{args.out} already holds {', '.join(collected[:6])}; a run never reuses a session directory, use a new --out")
+    usable = 0
     try:
-        run_phases(h, apps, phases, args, results, save)
+        usable = run_phases(h, apps, phases, args, results, save)
     finally:
         for name in apps:  # leave no daemon of ours behind, whatever failed
             if name.startswith("ntilde"):
@@ -944,10 +948,22 @@ def main():
         if complete:
             open(ack, "w").close()
         shutil.rmtree(h.private, ignore_errors=True)
+    if usable == 0:  # every requested session failed: the error records are saved, but this is not a success
+        log("no usable measurement was collected")
+        sys.exit(1)
     log("done")
 
 
 def run_phases(h, apps, phases, args, results, save):
+    """Runs the requested phases; returns how many measured entries came back without an error."""
+    usable = 0
+
+    def keep(kind, entry):
+        nonlocal usable
+        results.setdefault(kind, []).append(entry)
+        usable += "error" not in entry
+        save()
+
     if "coldstart" in phases:
         # One unmeasured launch per app warms the page cache, then round-robin so drift hits every app alike.
         for name in apps:
@@ -958,29 +974,25 @@ def run_phases(h, apps, phases, args, results, save):
             for name in order:
                 r = h.coldstart(name, i)
                 log(f"coldstart {name}#{i}: marker {r.get('markerMs')} ms, shell {r.get('shellStartedMs')} ms")
-                results["coldstart"].append(r)
-                save()
+                keep("coldstart", r)
     if "sessions" in phases:
         for i in range(args.sessions):
             for name in apps:
-                results["sessions"].append(guarded(lambda: h.session(name, i, args.reps, args.latency_samples), name, i))
-                save()
+                keep("sessions", guarded(lambda: h.session(name, i, args.reps, args.latency_samples), name, i))
     if "latency" in phases:
         results.setdefault("latency", [])
         for i in range(args.sessions):
             for name in apps:
-                results["latency"].append(guarded(lambda: h.latency_session(name, i, args.latency_samples), name, i))
-                save()
+                keep("latency", guarded(lambda: h.latency_session(name, i, args.latency_samples), name, i))
     if "memory" in phases:
         results.setdefault("memory", [])
         for i in range(args.sessions):
             for name in apps:
-                results["memory"].append(guarded(lambda: h.memory_session(name, i), name, i))
-                save()
+                keep("memory", guarded(lambda: h.memory_session(name, i), name, i))
     for name in [a for a in apps if a.startswith("ntilde")] if "metrics" in phases else []:
         for i in range(args.sessions):
-            results["metrics"].append(guarded(lambda: h.session(name, i, 0, 0, metrics=True), name, i))
-            save()
+            keep("metrics", guarded(lambda: h.session(name, i, 0, 0, metrics=True), name, i))
+    return usable
 
 
 if __name__ == "__main__":

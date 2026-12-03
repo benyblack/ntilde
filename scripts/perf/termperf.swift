@@ -531,6 +531,13 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
         streams.append(startStream(globalRect: nil, display: display, sink: sink, scale: 0.5, fps: 120))
     }
     sleepMs(700)
+    // A display-stamped baseline from every display first: a display whose stream delivers nothing would turn a capture
+    // failure into an ordinary "marker never seen".
+    let waitStart = now()
+    while sinks.contains(where: { $0.snapshot().isEmpty }) {
+        if machMs(Int64(now() - waitStart)) > 5000 { for s in streams { stopStream(s) }; fail("a display delivered no captured frame within 5 s") }
+        sleepMs(20)
+    }
     if sinks.contains(where: { $0.snapshot().contains { $0.magenta > 50 } }) { fail("magenta already on screen before launch") }
     let process = Process()
     process.executableURL = URL(fileURLWithPath: exe)

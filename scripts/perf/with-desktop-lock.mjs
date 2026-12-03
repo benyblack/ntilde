@@ -43,7 +43,15 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) 
 // the harness: a surviving termperf could otherwise launch an app after the survivor check below.
 const signalGroup = (pgid, signal) => { try { process.kill(-pgid, signal); return true; } catch { return false; } };
 const groupAlive = pgid => signalGroup(pgid, 0);
-const child = spawn(command[0], command.slice(1), { stdio: 'inherit', detached: true,
+// The command runs under a tiny node supervisor whose own command line carries the marker, for any wrapped collector
+// (one that does not put the marker on its own command line too): while it lives, lease recovery sees a marked process.
+const supervisor = `const { spawn } = require('node:child_process');
+const [, , ...command] = process.argv;
+const child = spawn(command[0], command.slice(1), { stdio: 'inherit' });
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+child.on('error', error => { console.error('[perf-lock] could not start ' + command[0] + ': ' + error.message); process.exit(127); });
+child.on('exit', (status, signal) => process.exit(status ?? (signal ? 128 : 1)));`;
+const child = spawn(process.execPath, ['-e', supervisor, '--', marker, ...command], { stdio: 'inherit', detached: true,
     env: { ...process.env, PERF_LAUNCHED_PIDS_FILE: pidsFile, PERF_CLEANUP_ACK: ackFile, PERF_DESKTOP_LEASE: lease.leaseId,
         PERF_LEASE_MARKER: marker } });
 const forward = signal => () => { if (child.pid) signalGroup(child.pid, signal); };
