@@ -307,7 +307,8 @@ class Harness:
         except (OSError, ValueError) as error:
             raise RuntimeError(f"no workload manifest in {self.work}: {error}")
         entry = manifest.get("files", {}).get(name, {})
-        if manifest.get("scale") != 1.0 or not entry:
+        scale = manifest.get("scale")
+        if not isinstance(scale, (int, float)) or abs(scale - 1.0) > 1e-9 or not entry:
             raise RuntimeError(f"the clean-memory phase needs the full-scale {name} (manifest scale {manifest.get('scale')})")
         path = os.path.join(self.work, name)
         digest = hashlib.sha256()
@@ -396,7 +397,7 @@ class Harness:
         """Called before each launch, so a helper of the user's own copy of the app is neither measured nor recorded.
         For iTerm2 the baseline also goes into the launched-pids file (`helpers <pattern> <pids>`): if the run is cut off
         before record_helpers, both cleanup checks still treat any newer surviving iTermServer as the benchmark's."""
-        self.preexisting[name] = set()
+        self.preexisting.pop(name, None)  # no baseline while taking the baseline: helper_pids must see every helper
         self.preexisting[name] = set(self.helper_pids(name, 0))
         if name == "iterm2" and self.pids_file:
             with open(self.pids_file, "a") as f:
