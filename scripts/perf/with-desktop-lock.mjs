@@ -69,7 +69,9 @@ if (child.pid) {
 const record = parseLaunchRecord(existsSync(pidsFile) ? readFileSync(pidsFile, 'utf8') : '');
 let decision;
 try {
-    const ps = args => execFileSync('ps', args, { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } });
+    // The same bounded budget as desktop-lock.mjs's process list: a full untruncated list can pass node's 1 MiB default.
+    const ps = args => execFileSync('/bin/ps', args, { encoding: 'utf8', timeout: 5000, maxBuffer: 32 * 1024 * 1024,
+        env: { ...process.env, LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] });
     const processes = ps(['-axww', '-o', 'pid=,command=']).split('\n').map(line => /^\s*(\d+)\s+(.*)$/.exec(line))
         .filter(Boolean).map(m => ({ pid: Number(m[1]), command: m[2].trim() }));
     if (processes.length === 0) throw new Error('ps listed no processes');

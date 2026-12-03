@@ -95,6 +95,13 @@ class CleanupAcknowledgement(unittest.TestCase):
         self.assertEqual(helpers, [("iTermServer-", set())])
 
 
+class WorkDirectory(unittest.TestCase):
+    def test_a_relative_workload_directory_becomes_absolute(self):
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness(out, "termperf", "perf-work", EXE, EXE)
+            self.assertEqual(h.work, os.path.abspath("perf-work"))
+
+
 class OtherInstances(unittest.TestCase):
     def test_an_install_path_with_spaces_is_recognised_from_the_executable_not_the_command_line(self):
         h = rl.Harness.__new__(rl.Harness)
@@ -152,7 +159,7 @@ class Analyze(unittest.TestCase):
             results, summary = os.path.join(d, "results.json"), os.path.join(d, "summary.json")
             with open(results, "w") as f:
                 json.dump(data, f)
-            argv, stdout = sys.argv, sys.stdout
+            argv, stdout, labels = sys.argv, sys.stdout, dict(analyze.LABEL)
             sys.argv = ["analyze.py", summary, results]
             # An ASCII console, as on Windows (CP1252) or an ASCII locale: the tables' →, – and ≥ must not raise.
             sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
@@ -162,6 +169,8 @@ class Analyze(unittest.TestCase):
                 self.printed = sys.stdout.buffer.getvalue().decode("utf-8")
             finally:
                 sys.argv, sys.stdout = argv, stdout
+                analyze.LABEL.clear()
+                analyze.LABEL.update(labels)  # main() appends versions to the shared labels
             with open(summary) as f:
                 return f.read()
 
@@ -171,13 +180,27 @@ class Analyze(unittest.TestCase):
         self.assertIn("memoryClean", text)
 
     def test_a_session_without_gaps_never_puts_nan_in_the_summary(self):
-        frames = lambda times: {"payload": {"seconds": 2.0}, "changedFrameMs": times}
+        frames = lambda times: {"payload": {"seconds": 2.0}, "changedFrameMs": times}  # noqa: E731
         sessions = [{"app": "ghostty", "index": 0, "frames": {"paced": frames([500])}},
                     {"app": "ghostty", "index": 1, "frames": {"paced": frames([200, 220, 260])}}]
         text = self.run_analyze({"sessions": sessions})
         self.assertNotIn("NaN", text)
         self.assertEqual(json.loads(text)["ghostty"]["frames"]["paced"]["worst"], 40)
         self.assertIn("→", self.printed)
+
+    def test_cold_starts_that_never_showed_the_marker_are_counted_not_dropped(self):
+        launches = [{"app": "ghostty", "index": i, "markerMs": 300.0} for i in (1, 2)] + [{"app": "ghostty", "index": 3},
+                                                                                            {"app": "iterm2", "index": 1}]
+        summary = json.loads(self.run_analyze({"coldstart": launches}))
+        self.assertEqual((summary["ghostty"]["coldstart"]["n"], summary["ghostty"]["coldstart"]["attempted"]), (2, 3))
+        self.assertEqual(summary["iterm2"]["coldstart"], {"n": 0, "attempted": 1})
+        self.assertIn("| iTerm2 | 0 / 1 |", self.printed)
+
+    def test_labels_name_only_the_versions_the_results_record(self):
+        self.run_analyze({"versions": {"ghostty": "9.9.9"}, "coldstart": [{"app": "ghostty", "index": 1, "markerMs": 1.0},
+                                                                        {"app": "iterm2", "index": 1, "markerMs": 1.0}]})
+        self.assertIn("| Ghostty 9.9.9 |", self.printed)
+        self.assertIn("| iTerm2 |", self.printed)
 
     def test_a_payload_longer_than_the_capture_is_analysed_over_the_overlap_only(self):
         # 2 s of payload, but the capture ended at 1 s: 20 updates in the first second.

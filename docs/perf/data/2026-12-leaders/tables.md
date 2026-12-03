@@ -22,13 +22,13 @@
 
 ### Cold start (ms from exec to first output visible)
 
-| App | runs | marker on screen: median (IQR) | min–max | shell started: median |
+| App | marker seen / launches | marker on screen: median (IQR), seen launches only | min–max | shell started: median |
 |---|---|---|---|---|
-| Ntilde (AOT) | 10 | 375 (375–379) | 358–388 | 262 |
-| Ntilde AOT, mux off (diag.) | 5 | 357 (339–359) | 315–424 | 254 |
-| Ntilde (JIT build) | 10 | 992 (929–1008) | 895–1076 | 771 |
-| Ghostty 1.4.0 | 10 | 318 (309–330) | 307–475 | 192 |
-| iTerm2 3.7.9 | 10 | 699 (650–738) | 637–765 | 589 |
+| Ntilde (AOT) | 10 / 10 | 375 (375–379) | 358–388 | 262 |
+| Ntilde AOT, mux off (diag.) | 5 / 5 | 357 (339–359) | 315–424 | 254 |
+| Ntilde (JIT build) | 10 / 10 | 992 (929–1008) | 895–1076 | 771 |
+| Ghostty 1.4.0 | 10 / 10 | 318 (309–330) | 307–475 | 192 |
+| iTerm2 3.7.9 | 10 / 10 | 699 (650–738) | 637–765 | 589 |
 
 ### Memory during the main session (MB, physical footprint incl. pty-host helper; median over sessions (min–max))
 

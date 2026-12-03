@@ -413,7 +413,12 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String) {
     sleepMs(500)
     let start = now()
     FileManager.default.createFile(atPath: go, contents: Data())
-    sleepMs(seconds * 1000)
+    // Coverage is checked throughout, not only at the ends: a notification that comes and goes mid-capture would
+    // otherwise count its own animation as terminal updates.
+    while machMs(Int64(now() - start)) < seconds * 1000 {
+        sleepMs(100)
+        if occluded(pid, region) { stopStream(stream); fail("another window covered the measured region during the capture") }
+    }
     let captureMs = machMs(Int64(now() - start)) // analyze.py reads only the part of the payload the capture covered
     stopStream(stream)
     if occluded(pid, region) { fail("another window covered the measured region during the capture") }

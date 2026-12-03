@@ -481,6 +481,14 @@ node scripts/perf/with-desktop-lock.mjs -- python3 -I scripts/perf/run_leaders.p
 python3 -I scripts/perf/analyze.py /tmp/perf-out/summary.json /tmp/perf-out/results.json
 ```
 
+New runs record the installed Ghostty and iTerm2 versions in `results.json`, and the tables are labelled with them. The
+committed results predate that field, so their tables were generated with the versions this report states (run from
+`docs/perf/data/2026-12-leaders/`):
+
+```bash
+python3 -I ../../../../scripts/perf/analyze.py --versions ghostty=1.4.0,iterm2=3.7.9 summary.json results-jit-ghostty-iterm2.json results-ntilde-aot.json results-ntilde-aot-mux-off.json results-memory-clean.json > tables.md
+```
+
 - The calling process needs Accessibility (window placement and key events) and Screen Recording (ScreenCaptureKit).
 - The harness refuses to start while Ntilde (the same executable), iTerm2 or Ghostty is already running, and it quits
   only the processes it launched. It stops its own Ntilde daemon with `mux kill-server` on its private app-data root.

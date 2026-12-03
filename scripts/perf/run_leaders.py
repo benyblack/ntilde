@@ -13,6 +13,7 @@ the built-in 120 Hz display and sized to an exact 120x40 pty grid before anythin
 import argparse
 import json
 import os
+import plistlib
 import random
 import shutil
 import signal
@@ -130,7 +131,8 @@ class Harness:
         # symlinked path would never match it, and every identity check compares paths exactly.
         ntilde_exe = os.path.realpath(ntilde_exe) if ntilde_exe else ntilde_exe
         ntilde_aot_exe = os.path.realpath(ntilde_aot_exe) if ntilde_aot_exe else ntilde_aot_exe
-        self.out, self.termperf, self.work = out, termperf, work
+        # Absolute: the measured shell can start anywhere (the user's home), and term_job.py opens these paths there.
+        self.out, self.termperf, self.work = out, termperf, os.path.abspath(work)
         self.zdot = os.path.join(out, "zdot")
         os.makedirs(self.zdot, exist_ok=True)
         with open(os.path.join(self.zdot, ".zshrc"), "w") as f:
@@ -250,6 +252,17 @@ class Harness:
         if daemon <= 1 or not start_ticks:
             return None
         return daemon if is_described_daemon(daemon, self.apps[name]["exe"], start_ticks) else None
+
+    def installed_version(self, name):
+        """The bundle version of the app this run launches (CFBundleShortVersionString), or None outside a bundle."""
+        exe = self.apps[name]["exe"] or ""
+        if "/Contents/MacOS/" not in exe:
+            return None
+        try:
+            with open(exe.split("/Contents/MacOS/")[0] + "/Contents/Info.plist", "rb") as f:
+                return plistlib.load(f).get("CFBundleShortVersionString")
+        except (OSError, plistlib.InvalidFileException):
+            return None
 
     def require_mux_daemon(self, name, shell_pid):
         """A mux-on variant's numbers count only when the measured shell really runs in this root's verified daemon: a
@@ -762,6 +775,8 @@ def main():
     if os.path.exists(results_path):
         with open(results_path) as f:
             results = json.load(f)
+
+    results["versions"] = {name: v for name in apps if (v := h.installed_version(name))}  # what this run measured
 
     def save():  # temp file + rename, so an interrupted dump never destroys the checkpoint
         tmp = results_path + ".tmp"

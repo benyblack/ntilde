@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Summarise one or more run_leaders.py result files into Markdown tables (stdout) and summary.json.
 
-Usage: python3 -I scripts/perf/analyze.py OUT_JSON RESULTS.json [RESULTS.json ...]
+Usage: python3 -I scripts/perf/analyze.py [--versions APP=VER,...] OUT_JSON RESULTS.json [RESULTS.json ...]
+App labels carry the versions the results record (run_leaders.py writes "versions"); --versions supplies them for older
+results that predate that field. Without either, a label names no version.
 Later files override earlier ones per app (so an extra ntilde-aot run can be merged in).
 
 Render metrics are read from the harness's own layout, <results dir>/sessions/<app>-NN-metrics/render_metrics.jsonl.
@@ -14,7 +16,7 @@ import statistics
 import sys
 
 ORDER = ["ntilde-aot", "ntilde-aot-direct", "ntilde", "ghostty", "iterm2"]
-LABEL = {"ntilde-aot": "Ntilde (AOT)", "ntilde-aot-direct": "Ntilde AOT, mux off (diag.)", "ntilde": "Ntilde (JIT build)", "ghostty": "Ghostty 1.4.0", "iterm2": "iTerm2 3.7.9"}
+LABEL = {"ntilde-aot": "Ntilde (AOT)", "ntilde-aot-direct": "Ntilde AOT, mux off (diag.)", "ntilde": "Ntilde (JIT build)", "ghostty": "Ghostty", "iterm2": "iTerm2"}
 
 
 def q(values, p):
@@ -37,11 +39,12 @@ def fmt(s, digits=0):
 
 
 def load(paths):
-    merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}}
+    merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}, "versions": {}}
     for path in paths:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        for kind in merged:
+        merged["versions"].update(data.get("versions", {}))
+        for kind in [k for k in merged if k != "versions"]:
             per_app = {}
             for entry in data.get(kind, []):
                 entry["_base"] = os.path.dirname(os.path.abspath(path))
@@ -82,8 +85,16 @@ def too_short_reason(runs):
 
 
 def main():
-    out_json, paths = sys.argv[1], sys.argv[2:]
+    argv = sys.argv[1:]
+    versions = {}
+    if argv[:1] == ["--versions"]:
+        versions = dict(item.split("=", 1) for item in argv[1].split(",") if item)
+        argv = argv[2:]
+    out_json, paths = argv[0], argv[1:]
     data = load(paths)
+    for app, version in {**versions, **data["versions"]}.items():  # recorded versions win over the flag
+        if app in LABEL and version:
+            LABEL[app] = f"{LABEL[app]} {version}"
     apps = [a for a in ORDER if any(a in data[kind] for kind in ("sessions", "coldstart", "memory", "metrics", "latency"))]
     summary = {}
     lines = []
@@ -144,18 +155,23 @@ def main():
 
     # Cold start
     lines.append("\n### Cold start (ms from exec to first output visible)\n")
-    lines.append("| App | runs | marker on screen: median (IQR) | min–max | shell started: median |")
+    lines.append("| App | marker seen / launches | marker on screen: median (IQR), seen launches only | min–max | shell started: median |")
     lines.append("|---|---|---|---|---|")
     for app in apps:
-        runs = [r for r in data["coldstart"].get(app, []) if r.get("markerMs") is not None]
-        if not runs:
+        attempted = data["coldstart"].get(app, [])
+        runs = [r for r in attempted if r.get("markerMs") is not None]
+        if not attempted:
+            continue
+        if not runs:  # every launch timed out before the marker: say so rather than dropping the app
+            summary.setdefault(app, {})["coldstart"] = {"n": 0, "attempted": len(attempted)}
+            lines.append(f"| {LABEL[app]} | 0 / {len(attempted)} | – | – | – |")
             continue
         st = stats([r["markerMs"] for r in runs])
         shell = [r["shellStartedMs"] for r in runs if r.get("shellStartedMs") is not None]
         summary.setdefault(app, {})["coldstart"] = {**st, "shellMedian": statistics.median(shell) if shell else None,
-                                                     "raw": [r["markerMs"] for r in runs]}
+                                                     "raw": [r["markerMs"] for r in runs], "attempted": len(attempted)}
         shell_cell = f"{statistics.median(shell):.0f}" if shell else "–"
-        lines.append(f"| {LABEL[app]} | {st['n']} | {fmt(st)} | {st['min']:.0f}–{st['max']:.0f} | {shell_cell} |")
+        lines.append(f"| {LABEL[app]} | {st['n']} / {len(attempted)} | {fmt(st)} | {st['min']:.0f}–{st['max']:.0f} | {shell_cell} |")
 
     # Memory
     lines.append("\n### Memory during the main session (MB, physical footprint incl. pty-host helper; median over sessions (min–max))\n")
