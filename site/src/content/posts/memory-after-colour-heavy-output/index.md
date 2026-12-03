@@ -11,22 +11,22 @@ Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB an
 
 ## Memory after each change
 
-![A bar chart of settled memory after 20 MB of output. Every cell its own colours: 2,200 MB before, 228–233 MB now, against 77 MB for Ghostty and about 745 MB for iTerm2. CJK text and emoji: 5,200 MB before, 320–322 MB now, against 98–119 MB for Ghostty and 109–148 MB for iTerm2.](./chart.svg)
+![A bar chart of settled memory after 20 MB of output. Every cell its own colours: 2,200 MB before, 228–233 MB now, against 77–229 MB for Ghostty and about 745 MB for iTerm2. CJK text and emoji: 5,200 MB before, 320–322 MB now, against 98–119 MB for Ghostty and 109–148 MB for iTerm2.](./chart.svg)
 
 | 20 MB of output | main before | after [#1158](https://github.com/benyblack/ntilde/pull/1158) | after [#1159](https://github.com/benyblack/ntilde/pull/1159) and review | Ghostty 1.4.0 | iTerm2 3.7.9 |
 | --- | --- | --- | --- | --- | --- |
-| Every cell its own colours | 2.2 GB (5.9 GB until the next frame) | 394 MB | **228–233 MB** | 77 MB | about 745 MB |
+| Every cell its own colours | 2.2 GB (5.9 GB until the next frame) | 394 MB | **228–233 MB** | 77–229 MB | about 745 MB |
 | CJK text and emoji | 5.2 GB | about 915 MB | **320–322 MB** | 98–119 MB | 109–148 MB |
-| The same colours, in a full-screen app | 4.4 GB peak | 340 MB | **215–216 MB** | 76–229 MB | 739–928 MB |
+| The same colours, in a full-screen app | 462 MB (4.4 GB at the peak) | 340 MB | **215–216 MB** | 76–229 MB | 739–928 MB |
 
-*Physical footprint 30 seconds after the output, counting each terminal's helper process (Ntilde's session daemon, iTerm2's server). NativeAOT release builds of Ntilde, one fresh launch per run, two runs per cell; the last Ntilde column is `main` with both changes merged. Apple M5 Max, macOS 27.0.1, a 120×40 window with a font-size setting of 12 in each app. Ntilde and Ghostty used their default settings; iTerm2 used the profile installed on that Mac (Noto Mono instead of Monaco). Scrollback was each terminal's own: 10,000 lines in Ntilde, 50 MB in Ghostty, 1,000 lines in iTerm2.*
+*Physical footprint 30 seconds after the output, counting each terminal's helper process (Ntilde's session daemon, iTerm2's server). NativeAOT release builds of Ntilde, one fresh launch per run, two runs per cell; the last Ntilde column is `main` with both changes merged. Some `main before` readings are of the app alone; at that scale the daemon's tens of megabytes don't change them. Apple M5 Max, macOS 27.0.1, a 120×40 window with a font-size setting of 12 in each app. Ntilde and Ghostty otherwise used their default settings, apart from turning Ntilde's update checks off (its default font size is 14); iTerm2 used the profile installed on that Mac (Noto Mono instead of Monaco). Scrollback was each terminal's own: 10,000 lines in Ntilde, 50 MB in Ghostty, 1,000 lines in iTerm2.*
 
 ## Step 0: measure the build we ship, against the leaders ([#1157](https://github.com/benyblack/ntilde/pull/1157))
 
 The benchmark compared five things: bulk output throughput, key-to-screen latency, cold start, memory, and frame pacing. Three details made the numbers worth trusting:
 
 - **The release build, not the developer build.** Ntilde ships as a NativeAOT binary. The ordinary `build -c Release` output is a JIT build, with a very different startup and memory profile. Every Ntilde number here is the AOT publish.
-- **The same session in all three terminals.** Each app ran the login `zsh` with a private `ZDOTDIR` whose `.zshrc` handed control to one measurement script. Same shell, same prompt, same environment, and no terminal's own settings changed. Each window was sized to exactly 120×40 cells, checked with `TIOCGWINSZ`.
+- **The same session in all three terminals.** Each app ran the login `zsh` with a private `ZDOTDIR` whose `.zshrc` handed control to one measurement script. Same shell, same prompt, same environment. Each app kept its own settings apart from a font-size setting of 12 and, for Ntilde, update checks turned off. For the throughput, latency and memory runs each window was sized to exactly 120×40 cells, checked with `TIOCGWINSZ`; cold start opened Ntilde and iTerm2 at their configured sizes.
 - **Memory includes the helpers.** Ntilde runs shells in a session daemon by default, and iTerm2 runs them in `iTermServer`. Activity Monitor's "Memory" column for the app alone would flatter both.
 
 Two gaps stood out. Bulk output ran at 25–57 MB/s against Ghostty's 140–239 MB/s. And memory after colour-dense output went from about 190 MB to 6.0 GB, and was still 5.6 GB after 30 seconds of idle, because no frame was drawn in that time. The next frame brings it down to the 2.2 GB in the table above. The test was synthetic: 20 MB in which every cell has its own colours. Full-screen programs redraw with a lot of colour churn too, but they use the alternate screen, where Ntilde doesn't cache row pictures; there the same output spiked to 4.4 GB and dropped back once the next frame was drawn. A few gigabytes from colourful output was still the gap users were most likely to notice, so memory went first.
@@ -105,7 +105,7 @@ Software rendering removes the pool, but in the same runs the median dense frame
 
 #1159 was merged into #1158's branch, and the combined change was reviewed by Codex after every revision until one finding was left, which we chose to accept. The tests passed in almost every round. What review found were interleavings and layouts the tests didn't cover:
 
-- **Paint order.** The first version drew each atlas page's glyphs in one call. When a row used pages 0, 1 and 0, the third glyph was drawn before the second. Glyphs are placed by their ink and not clipped to their cell, so neighbours can overlap, and where they overlap the order decides which colour shows. Glyphs from different images now join one draw call only when that doesn't move them ahead of anything they overlap. The overlap search is capped, so a pathological row costs a fixed amount of work per glyph.
+- **Paint order.** The first version drew each atlas page's glyphs in one call. When a row used pages 0, 1 and 0, the third glyph was drawn before the second. Glyphs are placed by their ink and not clipped to their cell, so neighbours can overlap, and where they overlap the order decides which colour shows. Each draw call still uses one image, but a glyph joins an earlier call for its image only when that doesn't move it ahead of anything it overlaps. In the 0, 1, 0 row the two page-0 glyphs share a call only if the third glyph doesn't overlap the second. The overlap search is capped, so a pathological row costs a fixed amount of work per glyph.
 - **An image disposed while still in use.** When the glyphs added in one frame covered a whole page, the "glyphs added this frame" image and the page's new image could be the same object. Publishing queued one for disposal and kept the other, so the next frame drew from a disposed image. Codex reproduced it with 12 px glyphs.
 - **Screenshots racing the live view.** A PNG export draws the terminal on another thread. It shared the live view's atlas and text shapers, so it could dispose an image or a HarfBuzz font the live frame was still using. Captures now get a private atlas and their own shapers.
 - **Capacity.** A paged atlas must not hold fewer glyphs than the single 1024×1024 surface it replaced, or some text would trigger more rebuilds than before. Five rounds found layouts that lost capacity: a long, narrow glyph that got a whole page to itself, and mixes of sizes that wasted page edges. Large glyphs now share strips, and each glyph type may hold 1.5 times the old surface's glyph pixels, spread over at most 2.5 times its area in pages. A test sweeps glyph sizes and mixes of sizes against the old packer. One case still loses up to 5%: colour glyphs exactly 84 pixels tall, where the transparent border around each colour glyph leaves room for two rows per page instead of three. That needs a very large font and that exact height, so we accepted it.
@@ -117,11 +117,11 @@ None of the review fixes cost memory. We measured the merged build again with th
 
 | 20 MB of output, settled / peak MB | Ntilde | Ghostty 1.4.0 | iTerm2 3.7.9 |
 | --- | --- | --- | --- |
-| Dense colours | 228–233 / 469 | 77 / 255 | about 745 / 572–885 |
+| Dense colours | 228–233 / 469 | 77–229 / 247–255 | about 745 / 572–885 |
 | CJK text and emoji | 320–322 / 527–531 | 98–119 / 286–302 | 109–148 / 352–393 |
 | Dense colours, full-screen app | 215–216 / 452 | 76–229 / 245–252 | 739–928 / 729–767 |
 
-Ntilde now uses far less memory than iTerm2 after colour-heavy output and is within a few hundred megabytes of Ghostty everywhere. It is still more than twice iTerm2's settled figure after CJK, and Ghostty, which returns memory a second after a burst, stays ahead on every workload. What's left is small and spread out: the session daemon's own copy of the scrollback (12–53 MB), Skia and Avalonia frame buffers, and malloc fragmentation that macOS would not release on request.
+Ntilde now uses far less memory than iTerm2 after colour-heavy output and is within a few hundred megabytes of Ghostty everywhere. It is still more than twice iTerm2's settled figure after CJK, and Ghostty, which returns memory a second after a burst, is ahead after CJK and either level or ahead after dense colours, depending on the run. What's left is small and spread out: the session daemon's own copy of the scrollback (12–53 MB), Skia and Avalonia frame buffers, and malloc fragmentation that macOS would not release on request.
 
 ## What we'd tell other teams
 
@@ -132,4 +132,4 @@ Ntilde now uses far less memory than iTerm2 after colour-heavy output and is wit
 5. **Look for a copy behind a cache.** Both big wins were the same shape: a cached object kept something alive that was copied on every change, a 4 MB atlas or a 183 MB font.
 6. **Know when the remaining cost is the platform's.** The last 250 MB belongs to the GPU driver, and the leaders pay it too.
 
-Memory was the biggest gap the benchmark found, but not the only one. Bulk output is still 2.4–9.3 times slower than Ghostty, and key-to-screen latency is 14 ms behind iTerm2. Those are next, with the same loop: measure, attribute, switch one thing off, fix, and measure again.
+Memory was the biggest gap the benchmark found, but not the only one. In the benchmark before these changes, bulk output was 2.4–9.3 times slower than Ghostty, and key-to-screen latency was 14 ms behind iTerm2. We haven't measured those on the merged build yet, and they are next, with the same loop: measure, attribute, switch one thing off, fix, and measure again.
