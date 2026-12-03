@@ -33,8 +33,15 @@ JOB_GATE = "needs.terminfo_detect.outputs.run == 'true'"
 STEP_GATE = "needs.terminfo_detect.outputs.run != 'false'"
 MATRIX = """        shard: ${{ fromJSON(needs.terminfo_detect.outputs.run == 'false' && '["rest"]' || '["a","b","c","rest"]') }}\n"""
 GATED = ['query_publication_guards', 'terminfo_real_bundle', 'private_clipboard_owned']
-# A Script self-tests step that runs terminfo tests or fetches their evidence.
+# The Script self-tests steps that run terminfo tests or fetch their evidence, each with the whole
+# condition it must have: the gate, and `rest` only where the step is a rest-shard check.
 TERMINFO_STEP = re.compile(r'node-tests-run\.mjs|node --test|evidence-store\.mjs fetch|terminfo-triage\.py|terminfo-core-report\.py')
+EXPECTED_STEPS = {
+    'Fetch the retained QA evidence archives': STEP_GATE,
+    'Self-test the pinned terminfo triage inventory': f"matrix.shard == 'rest' && {STEP_GATE}",
+    'Self-test the pinned Core baseline evidence map': f"matrix.shard == 'rest' && {STEP_GATE}",
+    'Self-test terminfo cell observations without a desktop or collector installation': STEP_GATE,
+}
 
 CASES = [
     # (changed paths, expected)
@@ -64,6 +71,9 @@ CASES = [
     # Git's quoting of a non-ASCII name: the prefixes cannot see it, so it runs.
     (['"scripts/terminfo/caf\\303\\251.test.mjs"'], 'true'),
     (['"src/Ntilde.Rendering/caf\\303\\251.cs"'], 'true'),
+    # Attributes can change a checked-out fixture's bytes without touching the fixture.
+    (['tests/Ntilde.App.Tests/Fixtures/Fonts/.gitattributes'], 'true'),
+    (['.gitattributes'], 'true'),
     ([], 'true'),
     ([''], 'true'),
 ]
@@ -104,20 +114,24 @@ def wiring(text):
         found.append('script_self_tests must wait for terminfo_detect without skipping as a whole')
     if MATRIX not in scripts:
         found.append('script_self_tests does not keep every shard unless terminfo_detect said run=false')
-    gated_steps = 0
+    seen = set()
     for step in steps(scripts):
         commands = '\n'.join(line for line in step.splitlines() if not line.lstrip().startswith('#'))
         condition = re.search(r'^        if: (.*)$', step, re.M)
+        condition = condition[1].strip() if condition else ''
+        name = re.search(r'name: (.*)', step)
+        name = name[1].strip() if name else step[:40]
         if TERMINFO_STEP.search(commands) and 'node_tests_shard_tests.py' not in commands:
-            gated_steps += 1
-            if not condition or STEP_GATE not in condition[1]:
-                name = re.search(r'name: (.*)', step)
-                found.append(f'script_self_tests step {name[1] if name else step[:40]!r} runs terminfo work without the gate')
-        elif condition and 'terminfo_detect' in condition[1]:
-            name = re.search(r'name: (.*)', step)
-            found.append(f'script_self_tests step {name[1] if name else step[:40]!r} is not terminfo work but skips with it')
-    if gated_steps < 4:
-        found.append(f'expected the four terminfo steps of script_self_tests, found {gated_steps}')
+            seen.add(name)
+            if name not in EXPECTED_STEPS:
+                found.append(f'script_self_tests step {name!r} runs terminfo work this test does not know about')
+            elif condition != EXPECTED_STEPS[name]:
+                found.append(f'script_self_tests step {name!r} has condition {condition!r}, wanted {EXPECTED_STEPS[name]!r}')
+        elif 'terminfo_detect' in condition:
+            found.append(f'script_self_tests step {name!r} is not terminfo work but skips with it')
+    missing = sorted(set(EXPECTED_STEPS) - seen)
+    if missing:
+        found.append(f'script_self_tests lost its terminfo steps {missing}')
     return found
 
 
@@ -177,6 +191,9 @@ def main():
         'the node tests without the gate': wiring(text.replace(
             f'      - name: Self-test terminfo cell observations without a desktop or collector installation\n        if: {STEP_GATE}\n',
             '      - name: Self-test terminfo cell observations without a desktop or collector installation\n', 1)),
+        'a gated step that can never run': wiring(text.replace(
+            f"      - name: Self-test the pinned Core baseline evidence map\n        if: matrix.shard == 'rest' && {STEP_GATE}\n",
+            f"      - name: Self-test the pinned Core baseline evidence map\n        if: matrix.shard == 'rest' && {STEP_GATE} && matrix.shard == 'b'\n", 1)),
         'a gate that runs only on true': wiring(text.replace(STEP_GATE, "needs.terminfo_detect.outputs.run == 'true'", 1)),
         'a quick check that skips with it': wiring(text.replace(
             "      - name: Self-test the NuGet cache paths\n        if: matrix.shard == 'rest'\n",

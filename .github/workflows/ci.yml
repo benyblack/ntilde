@@ -98,7 +98,8 @@ jobs:
   # never read.
   #
   # The rule is scripts/ci/terminfo-gate-paths.sh: run on any change under scripts/ or docs/qa/,
-  # to the Node package files, ci.yml, a terminfo workflow or .github/actions/, and on any other
+  # to the Node package files, a .gitattributes, ci.yml, a terminfo workflow or .github/actions/,
+  # on a path git had to quote, and on any other
   # file a terminfo script names, found with `git grep` at the PR's head. The jobs it gates carry
   # `needs: terminfo_detect`; inside the Script self-tests only the terminfo steps skip, so the
   # quick CI checks of the rest shard always run. Pushes to main, the nightly schedule and manual
