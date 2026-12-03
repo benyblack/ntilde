@@ -19,6 +19,12 @@ namespace Ntilde.Rendering
     /// two widths alternating on one shelf height reaches 2.4 times the old surface's area. Neither limit costs
     /// memory until a working set needs it; at the cap a type holds 10 MiB of pages, against the old 4 MiB.
     /// The capacity tests check a seeded random set of mixes against a model of the old surface.
+    ///
+    /// A glyph over half a page in either dimension goes on a strip instead: one shelf of the old surface,
+    /// <see cref="StripWidth"/> wide and a quarter taller than the first glyph placed there (a glyph over half that
+    /// width has a page of exactly its size). A page of its own would waste
+    /// nothing, but every glyph would then be a separate image, and a row of large text (zoomed, or on a high-DPI
+    /// display) a separate <c>DrawAtlas</c> call per glyph where the old surface drew it in one.
     /// </remarks>
     internal sealed class AtlasPacker
     {
@@ -34,6 +40,9 @@ namespace Ntilde.Rendering
         /// Page pixels a type may allocate, which is what bounds its memory: 2.5 times the old surface, 10 MiB.
         /// </summary>
         public const long PageAreaCap = (long)GlyphAtlas.AtlasSize * GlyphAtlas.AtlasSize * 5 / 2;
+
+        /// <summary>Width of a strip for large glyphs: a whole shelf of the old surface.</summary>
+        public const int StripWidth = GlyphAtlas.AtlasSize;
 
         public readonly record struct Placement(int Page, SKRect Rect, bool NewPage, int PageWidth, int PageHeight);
 
@@ -52,11 +61,14 @@ namespace Ntilde.Rendering
             public long GlyphArea;
             public long PageArea;
 
-            // The ordinary page being filled, or -1. A page of its own for a large glyph never becomes it.
+            // The ordinary page being filled, or -1.
             public int Open = -1;
 
+            // Every strip, as page indexes: a large glyph goes on the first with room for it.
+            public readonly List<int> Strips = new();
+
             // What the last Pack changed when it added a page, so a page whose surface could not be made is undone.
-            public (long GlyphArea, long PageArea, int Open)? BeforeNewPage;
+            public (long GlyphArea, long PageArea, int Open, int Strips)? BeforeNewPage;
         }
 
         private readonly TypeState _alpha = new();
@@ -92,35 +104,51 @@ namespace Ntilde.Rendering
             long area = (long)pw * ph;
             if (state.GlyphArea + area > GlyphAreaBudget) return null;
 
-            // More than half a page either way would go one per shelf, or one shelf per page: a page of exactly its
-            // padded size wastes nothing.
-            if (pw > PageSize / 2 || ph > PageSize / 2)
-            {
-                if (state.PageArea + area > PageAreaCap) return null;
-                state.BeforeNewPage = (state.GlyphArea, state.PageArea, state.Open);
-                state.Pages.Add(new Page(pw, ph));
-                state.PageArea += area;
-                state.GlyphArea += area;
-                return new Placement(state.Pages.Count - 1, SKRect.Create(inset, inset, width, height), true, pw, ph);
-            }
-
+            // More than half a page either way would go one per shelf, or one shelf per page: on a strip instead.
+            bool large = pw > PageSize / 2 || ph > PageSize / 2;
+            int open = large ? FirstStripWithRoom(state, pw, ph) : state.Open;
             bool newPage = false;
-            if (state.Open < 0 || !TryPlace(state.Pages[state.Open], pw, ph, out _, out _))
+            if (open < 0 || (!large && !TryPlace(state.Pages[open], pw, ph, out _, out _)))
             {
-                long pageArea = (long)PageSize * PageSize;
+                // A glyph over half a strip wide could never share one, so it gets a page of exactly its size.
+                // Otherwise the strip is a quarter taller than the glyph: glyphs of one size differ in height by a
+                // few pixels, so a strip as tall as its first glyph would turn away the next, taller one, and a row
+                // of large text would spread over a strip per glyph. No strip is taller than the old surface.
+                bool alone = large && pw > StripWidth / 2;
+                int pageWidth = !large ? PageSize : alone ? pw : StripWidth;
+                int pageHeight = !large ? PageSize : alone ? ph : Math.Max(ph, Math.Min(ph + ph / 4, GlyphAtlas.AtlasSize));
+                long pageArea = (long)pageWidth * pageHeight;
                 if (state.PageArea + pageArea > PageAreaCap) return null;
-                state.BeforeNewPage = (state.GlyphArea, state.PageArea, state.Open);
-                state.Pages.Add(new Page(PageSize, PageSize));
+                state.BeforeNewPage = (state.GlyphArea, state.PageArea, state.Open, state.Strips.Count);
+                state.Pages.Add(new Page(pageWidth, pageHeight));
                 state.PageArea += pageArea;
-                state.Open = state.Pages.Count - 1; // the previous ordinary page is full: nothing goes there again
+                open = state.Pages.Count - 1;
+                if (large) state.Strips.Add(open);
+                else state.Open = open; // the previous ordinary page is full: nothing goes there again
                 newPage = true;
             }
 
-            var page = state.Pages[state.Open];
+            var page = state.Pages[open];
             TryPlace(page, pw, ph, out int x, out int y);
             Commit(page, x, y, pw, ph);
             state.GlyphArea += area;
-            return new Placement(state.Open, SKRect.Create(x + inset, y + inset, width, height), newPage, page.Width, page.Height);
+            return new Placement(open, SKRect.Create(x + inset, y + inset, width, height), newPage, page.Width, page.Height);
+        }
+
+        /// <summary>
+        /// The first strip with room for the glyph, or -1. A strip holds one shelf, so a glyph under half its height
+        /// would waste the rest of its column there: it goes on a strip nearer its own height. This runs only when a
+        /// large glyph is rasterized, never per frame.
+        /// </summary>
+        private static int FirstStripWithRoom(TypeState state, int pw, int ph)
+        {
+            foreach (int index in state.Strips)
+            {
+                var strip = state.Pages[index];
+                if (2 * ph > strip.Height && TryPlace(strip, pw, ph, out _, out _)) return index;
+            }
+
+            return -1;
         }
 
         /// <summary>
@@ -136,7 +164,8 @@ namespace Ntilde.Rendering
             }
 
             state.Pages.RemoveAt(state.Pages.Count - 1);
-            (state.GlyphArea, state.PageArea, state.Open) = before;
+            (state.GlyphArea, state.PageArea, state.Open, int strips) = before;
+            if (state.Strips.Count > strips) state.Strips.RemoveAt(strips);
             state.BeforeNewPage = null;
         }
 
@@ -170,6 +199,7 @@ namespace Ntilde.Rendering
                 state.GlyphArea = 0;
                 state.PageArea = 0;
                 state.Open = -1;
+                state.Strips.Clear();
                 state.BeforeNewPage = null;
             }
         }

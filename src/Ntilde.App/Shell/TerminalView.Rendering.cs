@@ -131,6 +131,7 @@ namespace Ntilde.Shell
             {
                 if (--_offscreenRenderDepth == 0)
                 {
+                    LastOffscreenGlyphEntriesForTest = _offscreenGlyphCache.EntryCount;
                     _offscreenGlyphCache.Dispose();
                     _offscreenGlyphCache = null;
                 }
@@ -139,6 +140,9 @@ namespace Ntilde.Shell
 
         // The glyph atlas of the RenderOffscreen pass in progress, if any. UI thread only.
         private GlyphCache? _offscreenGlyphCache;
+
+        /// <summary>Glyphs the last <see cref="RenderOffscreen"/> pass cached in its own atlas.</summary>
+        internal int LastOffscreenGlyphEntriesForTest { get; private set; }
 
         private IDisposable? _kittyAnimationWake;
         private long _kittyAnimationWakeDue;

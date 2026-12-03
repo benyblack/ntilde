@@ -180,7 +180,8 @@ public class AtlasPackerCapacityTests
         Assert.Equal(1, first.Rect.Top);
         Assert.Equal(first.Rect.Right + 2, second.Rect.Left);
         Assert.Equal((1, 1), ((int)large.Rect.Left, (int)large.Rect.Top));
-        Assert.Equal((202, 22), (large.PageWidth, large.PageHeight));
+        Assert.Equal(AtlasPacker.StripWidth, large.PageWidth);
+        Assert.True(large.PageHeight >= 22);
 
         // Alpha sprites are drawn unfiltered at their exact size, so they keep the one gutter they share.
         var alpha = packer.Pack(20, 20, AtlasType.Alpha8)!.Value;
@@ -195,13 +196,17 @@ public class AtlasPackerCapacityTests
         Assert.True(first.NewPage);
         long area = packer.PageArea(AtlasType.Alpha8);
 
-        // A page of its own for a large glyph, undone: the ordinary page stays the open one.
+        // A strip for a large glyph, undone: the ordinary page stays the open one, and the strip is gone.
         Assert.True(packer.Pack(200, 200, AtlasType.Alpha8)!.Value.NewPage);
         packer.UndoNewPage(AtlasType.Alpha8);
         Assert.Equal(1, packer.PageCount(AtlasType.Alpha8));
         Assert.Equal(area, packer.PageArea(AtlasType.Alpha8));
         var next = packer.Pack(10, 10, AtlasType.Alpha8)!.Value;
         Assert.Equal((0, false), (next.Page, next.NewPage));
+        var strip = packer.Pack(200, 200, AtlasType.Alpha8)!.Value;
+        Assert.Equal((1, true), (strip.Page, strip.NewPage));
+        var shared = packer.Pack(200, 200, AtlasType.Alpha8)!.Value;
+        Assert.Equal((1, false), (shared.Page, shared.NewPage)); // large glyphs share a strip
 
         // A full ordinary page's successor, undone: the same glyph gets the same new page again.
         AtlasPacker.Placement opened;

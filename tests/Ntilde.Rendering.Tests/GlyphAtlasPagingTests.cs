@@ -88,12 +88,13 @@ public class GlyphAtlasPagingTests
         using var atlas = new GlyphAtlas();
         int pagesInBudget = (int)(AtlasPacker.GlyphAreaBudget / (GlyphAtlas.PageSize * GlyphAtlas.PageSize));
 
-        // With its 1px gutter, a (PageSize - 1)² glyph fills a page by itself.
+        // With its 1px gutter, a (PageSize - 1)² glyph is a page's area; four share a strip.
+        int perStrip = AtlasPacker.StripWidth / GlyphAtlas.PageSize;
         for (int i = 0; i < pagesInBudget; i++)
         {
             AtlasSlot? slot = atlas.Pack(GlyphAtlas.PageSize - 1, GlyphAtlas.PageSize - 1, AtlasType.Alpha8);
             Assert.NotNull(slot);
-            Assert.Equal(i, slot.Value.Page);
+            Assert.Equal(i / perStrip, slot.Value.Page);
         }
 
         Assert.Null(atlas.Pack(1, 1, AtlasType.Alpha8));
@@ -307,19 +308,17 @@ public class GlyphAtlasPagingTests
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
 
         // A pinned face, so the glyph's size does not depend on the host's default font.
-        using var typeface = SKTypeface.FromFile(Path.Combine(AppContext.BaseDirectory, "Fonts", "JetBrainsMonoNL-Regular.ttf"))
-            ?? throw new InvalidOperationException("the pinned test font did not load");
-        // A glyph over half a page gets a page of exactly its padded size, so its delta (the glyph plus the
-        // one-pixel margin) is the whole page. For a whole-surface region the surface hands back its cached
+        using var typeface = PinnedTypeface();
+        // A glyph over half a strip wide gets a page of exactly its padded size, so its delta (the glyph plus the
+        // one-pixel margin) is the whole page, and for a whole-surface region the surface hands back its cached
         // snapshot: the same image object the next frame then publishes.
-        const string text = "W";
-        const float size = 300f;
-        using var font = new SKFont(typeface, size);
+        const string text = "_";
+        using var font = new SKFont(typeface, SizeForInkWidth(typeface, text, 700));
         using var cache = new GlyphCache();
 
         cache.BeginFrame();
         GlyphSprite sprite = cache.GetOrAdd(text, font, 1.0f)!.Value;
-        Assert.True(sprite.Rect.Width > GlyphAtlas.PageSize / 2, "setup: the glyph should get a page of its own");
+        Assert.True(sprite.Rect.Width > AtlasPacker.StripWidth / 2, "setup: the glyph should get a page of its own");
         Assert.NotNull(cache.ResolveSpriteImage(sprite, cache.Epoch, out _)); // the whole-page delta
 
         cache.BeginFrame();   // publishes the page, retiring the delta
@@ -382,18 +381,23 @@ public class GlyphAtlasPagingTests
     }
 
     [Fact]
-    public void ALongNarrowGlyphGetsAPageSizedToIt()
+    public void LongGlyphsGetAPageSizedToThemOrShareAStrip()
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
 
         using var atlas = new GlyphAtlas();
 
-        // A 513x21 page, the glyph with its gutter: not a whole 1024² page and the type's entire budget.
-        AtlasSlot? wide = atlas.Pack(512, 20, AtlasType.Alpha8);
-        Assert.NotNull(wide);
+        // Over half a strip wide, nothing could share its strip: a 513x21 page, the glyph with its gutter, not a
+        // 1024² page and the type's entire budget.
+        Assert.NotNull(atlas.Pack(512, 20, AtlasType.Alpha8));
         Assert.Equal(513L * 21 * 4, atlas.AllocatedBytes);
 
-        // The working set still fits beside it.
+        // Narrower long glyphs share a strip: one shelf of the old surface.
+        AtlasSlot first = atlas.Pack(400, 20, AtlasType.Alpha8)!.Value;
+        Assert.Equal(first.Page, atlas.Pack(400, 18, AtlasType.Alpha8)!.Value.Page);
+        Assert.Equal(2, atlas.PageCount(AtlasType.Alpha8));
+
+        // The working set still fits beside them.
         for (int i = 0; i < 15; i++)
         {
             Assert.NotNull(atlas.Pack(GlyphAtlas.PageSize - 1, GlyphAtlas.PageSize - 1, AtlasType.Alpha8));
@@ -407,8 +411,8 @@ public class GlyphAtlasPagingTests
 
         using var atlas = new GlyphAtlas();
 
-        // Small glyphs alternating with distinct long, narrow ones: each long glyph gets a page of its own, and
-        // the small ones keep filling the same ordinary page instead of a fresh 256² page per pair.
+        // Small glyphs alternating with distinct long, narrow ones: the long ones share strips (two to a strip),
+        // and the small ones keep filling the same ordinary page instead of a fresh 256² page per pair.
         int? ordinary = null;
         for (int i = 0; i < 10; i++)
         {
@@ -418,7 +422,42 @@ public class GlyphAtlasPagingTests
             Assert.NotNull(atlas.Pack(400, 12, AtlasType.Alpha8));
         }
 
-        Assert.Equal(1 + 10, atlas.PageCount(AtlasType.Alpha8));
+        Assert.Equal(1 + 5, atlas.PageCount(AtlasType.Alpha8));
+    }
+
+    [Fact]
+    public void AWarmRowOfTallNarrowGlyphsIsOneDrawCall()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        // Zoomed or high-DPI text: a bar is narrow and over half a page tall. The old surface held a shelf of them
+        // in one image; a page each would make a warm row of them a DrawAtlas call per glyph.
+        using var typeface = PinnedTypeface();
+        using var cache = new GlyphCache();
+        var sprites = new List<GlyphSprite>();
+        for (int i = 0; i < 20; i++)
+        {
+            using var font = new SKFont(typeface, 180f + i * 0.5f); // size is part of the key: 20 distinct glyphs
+            sprites.Add(cache.GetOrAdd("|", font, 1.0f)!.Value);
+        }
+
+        Assert.All(sprites, sprite => Assert.True(
+            sprite.Rect.Height > GlyphAtlas.PageSize / 2 && sprite.Rect.Width < GlyphAtlas.PageSize / 4,
+            $"setup: {sprite.Rect} should be tall and narrow"));
+
+        // The next frame draws the row warm, grouped by image exactly as the draw operation groups a batch.
+        cache.BeginFrame();
+        var images = new SKImage?[sprites.Count];
+        var dest = new SKRect[sprites.Count];
+        for (int i = 0; i < sprites.Count; i++)
+        {
+            images[i] = cache.ResolveSpriteImage(sprites[i], cache.Epoch, out _);
+            dest[i] = SKRect.Create(i * 30, 0, sprites[i].Rect.Width, sprites[i].Rect.Height);
+        }
+
+        var groups = new List<AtlasDrawGrouping.Group>();
+        AtlasDrawGrouping.Assign(images, dest, new int[sprites.Count], groups);
+        Assert.Single(groups);
     }
 
     [Theory]
@@ -435,6 +474,28 @@ public class GlyphAtlasPagingTests
         using var atlas = new GlyphAtlas();
         Assert.Null(atlas.Pack(width, height, AtlasType.Alpha8)); // and returns: no doubling loop to overflow
         Assert.Equal(0, atlas.AllocatedBytes);
+    }
+
+    private static SKTypeface PinnedTypeface() =>
+        SKTypeface.FromFile(Path.Combine(AppContext.BaseDirectory, "Fonts", "JetBrainsMonoNL-Regular.ttf"))
+        ?? throw new InvalidOperationException("the pinned test font did not load");
+
+    /// <summary>
+    /// A font size at which <paramref name="text"/>'s ink is exactly <paramref name="width"/> pixels wide, measured
+    /// as the cache measures it.
+    /// </summary>
+    private static float SizeForInkWidth(SKTypeface typeface, string text, int width)
+    {
+        for (float size = 100f; size < 4000f; size += 0.05f)
+        {
+            using var font = new SKFont(typeface, size) { Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.Full, Subpixel = true };
+            font.MeasureText(text, out SKRect bounds);
+            int inkWidth = (int)Math.Ceiling(bounds.Right) - (int)Math.Floor(bounds.Left);
+            if (inkWidth == width) return size;
+            if (inkWidth > width) break;
+        }
+
+        throw new InvalidOperationException($"no size gives \"{text}\" ink {width} px wide");
     }
 
     /// <summary>A small glyph no earlier call added (size is part of the cache key), so 150 share a page.</summary>

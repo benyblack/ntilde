@@ -24,10 +24,10 @@ namespace Ntilde.Rendering
     /// uploaded to the GPU as its own texture: GBs after one <c>cat</c>
     /// (docs/perf/2026-12-leaders-comparison.md, Gap 1).
     ///
-    /// With pages, glyphs only ever go into the newest ordinary page of a type, or onto a page of their own when
-    /// large. A full page is never drawn into again, so its snapshot stays valid and every picture shares it, and a
-    /// new glyph copies and uploads only the open page (<see cref="PageSize"/>² × 4 bytes). Where glyphs go, and the
-    /// budget that keeps capacity at least that of the old surface for every glyph size, is <see cref="AtlasPacker"/>.
+    /// With pages, glyphs only ever go into the newest ordinary page of a type, or, when large, onto a strip: one
+    /// shelf of the old surface. A full page is never drawn into again, so its snapshot stays valid and every
+    /// picture shares it, and a new glyph copies and uploads only the page or strip it went on. Where glyphs go, and
+    /// the limits that keep capacity at least that of the old surface, is <see cref="AtlasPacker"/>.
     /// </remarks>
     public class GlyphAtlas : IDisposable
     {
@@ -37,7 +37,7 @@ namespace Ntilde.Rendering
         /// </summary>
         public const int AtlasSize = 1024;
 
-        /// <summary>Side of an ordinary page. A glyph over half of it in either dimension gets a page of its own.</summary>
+        /// <summary>Side of an ordinary page. A glyph over half of it in either dimension goes on a strip instead.</summary>
         public const int PageSize = 256;
 
         private readonly AtlasPacker _packer = new();

@@ -54,7 +54,9 @@ namespace Ntilde.Tests.RenderTests
                 Assert.NotNull(capture);
                 Assert.True(HasText(capture!.Value.Png), "the capture drew no text");
 
-                // The capture drew through an atlas of its own: the live one is exactly as it was.
+                // The capture drew through an atlas of its own, not the direct-text fallback a missing atlas would
+                // take (which loses per-glyph font resolution), and the live one is exactly as it was.
+                Assert.True(view.LastOffscreenGlyphEntriesForTest > 0, "the capture drew no glyph through its own atlas");
                 Assert.Equal(entries, caches.Glyphs.EntryCount);
                 Assert.Equal(atlasBytes, caches.Glyphs.AllocatedAtlasBytes);
                 Assert.Equal(epoch, caches.Glyphs.Epoch);
