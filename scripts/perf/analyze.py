@@ -37,7 +37,7 @@ def fmt(s, digits=0):
 
 
 def load(paths):
-    merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}}
+    merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}}
     for path in paths:
         data = json.load(open(path))
         for kind in merged:
@@ -65,7 +65,7 @@ def frame_stats(run):
 def main():
     out_json, paths = sys.argv[1], sys.argv[2:]
     data = load(paths)
-    apps = [a for a in ORDER if any(a in data[kind] for kind in ("sessions", "coldstart", "memory", "metrics"))]
+    apps = [a for a in ORDER if any(a in data[kind] for kind in ("sessions", "coldstart", "memory", "metrics", "latency"))]
     summary = {}
     lines = []
 
@@ -100,6 +100,28 @@ def main():
         st = stats(ms)
         summary.setdefault(app, {})["latency"] = {**st, "missed": missed}
         lines.append(f"| {LABEL[app]} | {st['n']} | {st['median']:.1f} | {st['p25']:.1f}–{st['p75']:.1f} | {st['p95']:.1f} | {st['max']:.1f} | {missed} |")
+
+    # Latency phase (fresh launch per session; origin taken after the focus check, right before the key-down)
+    if data["latency"]:
+        lines.append("\n### Key-to-screen latency, latency phase (ms; origin right before the key-down is posted)\n")
+        lines.append("| App | samples | median | p25–p75 | p95 | max | missed | same keys, old origin: median | samples with a changed frame during the check |")
+        lines.append("|---|---|---|---|---|---|---|---|---|")
+        for app in apps:
+            runs = [s for s in data["latency"].get(app, []) if "latency" in s]
+            samples = [x for s in runs for x in s["latency"]["samples"]]
+            if not samples:
+                continue
+            st = stats([x["ms"] for x in samples])
+            old = [x["oldMs"] for x in samples if "oldMs" in x]
+            in_check = sum(1 for x in samples if x.get("framesInCheck", 0) > 0)
+            check = [x["checkMs"] for x in samples if "checkMs" in x]
+            missed = sum(s["latency"].get("missed", 0) for s in runs)
+            summary.setdefault(app, {})["latencyPhase"] = {**st, "missed": missed, "oldOrigin": stats(old) if old else None,
+                                                            "checkMs": stats(check) if check else None,
+                                                            "samplesWithFrameInCheck": in_check, "sessions": len(runs)}
+            old_cell = f"{statistics.median(old):.1f}" if old else "–"
+            lines.append(f"| {LABEL[app]} | {st['n']} | {st['median']:.1f} | {st['p25']:.1f}–{st['p75']:.1f} | {st['p95']:.1f} | "
+                         f"{st['max']:.1f} | {missed} | {old_cell} | {in_check} |")
 
     # Cold start
     lines.append("\n### Cold start (ms from exec to first output visible)\n")
@@ -136,7 +158,7 @@ def main():
     # Clean memory phase (fresh launch per state set)
     if data["memory"]:
         lines.append("\n### Memory, clean states (MB, physical footprint incl. pty-host helper; median (min–max) of fresh launches)\n")
-        lines.append("| App | idle | 4 tabs, no output | after 200 MB of output in one tab |")
+        lines.append("| App | idle | 4 tabs, no output | after 200 MB of output in one tab, then a scrollback clear |")
         lines.append("|---|---|---|---|")
         for app in apps:
             sess = [s for s in data["memory"].get(app, []) if "idle" in s]
@@ -191,7 +213,7 @@ def main():
             summary.setdefault(app, {})["renderFrameTimeMs"] = {**st, "over8ms": sum(t > 8.33 for t in ft) / len(ft),
                                                                 "over16ms": sum(t > 16.7 for t in ft) / len(ft)}
             source = f", from {', '.join(sources)}" if all(os.sep not in x for x in sources) else ""
-            lines.append(f"\n{LABEL[app]} render metrics (FrameTimeMs, {st['n']} frames over the flood + paced workloads{source}): "
+            lines.append(f"\n{LABEL[app]} render metrics (FrameTimeMs, {st['n']} frames over the whole metrics session, startup included{source}): "
                          f"median {st['median']:.2f}, p95 {st['p95']:.2f}, max {st['max']:.1f} ms; "
                          f"{summary[app]['renderFrameTimeMs']['over8ms'] * 100:.1f}% over 8.3 ms, "
                          f"{summary[app]['renderFrameTimeMs']['over16ms'] * 100:.1f}% over 16.7 ms")

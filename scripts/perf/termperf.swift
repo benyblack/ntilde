@@ -300,12 +300,16 @@ func latency(pid: pid_t, samples: Int, out: String) {
     var column = 0
     var attempts = 0 // measured key presses only: the unmeasured line resets do not use up a sample
     while attempts < samples {
-        // Quiet: no new frame for 100 ms.
-        var stableSince = now(), lastCount = sink.snapshot().count
+        // Quiet: no changed frame (by content hash, so a re-delivered identical frame does not count) for 100 ms.
+        // Bounded: a window that never settles in 5 s (an animation, a blinking cursor) aborts the run rather than
+        // waiting forever or measuring against a moving screen.
+        let quietStart = now()
+        var stableSince = now(), lastHash = sink.snapshot().last?.hash ?? 0
         while machMs(Int64(now() - stableSince)) < 100 {
+            if machMs(Int64(now() - quietStart)) > 5000 { stopStream(stream); fail("screen never went quiet for 100 ms within 5 s") }
             sleepMs(5)
-            let c = sink.snapshot().count
-            if c != lastCount { lastCount = c; stableSince = now() }
+            let h = sink.snapshot().last?.hash ?? 0
+            if h != lastHash { lastHash = h; stableSince = now() }
         }
         requireFront(pid)
         let before = sink.snapshot()
@@ -320,6 +324,9 @@ func latency(pid: pid_t, samples: Int, out: String) {
         attempts += 1
         // The origin is taken inside post, after its focus check and right before the key-down is posted, so neither
         // the check's run-loop spin nor a frame drawn during it counts toward the latency.
+        // tOld is where the first harness version took its origin: before post and its focus check. It is kept only
+        // to compare the two origins on the same keystroke ("oldMs", "checkMs", "framesInCheck").
+        let tOld = now()
         let t0 = post(pid: pid, key: 7, flags: []) // 'x'
         column += 1
         var found: FrameSink.Frame?
@@ -329,7 +336,13 @@ func latency(pid: pid_t, samples: Int, out: String) {
             found = sink.snapshot().dropFirst(before.count).first { $0.displayTime >= t0 && $0.hash != refHash }
         }
         if let f = found {
-            results.append(["i": i, "ms": machMs(Int64(f.displayTime - t0)), "arrivalMs": machMs(Int64(f.arrival - t0))])
+            let after = sink.snapshot().dropFirst(before.count)
+            let inCheck = after.filter { $0.displayTime >= tOld && $0.displayTime < t0 && $0.hash != refHash }
+            let oldMatch = after.first { $0.displayTime >= tOld && $0.hash != refHash }
+            var sample: [String: Any] = ["i": i, "ms": machMs(Int64(f.displayTime - t0)), "arrivalMs": machMs(Int64(f.arrival - t0)),
+                                         "checkMs": machMs(Int64(t0 - tOld)), "framesInCheck": inCheck.count]
+            if let o = oldMatch { sample["oldMs"] = machMs(Int64(o.displayTime - tOld)) }
+            results.append(sample)
         } else { missed += 1 }
         sleepMs(Double.random(in: 40...140))
     }

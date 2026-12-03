@@ -4,7 +4,8 @@
 The orchestrator (run_leaders.py) writes CTRL/cmd-<n>.json; this process executes it against its own tty and
 writes CTRL/res-<n>.json. Every timed output step ends with a DA1 round trip ("ESC [ c"): a terminal answers it
 only after it has parsed every byte written before it, so the measured time covers consumption of the whole
-payload by the terminal, not just the kernel accepting it into the pty buffer.
+payload by the terminal, not just the kernel accepting it into the pty buffer. (Where a separate process hosts the
+pty and parses first, such as Ntilde's mux daemon, that process answers, so the time is its ingestion, not the window's.)
 
 Usage (from the job's shell): python3 -I term_job.py CTRL_DIR
 """

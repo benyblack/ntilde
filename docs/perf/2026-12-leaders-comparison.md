@@ -61,7 +61,11 @@ build. It is reported too, because its startup is very different.
 
 1. **Throughput.** `cat` of each payload, timed from just before `cat` until the terminal answers a DA1 query
    (`ESC [ c`) sent right after it. A terminal answers only after it has parsed everything before the query, so the time
-   covers consumption of the whole payload, not just the kernel accepting it into the pty buffer. 5 repetitions × 3
+   covers consumption of the whole payload, not just the kernel accepting it into the pty buffer. **For Ntilde with the
+   mux on (the default), the DA1 reply comes from the daemon's parser** (`src/Ntilde.Mux/HeadlessTerminalSession.cs:190-196`),
+   so that time is the daemon's ingestion of the payload, not the window's; the window parses the same bytes from the
+   daemon's broadcast and may still be catching up. The "mux off (diag.)" column has the window's own parser answer, so
+   it is the GUI-consumption figure. 5 repetitions × 3
    sessions = 15 samples per workload per app. Payloads come from `scripts/perf/gen_workloads.py` (fixed seeds;
    SHA-256 in `data/2026-12-leaders/workloads-manifest.json`):
    - `ascii_ansi_50m`: 50 MiB of log-like text with 16-, 256- and truecolour SGR, bold and underline.
@@ -98,7 +102,10 @@ build. It is reported too, because its startup is very different.
    hosts the ptys: Ntilde's `mux serve` daemon, or iTerm2's `iTermServer`. Ghostty hosts its ptys in-process. Two
    protocols:
    - **Clean states** on a fresh launch (3 launches per app): idle; then 4 tabs with no output; then after 200 MB of
-     `ascii_ansi` output in the first tab.
+     `ascii_ansi` output in the first tab. That last reading is **after a clear**: the throughput step sends
+     `ESC[0m ESC[r ESC[H ESC[2J ESC[3J` before and after each payload (`scripts/perf/term_job.py`, `clear`), so the
+     scrollback was empty when it was taken. It measures what each app keeps after its history is cleared, not a full
+     scrollback.
    - **During the main session**: after start, after 100k lines (`lines_100k.txt`), and at the end of the session.
      The end-of-session reading comes after the throughput, pacing and latency steps (about 1 GB of mixed output)
      with 3 extra tabs.
@@ -174,7 +181,7 @@ Ntilde AOT's own checkpoints (median of 10 runs, ms from process start; data in 
 
 Clean states, fresh launches, median (min–max):
 
-| App | idle | 4 tabs, no output | after 200 MB of output in one tab |
+| App | idle | 4 tabs, no output | after 200 MB of output in one tab, then a scrollback clear |
 |---|---|---|---|
 | Ntilde (AOT) | **175** (175–175) | **226** (226–226) | 295 (290–295) |
 | Ghostty 1.4.0 | 230 (226–231) | 260 (260–262) | **263** (262–263) |
@@ -214,7 +221,8 @@ Where Ntilde's memory sits:
 | iTerm2 3.7.9 | paced | 58 | 16.7 / 25.0 | 36.1% | 0% | 42 |
 | iTerm2 3.7.9 | flood | 21 | 50.0 / 66.7 | 100% | 50% | 67 |
 
-Ntilde's own render metrics (AOT, 1,304 frames over the paced and flood workloads): `FrameTimeMs` median 2.54, p95
+Ntilde's own render metrics (AOT, 1,304 frames over the whole metrics session: startup and the window fit as well as
+the flood and paced workloads; the first record, for instance, is the 47-row startup frame): `FrameTimeMs` median 2.54, p95
 3.60, max 23.8; 0.5% of frames over 8.3 ms and 0.2% over 16.7 ms. Rendering a frame fits comfortably in a 120 Hz budget.
 
 ---
@@ -362,7 +370,9 @@ daemon's part grew from 22 to 51 MB with 100k lines. This is small next to the a
 ### Gap 2: bulk output throughput, 2.4–9.3× behind Ghostty
 
 **Evidence.**
-- 25–57 MB/s against Ghostty's 140–239 MB/s, on every workload. The ratio is largest for plain scrolling text (9.3×)
+- 25–57 MB/s against Ghostty's 140–239 MB/s, on every workload. With the mux on, Ntilde's figure is the daemon's
+  ingestion time (section 1); the mux-off figures below, where the window itself parses and answers, show the gap
+  either way. The ratio is largest for plain scrolling text (9.3×)
   and smallest for attribute-dense redraws (2.4×).
 - Turning the mux daemon off (`SessionPersistence: "Off"`) changes throughput by −11% to −3% on six of the seven
   workloads. On those, the second parse in the daemon and the IPC are not what sets the ceiling.
@@ -431,8 +441,9 @@ So on the text-heavy workloads the ceiling is the per-character cost of the VT w
 
 ### Not a gap: baseline memory and frame pacing
 
-- Idle and 4-tab memory are the lowest of the three. After 200 MB of plain coloured output Ntilde (295 MB) sits between
-  Ghostty (263 MB, a byte-bounded 50 MB scrollback) and iTerm2 (295–829 MB).
+- Idle and 4-tab memory are the lowest of the three. After 200 MB of plain coloured output and a scrollback clear,
+  Ntilde (295 MB) sits between Ghostty (263 MB) and iTerm2 (295–829 MB). This is memory kept after the history was
+  cleared, not the cost of a full scrollback.
 - Under paced output Ntilde holds about 60 updates/s with no stall of 50 ms or more, the same band as Ghostty.
   iTerm2 is the outlier, at 21 updates/s under a flood.
 

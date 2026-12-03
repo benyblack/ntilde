@@ -120,15 +120,51 @@ class Harness:
 
     def helper_pids(self, name, pid):
         """App-owned helper processes that host the shells: iTerm2's iTermServer, Ntilde's default `mux serve` daemon
-        (SessionPersistence keeps shells in it, so it outlives the window). Ghostty hosts its ptys in-process."""
-        if name == "iterm2":
-            pattern = "iTermServer-"
-        elif name.startswith("ntilde"):
-            pattern = self.apps[name]["exe"] + " mux serve"
-        else:
+        (SessionPersistence keeps shells in it, so it outlives the window). Ghostty hosts its ptys in-process.
+        Ntilde's daemon is found only through the descriptor in this harness's private app-data root, never by
+        command line: the user's own daemon (even one from the same executable) lives under another root."""
+        if name.startswith("ntilde"):
+            daemon = self.ntilde_daemon_pid(name)
+            return [daemon] if daemon else []
+        if name != "iterm2":
             return []
-        out = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True).stdout.split()
+        out = subprocess.run(["pgrep", "-f", "iTermServer-"], capture_output=True, text=True).stdout.split()
         return [int(p) for p in out if int(p) not in self.preexisting.get(name, ())]
+
+    def ntilde_daemon_pid(self, name):
+        """The daemon serving this variant's private root, from <root>/mux/mux-endpoint.json, if it is alive and still
+        runs this variant's executable with `mux serve` (pid-reuse guard)."""
+        root = self.ntilde_appdata.get(name, self.ntilde_appdata["ntilde"])
+        try:
+            with open(os.path.join(root, "mux", "mux-endpoint.json")) as f:
+                daemon = int(json.load(f).get("Pid") or 0)
+        except (OSError, ValueError):
+            return None
+        if daemon <= 1:
+            return None
+        command = subprocess.run(["ps", "-o", "command=", "-p", str(daemon)], capture_output=True, text=True).stdout.strip()
+        return daemon if command.startswith(self.apps[name]["exe"] + " ") and " mux serve" in command else None
+
+    def other_instances(self, name):
+        """Processes of the same app that this harness did not launch. The harness refuses to run beside them, so it can
+        never quit, signal or type into the user's own copy."""
+        exe = self.apps[name]["exe"]
+        # Matched on the executable (the first word of the command line), so a command that merely names the path as
+        # an argument, such as this harness's own, does not count. iTerm2 and Ghostty match from any install location.
+        suffix = {"iterm2": "/Contents/MacOS/iTerm2", "ghostty": "/Contents/MacOS/ghostty"}.get(name)
+        found = []
+        for line in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
+            pid_text, _, command = line.strip().partition(" ")
+            first = command.split(" ", 1)[0]
+            if (suffix and first.endswith(suffix)) or (not suffix and first == exe):
+                found.append(int(pid_text))
+        return found
+
+    def require_no_other_instance(self, name):
+        others = self.other_instances(name)
+        if others:
+            raise RuntimeError(f"{name} is already running (pids {others}); close it first, the harness never benchmarks beside "
+                               "the user's own instance")
 
     def note_preexisting_helpers(self, name):
         """Called before each launch, so a helper of the user's own copy of the app is neither measured nor recorded."""
@@ -157,10 +193,19 @@ class Harness:
         self.record_helpers(name, pid)
         open(os.path.join(ctrl, "quit"), "w").close()
         time.sleep(2.5)  # TMOUT=1 shells exit, windows close
-        bundle = self.apps[name]["bundle"]
-        if bundle and self.alive(pid):
-            subprocess.run(["osascript", "-e", f'tell application id "{bundle}" to quit'], capture_output=True, timeout=20)
-        elif self.alive(pid):
+        # Quit this pid only: Cmd+Q through termperf, which types only while this pid is the active app. (A bundle-id
+        # AppleScript quit could reach the user's own instance.) SIGTERM to the pid is the fallback.
+        if self.apps[name]["bundle"] and self.alive(pid):
+            try:
+                self.tp("key", pid, "cmd+q", check=False, timeout=30)
+            except subprocess.TimeoutExpired:
+                pass
+        if self.alive(pid):
+            for _ in range(50):
+                if not self.alive(pid):
+                    break
+                time.sleep(0.1)
+        if self.alive(pid):
             os.kill(pid, signal.SIGTERM)
         for _ in range(100):
             if not self.alive(pid):
@@ -184,7 +229,8 @@ class Harness:
 
     def launch(self, name, ctrl, extra_env=None):
         if name.startswith("ntilde"):
-            self.stop_ntilde_daemon(name)
+            self.stop_ntilde_daemon(name)  # this root's daemon only
+        self.require_no_other_instance(name)
         self.note_preexisting_helpers(name)
         app = self.apps[name]
         log_path = os.path.join(ctrl, "app.log")
@@ -235,7 +281,8 @@ class Harness:
         os.makedirs(ctrl)
         app = self.apps[name]
         if name.startswith("ntilde"):
-            self.stop_ntilde_daemon(name)
+            self.stop_ntilde_daemon(name)  # this root's daemon only
+        self.require_no_other_instance(name)
         self.note_preexisting_helpers(name)
         extra = {"PERF_COLDSTART": "1"}
         if name.startswith("ntilde"):  # Ntilde's own phase timestamps (docs/performance/startup-measurement.md)
@@ -332,6 +379,29 @@ class Harness:
             result["latency"] = self.latency(name, pid, ctrl, state, latency_samples)
             result["memTabs"] = self.tabs(name, pid, ctrl)
             log(f"{name}#{index}: 4 tabs {result['memTabs']['totalFootprintMB']:.0f} MB")
+        finally:
+            try:
+                self.command(ctrl, state, {"op": "exit"})
+            except Exception:
+                pass
+            self.quit(name, pid, ctrl)
+        return result
+
+    def latency_session(self, name, index, samples):
+        """Key-to-screen latency alone on a fresh launch (the "latency" phase), for re-measuring it without the
+        throughput, pacing and memory steps of the main session."""
+        ctrl = os.path.join(self.out, "latency", f"{name}-{index:02d}")
+        os.makedirs(ctrl)
+        pid = self.launch(name, ctrl)
+        state = {"n": 0}
+        result = {"app": name, "index": index, "pid": pid}
+        try:
+            self.wait_file(os.path.join(ctrl, "job-ready"), 60)
+            with open(os.path.join(ctrl, "job-ready")) as f:
+                tty = json.load(f)["tty"]
+            result["fit"] = self.fit_grid(name, pid, tty, ctrl, state)
+            time.sleep(3)
+            result["latency"] = self.latency(name, pid, ctrl, state, samples)
         finally:
             try:
                 self.command(ctrl, state, {"op": "exit"})
@@ -467,6 +537,8 @@ def main():
     h = Harness(os.path.abspath(args.out), args.termperf, args.work, args.ntilde, args.ntilde_aot)
     apps = args.apps.split(",")
     phases = args.phases.split(",")
+    for name in apps:
+        h.require_no_other_instance(name)
     results_path = os.path.join(args.out, "results.json")
     results = json.load(open(results_path)) if os.path.exists(results_path) else {"coldstart": [], "sessions": [], "metrics": []}
 
@@ -500,6 +572,12 @@ def run_phases(h, apps, phases, args, results, save):
         for i in range(args.sessions):
             for name in apps:
                 results["sessions"].append(guarded(lambda: h.session(name, i, args.reps, args.latency_samples), name, i))
+                save()
+    if "latency" in phases:
+        results.setdefault("latency", [])
+        for i in range(args.sessions):
+            for name in apps:
+                results["latency"].append(guarded(lambda: h.latency_session(name, i, args.latency_samples), name, i))
                 save()
     if "memory" in phases:
         results.setdefault("memory", [])
