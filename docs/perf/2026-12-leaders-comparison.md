@@ -11,7 +11,7 @@ memory are not gaps.
 |---|---|---|---|---|---|
 | 1 | **Memory blow-up after colour-dense or CJK output** | 20 MB of attribute-dense output → **5.6 GB** footprint, still 5.6 GB after 30 s idle; end of a ~1 GB-output session **764 MB** | end of session 327 MB | end of session 338 MB | Yes: GBs from a TUI-style workload, swap pressure |
 | 2 | **Bulk output throughput** | 25–57 MB/s | 140–239 MB/s (**2.4–9.3× faster**) | 4–34 MB/s | Yes: a 50 MB build log takes 1.6 s vs 0.23 s |
-| 3 | **Key-to-screen latency** | 46.2 ms median, 55.7 ms p95 | 42.4 / 50.3 ms | **32.4 / 37.2 ms** | Sensitive typists: +14 ms vs iTerm2, +4 ms vs Ghostty |
+| 3 | **Key-to-screen latency** (re-measured, see §2) | 44.7 ms median, 66.1 ms p95 | 33.7 / 63.8 ms | **31.9 / 51.1 ms** | Sensitive typists: +13 ms vs iTerm2, +11 ms vs Ghostty, but sessions vary widely |
 | 4 | Cold start (exec → first output on screen) | 375 ms | 318 ms | 699 ms | Barely: +57 ms vs Ghostty, faster than iTerm2 |
 | 5 | Frame pacing under output | ~60 updates/s, 4–16% skipped 60 Hz updates, no stall ≥ 50 ms | same band | worst (36% skipped, 21 updates/s under a flood) | No measurable gap at the resolution available |
 | — | Baseline memory | **175 MB idle, 226 MB with 4 tabs** | 230 / 260 MB | 281 / 304 MB | No gap: Ntilde is lowest |
@@ -20,7 +20,8 @@ Gap 1 now has a confirmed cause and a fix: benyblack/ntilde#1159 was folded into
 `9b11d0a3` after these measurements. With it, the dense and CJK cats settle at 0.24 and 0.35 GB instead of 2.2–5.3 GB;
 see Gap 1, "Fixes".
 
-Latency figures include a harness offset of at least about 10 ms that is the same for every app; see section 1.
+The latency row is the re-measurement with the corrected harness (`f23d620f1`, 2026-12-03). The first harness's latency
+figures carried a measured 11.8 ms offset, the same for every app; both sets are in section 2.
 
 Ntilde means the NativeAOT publish of `main` at `0e635309` throughout: that is what releases ship
 (`PublishAot` in `src/Ntilde.App/Ntilde.App.csproj:11`). The plain `scripts/build.sh build -c Release` output is a JIT
@@ -89,13 +90,14 @@ build. It is reported too, because its startup is very different.
    latency. Safety: every key event is posted only after an immediate check that the target app is the active app. If
    it isn't, injection waits and then aborts.
 
-   **The latency figures here carry a harness offset.** In these runs the time origin was taken before that focus
-   check, and the check spins the run loop for 10 ms before the key-down is posted. So every latency in this report
-   includes at least about 10 ms of harness time that is not key-to-frame time. The offset is the same code path for
-   every app, so the differences between apps (+14 ms vs iTerm2, +4 ms vs Ghostty) hold, but the absolute values are
-   inflated by at least that much. The harness now takes the origin inside the post, after the check and immediately
-   before the key-down (`scripts/perf/termperf.swift`, `post`). These runs were not repeated with it. Also, the
-   line resets every 60 keys used up a sample slot, so each session measured 197 keys, not 200 (591 per app).
+   **Two harness versions measured latency.** The first (the main sessions of 2026-12-02) took the time origin before
+   that focus check, which spins the run loop for about 10 ms before the key-down is posted, so its figures include
+   harness time that is not key-to-frame time. Its line resets every 60 keys also used up a sample slot (197 keys per
+   session, 591 per app). The corrected harness (`f23d620f1`) takes the origin inside the post, after the check and
+   immediately before the key-down (`scripts/perf/termperf.swift`, `post`), counts only measured keys, and records
+   for every keystroke what the old origin would have read. It re-measured latency alone on 2026-12-03 (the
+   "latency" phase: a fresh launch per session, the same 120×40 grid, font size 12 and private shell, 3 sessions ×
+   200 keys per app, under the desktop lease). Section 2 gives both sets.
 3. **Cold start**: from `exec` of the app binary to the first composited frame showing a magenta block printed by
    `.zshrc` (ScreenCaptureKit on every display). The shell's own start time is recorded too (`$EPOCHREALTIME` against
    the launch wall clock). There is one unmeasured warm-up launch per app, then 10 launches interleaved in a random
@@ -153,6 +155,28 @@ Ghostty is 2.4–9.3× faster than Ntilde AOT. Ntilde beats iTerm2 on 6 of 7 wor
 on `vt_light_cells`). The JIT build is 18–32% faster than AOT on text-heavy payloads (why was not investigated).
 
 ### Key-to-screen latency (ms, injection → composited frame)
+
+**Re-measurement, corrected harness `f23d620f1`** (2026-12-03; Ntilde = NativeAOT publish of `main` at `45473722`,
+whose `src/` matches the build measured below; data in `data/2026-12-leaders/results-latency-f23d620f1.json`):
+
+| App | samples | median | p25–p75 | p95 | max | per-session medians | same keys, first harness's origin: median |
+|---|---|---|---|---|---|---|---|
+| Ntilde (AOT) | 600 | 44.7 | 32.2–53.5 | 66.1 | 146.3 | 44.7, 31.7, 52.3 | 56.2 |
+| Ghostty 1.4.0 | 600 | 33.7 | 27.8–45.6 | 63.8 | 159.6 | 29.4, 31.6, 45.0 | 46.1 |
+| iTerm2 3.7.9 | 600 | **31.9** | 27.0–43.0 | 51.1 | 108.9 | 41.2, 26.9, 30.3 | 43.5 |
+
+- No key was missed and none was discarded for a covered window. The display ran at 120 Hz throughout.
+- **The first harness's offset, measured:** the focus check took a median 11.8 ms, the same for all three apps. For
+  every one of the 1,800 keystrokes, the old-origin reading equals the new one plus that check time exactly.
+- **No pre-key frame was ever matched:** no keystroke had a changed frame during the check (`framesInCheck` is 0
+  for all 1,800). The old figures were inflated uniformly, not polluted by early frames.
+- **Gaps:** Ntilde's median is 12.8 ms above iTerm2's and 11.0 ms above Ghostty's. Ntilde had the slowest median in
+  each of the three sessions, but sessions vary more than the gaps do. Per session, Ntilde was 3.5 to 22.0 ms behind
+  iTerm2 and 0.1 to 15.3 ms behind Ghostty. Both runs agree on the iTerm2 gap (+13.8 then, +12.8 now). The Ghostty gap
+  does not reproduce well: +3.8 then, +11.0 now.
+
+**First harness** (2026-12-02, main sessions; origin before the focus check, so each figure includes about 11.8 ms of
+harness time):
 
 | App | samples | median | p25–p75 | p95 | max |
 |---|---|---|---|---|---|
@@ -409,13 +433,15 @@ So on the text-heavy workloads the ceiling is the per-character cost of the VT w
 - The parse queue is bounded at 256 chunks (`HeadlessTerminalSession.cs:34`, `:41`). Its `BlockingCollection.Add`
   (`:852-858`) spins before blocking, which is the `SpinWait` time in the profile.
 
-### Gap 3: key-to-screen latency, +14 ms vs iTerm2, +4 ms vs Ghostty (median)
+### Gap 3: key-to-screen latency, +13 ms vs iTerm2, +4 to +11 ms vs Ghostty (median)
 
 **Evidence.**
-- Median 46.2 ms (p95 55.7) against iTerm2's 32.4 (37.2) and Ghostty's 42.4 (50.3). Every figure includes the harness
-  offset described in section 1 (at least about 10 ms, the same for every app), so the gaps hold but the absolute
-  values are high.
-- With the mux off, Ntilde measures 46.4 ms, so the extra IPC hop through the daemon is not the cause.
+- Re-measured with the corrected harness: median 44.7 ms (p95 66.1) against iTerm2's 31.9 (51.1) and Ghostty's 33.7
+  (63.8). The first harness measured 46.2, 32.4 and 42.4, each including about 11.8 ms of harness time. The iTerm2 gap
+  is consistent across both runs (+13.8, +12.8 ms); the Ghostty gap is not (+3.8, +11.0 ms), and per-session medians
+  spread widely (section 2).
+- With the mux off, Ntilde measured 46.4 ms in the first harness's runs (against 46.2 mux on), so the extra IPC hop
+  through the daemon is not the cause. The re-measurement did not repeat the mux-off variant.
 - Ntilde's own render time is about 2.5 ms per frame, so drawing isn't the cause either.
 
 **Code path.**
@@ -486,7 +512,7 @@ committed results predate that field, so their tables were generated with the ve
 `docs/perf/data/2026-12-leaders/`):
 
 ```bash
-python3 -I ../../../../scripts/perf/analyze.py --versions ghostty=1.4.0,iterm2=3.7.9 summary.json results-jit-ghostty-iterm2.json results-ntilde-aot.json results-ntilde-aot-mux-off.json results-memory-clean.json > tables.md
+python3 -I ../../../../scripts/perf/analyze.py --versions ghostty=1.4.0,iterm2=3.7.9 summary.json results-jit-ghostty-iterm2.json results-ntilde-aot.json results-ntilde-aot-mux-off.json results-memory-clean.json results-latency-f23d620f1.json > tables.md
 ```
 
 - The calling process needs Accessibility (window placement and key events) and Screen Recording (ScreenCaptureKit).

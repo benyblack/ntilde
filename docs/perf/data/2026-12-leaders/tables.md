@@ -20,6 +20,14 @@
 | Ghostty 1.4.0 | 591 | 42.4 | 37.3–46.1 | 50.3 | 82.9 | 0 |
 | iTerm2 3.7.9 | 591 | 32.4 | 29.7–34.1 | 37.2 | 677.2 | 0 |
 
+### Key-to-screen latency, latency phase (ms; origin right before the key-down is posted)
+
+| App | samples | median | p25–p75 | p95 | max | missed | same keys, old origin: median | samples with a changed frame during the check |
+|---|---|---|---|---|---|---|---|---|
+| Ntilde (AOT) | 600 | 44.7 | 32.2–53.5 | 66.1 | 146.3 | 0 | 56.2 | 0 |
+| Ghostty 1.4.0 | 600 | 33.7 | 27.8–45.6 | 63.8 | 159.6 | 0 | 46.1 | 0 |
+| iTerm2 3.7.9 | 600 | 31.9 | 27.0–43.0 | 51.1 | 108.9 | 0 | 43.5 | 0 |
+
 ### Cold start (ms from exec to first output visible)
 
 | App | marker seen / launches | marker on screen: median (IQR), seen launches only | min–max | shell started: median |
