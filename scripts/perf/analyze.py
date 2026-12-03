@@ -136,7 +136,9 @@ def main():
     if len(argv) < 2:  # "analyze.py results.json" would otherwise write {} over the results
         sys.exit("usage: analyze.py [--versions APP=VER,...] OUT_JSON RESULTS.json [RESULTS.json ...]")
     out_json, paths = argv[0], argv[1:]
-    if any(os.path.realpath(out_json) == os.path.realpath(path) for path in paths):
+    # By file identity, not path text: a case-insensitive volume or a hard link can make two paths one file.
+    if any(os.path.realpath(out_json) == os.path.realpath(path)
+           or (os.path.exists(out_json) and os.path.exists(path) and os.path.samefile(out_json, path)) for path in paths):
         sys.exit(f"{out_json} is also an input; refusing to overwrite results")
     data = load(paths, versions)
     for app, version in data["versions"].items():
@@ -217,8 +219,10 @@ def main():
         if not attempted:
             continue
         if not runs:  # every launch timed out before the marker: say so rather than dropping the app
-            summary.setdefault(app, {})["coldstart"] = {"n": 0, "attempted": len(attempted)}
-            lines.append(f"| {LABEL[app]} | 0 / {len(attempted)} | – | – | – |")
+            shell = [r["shellStartedMs"] for r in attempted if r.get("shellStartedMs") is not None]
+            summary.setdefault(app, {})["coldstart"] = {"n": 0, "attempted": len(attempted),
+                                                        "shellMedian": statistics.median(shell) if shell else None}
+            lines.append(f"| {LABEL[app]} | 0 / {len(attempted)} | – | – | {f'{statistics.median(shell):.0f}' if shell else '–'} |")
             continue
         st = stats([r["markerMs"] for r in runs])
         # The shell's own start is independent of whether the marker was seen: taken from every attempt that has it.

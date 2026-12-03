@@ -254,6 +254,8 @@ class Harness:
 
     @staticmethod
     def alive(pid):
+        if os.name != "posix":  # macOS only: on Windows, os.kill(pid, 0) would terminate the process, not probe it
+            raise RuntimeError("the perf harness runs on macOS only")
         try:  # reap first: an exited child of this harness is a zombie that still answers kill(pid, 0)
             if os.waitpid(pid, os.WNOHANG)[0] == pid:
                 return False
@@ -928,6 +930,12 @@ def main():
             json.dump(results, f, indent=1)
         os.replace(tmp, results_path)
 
+    # The checkpoint itself as well as the directories: a session whose directory was moved away must still not be
+    # collected again and counted twice.
+    recorded_sessions = sorted({f"{phase}/{entry['app']}" for phase in phases for entry in results.get(phase, [])
+                                if entry.get("app") in apps})
+    if recorded_sessions:
+        sys.exit(f"{args.out} already records {', '.join(recorded_sessions[:6])}; use a new --out")
     collected = already_collected(args.out, apps, phases)
     if collected:
         sys.exit(f"{args.out} already holds {', '.join(collected[:6])}; a run never reuses a session directory, use a new --out")

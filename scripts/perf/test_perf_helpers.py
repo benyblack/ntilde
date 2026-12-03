@@ -199,6 +199,7 @@ class WorkDirectory(unittest.TestCase):
             self.assertEqual(h.work, os.path.abspath("perf-work"))
 
 
+@unittest.skipUnless(os.name == "posix", "the harness runs on macOS only")
 class TargetedCommands(unittest.TestCase):
     def test_a_pid_that_is_no_longer_the_launched_app_gets_no_input(self):
         h = rl.Harness.__new__(rl.Harness)
@@ -209,17 +210,20 @@ class TargetedCommands(unittest.TestCase):
 
 
 class BuildIdentity(unittest.TestCase):
-    def test_an_unbundled_build_is_identified_by_its_digest(self):
-        with tempfile.NamedTemporaryFile(delete=False) as f:
-            f.write(b"build one")
-        self.addCleanup(os.unlink, f.name)
-        h = rl.Harness.__new__(rl.Harness)
-        h.apps = {"ntilde-aot": {"exe": f.name}}
-        first = h.installed_version("ntilde-aot")
-        with open(f.name, "wb") as g:
-            g.write(b"build two")
-        self.assertTrue(first.startswith("build "))
-        self.assertNotEqual(first, h.installed_version("ntilde-aot"))
+    def test_an_unbundled_build_is_identified_by_its_executable_and_libraries(self):
+        with tempfile.TemporaryDirectory() as d:  # its own folder: the digest walks everything beside the executable
+            exe, lib = os.path.join(d, "Ntilde"), os.path.join(d, "runtimes", "osx", "native", "libSkiaSharp.dylib")
+            os.makedirs(os.path.dirname(lib))
+            for path, data in ((exe, b"apphost"), (lib, b"skia one")):
+                with open(path, "wb") as f:
+                    f.write(data)
+            h = rl.Harness.__new__(rl.Harness)
+            h.apps = {"ntilde": {"exe": exe}}
+            first = h.installed_version("ntilde")
+            with open(lib, "wb") as f:
+                f.write(b"skia two")  # only a native library changed
+            self.assertTrue(first.startswith("build "))
+            self.assertNotEqual(first, h.installed_version("ntilde"))
 
 
 class OtherInstances(unittest.TestCase):
@@ -318,7 +322,7 @@ class Analyze(unittest.TestCase):
                                                                                             {"app": "iterm2", "index": 1}]
         summary = json.loads(self.run_analyze({"coldstart": launches}))
         self.assertEqual((summary["ghostty"]["coldstart"]["n"], summary["ghostty"]["coldstart"]["attempted"]), (2, 3))
-        self.assertEqual(summary["iterm2"]["coldstart"], {"n": 0, "attempted": 1})
+        self.assertEqual(summary["iterm2"]["coldstart"], {"n": 0, "attempted": 1, "shellMedian": None})
         self.assertIn("| iTerm2 | 0 / 1 |", self.printed)
 
     def test_a_latency_step_where_every_key_missed_shows_zero_samples(self):
@@ -414,6 +418,27 @@ class Analyze(unittest.TestCase):
                     sys.argv = args
                     with self.assertRaises(SystemExit):
                         analyze.main()
+            finally:
+                sys.argv = argv
+            with open(results) as f:
+                self.assertEqual(json.load(f), {"memory": []})
+
+    def test_the_shell_time_is_reported_even_when_no_marker_was_seen(self):
+        summary = json.loads(self.run_analyze({"coldstart": [{"app": "ghostty", "index": 1, "shellStartedMs": 190.0}]}))
+        self.assertEqual(summary["ghostty"]["coldstart"]["shellMedian"], 190.0)
+
+    @unittest.skipUnless(hasattr(os, "link"), "needs hard links")
+    def test_a_hard_link_to_an_input_is_not_accepted_as_the_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            results, alias = os.path.join(d, "results.json"), os.path.join(d, "summary.json")
+            with open(results, "w") as f:
+                json.dump({"memory": []}, f)
+            os.link(results, alias)
+            argv = sys.argv
+            try:
+                sys.argv = ["analyze.py", alias, results]
+                with self.assertRaises(SystemExit):
+                    analyze.main()
             finally:
                 sys.argv = argv
             with open(results) as f:

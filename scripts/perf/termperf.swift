@@ -323,6 +323,16 @@ final class FrameSink: NSObject, SCStreamOutput {
     func snapshot() -> [Frame] { lock.lock(); defer { lock.unlock() }; return frames }
 }
 
+/// Records a capture stream that stops on its own. A stopped recorder sees no changes, which would otherwise read as
+/// a frozen terminal or as missed keys: every measurement checks this and fails the session instead.
+final class StreamWatch: NSObject, SCStreamDelegate {
+    let lock = NSLock()
+    var error: String?
+    func stream(_ stream: SCStream, didStopWithError error: Error) { lock.lock(); self.error = "\(error)"; lock.unlock() }
+    func check() { lock.lock(); let e = error; lock.unlock(); if let e { fail("the capture stream stopped: \(e)") } }
+}
+let streamWatch = StreamWatch()
+
 func shareable() -> SCShareableContent {
     let sem = DispatchSemaphore(value: 0)
     var result: SCShareableContent?
@@ -349,7 +359,7 @@ func startStream(globalRect: CGRect?, display: SCDisplay, sink: FrameSink, scale
     config.queueDepth = 8
     config.showsCursor = false
     config.pixelFormat = kCVPixelFormatType_32BGRA
-    let stream = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: config, delegate: nil)
+    let stream = SCStream(filter: SCContentFilter(display: display, excludingWindows: []), configuration: config, delegate: streamWatch)
     try! stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames-\(display.displayID)"))
     let sem = DispatchSemaphore(value: 0)
     var startError: Error?
@@ -421,6 +431,7 @@ func latency(pid: pid_t, samples: Int, out: String, fitted: String) {
             if h != lastHash { lastHash = h; stableSince = now() }
         }
         requireHarness()
+        streamWatch.check()
         requireFront(pid)
         if !measuredWindowFocused(pid, window, frame) { stopStream(stream); fail("the measured window lost focus or moved") }
         if occluded(pid, region, window: frame) {
@@ -461,6 +472,7 @@ func latency(pid: pid_t, samples: Int, out: String, fitted: String) {
             // after t0, cannot be the key's echo (and would make arrival - t0 negative).
             found = frames.dropFirst(before.count).first { $0.displayTime >= t0 && $0.arrival >= t0 && $0.hash != baseline }
         }
+        streamWatch.check() // a recorder that stopped would turn the key into a "miss"
         if occluded(pid, region, window: frame) { discarded += 1; attempts -= 1; continue } // covered after the keystroke: not a sample
         if let f = found {
             let after = sink.snapshot().dropFirst(before.count)
@@ -508,6 +520,7 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String, fitted: String
     while machMs(Int64(now() - start)) < seconds * 1000 {
         sleepMs(100)
         if occluded(pid, region, window: frame) { stopStream(stream); fail("another window covered the measured region during the capture") }
+        streamWatch.check()
     }
     let captureMs = machMs(Int64(now() - start)) // analyze.py reads only the part of the payload the capture covered
     stopStream(stream)
@@ -558,6 +571,7 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
     var pending: [FrameSink.Frame] = []
     while hit == nil && machMs(Int64(now() - t0)) < timeout * 1000 {
         sleepMs(2)
+        streamWatch.check()
         for (i, sink) in sinks.enumerated() {
             let frames = sink.snapshot()
             pending += frames[seen[i]...].filter { $0.magenta > 300 && $0.displayTime >= t0 && $0.magentaRect != nil }
