@@ -122,7 +122,12 @@ namespace Ntilde.Shell
         private int[]? _flushGroupStart;   // where each group's bucket starts in _flushMembers (one extra slot)
         private int[]? _flushFill;
         private readonly List<AtlasDrawGrouping.Group> _flushGroups = new();
-        private readonly List<(int Page, SKImage? Image, long Version)> _flushPublished = new();
+        // Each page's published image and version, indexed by page and valid for the flush whose stamp it carries,
+        // so a lookup is constant whatever the number of pages (dedicated pages can be one per glyph).
+        private SKImage?[]? _publishedImage;
+        private long[]? _publishedVersion;
+        private int[]? _publishedStamp;
+        private int _flushStamp;
         private long[] _alphaVersions = new long[InitialAtlasBatchCapacity];
         private long[] _colorVersions = new long[InitialAtlasBatchCapacity];
         private int _alphaCount;
@@ -1289,7 +1294,7 @@ namespace Ntilde.Shell
             var origins = EnsureScratchCapacity(ref _flushOrigins, count);
             var dest = EnsureScratchCapacity(ref _flushDest, count);
             var groupOf = EnsureScratchCapacity(ref _flushGroupOf, count);
-            _flushPublished.Clear();
+            _flushStamp++;
 
             for (int i = 0; i < count; i++)
             {
@@ -1357,21 +1362,18 @@ namespace Ntilde.Shell
         /// <summary>The image and offset to draw one batched sprite with; the page's published image is looked up once.</summary>
         private (SKImage? Image, SKPointI Origin) ResolveBatchSprite(AtlasType type, SKRect rect, int page, long version)
         {
-            int known = -1;
-            for (int p = 0; p < _flushPublished.Count; p++)
-            {
-                if (_flushPublished[p].Page == page) { known = p; break; }
-            }
-
-            if (known < 0)
+            var images = EnsureScratchCapacity(ref _publishedImage, page + 1);
+            var versions = EnsureScratchCapacity(ref _publishedVersion, page + 1);
+            var stamps = EnsureScratchCapacity(ref _publishedStamp, page + 1);
+            if (stamps[page] != _flushStamp)
             {
                 bool has = _glyphCache!.TryGetPublishedPage(type, page, _batchEpoch, out SKImage published, out long publishedVersion);
-                _flushPublished.Add((page, has ? published : null, has ? publishedVersion : -1));
-                known = _flushPublished.Count - 1;
+                images[page] = has ? published : null;
+                versions[page] = has ? publishedVersion : -1;
+                stamps[page] = _flushStamp;
             }
 
-            var (image, upTo) = (_flushPublished[known].Image, _flushPublished[known].Version);
-            if (image != null && version <= upTo) return (image, default);
+            if (images[page] is { } image && version <= versions[page]) return (image, default);
 
             var sprite = new GlyphSprite(rect, type, 0, 0, page, version);
             SKImage? resolved = _glyphCache!.ResolveSpriteImage(sprite, _batchEpoch, out SKPointI origin);

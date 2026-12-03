@@ -325,6 +325,8 @@ public class GlyphAtlasPagingTests
     [InlineData(200, 100)] // over half one way only: a page of its own too
     [InlineData(129, 10)]  // long and short
     [InlineData(40, 40)]   // ordinary
+    [InlineData(100, 100)] // padded 101²: four to a page, so the budget is glyph area, not page area
+    [InlineData(85, 85)]   // the worst page waste (86² padded)
     public void LargeGlyphsFitAtLeastAsManyAsTheOldSingleSurface(int width, int height)
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
