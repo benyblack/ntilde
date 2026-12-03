@@ -247,6 +247,7 @@ final class FrameSink: NSObject, SCStreamOutput {
     let lock = NSLock()
     var frames: [Frame] = []
     var countMagenta = false
+    var missingDisplayTime = 0
     /// Where the captured image sits in CG global coordinates, and its pixels per point, to place magenta pixels.
     var origin = CGPoint.zero
     var scale: CGFloat = 1
@@ -257,7 +258,12 @@ final class FrameSink: NSObject, SCStreamOutput {
               let info = infos.first, let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
               let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
         let arrival = now()
-        let displayTime = (info[.displayTime] as? UInt64) ?? arrival
+        // Every metric here is display time; a frame without a valid one is counted and left out, never timed by
+        // its callback arrival instead.
+        guard let displayTime = info[.displayTime] as? UInt64, displayTime > 0 else {
+            lock.lock(); missingDisplayTime += 1; lock.unlock()
+            return
+        }
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         let base = CVPixelBufferGetBaseAddress(buffer)!
@@ -433,7 +439,8 @@ func latency(pid: pid_t, samples: Int, out: String) {
         sleepMs(Double.random(in: 40...140))
     }
     stopStream(stream)
-    writeJSON(["samples": results, "missed": missed, "discardedOccluded": discarded, "refreshHz": refreshHz(display.displayID),
+    writeJSON(["samples": results, "missed": missed, "discardedOccluded": discarded, "framesWithoutDisplayTime": sink.missingDisplayTime,
+               "refreshHz": refreshHz(display.displayID),
                "region": ["x": region.minX, "y": region.minY, "w": region.width, "h": region.height]], out)
 }
 
@@ -464,7 +471,8 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String) {
     var changed: [Double] = []
     var lastHash: UInt64 = 0
     for f in list where f.hash != lastHash { changed.append(machMs(Int64(f.displayTime - start))); lastHash = f.hash }
-    writeJSON(["changedFrameMs": changed, "captureMs": captureMs, "refreshHz": refreshHz(display.displayID)], out)
+    writeJSON(["changedFrameMs": changed, "captureMs": captureMs, "framesWithoutDisplayTime": sink.missingDisplayTime,
+               "refreshHz": refreshHz(display.displayID)], out)
 }
 
 func coldstart(out: String, timeout: Double, exe: String, args: [String]) {

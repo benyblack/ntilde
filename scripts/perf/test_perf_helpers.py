@@ -157,6 +157,8 @@ class ResumeAndAppData(unittest.TestCase):
             os.makedirs(os.path.join(out, "sessions", "ghostty-00-metrics"))
             self.assertEqual(rl.already_collected(out, ["ghostty"], ["sessions"]), [os.path.join("sessions", "ghostty-00")])
             self.assertEqual(rl.already_collected(out, ["iterm2"], ["sessions", "latency"]), [])
+            os.makedirs(os.path.join(out, "coldstart", "ntilde-aot-01"))
+            self.assertEqual(rl.already_collected(out, ["ntilde"], ["coldstart"]), [])  # another variant's directory
 
     def test_app_data_roots_live_in_the_private_directory(self):
         with tempfile.TemporaryDirectory() as out:
@@ -232,6 +234,11 @@ class MemoryReadings(unittest.TestCase):
         h.rss = lambda pid: 10.0
         h.helper_pids = lambda name, pid: []
         return h
+
+    def test_a_mux_on_reading_without_its_verified_daemon_is_unavailable(self):
+        h = self.harness([200.0] * 9)
+        self.assertIsNone(h.memory_reading("ntilde-aot", 1))
+        self.assertIsNotNone(h.memory_reading("ntilde-aot-direct", 1))
 
     def test_a_failed_footprint_is_retried_never_counted_as_zero(self):
         h = self.harness([None, 200.0, 210.0, 220.0])
@@ -331,6 +338,17 @@ class Analyze(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 analyze.load([old, new], {"ghostty": "1.4.0"})
             self.assertEqual(analyze.load([new], {"ghostty": "1.4.0"})["versions"], {"ghostty": "1.5.0"})
+
+    def test_an_unversioned_file_is_not_labelled_with_another_files_version(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, new = os.path.join(d, "old.json"), os.path.join(d, "new.json")
+            with open(old, "w") as f:
+                json.dump({"sessions": [{"app": "ghostty", "index": 0}]}, f)
+            with open(new, "w") as f:
+                json.dump({"versions": {"ghostty": "1.5.0"}, "latency": [{"app": "ghostty", "index": 0}]}, f)
+            for paths in ([old, new], [new, old]):
+                with self.assertRaises(SystemExit):
+                    analyze.load(paths)
 
     def test_labels_name_only_the_versions_the_results_record(self):
         self.run_analyze({"versions": {"ghostty": "9.9.9"}, "coldstart": [{"app": "ghostty", "index": 1, "markerMs": 1.0},

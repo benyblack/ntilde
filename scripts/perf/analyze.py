@@ -42,14 +42,20 @@ def load(paths, legacy_versions=None):
     """Merge result files. Each file's apps get the versions it records, or legacy_versions (--versions) for a file that
     predates that field; one app with two versions across the files is refused, as one label could not name both."""
     merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}, "versions": {}}
+    unversioned = set()
     for path in paths:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         present = {entry["app"] for kind in merged if kind != "versions" for entry in data.get(kind, [])}
         for app in sorted(present):
             version = data.get("versions", {}).get(app) or (legacy_versions or {}).get(app)
-            if version is None:
+            if version is None:  # unversioned measurements must not end up under another file's version
+                unversioned.add(app)
+                if app in merged["versions"]:
+                    sys.exit(f"{path}: {app} has no recorded version but another file has {merged['versions'][app]}; pass --versions")
                 continue
+            if app in unversioned:
+                sys.exit(f"{path}: {app} {version} cannot share a label with an earlier unversioned file; pass --versions")
             if merged["versions"].get(app, version) != version:
                 sys.exit(f"{path}: {app} {version} conflicts with {merged['versions'][app]} from an earlier file")
             merged["versions"][app] = version

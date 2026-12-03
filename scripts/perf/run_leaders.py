@@ -68,8 +68,10 @@ def process_table(column="command"):
     return rows
 
 
-PHASE_DIRS = {"coldstart": "coldstart/{app}-*", "sessions": "sessions/{app}-[0-9][0-9]", "metrics": "sessions/{app}-*-metrics",
-              "latency": "latency/{app}-*", "memory": "memory/{app}-*"}
+# The exact app name, then the two-digit session index (and the phase suffix): "ntilde" never matches "ntilde-aot-01".
+PHASE_DIRS = {"coldstart": "coldstart/{app}-[0-9][0-9]", "sessions": "sessions/{app}-[0-9][0-9]",
+              "metrics": "sessions/{app}-[0-9][0-9]-metrics", "latency": "latency/{app}-[0-9][0-9]",
+              "memory": "memory/{app}-[0-9][0-9]"}
 
 
 def already_collected(out, apps, phases):
@@ -481,7 +483,10 @@ class Harness:
     def memory_reading(self, name, pid):
         """One reading of the app plus its helpers, or None when any footprint or RSS could not be read."""
         reading = {"footprintMB": self.footprint(pid), "rssMB": self.rss(pid), "helpers": []}
-        for helper in self.helper_pids(name, pid):
+        helpers = self.helper_pids(name, pid)
+        if name in MUX_ON_VARIANTS and not helpers:  # its verified daemon is part of the total: without it, no reading
+            return None
+        for helper in helpers:
             reading["helpers"].append({"pid": helper, "footprintMB": self.footprint(helper), "rssMB": self.rss(helper)})
         parts = [reading] + reading["helpers"]
         if any(part["footprintMB"] is None or part["rssMB"] is None for part in parts):
@@ -852,9 +857,9 @@ def main():
         sys.exit(f"{args.out} holds results for other versions {conflicts}; use a new --out")
     recorded.update(installed)
 
-    def save():  # temp file + rename, so an interrupted dump never destroys the checkpoint
-        tmp = results_path + ".tmp"
-        with open(tmp, "w") as f:
+    def save():  # a fresh, exclusively created temp file + rename: atomic, and never writes through a planted entry
+        fd, tmp = tempfile.mkstemp(prefix=".results-", suffix=".json", dir=args.out)
+        with os.fdopen(fd, "w") as f:
             json.dump(results, f, indent=1)
         os.replace(tmp, results_path)
 
