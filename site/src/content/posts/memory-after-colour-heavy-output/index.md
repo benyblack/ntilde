@@ -121,6 +121,8 @@ In our workloads the review fixes didn't cost memory, though large glyphs now tr
 | CJK text and emoji | 320–322 / 527–531 | 98–119 / 286–302 | 109–148 / 352–393 |
 | Dense colours, full-screen app | 215–216 / 452 | 76–229 / 245–252 | 739–928 / 729–767 |
 
+*Settled figures include each terminal's helper process; peaks count only the app process, and are mostly the GPU driver pool described above.*
+
 Ntilde now uses far less memory than iTerm2 after colour-heavy output and is within a few hundred megabytes of Ghostty everywhere. It is still more than twice iTerm2's settled figure after CJK, and Ghostty, which returns memory a second after a burst, is ahead after CJK and either level or ahead after dense colours, depending on the run. What's left is small and spread out: the session daemon, which keeps its own copy of the terminal and grew by 12–53 MB, Skia and Avalonia frame buffers, and malloc fragmentation that macOS would not release on request.
 
 ## What we'd tell other teams
