@@ -105,6 +105,9 @@ def wiring(text):
         found.append('terminfo_detect does not decide with terminfo-gate-paths.sh on the merge commit against its base')
     if 'fetch-depth: 2' not in detect:
         found.append('terminfo_detect checks out too little history for HEAD^1')
+    if not re.search(r'^    outputs:\n      run: \$\{\{ steps\.detect\.outputs\.run \}\}$', detect, re.M) \
+            or not re.search(r'^        id: detect$', detect, re.M):
+        found.append('terminfo_detect does not export its detect step\'s decision as its run output')
     if not re.search(r'if \[\[ "\$EVENT_NAME" != "pull_request" \]\]; then\n\s*echo "run=true" >> "\$GITHUB_OUTPUT"', detect):
         found.append('terminfo_detect does not run everything outside pull requests')
     for name in GATED:
@@ -244,6 +247,8 @@ def main():
     scripts = jobs(text)['script_self_tests']
     detect = jobs(text)['terminfo_detect']
     mutants = {
+        'a job output that ignores the step': wiring(text.replace(
+            detect, detect.replace('      run: ${{ steps.detect.outputs.run }}\n', "      run: 'false'\n", 1), 1)),
         'a detector that ignores the rule': detector_problems(text.replace(
             detect, detect.replace('echo "$result" >> "$GITHUB_OUTPUT"', 'echo "run=false" >> "$GITHUB_OUTPUT"', 1), 1), bash),
         'a terminfo job without the gate': wiring(text.replace(f'    needs: terminfo_detect\n    if: {JOB_GATE}\n', '', 1)),
