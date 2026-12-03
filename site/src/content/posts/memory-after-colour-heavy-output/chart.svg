@@ -2,7 +2,7 @@
 <title id="t">Memory after 20 MB of colour-heavy output, before and after</title>
 <rect width="760" height="400" fill="#11161d"/>
 <text x="60" y="30" font-size="16" font-weight="600" fill="#e4e7eb">Memory after 20 MB of colour-heavy output, before and after</text>
-<text x="60" y="52" font-size="12" fill="#9aa5b1">Settled physical footprint 30 s after the output, MB, including helper processes. Apple M5 Max, macOS 27.</text>
+<text x="60" y="52" font-size="12" fill="#9aa5b1">Settled physical footprint 30 s after the output, MB. Before: the app alone; the rest include helper processes.</text>
 <rect x="60" y="62" width="10" height="10" fill="#52606d"/>
 <text x="75" y="71" font-size="11" fill="#9aa5b1">Before</text>
 <rect x="139" y="62" width="10" height="10" fill="#3fb984"/>
