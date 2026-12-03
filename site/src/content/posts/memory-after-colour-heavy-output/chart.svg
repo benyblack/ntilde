@@ -30,5 +30,5 @@
 <rect x="638.0" y="323.5" width="50" height="6.5" fill="#c792ea" fill-opacity="0.85"/>
 <text x="663.0" y="317.5" font-size="11" text-anchor="middle" fill="#e4e7eb">109–148</text>
 <text x="570.0" y="352" font-size="12" text-anchor="middle" fill="#9aa5b1">CJK text and emoji</text>
-<text x="60" y="384" font-size="11" fill="#9aa5b1">* After one more frame was drawn; until then Ntilde held 5.6–5.9 GB.</text>
+<text x="60" y="384" font-size="11" fill="#9aa5b1">* After one more frame was drawn; without one, it stayed near 6 GB.</text>
 </svg>
