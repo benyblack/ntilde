@@ -23,8 +23,7 @@ public sealed class JsonSshProfileStoreCoordinationTests : IDisposable
         new JsonSshProfileStore(StorePath).SaveProfile(seed);
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        var secondRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var contended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool readBeforeLease = false;
         var firstStore = new JsonSshProfileStore(StorePath, null, path =>
         {
             string snapshot = File.ReadAllText(path);
@@ -32,26 +31,36 @@ public sealed class JsonSshProfileStoreCoordinationTests : IDisposable
             if (!release.Wait(TimeSpan.FromSeconds(5), Ct)) throw new TimeoutException("First transaction was not released.");
             return snapshot;
         }, File.Move);
+        // The second writer releases the first itself, on its own thread, as soon as it either
+        // contends for the lease or reads. Routing that signal through the test's async
+        // continuation needed a free pool thread while both writers' blocking waits held two,
+        // and on a busy runner that hop outlasted the first transaction's ceiling.
         var secondStore = new JsonSshProfileStore(StorePath, null, path =>
         {
-            secondRead.TrySetResult();
+            readBeforeLease = !release.IsSet; // Only contention sets it before this read.
+            release.Set();
             return File.ReadAllText(path);
-        }, File.Move, leaseContended: () => contended.TrySetResult());
-        Task first = Task.Run(() =>
+        }, File.Move, leaseContended: release.Set);
+        Task first = OnOwnThread(() =>
         {
             if (delete) firstStore.DeleteProfile(seed.Id);
             else firstStore.SaveProfile(a);
-        }, Ct);
+        });
         Task second;
-        bool readBeforeLease;
         try
         {
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5), Ct));
-            second = Task.Run(() => secondStore.SaveProfile(b), Ct);
-            Task observed = await Task.WhenAny(secondRead.Task, contended.Task).WaitAsync(TimeSpan.FromSeconds(5), Ct);
-            readBeforeLease = observed == secondRead.Task;
+            second = OnOwnThread(() =>
+            {
+                try { secondStore.SaveProfile(b); }
+                finally { release.Set(); } // A failure that never contends must not strand the first.
+            });
         }
-        finally { release.Set(); }
+        catch
+        {
+            release.Set();
+            throw;
+        }
         await Task.WhenAll(first, second);
 
         var actual = new JsonSshProfileStore(StorePath).GetProfiles().Select(p => p.Name).Order(StringComparer.Ordinal);
@@ -84,7 +93,7 @@ public sealed class JsonSshProfileStoreCoordinationTests : IDisposable
             File.Move(source, destination + ".reader");
         });
         var saved = Profile("saved after recovery");
-        Task<IReadOnlyList<SshProfile>> reading = Task.Run(reader.GetProfiles, Ct);
+        Task<IReadOnlyList<SshProfile>> reading = OnOwnThread(reader.GetProfiles);
         try
         {
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5), Ct));
@@ -115,4 +124,14 @@ public sealed class JsonSshProfileStoreCoordinationTests : IDisposable
     }
 
     private static SshProfile Profile(string name) => new() { Name = name, Host = "test.invalid", User = "test" };
+
+    /// <summary>
+    /// Runs a store operation on a dedicated thread. Each one blocks (on the lease or on the test's
+    /// gate), and a blocked pool thread can delay the very signal it waits for when the pool is saturated.
+    /// </summary>
+    private static Task OnOwnThread(Action action)
+        => Task.Factory.StartNew(action, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    private static Task<T> OnOwnThread<T>(Func<T> action)
+        => Task.Factory.StartNew(action, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 }
