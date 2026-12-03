@@ -62,6 +62,17 @@ def frame_stats(run):
             "maxGap": max(gaps) if gaps else float("nan")}
 
 
+def too_short_reason(runs):
+    """Why a workload has no gaps to analyse. frame_stats drops the first 100 ms and the last 50 ms of the payload, so a
+    payload that ends within about 150 ms leaves no interval even when the screen updated several times."""
+    longest = max(run["payload"]["seconds"] * 1000 for run in runs)
+    updates = max(sum(1 for t in run["changedFrameMs"] if t <= run["payload"]["seconds"] * 1000) for run in runs)
+    if updates >= 2:
+        return (f"payload too short for the analysis window (at most {longest:.0f} ms, {updates} screen updates; "
+                "the first 100 ms and last 50 ms are excluded)")
+    return "fewer than two screen updates during the payload"
+
+
 def main():
     out_json, paths = sys.argv[1], sys.argv[2:]
     data = load(paths)
@@ -182,7 +193,7 @@ def main():
                 continue
             gaps = [g for f in fs for g in f["gaps"]]
             if not gaps:
-                lines.append(f"| {LABEL[app]} | {label} | payload finished before two screen updates; too short to measure | | | | |")
+                lines.append(f"| {LABEL[app]} | {label} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})])} | | | | |")
                 continue
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")

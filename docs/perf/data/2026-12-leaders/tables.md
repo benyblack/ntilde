@@ -59,7 +59,7 @@
 | Ntilde (JIT build) | paced | 60 | 16.7 / 25.0 | 7.2% | 0.0% | 25 |
 | Ntilde (JIT build) | flood | 60 | 16.7 / 25.0 | 6.5% | 0.0% | 25 |
 | Ghostty 1.4.0 | paced | 60 | 16.7 / 25.0 | 5.6% | 0.0% | 33 |
-| Ghostty 1.4.0 | flood | payload finished before two screen updates; too short to measure | | | | |
+| Ghostty 1.4.0 | flood | payload too short for the analysis window (at most 102 ms, 5 screen updates; the first 100 ms and last 50 ms are excluded) | | | | |
 | iTerm2 3.7.9 | paced | 58 | 16.7 / 25.0 | 36.1% | 0.0% | 42 |
 | iTerm2 3.7.9 | flood | 21 | 50.0 / 66.7 | 100.0% | 50.0% | 67 |
 

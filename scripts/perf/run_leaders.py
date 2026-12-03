@@ -53,7 +53,10 @@ printf '\\e[2 q'
 def process_table():
     """(pid, full command line) for every process; -ww so a long command line is never cut at the terminal width."""
     rows = []
-    for line in subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
+    r = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():  # a failed scan is never evidence that nothing runs
+        raise RuntimeError(f"ps failed ({r.returncode}): {r.stderr.strip()}")
+    for line in r.stdout.splitlines():
         pid_text, _, command = line.strip().partition(" ")
         if pid_text.isdigit():
             rows.append((int(pid_text), command.strip()))
@@ -74,6 +77,7 @@ def process_start_epoch(pid):
     return time.mktime(time.strptime(" ".join(text.split()), "%a %b %d %H:%M:%S %Y"))
 
 
+MUX_ON_VARIANTS = ("ntilde", "ntilde-aot")  # default SessionPersistence (KeepOnClose); "ntilde-aot-direct" is off
 DOTNET_EPOCH_TICKS = 621355968000000000  # .NET ticks (100 ns) at 1970-01-01T00:00:00Z
 
 
@@ -129,6 +133,7 @@ class Harness:
         }
         self.pids_file = os.environ.get("PERF_LAUNCHED_PIDS_FILE")
         self.preexisting = {}  # helper pids that were running before this harness launched the app (not ours)
+        self.identity = {}  # pid -> (executable, earliest, latest start time) of each app this harness launched
 
     # ---- process control -------------------------------------------------------------------------------
     def env(self, name, ctrl, extra=None):
@@ -152,6 +157,23 @@ class Harness:
         if self.pids_file:
             with open(self.pids_file, "a") as f:
                 f.write(f"launch {exe}\n")
+
+    def remember_app(self, pid, exe, earliest, latest):
+        """Record who `pid` is when it is launched: its executable and the window its start time must fall in."""
+        self.identity[pid] = (exe, earliest, latest)
+
+    def is_our_app(self, pid):
+        """Alive and still the app this harness launched as `pid`: same executable, started within the recorded window.
+        Checked before every quit keystroke or signal, so a pid recycled by an unrelated process (the app having exited
+        during a stalled run) is treated as already gone and is never typed into or signalled."""
+        if not self.alive(pid) or pid not in self.identity:
+            return False
+        exe, earliest, latest = self.identity[pid]
+        command = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        if not runs_executable(command, exe):
+            return False
+        start = process_start_epoch(pid)
+        return start is not None and earliest - 1.5 <= start <= latest + 1.5  # ps reports whole seconds
 
     @staticmethod
     def alive(pid):
@@ -178,8 +200,10 @@ class Harness:
             return [daemon] if daemon else []
         if name != "iterm2":
             return []
-        out = subprocess.run(["pgrep", "-f", "iTermServer-"], capture_output=True, text=True).stdout.split()
-        return [int(p) for p in out if int(p) not in self.preexisting.get(name, ())]
+        r = subprocess.run(["pgrep", "-f", "iTermServer-"], capture_output=True, text=True)
+        if r.returncode > 1:  # 1 is "no match"; anything above is a failed scan, never "none running"
+            raise RuntimeError(f"pgrep failed ({r.returncode}): {r.stderr.strip()}")
+        return [int(p) for p in r.stdout.split() if int(p) not in self.preexisting.get(name, ())]
 
     def ntilde_daemon_pid(self, name):
         """The daemon serving this variant's private root, from <root>/mux/mux-endpoint.json, if it is alive and still
@@ -195,6 +219,13 @@ class Harness:
         if daemon <= 1 or not start_ticks:
             return None
         return daemon if is_described_daemon(daemon, self.apps[name]["exe"], start_ticks) else None
+
+    def require_mux_daemon(self, name):
+        """A mux-on variant's numbers count only when its shells really run in this root's verified daemon: a local pane
+        whose daemon failed to start falls back to the direct factory (docs/MODULE_OWNERSHIP.md, PersistentSessionFactory),
+        which would put direct-mode numbers under the mux-on label. The explicit direct variant needs none."""
+        if name in MUX_ON_VARIANTS and not self.ntilde_daemon_pid(name):
+            raise RuntimeError(f"{name}: no verified mux daemon in its private root; its shells would run direct")
 
     def other_instances(self, name):
         """Processes of the same app that this harness did not launch. The harness refuses to run beside them, so it can
@@ -248,27 +279,27 @@ class Harness:
         time.sleep(2.5)  # TMOUT=1 shells exit, windows close
         # Quit this pid only: Cmd+Q through termperf, which types only while this pid is the active app. (A bundle-id
         # AppleScript quit could reach the user's own instance.) SIGTERM to the pid is the fallback.
-        if self.apps[name]["bundle"] and self.alive(pid):
+        if self.apps[name]["bundle"] and self.is_our_app(pid):
             try:
                 self.tp("key", pid, "cmd+q", check=False, timeout=30)
             except subprocess.TimeoutExpired:
                 pass
         if self.alive(pid):
             for _ in range(50):
-                if not self.alive(pid):
+                if not self.is_our_app(pid):
                     break
                 time.sleep(0.1)
-        if self.alive(pid):
+        if self.is_our_app(pid):
             os.kill(pid, signal.SIGTERM)
         for _ in range(100):
-            if not self.alive(pid):
+            if not self.is_our_app(pid):
                 break
             time.sleep(0.1)
-        if self.alive(pid):
+        if self.is_our_app(pid):
             log(f"{name}: still alive after quit, SIGTERM")
             os.kill(pid, signal.SIGTERM)
             time.sleep(3)
-        if self.alive(pid):
+        if self.is_our_app(pid):
             log(f"{name}: SIGKILL")
             os.kill(pid, signal.SIGKILL)
             time.sleep(1)
@@ -288,9 +319,11 @@ class Harness:
         app = self.apps[name]
         log_path = os.path.join(ctrl, "app.log")
         self.record_intent(app["exe"])
+        earliest = time.time()
         proc = subprocess.Popen([app["exe"], *app["args"]], env=self.env(name, ctrl, extra_env), stdout=open(log_path, "w"),
                                 stderr=subprocess.STDOUT, start_new_session=True)
         self.record_pid(proc.pid)
+        self.remember_app(proc.pid, app["exe"], earliest, time.time())
         return proc.pid
 
     # ---- measurement primitives --------------------------------------------------------------------------
@@ -361,19 +394,34 @@ class Harness:
         result_path = os.path.join(ctrl, "coldstart.json")
         # termperf appends the app's pid to PERF_LAUNCHED_PIDS_FILE itself, right after spawning it.
         self.record_intent(app["exe"])
-        r = subprocess.run([self.termperf, "coldstart", result_path, "20", app["exe"], *app["args"]], env=env,
-                           capture_output=True, text=True, timeout=60)
-        if r.returncode != 0:
-            raise RuntimeError(f"coldstart failed: {r.stderr}")
-        with open(result_path) as f:
-            result = json.load(f)
-        pid = result["pid"]
-        time.sleep(1.0)
-        ready = [p for p in os.listdir(ctrl) if p.startswith("shell-ready-")]
-        if ready:
-            with open(os.path.join(ctrl, ready[0])) as f:
-                result["shellStartedMs"] = (float(f.read().strip()) - result["launchWall"]) * 1000
-        self.quit(name, pid, ctrl)
+        offset = os.path.getsize(self.pids_file) if self.pids_file and os.path.exists(self.pids_file) else 0
+        earliest = time.time()
+        result, pids = None, []
+        try:
+            r = subprocess.run([self.termperf, "coldstart", result_path, "20", app["exe"], *app["args"]], env=env,
+                               capture_output=True, text=True, timeout=60)
+            if r.returncode != 0:
+                raise RuntimeError(f"coldstart failed: {r.stderr}")
+            with open(result_path) as f:
+                result = json.load(f)
+            time.sleep(1.0)
+            ready = [p for p in os.listdir(ctrl) if p.startswith("shell-ready-")]
+            if ready:
+                with open(os.path.join(ctrl, ready[0])) as f:
+                    result["shellStartedMs"] = (float(f.read().strip()) - result["launchWall"]) * 1000
+            self.require_mux_daemon(name)
+        finally:
+            # Whatever failed after the spawn (termperf crashing or timing out included), stop the app it launched:
+            # the pid comes from termperf's result, or from the lines it appended to the launched-pids file.
+            if result and result.get("pid"):
+                pids = [int(result["pid"])]
+            elif self.pids_file and os.path.exists(self.pids_file):
+                with open(self.pids_file) as f:
+                    f.seek(offset)
+                    pids = [int(line) for line in f.read().splitlines() if line.strip().isdigit()]
+            for pid in pids:
+                self.remember_app(pid, app["exe"], earliest, time.time())
+                self.quit(name, pid, ctrl)
         result.update({"app": name, "index": index})
         return result
 
@@ -409,6 +457,7 @@ class Harness:
         size = self.command(ctrl, state, {"op": "size", "cols": COLS, "rows": ROWS, "timeout": 10})
         if fit.returncode != 0 or (size["cols"], size["rows"]) != (COLS, ROWS):
             raise RuntimeError(f"grid is {size['cols']}x{size['rows']} (fit exit {fit.returncode}): {fit.stdout} {fit.stderr}")
+        self.require_mux_daemon(name)
         return fit.stdout.strip()
 
     def wait_file(self, path, timeout=60):
@@ -661,7 +710,12 @@ def main():
                 h.stop_ntilde_daemon(name)
         # The wrapper releases the lease on this acknowledgement; without it, it checks independently or retains.
         ack = os.environ.get("PERF_CLEANUP_ACK")
-        if ack and cleanup_is_complete(h.pids_file, Harness.alive, process_table):
+        try:
+            complete = bool(ack) and cleanup_is_complete(h.pids_file, Harness.alive, process_table)
+        except RuntimeError as error:  # a failed scan: no acknowledgement, so the wrapper checks again or retains
+            log(f"cleanup check failed: {error}")
+            complete = False
+        if complete:
             open(ack, "w").close()
     log("done")
 

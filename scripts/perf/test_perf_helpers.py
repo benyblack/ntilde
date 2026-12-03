@@ -2,7 +2,9 @@
 """Self-checks for the perf harness helpers that need no desktop: python3 -I scripts/perf/test_perf_helpers.py"""
 import json
 import os
+import shutil
 import sys
+import time
 import tempfile
 import unittest
 
@@ -26,6 +28,32 @@ class DaemonIdentity(unittest.TestCase):
     def test_another_program_or_verb_does_not(self):
         for command in (f"{EXE}", f"{EXE} mux kill-server", f"python3 x.py {EXE} mux serve", f"{EXE}2 mux serve"):
             self.assertFalse(rl.is_described_daemon(1, EXE, self.ticks, command=command, start_epoch=self.start_epoch), command)
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("ps"), "needs ps")
+class LaunchedAppIdentity(unittest.TestCase):
+    """is_our_app against a real process (this one): a pid is ours only while it runs the recorded executable and
+    started inside the recorded window, so a recycled pid is never quit or signalled."""
+
+    def setUp(self):
+        self.h = rl.Harness.__new__(rl.Harness)
+        self.h.identity = {}
+        command = rl.subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(os.getpid())], capture_output=True, text=True).stdout
+        self.exe = command.split()[0]
+        self.start = rl.process_start_epoch(os.getpid())
+
+    def test_the_recorded_process_is_ours(self):
+        self.h.remember_app(os.getpid(), self.exe, self.start, self.start)
+        self.assertTrue(self.h.is_our_app(os.getpid()))
+
+    def test_a_pid_that_started_outside_the_launch_window_is_not(self):
+        self.h.remember_app(os.getpid(), self.exe, self.start - 600, self.start - 300)
+        self.assertFalse(self.h.is_our_app(os.getpid()))
+
+    def test_a_pid_running_another_executable_or_never_recorded_is_not(self):
+        self.h.remember_app(os.getpid(), "/Applications/iTerm.app/Contents/MacOS/iTerm2", self.start, self.start)
+        self.assertFalse(self.h.is_our_app(os.getpid()))
+        self.assertFalse(self.h.is_our_app(1))
 
 
 class CleanupAcknowledgement(unittest.TestCase):
@@ -103,6 +131,17 @@ class Analyze(unittest.TestCase):
         text = self.run_analyze({"sessions": sessions})
         self.assertNotIn("NaN", text)
         self.assertEqual(json.loads(text)["ghostty"]["frames"]["paced"]["worst"], 40)
+
+
+class TooShortForPacing(unittest.TestCase):
+    def test_several_updates_inside_a_short_payload_are_reported_as_too_short_not_as_too_few_updates(self):
+        runs = [{"payload": {"seconds": 0.102}, "changedFrameMs": [27, 36, 52, 69, 86, 119, 600]}]
+        self.assertIn("payload too short for the analysis window", analyze.too_short_reason(runs))
+        self.assertIn("5 screen updates", analyze.too_short_reason(runs))
+
+    def test_fewer_than_two_updates_says_so(self):
+        runs = [{"payload": {"seconds": 0.5}, "changedFrameMs": [30, 700]}]
+        self.assertEqual(analyze.too_short_reason(runs), "fewer than two screen updates during the payload")
 
 
 if __name__ == "__main__":
