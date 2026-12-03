@@ -188,18 +188,14 @@ public class GlyphInkBoundsTests
     /// <summary>Ink size within a sprite's rect in the atlas.</summary>
     private static SKSizeI PackedInkSize(GlyphCache cache, GlyphSprite sprite)
     {
-        var (alpha, color) = cache.GetAtlasImages();
-        using (alpha)
-        using (color)
-        {
-            using SKBitmap bitmap = SKBitmap.FromImage(sprite.Type == AtlasType.Alpha8 ? alpha : color);
-            return InkSize(
-                bitmap,
-                (int)sprite.Rect.Left,
-                (int)sprite.Rect.Top,
-                (int)sprite.Rect.Width,
-                (int)sprite.Rect.Height);
-        }
+        // The cache owns its page images, so this does not dispose them.
+        using SKBitmap bitmap = SKBitmap.FromImage(cache.GetAtlasImage(sprite.Type, sprite.Page));
+        return InkSize(
+            bitmap,
+            (int)sprite.Rect.Left,
+            (int)sprite.Rect.Top,
+            (int)sprite.Rect.Width,
+            (int)sprite.Rect.Height);
     }
 
     private static SKSizeI InkSize(SKBitmap bitmap, int x0, int y0, int w, int h)

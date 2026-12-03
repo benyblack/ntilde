@@ -215,6 +215,7 @@ namespace Ntilde.Shell
             _fallbackCache.Clear();
             _renderCaches.Rows.RequestClear();
             _renderCaches.Glyphs.Clear();
+            _renderCaches.Shapers.Clear(); // a shaper reads its typeface's tables lazily, so it goes with the typeface
         }
     }
 }

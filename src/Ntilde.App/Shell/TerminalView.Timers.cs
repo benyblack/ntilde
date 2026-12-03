@@ -118,7 +118,7 @@ namespace Ntilde.Shell
         {
             if (_buffer == null) return;
 
-            var m = _buffer.GetMemoryMetrics(_renderCaches.Glyphs.EntryCount, GlyphCache.AtlasByteSize);
+            var m = _buffer.GetMemoryMetrics(_renderCaches.Glyphs.EntryCount, _renderCaches.Glyphs.AllocatedAtlasBytes);
 
             // Format for easy log parsing/grep
             TerminalLogger.Debug(

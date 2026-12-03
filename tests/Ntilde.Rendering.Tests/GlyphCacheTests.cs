@@ -186,7 +186,7 @@ public class GlyphCacheTests
     /// <summary>The sprite's alpha, and whether its RGB is white coverage (premultiplied r=g=b=a).</summary>
     private static byte[] SpriteAlpha(GlyphCache cache, GlyphSprite sprite, out bool white)
     {
-        var (alpha, _) = cache.GetAtlasImages();
+        SKImage alpha = cache.GetAtlasImage(AtlasType.Alpha8, sprite.Page);
         using SKBitmap bitmap = SKBitmap.FromImage(alpha);
         int x0 = (int)sprite.Rect.Left, y0 = (int)sprite.Rect.Top;
         int w = (int)sprite.Rect.Width, h = (int)sprite.Rect.Height;

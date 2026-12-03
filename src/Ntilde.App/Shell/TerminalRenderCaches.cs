@@ -5,7 +5,7 @@ using Ntilde.Rendering;
 namespace Ntilde.Shell
 {
     /// <summary>
-    /// A <see cref="TerminalView"/>'s glyph atlas and row-picture cache, disposed as soon as nothing can draw with
+    /// A <see cref="TerminalView"/>'s glyph atlas, row-picture cache and text shapers, disposed as soon as nothing can draw with
     /// them any more (#644).
     /// </summary>
     /// <remarks>
@@ -24,6 +24,9 @@ namespace Ntilde.Shell
             Glyphs = glyphs;
             Rows = rows;
         }
+
+        /// <summary>The view's HarfBuzz shapers, kept across frames: see <see cref="TextShaperCache"/>.</summary>
+        public TextShaperCache Shapers { get; } = new();
 
         public GlyphCache Glyphs { get; }
 
@@ -58,6 +61,7 @@ namespace Ntilde.Shell
             {
                 Glyphs.Dispose();
                 Rows.Dispose();
+                Shapers.Dispose();
             }
         }
 
@@ -71,11 +75,14 @@ namespace Ntilde.Shell
                 _caches = caches;
                 Glyphs = caches.Glyphs;
                 Rows = caches.Rows;
+                Shapers = caches.Shapers;
             }
 
             public GlyphCache Glyphs { get; }
 
             public RowImageCache Rows { get; }
+
+            public TextShaperCache Shapers { get; }
 
             // Once, from whichever thread disposes the draw operation.
             public void Dispose() => Interlocked.Exchange(ref _caches, null)?.Unhold();
