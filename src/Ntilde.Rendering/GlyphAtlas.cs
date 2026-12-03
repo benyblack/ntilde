@@ -42,9 +42,6 @@ namespace Ntilde.Rendering
 
         private const long PixelBudgetPerType = (long)AtlasSize * AtlasSize;
 
-        /// <summary>Oversized pages are rounded up to this many pixels in each dimension.</summary>
-        private const int OversizedPageGranularity = 16;
-
         private sealed class Page
         {
             public readonly SKSurface Surface;
@@ -99,7 +96,10 @@ namespace Ntilde.Rendering
             int pw = width + 1;
             int ph = height + 1;
 
-            if (pw > PageSize || ph > PageSize)
+            // More than half a page either way: on an ordinary page such glyphs go one per shelf or one shelf per page,
+            // so the budget would hold fewer than the old single 1024² surface did (16 of 128², where it held 49). A
+            // page of exactly the glyph's padded size wastes nothing, so the budget always holds at least as many.
+            if (pw > PageSize / 2 || ph > PageSize / 2)
             {
                 return PackOversized(pages, type, width, height);
             }
@@ -117,19 +117,14 @@ namespace Ntilde.Rendering
         }
 
         /// <summary>
-        /// A page of its own, sized to the padded glyph (rounded up to <see cref="OversizedPageGranularity"/>), not a
-        /// square: a long, narrow glyph must not spend the whole budget and evict the working set.
+        /// A page of its own, exactly the padded glyph's size, not a square: a long, narrow glyph must not spend the
+        /// whole budget and evict the working set, and large glyphs must pack as densely as on one big surface.
         /// </summary>
         private AtlasSlot? PackOversized(List<Page> pages, AtlasType type, int width, int height)
         {
-            int pageWidth = Math.Min(AtlasSize, RoundUp(width + 1));
-            int pageHeight = Math.Min(AtlasSize, RoundUp(height + 1));
-            if (!TryAddPage(pages, type, pageWidth, pageHeight, out int index)) return null;
+            if (!TryAddPage(pages, type, width + 1, height + 1, out int index)) return null;
             return new AtlasSlot(index, SKRect.Create(0, 0, width, height)); // holds just this glyph
         }
-
-        private static int RoundUp(int value) =>
-            (value + OversizedPageGranularity - 1) / OversizedPageGranularity * OversizedPageGranularity;
 
         private bool TryAddPage(List<Page> pages, AtlasType type, int width, int height, out int index)
         {

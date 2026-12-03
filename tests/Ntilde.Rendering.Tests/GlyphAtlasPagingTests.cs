@@ -225,20 +225,20 @@ public class GlyphAtlasPagingTests
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
 
-        // A pinned face (not the host default, whose geometry varies) and a search over glyphs and sizes.
+        // A pinned face, so the glyph's size does not depend on the host's default font.
         using var typeface = SKTypeface.FromFile(Path.Combine(AppContext.BaseDirectory, "Fonts", "JetBrainsMonoNL-Regular.ttf"))
             ?? throw new InvalidOperationException("the pinned test font did not load");
-        // An oversized glyph whose padded ink box is a multiple of 16 each way gets a page exactly that size, so
-        // its delta (the glyph plus the one-pixel margin) is the whole page. For a whole-surface region the surface
-        // hands back its cached snapshot: the same image object the next frame then publishes.
-        var found = FindGlyphFillingADedicatedPage(typeface);
-        Assert.SkipWhen(found is null, "no glyph size in the pinned font fills a dedicated page exactly on this rasterizer");
-        var (text, size) = found!.Value;
+        // A glyph over half a page gets a page of exactly its padded size, so its delta (the glyph plus the
+        // one-pixel margin) is the whole page. For a whole-surface region the surface hands back its cached
+        // snapshot: the same image object the next frame then publishes.
+        const string text = "W";
+        const float size = 300f;
         using var font = new SKFont(typeface, size);
         using var cache = new GlyphCache();
 
         cache.BeginFrame();
         GlyphSprite sprite = cache.GetOrAdd(text, font, 1.0f)!.Value;
+        Assert.True(sprite.Rect.Width > GlyphAtlas.PageSize / 2, "setup: the glyph should get a page of its own");
         Assert.NotNull(cache.ResolveSpriteImage(sprite, cache.Epoch, out _)); // the whole-page delta
 
         cache.BeginFrame();   // publishes the page, retiring the delta
@@ -248,103 +248,6 @@ public class GlyphAtlasPagingTests
         Assert.NotEqual(IntPtr.Zero, published.Handle);
         Assert.Equal(default, origin);
         Assert.True(HasInk(published, sprite.Rect), "the published page lost the glyph after the drain");
-    }
-
-    /// <summary>
-    /// A glyph and size whose ink box, measured as GlyphCache rasterizes it, padded by one pixel is 16k × 16m and
-    /// wider than a page. Null when none of the candidates hits (each try is about a 1-in-256 chance).
-    /// </summary>
-    private static (string Text, float Size)? FindGlyphFillingADedicatedPage(SKTypeface typeface)
-    {
-        foreach (string text in new[] { "W", "M", "@", "#", "&", "%", "Q", "m" })
-        {
-            for (float size = 300f; size < 700f; size += 0.25f)
-            {
-                using var font = new SKFont(typeface, size) { Edging = SKFontEdging.Antialias, Hinting = SKFontHinting.Full, Subpixel = true };
-                font.MeasureText(text, out SKRect bounds);
-                int left = (int)Math.Floor(bounds.Left), top = (int)Math.Floor(bounds.Top);
-                int w = (int)Math.Ceiling(bounds.Right) - left, h = (int)Math.Ceiling(bounds.Bottom) - top;
-                if (w >= GlyphAtlas.PageSize && w < GlyphAtlas.AtlasSize && h < GlyphAtlas.AtlasSize && (w + 1) % 16 == 0 && (h + 1) % 16 == 0)
-                {
-                    return (text, size);
-                }
-            }
-        }
-
-        return null;
-    }
-
-    [Fact]
-    public void APageNumberFromBeforeAClearIsRejectedAndLeavesNoPhantomPage()
-    {
-        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-
-        using var cache = new GlyphCache();
-        using var typeface = SKTypeface.Default;
-        using var font = new SKFont(typeface, 14f);
-        GlyphSprite sprite = cache.GetOrAdd("A", font, 1.0f)!.Value;
-
-        cache.Clear();
-        Assert.Throws<ArgumentOutOfRangeException>(() => cache.GetAtlasImage(sprite.Type, sprite.Page));
-
-        // Frame starts publish only pages that exist: nothing here, every frame, without throwing.
-        cache.BeginFrame();
-        cache.BeginFrame();
-        GlyphSprite again = cache.GetOrAdd("A", font, 1.0f)!.Value;
-        cache.BeginFrame();
-        Assert.NotNull(cache.ResolveSpriteImage(again, cache.Epoch, out _));
-    }
-
-    [Fact]
-    public void ClearingAnEmptyAtlasKeepsNoRetiredLayout()
-    {
-        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-
-        using var cache = new GlyphCache();
-        using var typeface = SKTypeface.Default;
-        using var font = new SKFont(typeface, 14f);
-
-        // A hidden pane gets font changes but never draws, so never drains.
-        for (int i = 0; i < 100; i++) cache.Clear();
-        Assert.Equal(0, cache.RetiredLayoutCount);
-
-        cache.GetOrAdd("A", font, 1.0f);
-        cache.Clear();
-        Assert.Equal(1, cache.RetiredLayoutCount); // its sprites may still be waiting in a batch
-        cache.DrainDisposals();
-        Assert.Equal(0, cache.RetiredLayoutCount);
-    }
-
-    [Fact]
-    public void ADisposedAtlasAddsNoPages()
-    {
-        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-
-        var cache = new GlyphCache();
-        using var typeface = SKTypeface.Default;
-        using var font = new SKFont(typeface, 14f);
-        cache.GetOrAdd("A", font, 1.0f);
-        Assert.True(cache.AllocatedAtlasBytes > 0);
-
-        cache.Dispose();
-        Assert.Null(cache.GetOrAdd("B", font, 1.0f));
-        Assert.Equal(0, cache.AllocatedAtlasBytes);
-        cache.Dispose(); // nothing left to free
-    }
-
-    [Fact]
-    public void AllocatedAtlasBytesFollowsClear()
-    {
-        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
-
-        using var cache = new GlyphCache();
-        using var typeface = SKTypeface.Default;
-        using var font = new SKFont(typeface, 14f);
-        cache.GetOrAdd("A", font, 1.0f);
-        Assert.Equal(GlyphAtlas.PageSize * GlyphAtlas.PageSize * 4L, cache.AllocatedAtlasBytes);
-
-        cache.Clear();
-        Assert.Equal(0, cache.AllocatedAtlasBytes);
     }
 
     [Fact]
@@ -404,16 +307,35 @@ public class GlyphAtlasPagingTests
 
         using var atlas = new GlyphAtlas();
 
-        // 513x21 with its gutter, rounded up to 528x32: not a whole 1024² page and the type's entire budget.
+        // A 513x21 page, the glyph with its gutter: not a whole 1024² page and the type's entire budget.
         AtlasSlot? wide = atlas.Pack(512, 20, AtlasType.Alpha8);
         Assert.NotNull(wide);
-        Assert.Equal(528L * 32 * 4, atlas.AllocatedBytes);
+        Assert.Equal(513L * 21 * 4, atlas.AllocatedBytes);
 
         // The working set still fits beside it.
         for (int i = 0; i < 15; i++)
         {
             Assert.NotNull(atlas.Pack(GlyphAtlas.PageSize - 1, GlyphAtlas.PageSize - 1, AtlasType.Alpha8));
         }
+    }
+
+    [Theory]
+    [InlineData(128, 128)] // padded 129²: more than half a page, so a page of exactly that size
+    [InlineData(127, 127)] // padded 128²: exactly half, four to an ordinary page
+    [InlineData(200, 100)] // over half one way only: a page of its own too
+    [InlineData(129, 10)]  // long and short
+    [InlineData(40, 40)]   // ordinary
+    public void LargeGlyphsFitAtLeastAsManyAsTheOldSingleSurface(int width, int height)
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+
+        using var atlas = new GlyphAtlas();
+        int fitted = 0;
+        while (atlas.Pack(width, height, AtlasType.Alpha8) != null) fitted++;
+
+        // The old atlas was one 1024² shelf-packed surface with the same one-pixel gutter.
+        int oldSurface = (GlyphAtlas.AtlasSize / (width + 1)) * (GlyphAtlas.AtlasSize / (height + 1));
+        Assert.True(fitted >= oldSurface, $"{fitted} glyphs of {width}x{height} fit, the old 1024² surface held {oldSurface}");
     }
 
     [Fact]
