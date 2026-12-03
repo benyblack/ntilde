@@ -137,7 +137,8 @@ class Harness:
         root = self.ntilde_appdata.get(name, self.ntilde_appdata["ntilde"])
         try:
             with open(os.path.join(root, "mux", "mux-endpoint.json")) as f:
-                daemon = int(json.load(f).get("Pid") or 0)
+                descriptor = json.load(f)
+            daemon = int(descriptor.get("pid") or descriptor.get("Pid") or 0)  # MuxJsonContext writes camelCase
         except (OSError, ValueError):
             return None
         if daemon <= 1:
