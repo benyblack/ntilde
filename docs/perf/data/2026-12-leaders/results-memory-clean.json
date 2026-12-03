@@ -1,0 +1,1114 @@
+{
+ "coldstart": [],
+ "sessions": [],
+ "metrics": [],
+ "memory": [
+  {
+   "app": "ntilde-aot",
+   "index": 0,
+   "pid": 41846,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.953125,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 22.0,
+        "rssMB": 43.3125
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.265625
+     },
+     {
+      "footprintMB": 153.0,
+      "rssMB": 195.015625,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 22.0,
+        "rssMB": 43.328125
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.34375
+     },
+     {
+      "footprintMB": 153.0,
+      "rssMB": 195.03125,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 22.0,
+        "rssMB": 43.328125
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.359375
+     }
+    ],
+    "totalFootprintMB": 175.0,
+    "totalRssMB": 238.34375
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 200.0,
+      "rssMB": 252.375,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 26.0,
+        "rssMB": 47.640625
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 300.015625
+     },
+     {
+      "footprintMB": 200.0,
+      "rssMB": 251.171875,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 26.0,
+        "rssMB": 47.640625
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 298.8125
+     },
+     {
+      "footprintMB": 194.0,
+      "rssMB": 251.203125,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 26.0,
+        "rssMB": 47.640625
+       }
+      ],
+      "totalFootprintMB": 220.0,
+      "totalRssMB": 298.84375
+     }
+    ],
+    "totalFootprintMB": 226.0,
+    "totalRssMB": 298.84375,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 205.0,
+      "rssMB": 245.578125,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 85.0,
+        "rssMB": 102.265625
+       }
+      ],
+      "totalFootprintMB": 290.0,
+      "totalRssMB": 347.84375
+     },
+     {
+      "footprintMB": 205.0,
+      "rssMB": 245.578125,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 85.0,
+        "rssMB": 102.265625
+       }
+      ],
+      "totalFootprintMB": 290.0,
+      "totalRssMB": 347.84375
+     },
+     {
+      "footprintMB": 205.0,
+      "rssMB": 245.578125,
+      "helpers": [
+       {
+        "pid": 41847,
+        "footprintMB": 85.0,
+        "rssMB": 102.265625
+       }
+      ],
+      "totalFootprintMB": 290.0,
+      "totalRssMB": 347.84375
+     }
+    ],
+    "totalFootprintMB": 290.0,
+    "totalRssMB": 347.84375
+   }
+  },
+  {
+   "app": "ghostty",
+   "index": 0,
+   "pid": 42116,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 229.0,
+      "rssMB": 124.1875,
+      "helpers": [],
+      "totalFootprintMB": 229.0,
+      "totalRssMB": 124.1875
+     },
+     {
+      "footprintMB": 226.0,
+      "rssMB": 124.140625,
+      "helpers": [],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 124.140625
+     },
+     {
+      "footprintMB": 226.0,
+      "rssMB": 124.140625,
+      "helpers": [],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 124.140625
+     }
+    ],
+    "totalFootprintMB": 226.0,
+    "totalRssMB": 124.140625
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 262.0,
+      "rssMB": 147.796875,
+      "helpers": [],
+      "totalFootprintMB": 262.0,
+      "totalRssMB": 147.796875
+     },
+     {
+      "footprintMB": 262.0,
+      "rssMB": 147.796875,
+      "helpers": [],
+      "totalFootprintMB": 262.0,
+      "totalRssMB": 147.796875
+     },
+     {
+      "footprintMB": 262.0,
+      "rssMB": 147.734375,
+      "helpers": [],
+      "totalFootprintMB": 262.0,
+      "totalRssMB": 147.734375
+     }
+    ],
+    "totalFootprintMB": 262.0,
+    "totalRssMB": 147.796875,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 262.0,
+      "rssMB": 156.953125,
+      "helpers": [],
+      "totalFootprintMB": 262.0,
+      "totalRssMB": 156.953125
+     },
+     {
+      "footprintMB": 262.0,
+      "rssMB": 156.953125,
+      "helpers": [],
+      "totalFootprintMB": 262.0,
+      "totalRssMB": 156.953125
+     },
+     {
+      "footprintMB": 262.0,
+      "rssMB": 156.953125,
+      "helpers": [],
+      "totalFootprintMB": 262.0,
+      "totalRssMB": 156.953125
+     }
+    ],
+    "totalFootprintMB": 262.0,
+    "totalRssMB": 156.953125
+   }
+  },
+  {
+   "app": "iterm2",
+   "index": 0,
+   "pid": 42309,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 279.0,
+      "rssMB": 188.0625,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.2509765625,
+        "rssMB": 6.359375
+       }
+      ],
+      "totalFootprintMB": 281.2509765625,
+      "totalRssMB": 194.421875
+     },
+     {
+      "footprintMB": 279.0,
+      "rssMB": 188.0625,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.2509765625,
+        "rssMB": 6.359375
+       }
+      ],
+      "totalFootprintMB": 281.2509765625,
+      "totalRssMB": 194.421875
+     },
+     {
+      "footprintMB": 279.0,
+      "rssMB": 182.890625,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.2509765625,
+        "rssMB": 6.359375
+       }
+      ],
+      "totalFootprintMB": 281.2509765625,
+      "totalRssMB": 189.25
+     }
+    ],
+    "totalFootprintMB": 281.2509765625,
+    "totalRssMB": 194.421875
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 297.0,
+      "rssMB": 217.234375,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.3603515625,
+        "rssMB": 6.46875
+       }
+      ],
+      "totalFootprintMB": 299.3603515625,
+      "totalRssMB": 223.703125
+     },
+     {
+      "footprintMB": 297.0,
+      "rssMB": 216.328125,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.3603515625,
+        "rssMB": 6.46875
+       }
+      ],
+      "totalFootprintMB": 299.3603515625,
+      "totalRssMB": 222.796875
+     },
+     {
+      "footprintMB": 297.0,
+      "rssMB": 215.421875,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.3603515625,
+        "rssMB": 6.46875
+       }
+      ],
+      "totalFootprintMB": 299.3603515625,
+      "totalRssMB": 221.890625
+     }
+    ],
+    "totalFootprintMB": 299.3603515625,
+    "totalRssMB": 222.796875,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 827.0,
+      "rssMB": 2310.6875,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.3603515625,
+        "rssMB": 5.65625
+       }
+      ],
+      "totalFootprintMB": 829.3603515625,
+      "totalRssMB": 2316.34375
+     },
+     {
+      "footprintMB": 827.0,
+      "rssMB": 2310.703125,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.3603515625,
+        "rssMB": 5.65625
+       }
+      ],
+      "totalFootprintMB": 829.3603515625,
+      "totalRssMB": 2316.359375
+     },
+     {
+      "footprintMB": 827.0,
+      "rssMB": 2310.703125,
+      "helpers": [
+       {
+        "pid": 42311,
+        "footprintMB": 2.3603515625,
+        "rssMB": 5.65625
+       }
+      ],
+      "totalFootprintMB": 829.3603515625,
+      "totalRssMB": 2316.359375
+     }
+    ],
+    "totalFootprintMB": 829.3603515625,
+    "totalRssMB": 2316.359375
+   }
+  },
+  {
+   "app": "ntilde-aot",
+   "index": 1,
+   "pid": 42594,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.59375,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 22.0,
+        "rssMB": 43.390625
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 237.984375
+     },
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.65625,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 22.0,
+        "rssMB": 43.40625
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.0625
+     },
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.671875,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 22.0,
+        "rssMB": 43.40625
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.078125
+     }
+    ],
+    "totalFootprintMB": 175.0,
+    "totalRssMB": 238.0625
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 200.0,
+      "rssMB": 252.0,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 26.0,
+        "rssMB": 47.734375
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 299.734375
+     },
+     {
+      "footprintMB": 200.0,
+      "rssMB": 252.015625,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 26.0,
+        "rssMB": 47.734375
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 299.75
+     },
+     {
+      "footprintMB": 200.0,
+      "rssMB": 252.03125,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 26.0,
+        "rssMB": 47.734375
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 299.765625
+     }
+    ],
+    "totalFootprintMB": 226.0,
+    "totalRssMB": 299.75,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 205.0,
+      "rssMB": 263.5,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 90.0,
+        "rssMB": 111.921875
+       }
+      ],
+      "totalFootprintMB": 295.0,
+      "totalRssMB": 375.421875
+     },
+     {
+      "footprintMB": 205.0,
+      "rssMB": 263.5,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 90.0,
+        "rssMB": 111.921875
+       }
+      ],
+      "totalFootprintMB": 295.0,
+      "totalRssMB": 375.421875
+     },
+     {
+      "footprintMB": 205.0,
+      "rssMB": 263.5,
+      "helpers": [
+       {
+        "pid": 42597,
+        "footprintMB": 90.0,
+        "rssMB": 111.921875
+       }
+      ],
+      "totalFootprintMB": 295.0,
+      "totalRssMB": 375.421875
+     }
+    ],
+    "totalFootprintMB": 295.0,
+    "totalRssMB": 375.421875
+   }
+  },
+  {
+   "app": "ghostty",
+   "index": 1,
+   "pid": 42839,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 231.0,
+      "rssMB": 123.796875,
+      "helpers": [],
+      "totalFootprintMB": 231.0,
+      "totalRssMB": 123.796875
+     },
+     {
+      "footprintMB": 231.0,
+      "rssMB": 123.75,
+      "helpers": [],
+      "totalFootprintMB": 231.0,
+      "totalRssMB": 123.75
+     },
+     {
+      "footprintMB": 231.0,
+      "rssMB": 123.75,
+      "helpers": [],
+      "totalFootprintMB": 231.0,
+      "totalRssMB": 123.75
+     }
+    ],
+    "totalFootprintMB": 231.0,
+    "totalRssMB": 123.75
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 266.0,
+      "rssMB": 148.28125,
+      "helpers": [],
+      "totalFootprintMB": 266.0,
+      "totalRssMB": 148.28125
+     },
+     {
+      "footprintMB": 260.0,
+      "rssMB": 148.28125,
+      "helpers": [],
+      "totalFootprintMB": 260.0,
+      "totalRssMB": 148.28125
+     },
+     {
+      "footprintMB": 260.0,
+      "rssMB": 148.21875,
+      "helpers": [],
+      "totalFootprintMB": 260.0,
+      "totalRssMB": 148.21875
+     }
+    ],
+    "totalFootprintMB": 260.0,
+    "totalRssMB": 148.28125,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 263.0,
+      "rssMB": 157.453125,
+      "helpers": [],
+      "totalFootprintMB": 263.0,
+      "totalRssMB": 157.453125
+     },
+     {
+      "footprintMB": 263.0,
+      "rssMB": 157.4375,
+      "helpers": [],
+      "totalFootprintMB": 263.0,
+      "totalRssMB": 157.4375
+     },
+     {
+      "footprintMB": 263.0,
+      "rssMB": 157.4375,
+      "helpers": [],
+      "totalFootprintMB": 263.0,
+      "totalRssMB": 157.4375
+     }
+    ],
+    "totalFootprintMB": 263.0,
+    "totalRssMB": 157.4375
+   }
+  },
+  {
+   "app": "iterm2",
+   "index": 1,
+   "pid": 43024,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 281.0,
+      "rssMB": 189.671875,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.2353515625,
+        "rssMB": 6.34375
+       }
+      ],
+      "totalFootprintMB": 283.2353515625,
+      "totalRssMB": 196.015625
+     },
+     {
+      "footprintMB": 281.0,
+      "rssMB": 189.625,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.2353515625,
+        "rssMB": 6.34375
+       }
+      ],
+      "totalFootprintMB": 283.2353515625,
+      "totalRssMB": 195.96875
+     },
+     {
+      "footprintMB": 281.0,
+      "rssMB": 184.453125,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.2353515625,
+        "rssMB": 6.34375
+       }
+      ],
+      "totalFootprintMB": 283.2353515625,
+      "totalRssMB": 190.796875
+     }
+    ],
+    "totalFootprintMB": 283.2353515625,
+    "totalRssMB": 195.96875
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 302.0,
+      "rssMB": 216.84375,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.3291015625,
+        "rssMB": 6.4375
+       }
+      ],
+      "totalFootprintMB": 304.3291015625,
+      "totalRssMB": 223.28125
+     },
+     {
+      "footprintMB": 302.0,
+      "rssMB": 216.796875,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.3291015625,
+        "rssMB": 6.4375
+       }
+      ],
+      "totalFootprintMB": 304.3291015625,
+      "totalRssMB": 223.234375
+     },
+     {
+      "footprintMB": 293.0,
+      "rssMB": 215.890625,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.3291015625,
+        "rssMB": 6.4375
+       }
+      ],
+      "totalFootprintMB": 295.3291015625,
+      "totalRssMB": 222.328125
+     }
+    ],
+    "totalFootprintMB": 304.3291015625,
+    "totalRssMB": 223.234375,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 450.0,
+      "rssMB": 2386.765625,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.3291015625,
+        "rssMB": 5.390625
+       }
+      ],
+      "totalFootprintMB": 452.3291015625,
+      "totalRssMB": 2392.15625
+     },
+     {
+      "footprintMB": 560.0,
+      "rssMB": 2358.484375,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.3291015625,
+        "rssMB": 5.390625
+       }
+      ],
+      "totalFootprintMB": 562.3291015625,
+      "totalRssMB": 2363.875
+     },
+     {
+      "footprintMB": 590.0,
+      "rssMB": 2350.15625,
+      "helpers": [
+       {
+        "pid": 43026,
+        "footprintMB": 2.3291015625,
+        "rssMB": 5.390625
+       }
+      ],
+      "totalFootprintMB": 592.3291015625,
+      "totalRssMB": 2355.546875
+     }
+    ],
+    "totalFootprintMB": 562.3291015625,
+    "totalRssMB": 2363.875
+   }
+  },
+  {
+   "app": "ntilde-aot",
+   "index": 2,
+   "pid": 43303,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.609375,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 22.0,
+        "rssMB": 43.375
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 237.984375
+     },
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.671875,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 22.0,
+        "rssMB": 43.390625
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.0625
+     },
+     {
+      "footprintMB": 153.0,
+      "rssMB": 194.6875,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 22.0,
+        "rssMB": 43.390625
+       }
+      ],
+      "totalFootprintMB": 175.0,
+      "totalRssMB": 238.078125
+     }
+    ],
+    "totalFootprintMB": 175.0,
+    "totalRssMB": 238.0625
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 200.0,
+      "rssMB": 251.890625,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 26.0,
+        "rssMB": 47.65625
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 299.546875
+     },
+     {
+      "footprintMB": 200.0,
+      "rssMB": 251.90625,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 26.0,
+        "rssMB": 47.65625
+       }
+      ],
+      "totalFootprintMB": 226.0,
+      "totalRssMB": 299.5625
+     },
+     {
+      "footprintMB": 194.0,
+      "rssMB": 251.921875,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 26.0,
+        "rssMB": 47.65625
+       }
+      ],
+      "totalFootprintMB": 220.0,
+      "totalRssMB": 299.578125
+     }
+    ],
+    "totalFootprintMB": 226.0,
+    "totalRssMB": 299.5625,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 212.0,
+      "rssMB": 263.625,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 83.0,
+        "rssMB": 105.796875
+       }
+      ],
+      "totalFootprintMB": 295.0,
+      "totalRssMB": 369.421875
+     },
+     {
+      "footprintMB": 212.0,
+      "rssMB": 263.625,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 83.0,
+        "rssMB": 105.796875
+       }
+      ],
+      "totalFootprintMB": 295.0,
+      "totalRssMB": 369.421875
+     },
+     {
+      "footprintMB": 212.0,
+      "rssMB": 263.625,
+      "helpers": [
+       {
+        "pid": 43308,
+        "footprintMB": 83.0,
+        "rssMB": 105.796875
+       }
+      ],
+      "totalFootprintMB": 295.0,
+      "totalRssMB": 369.421875
+     }
+    ],
+    "totalFootprintMB": 295.0,
+    "totalRssMB": 369.421875
+   }
+  },
+  {
+   "app": "ghostty",
+   "index": 2,
+   "pid": 43585,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 230.0,
+      "rssMB": 124.21875,
+      "helpers": [],
+      "totalFootprintMB": 230.0,
+      "totalRssMB": 124.21875
+     },
+     {
+      "footprintMB": 230.0,
+      "rssMB": 124.21875,
+      "helpers": [],
+      "totalFootprintMB": 230.0,
+      "totalRssMB": 124.21875
+     },
+     {
+      "footprintMB": 230.0,
+      "rssMB": 124.21875,
+      "helpers": [],
+      "totalFootprintMB": 230.0,
+      "totalRssMB": 124.21875
+     }
+    ],
+    "totalFootprintMB": 230.0,
+    "totalRssMB": 124.21875
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 260.0,
+      "rssMB": 148.609375,
+      "helpers": [],
+      "totalFootprintMB": 260.0,
+      "totalRssMB": 148.609375
+     },
+     {
+      "footprintMB": 260.0,
+      "rssMB": 148.609375,
+      "helpers": [],
+      "totalFootprintMB": 260.0,
+      "totalRssMB": 148.609375
+     },
+     {
+      "footprintMB": 260.0,
+      "rssMB": 148.546875,
+      "helpers": [],
+      "totalFootprintMB": 260.0,
+      "totalRssMB": 148.546875
+     }
+    ],
+    "totalFootprintMB": 260.0,
+    "totalRssMB": 148.609375,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 263.0,
+      "rssMB": 157.765625,
+      "helpers": [],
+      "totalFootprintMB": 263.0,
+      "totalRssMB": 157.765625
+     },
+     {
+      "footprintMB": 263.0,
+      "rssMB": 157.71875,
+      "helpers": [],
+      "totalFootprintMB": 263.0,
+      "totalRssMB": 157.71875
+     },
+     {
+      "footprintMB": 263.0,
+      "rssMB": 157.71875,
+      "helpers": [],
+      "totalFootprintMB": 263.0,
+      "totalRssMB": 157.71875
+     }
+    ],
+    "totalFootprintMB": 263.0,
+    "totalRssMB": 157.71875
+   }
+  },
+  {
+   "app": "iterm2",
+   "index": 2,
+   "pid": 43785,
+   "idle": {
+    "readings": [
+     {
+      "footprintMB": 279.0,
+      "rssMB": 188.390625,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.2666015625,
+        "rssMB": 6.375
+       }
+      ],
+      "totalFootprintMB": 281.2666015625,
+      "totalRssMB": 194.765625
+     },
+     {
+      "footprintMB": 279.0,
+      "rssMB": 188.34375,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.2666015625,
+        "rssMB": 6.375
+       }
+      ],
+      "totalFootprintMB": 281.2666015625,
+      "totalRssMB": 194.71875
+     },
+     {
+      "footprintMB": 279.0,
+      "rssMB": 183.171875,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.2666015625,
+        "rssMB": 6.375
+       }
+      ],
+      "totalFootprintMB": 281.2666015625,
+      "totalRssMB": 189.546875
+     }
+    ],
+    "totalFootprintMB": 281.2666015625,
+    "totalRssMB": 194.71875
+   },
+   "tabs4": {
+    "readings": [
+     {
+      "footprintMB": 303.0,
+      "rssMB": 218.078125,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.3447265625,
+        "rssMB": 6.453125
+       }
+      ],
+      "totalFootprintMB": 305.3447265625,
+      "totalRssMB": 224.53125
+     },
+     {
+      "footprintMB": 303.0,
+      "rssMB": 218.078125,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.3447265625,
+        "rssMB": 6.453125
+       }
+      ],
+      "totalFootprintMB": 305.3447265625,
+      "totalRssMB": 224.53125
+     },
+     {
+      "footprintMB": 303.0,
+      "rssMB": 217.171875,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.3447265625,
+        "rssMB": 6.453125
+       }
+      ],
+      "totalFootprintMB": 305.3447265625,
+      "totalRssMB": 223.625
+     }
+    ],
+    "totalFootprintMB": 305.3447265625,
+    "totalRssMB": 224.53125,
+    "extraTabs": 3
+   },
+   "after200MB": {
+    "readings": [
+     {
+      "footprintMB": 293.0,
+      "rssMB": 2249.703125,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.3447265625,
+        "rssMB": 5.921875
+       }
+      ],
+      "totalFootprintMB": 295.3447265625,
+      "totalRssMB": 2255.625
+     },
+     {
+      "footprintMB": 293.0,
+      "rssMB": 2249.703125,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.3447265625,
+        "rssMB": 5.921875
+       }
+      ],
+      "totalFootprintMB": 295.3447265625,
+      "totalRssMB": 2255.625
+     },
+     {
+      "footprintMB": 293.0,
+      "rssMB": 2249.640625,
+      "helpers": [
+       {
+        "pid": 43791,
+        "footprintMB": 2.3447265625,
+        "rssMB": 5.921875
+       }
+      ],
+      "totalFootprintMB": 295.3447265625,
+      "totalRssMB": 2255.5625
+     }
+    ],
+    "totalFootprintMB": 295.3447265625,
+    "totalRssMB": 2255.625
+   }
+  }
+ ]
+}

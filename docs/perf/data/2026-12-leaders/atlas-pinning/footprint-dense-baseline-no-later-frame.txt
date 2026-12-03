@@ -1,0 +1,51 @@
+======================================================================
+Ntilde [61918]: 64-bit    Footprint: 6082 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+2013 MB        0 B          0 B       1514    IOAccelerator (graphics)
+2008 MB        0 B          0 B        509    Owned physical footprint (unmapped) (graphics)
+1881 MB        0 B          0 B        471    Malloc Large
+  88 MB        0 B          0 B         39    Malloc Small
+  39 MB        0 B          0 B         12    IOSurface
+  19 MB        0 B          0 B        122    Untagged
+  15 MB    1008 KB          0 B       1061    __DATA
+9408 KB        0 B          0 B         27    Malloc Metadata
+2852 KB        0 B          0 B          1    page table
+1945 KB        0 B          0 B        938    __DATA_DIRTY
+1856 KB        0 B          0 B         11    CoreUI Image Data
+ 578 KB        0 B          0 B        699    __AUTH
+ 539 KB        0 B          0 B       2855    unused dyld shared cache area
+ 480 KB        0 B        96 KB          2    Dispatch Continuations
+ 480 KB        0 B          0 B         36    Stack
+ 480 KB        0 B          0 B         35    CoreAnimation
+ 400 KB        0 B          0 B          9    IOAccelerator
+ 304 KB        0 B          0 B          1    Malloc Tiny
+ 256 KB        0 B          0 B          2    Accelerate Framework
+ 240 KB      16 KB          0 B       1060    __DATA_CONST
+ 128 KB        0 B          0 B          4    __TPRO_CONST
+  64 KB        0 B          0 B          5    IOKit
+  64 KB        0 B          0 B          4    CoreGraphics
+  48 KB        0 B          0 B          1    CG Image
+  47 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    Foundation
+  16 KB        0 B          0 B          1    ColorSync
+    0 B      32 MB          0 B       1147    __TEXT
+    0 B    1472 KB          0 B         35    mapped file
+    0 B     128 KB          0 B          7    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1050    __AUTH_CONST
+    0 B        0 B          0 B          6    Owned physical footprint (unmapped)
+    ---        ---          ---        ---    ---
+6082 MB      34 MB        96 KB      11674    TOTAL
+
+Auxiliary data:
+    phys_footprint: 6082 MB
+    phys_footprint_peak: 6357 MB
+

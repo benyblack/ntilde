@@ -1,0 +1,28 @@
+# malloc_history -callTree -invert -ignoreThreads -collapseRecursion -chargeSystemLibraries
+# Ntilde AOT after one cat of vt_dense_cells.txt (20 MB); footprint 5.6 GB (peak 5.9 GB)
+Physical footprint:         5.6G
+Physical footprint (peak):  5.9G
+Idle exit:                  untracked
+----
+
+VM region sizes shown as dirty + swapped/compressed - purgableVolatile.
+Stack logging was dynamically enabled in target process after it was launched so no backtraces are available for earlier allocations.
+Stack logging was enabled for 8.0 seconds, which is 82.9% of the process's total lifetime of 9.7 seconds.
+Malloc blocks with no stack:   6793   total size: 436K
+   VM regions with no stack:     32   total size: 2128K
+Call graph:
+103941 (3831M) << TOTAL >>
+      2747 (1856M) ???  (in libSkiaSharp.dylib)
+      +       ! : |   +                                     !       1370 (1824M) SkiaSharp_SkiaSharp_SKCanvas__DrawPicture_1  (in Ntilde) + 56  [0x102baabc8]  SKCanvas.cs:530
+      +       ! : |   +                                     !         1370 (1824M) Ntilde_Ntilde_Shell_TerminalDrawOperation__DrawTerminalInternalCore  (in Ntilde) + 8360  [0x10278f6a8]  TerminalDrawO
+      +       ! : |   +                                     !           1370 (1824M) Ntilde_Ntilde_Shell_TerminalDrawOperation__DrawTerminalInternal  (in Ntilde) + 92  [0x10278d59c]  TerminalDrawOpera
+      +       ! : |   +                                     !             1370 (1824M) Ntilde_Ntilde_Shell_TerminalDrawOperation__Render  (in Ntilde) + 148  [0x10278d4a4]  TerminalDrawOperation.cs:388
+      467 (1837M) ???  (in libSkiaSharp.dylib)
+      + ! :               456 (1831M) SkiaSharp_SkiaSharp_SKCanvas__DrawText_5  (in Ntilde) + 172  [0x102baaefc]  SKCanvas.cs:659
+      + ! :                 456 (1831M) Ntilde_Rendering_Ntilde_Rendering_GlyphCache___c__DisplayClass27_0___RasterizeAndPack_b__0  (in Ntilde) + 156  [0x102a9f70c]  GlyphCache.cs:384
+      + ! :                     456 (1831M) Ntilde_Rendering_Ntilde_Rendering_GlyphCache__RasterizeAndPack  (in Ntilde) + 712  [0x102a99808]  GlyphCache.cs:376
+      + ! :                       456 (1831M) Ntilde_Rendering_Ntilde_Rendering_GlyphCache__GetOrAdd_0  (in Ntilde) + 292  [0x102a990e4]  GlyphCache.cs:158
+      + ! :                         456 (1831M) Ntilde_Ntilde_Shell_TerminalDrawOperation__DrawRowTextFromSnapshot  (in Ntilde) + 3760  [0x102793ff0]  TerminalDrawOperation.cs:1906
+      + ! :                           456 (1831M) Ntilde_Ntilde_Shell_TerminalDrawOperation__DrawTerminalInternalCore  (in Ntilde) + 8124  [0x10278f5bc]  TerminalDrawOperation.cs:781
+      + ! :                             456 (1831M) Ntilde_Ntilde_Shell_TerminalDrawOperation__DrawTerminalInternal  (in Ntilde) + 92  [0x10278d59c]  TerminalDrawOperation.cs:418
+      + ! :                               456 (1831M) Ntilde_Ntilde_Shell_TerminalDrawOperation__Render  (in Ntilde) + 148  [0x10278d4a4]  TerminalDrawOperation.cs:388

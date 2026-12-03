@@ -312,6 +312,17 @@ jobs:
           command -v "$py" >/dev/null 2>&1 || py=python
           "$py" scripts/tests/node_tests_shard_tests.py
 
+      # The perf harness's desktop-free self-checks (scripts/perf): launched-app and daemon identity, the lease-release
+      # decision, footprint retries and the analysis rules. Plain node (node:test runs the file), not the terminfo gate.
+      - name: Self-test the perf harness helpers
+        if: matrix.shard == 'rest'
+        shell: bash
+        run: |
+          py=python3
+          command -v "$py" >/dev/null 2>&1 || py=python
+          "$py" -I scripts/perf/test_perf_helpers.py
+          node scripts/perf/lease-release.test.mjs
+
       - name: Self-test the pinned terminfo triage inventory
         if: matrix.shard == 'rest' && needs.terminfo_detect.outputs.run != 'false'
         shell: bash

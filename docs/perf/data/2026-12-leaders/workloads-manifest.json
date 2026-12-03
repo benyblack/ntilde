@@ -1,0 +1,39 @@
+{
+ "cols": 120,
+ "rows": 40,
+ "scale": 1.0,
+ "files": {
+  "ascii_ansi_50m.txt": {
+   "bytes": 52428901,
+   "sha256": "cbc2cd04d71bf5ffc4de361a7e1b69fc348da769c75b63b7424e9ce80fece744"
+  },
+  "unicode_cjk_20m.txt": {
+   "bytes": 20971678,
+   "sha256": "26b318d33b9df0642de02f07728bdd434c0b58c28031ef21dbbfb7437df4f890"
+  },
+  "vt_scroll_plain.txt": {
+   "bytes": 20971550,
+   "sha256": "87e99b52096ff9d0d4897fea2e2b72bf84cfcef94404c7abdd07b08e099d0431"
+  },
+  "vt_dense_cells.txt": {
+   "bytes": 21066590,
+   "sha256": "9d6e8fbd8f6b868c046646d1576dbcf8d7c65a8613492eb1052121fe169d8bce"
+  },
+  "vt_light_cells.txt": {
+   "bytes": 20975916,
+   "sha256": "bff23c4dca2fd3fce0fb008ea77cb1f9233a7bbbe115e7b06ec10a711ca1831b"
+  },
+  "vt_cursor_motion.txt": {
+   "bytes": 10485766,
+   "sha256": "f39e8687fcb2e7da1500c8584fe8f5e4e6411c7e2887fd10d7fbd661e4594d87"
+  },
+  "vt_scroll_region.txt": {
+   "bytes": 20971577,
+   "sha256": "6cd31210f49651a04b010bbe7866a5f3907cd64a12ceadd63977b83b36f79b4d"
+  },
+  "lines_100k.txt": {
+   "bytes": 10200000,
+   "sha256": "baacc020274cbf47455f039b55f02dc901e4880ba4cd610d50a70131767c7ed6"
+  }
+ }
+}
