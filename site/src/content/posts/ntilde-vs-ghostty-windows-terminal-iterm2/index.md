@@ -147,8 +147,8 @@ on Windows, so it isn't in this table. The method and raw data are in
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
 | Key to screen, median (ms) | 46.2 | 42.4 | **32.4** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
-| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix; about 240 MB with the fix in review | **77–229 MB** | about 745 MB |
-| Peak memory since launch (app process only) | 6.1 GB before the fix; about 470 MB with the fix in review | **247–255 MB** | 572–885 MB |
+| Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix (the app alone, after one more frame); about 230 MB with it | **77–229 MB** | about 745 MB |
+| Peak memory since launch (app process only) | 6.1 GB before the fix; about 470 MB with it | **247–255 MB** | 572–885 MB |
 
 Before the fix, Ntilde only fell to that 2.2 GB once it drew another frame. In runs where no
 frame followed, the app alone stayed at about 6.1 GB, after peaking at 6.3 GB.
@@ -159,9 +159,11 @@ in Ghostty. iTerm2 is the quickest from key press to screen; the 4 ms between Nt
 in which every cell has its own colours. Before the fix, drawing new glyphs into the glyph atlas while
 cached rows still referenced it made Skia copy all 4 MB of it, hundreds of times per burst. After
 CJK text the same problem left Ntilde at 5.2 GB. The fix
-([#1158](https://github.com/benyblack/ntilde/pull/1158), which now also carries
-[#1159](https://github.com/benyblack/ntilde/pull/1159)) brings these to a few hundred megabytes;
-the figures above are for both changes together.
+([#1158](https://github.com/benyblack/ntilde/pull/1158), which also carries
+[#1159](https://github.com/benyblack/ntilde/pull/1159)) is merged for the next release and brings these
+to a few hundred megabytes. The "with it" figures come from the NativeAOT build of `main` at `9b11d0a30`,
+after the merge. [From 5.2 GB to 320 MB](/blog/memory-after-colour-heavy-output/) tells how we found and
+fixed it.
 
 ## Where Ntilde is different
 
@@ -198,8 +200,8 @@ names the tests behind it, and CI fails the build if a claim loses its evidence.
 
 - **Speed:** bulk output is 2.4–9.3 times slower than Ghostty, and a key press takes about 14 ms
   longer than in iTerm2 to reach the screen.
-- **Memory in 0.15:** colour-heavy or CJK output can take Ntilde to several gigabytes. The fix is in
-  review and brings it to a few hundred megabytes.
+- **Memory in 0.15:** colour-heavy or CJK output can take Ntilde to several gigabytes. The fix is on
+  `main` for the next release and brings it to a few hundred megabytes.
 - **Capability advertising:** Ntilde still sets `TERM=xterm-256color` by default. Its own
   `xterm-ntilde` entry describes the extras, but you have to install it and switch `TERM`
   yourself, where Ghostty's `ghostty +ssh`, or its opt-in SSH integration, can install its entry
