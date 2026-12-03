@@ -150,6 +150,40 @@ class MemoryPhaseScale(unittest.TestCase):
                 h.memory_session("ghostty", 0)
 
 
+class ResumeAndAppData(unittest.TestCase):
+    def test_a_run_that_would_reuse_a_session_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as out:
+            os.makedirs(os.path.join(out, "sessions", "ghostty-00"))
+            os.makedirs(os.path.join(out, "sessions", "ghostty-00-metrics"))
+            self.assertEqual(rl.already_collected(out, ["ghostty"], ["sessions"]), [os.path.join("sessions", "ghostty-00")])
+            self.assertEqual(rl.already_collected(out, ["iterm2"], ["sessions", "latency"]), [])
+
+    def test_app_data_roots_live_in_the_private_directory(self):
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness(out, "termperf", "work", EXE, EXE)
+            self.addCleanup(rl.shutil.rmtree, h.private, True)
+            self.assertTrue(all(root.startswith(h.private) for root in h.ntilde_appdata.values()))
+            self.assertEqual(os.listdir(out), [])
+
+
+class FullScalePayload(unittest.TestCase):
+    def test_a_file_that_does_not_match_its_full_scale_manifest_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = b"x" * 1000
+            with open(os.path.join(d, "ascii_ansi_50m.txt"), "wb") as f:
+                f.write(data[:500])  # an interrupted smoke regeneration left a smaller file
+            import hashlib
+            with open(os.path.join(d, "manifest.json"), "w") as f:
+                json.dump({"scale": 1.0, "files": {"ascii_ansi_50m.txt": {"bytes": 1000, "sha256": hashlib.sha256(data).hexdigest()}}}, f)
+            h = rl.Harness.__new__(rl.Harness)
+            h.work = d
+            with self.assertRaises(RuntimeError):
+                h.require_full_scale_payload("ascii_ansi_50m.txt")
+            with open(os.path.join(d, "ascii_ansi_50m.txt"), "wb") as f:
+                f.write(data)
+            h.require_full_scale_payload("ascii_ansi_50m.txt")
+
+
 class WorkDirectory(unittest.TestCase):
     def test_a_relative_workload_directory_becomes_absolute(self):
         with tempfile.TemporaryDirectory() as out:
@@ -272,7 +306,7 @@ class Analyze(unittest.TestCase):
             for version in ("1.4.0", "1.5.0"):
                 paths.append(os.path.join(d, f"{version}.json"))
                 with open(paths[-1], "w") as f:
-                    json.dump({"versions": {"ghostty": version}}, f)
+                    json.dump({"versions": {"ghostty": version}, "memory": [{"app": "ghostty", "index": 0}]}, f)
             with self.assertRaises(SystemExit):
                 analyze.load(paths)
 
@@ -286,6 +320,17 @@ class Analyze(unittest.TestCase):
         self.run_analyze({"sessions": [{"app": "ghostty", "index": 0, "frames": {"paced": run(60)}},
                                        {"app": "ghostty", "index": 1, "frames": {"paced": run(120)}}]})
         self.assertIn("| Ghostty | paced | 60/120 (mixed) |", self.printed)
+
+    def test_a_legacy_file_labelled_by_flag_is_not_merged_with_a_newer_recorded_version(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, new = os.path.join(d, "old.json"), os.path.join(d, "new.json")
+            with open(old, "w") as f:
+                json.dump({"sessions": [{"app": "ghostty", "index": 0}]}, f)
+            with open(new, "w") as f:
+                json.dump({"versions": {"ghostty": "1.5.0"}, "memory": [{"app": "ghostty", "index": 0}]}, f)
+            with self.assertRaises(SystemExit):
+                analyze.load([old, new], {"ghostty": "1.4.0"})
+            self.assertEqual(analyze.load([new], {"ghostty": "1.4.0"})["versions"], {"ghostty": "1.5.0"})
 
     def test_labels_name_only_the_versions_the_results_record(self):
         self.run_analyze({"versions": {"ghostty": "9.9.9"}, "coldstart": [{"app": "ghostty", "index": 1, "markerMs": 1.0},

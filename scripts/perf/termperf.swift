@@ -337,6 +337,8 @@ func displayContaining(_ rect: CGRect, in content: SCShareableContent) -> SCDisp
     return content.displays.first { CGDisplayBounds($0.displayID).contains(center) } ?? content.displays[0]
 }
 
+/// The display's maximum refresh rate (NSScreen.maximumFramesPerSecond), a capability: an adaptive panel can run slower
+/// during a capture, so results label it as the display's maximum, not its measured rate.
 func refreshHz(_ displayID: CGDirectDisplayID) -> Double {
     for screen in NSScreen.screens where (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == displayID {
         return Double(screen.maximumFramesPerSecond)
@@ -413,7 +415,9 @@ func latency(pid: pid_t, samples: Int, out: String) {
             sleepMs(1)
             let frames = sink.snapshot()
             baseline = frames.last(where: { $0.displayTime < t0 })?.hash ?? refHash
-            found = frames.dropFirst(before.count).first { $0.displayTime >= t0 && $0.hash != baseline }
+            // Both times at or after the key-down: a frame already received during the check, even one scheduled for display
+            // after t0, cannot be the key's echo (and would make arrival - t0 negative).
+            found = frames.dropFirst(before.count).first { $0.displayTime >= t0 && $0.arrival >= t0 && $0.hash != baseline }
         }
         if occluded(pid, region) { discarded += 1; attempts -= 1; continue } // covered after the keystroke: not a sample
         if let f = found {

@@ -56,9 +56,9 @@
 | Ghostty 1.4.0 | 230 (226–231) | 260 (260–262) | 263 (262–263) |
 | iTerm2 3.7.9 | 281 (281–283) | 304 (299–305) | 562 (295–829) |
 
-### Frame pacing under output (screen capture of the window; display refresh as recorded per row)
+### Frame pacing under output (screen capture of the window; the display's maximum refresh rate per row)
 
-| App | workload | display Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |
+| App | workload | display max Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |
 |---|---|---|---|---|---|---|---|
 | Ntilde (AOT) | paced | 120 | 60 | 16.7 / 25.0 | 16.0% | 0.0% | 33 |
 | Ntilde (AOT) | flood | 120 | 60 | 16.7 / 16.7 | 4.0% | 0.0% | 25 |

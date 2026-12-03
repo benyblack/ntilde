@@ -11,6 +11,8 @@ iTerm2's default profile, and a private ZDOTDIR whose .zshrc hands the session t
 the built-in 120 Hz display and sized to an exact 120x40 pty grid before anything is timed. Raw results go to --out.
 """
 import argparse
+import glob
+import hashlib
 import json
 import os
 import plistlib
@@ -64,6 +66,22 @@ def process_table(column="command"):
         if pid_text.isdigit():
             rows.append((int(pid_text), command.strip()))
     return rows
+
+
+PHASE_DIRS = {"coldstart": "coldstart/{app}-*", "sessions": "sessions/{app}-[0-9][0-9]", "metrics": "sessions/{app}-*-metrics",
+              "latency": "latency/{app}-*", "memory": "memory/{app}-*"}
+
+
+def already_collected(out, apps, phases):
+    """Session directories this run would create that already exist (an earlier or interrupted run's). Resuming into
+    them would fail or append errors for completed sessions, so the run is refused before the checkpoint changes."""
+    found = []
+    for phase in phases:
+        for app in apps:
+            pattern = PHASE_DIRS.get(phase)
+            if pattern:
+                found += [os.path.relpath(p, out) for p in glob.glob(os.path.join(out, pattern.format(app=app)))]
+    return sorted(found)
 
 
 def require_private_dir(path):
@@ -158,9 +176,11 @@ class Harness:
         # One private app-data root per Ntilde variant; "-direct" is the diagnostic variant with the mux daemon off.
         self.ntilde_appdata = {}
         for variant, extra in (("ntilde", {}), ("ntilde-aot", {}), ("ntilde-aot-direct", {"SessionPersistence": "Off"})):
-            root = os.path.join(out, f"{variant}-appdata")
-            os.makedirs(root, exist_ok=True)
-            with open(os.path.join(root, "settings.json"), "w") as f:
+            # In the fresh private directory, never under --out: a reused output tree could hold a symlink to the user's
+            # real Ntilde root, and writing settings.json there would overwrite their settings.
+            root = os.path.join(self.private, f"{variant}-appdata")
+            os.mkdir(root, 0o700)
+            with open(os.path.join(root, "settings.json"), "x") as f:
                 json.dump({"FontSize": FONT_SIZE, "AutomaticUpdateChecks": False, **extra}, f)
             self.ntilde_appdata[variant] = root
         self.apps = {
@@ -268,13 +288,24 @@ class Harness:
             return None
         return daemon if is_described_daemon(daemon, self.apps[name]["exe"], start_ticks) else None
 
-    def workload_scale(self):
-        """The scale gen_workloads.py recorded in the workload directory's manifest (None when it has none)."""
+    def require_full_scale_payload(self, name):
+        """The payload on disk must be the full-scale one the manifest describes (scale 1.0, same size and SHA-256): an
+        interrupted smoke regeneration can leave a full-scale manifest beside a smaller file."""
         try:
             with open(os.path.join(self.work, "manifest.json")) as f:
-                return json.load(f).get("scale")
-        except (OSError, ValueError):
-            return None
+                manifest = json.load(f)
+        except (OSError, ValueError) as error:
+            raise RuntimeError(f"no workload manifest in {self.work}: {error}")
+        entry = manifest.get("files", {}).get(name, {})
+        if manifest.get("scale") != 1.0 or not entry:
+            raise RuntimeError(f"the clean-memory phase needs the full-scale {name} (manifest scale {manifest.get('scale')})")
+        path = os.path.join(self.work, name)
+        digest = hashlib.sha256()
+        with open(path, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                digest.update(block)
+        if os.path.getsize(path) != entry.get("bytes") or digest.hexdigest() != entry.get("sha256"):
+            raise RuntimeError(f"{path} does not match its full-scale manifest entry; regenerate the workloads")
 
     def installed_version(self, name):
         """The bundle version of the app this run launches (CFBundleShortVersionString), or None outside a bundle."""
@@ -622,8 +653,7 @@ class Harness:
         history; this phase separates the two.)"""
         # "after 200 MB" holds only for the full-scale workloads: refuse a --scale smoke set before launching anything,
         # so no reading of this session is taken under a label it would not deserve.
-        if self.workload_scale() != 1.0:
-            raise RuntimeError(f"the clean-memory phase needs full-scale workloads (gen_workloads.py scale 1.0), not {self.workload_scale()}")
+        self.require_full_scale_payload("ascii_ansi_50m.txt")
         ctrl = os.path.join(self.out, "memory", f"{name}-{index:02d}")
         os.makedirs(ctrl)
         pid = self.launch(name, ctrl)
@@ -828,6 +858,9 @@ def main():
             json.dump(results, f, indent=1)
         os.replace(tmp, results_path)
 
+    collected = already_collected(args.out, apps, phases)
+    if collected:
+        sys.exit(f"{args.out} already holds {', '.join(collected[:6])}; a run never reuses a session directory, use a new --out")
     try:
         run_phases(h, apps, phases, args, results, save)
     finally:

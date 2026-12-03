@@ -165,11 +165,15 @@ whose `src/` matches the build measured below; data in `data/2026-12-leaders/res
 | Ghostty 1.4.0 | 600 | 33.7 | 27.8–45.6 | 63.8 | 159.6 | 29.4, 31.6, 45.0 | 46.1 |
 | iTerm2 3.7.9 | 600 | **31.9** | 27.0–43.0 | 51.1 | 108.9 | 41.2, 26.9, 30.3 | 43.5 |
 
-- No key was missed and none was discarded for a covered window. The display ran at 120 Hz throughout.
+- No key was missed and none was discarded for a covered window. Every session was captured on the built-in display,
+  whose maximum refresh rate is 120 Hz. It is an adaptive (ProMotion) panel, and its actual rate during the
+  capture was not measured.
 - **The first harness's offset, measured:** the focus check took a median 11.8 ms, the same for all three apps. For
   every one of the 1,800 keystrokes, the old-origin reading equals the new one plus that check time exactly.
 - **No pre-key frame was ever matched:** no keystroke had a changed frame during the check (`framesInCheck` is 0
-  for all 1,800). The old figures were inflated uniformly, not polluted by early frames.
+  for all 1,800). The old figures were inflated uniformly, not polluted by early frames. For the same reason these
+  readings are unaffected by two later harness fixes: comparing the echo against the last frame before the key-down,
+  and requiring the echo to arrive after it. Every echo arrived at least 11.9 ms after the key-down.
 - **Gaps:** Ntilde's median is 12.8 ms above iTerm2's and 11.0 ms above Ghostty's. Ntilde had the slowest median in
   each of the three sessions, but sessions vary more than the gaps do. Per session, Ntilde was 3.5 to 22.0 ms behind
   iTerm2 and 0.1 to 15.3 ms behind Ghostty. Both runs agree on the iTerm2 gap (+13.8 then, +12.8 now). The Ghostty gap

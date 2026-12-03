@@ -38,12 +38,18 @@ def fmt(s, digits=0):
     return f"{f.format(s['median'])} ({f.format(s['p25'])}–{f.format(s['p75'])})"
 
 
-def load(paths):
+def load(paths, legacy_versions=None):
+    """Merge result files. Each file's apps get the versions it records, or legacy_versions (--versions) for a file that
+    predates that field; one app with two versions across the files is refused, as one label could not name both."""
     merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}, "versions": {}}
     for path in paths:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        for app, version in data.get("versions", {}).items():  # one label per app: refuse to merge two versions
+        present = {entry["app"] for kind in merged if kind != "versions" for entry in data.get(kind, [])}
+        for app in sorted(present):
+            version = data.get("versions", {}).get(app) or (legacy_versions or {}).get(app)
+            if version is None:
+                continue
             if merged["versions"].get(app, version) != version:
                 sys.exit(f"{path}: {app} {version} conflicts with {merged['versions'][app]} from an earlier file")
             merged["versions"][app] = version
@@ -94,8 +100,8 @@ def main():
         versions = dict(item.split("=", 1) for item in argv[1].split(",") if item)
         argv = argv[2:]
     out_json, paths = argv[0], argv[1:]
-    data = load(paths)
-    for app, version in {**versions, **data["versions"]}.items():  # recorded versions win over the flag
+    data = load(paths, versions)
+    for app, version in data["versions"].items():
         if app in LABEL and version:
             LABEL[app] = f"{LABEL[app]} {version}"
     apps = [a for a in ORDER if any(a in data[kind] for kind in ("sessions", "coldstart", "memory", "metrics", "latency"))]
@@ -217,8 +223,8 @@ def main():
             lines.append(f"| {LABEL[app]} | " + " | ".join(cells) + " |")
 
     # Frame pacing (screen capture)
-    lines.append("\n### Frame pacing under output (screen capture of the window; display refresh as recorded per row)\n")
-    lines.append("| App | workload | display Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |")
+    lines.append("\n### Frame pacing under output (screen capture of the window; the display's maximum refresh rate per row)\n")
+    lines.append("| App | workload | display max Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |")
     lines.append("|---|---|---|---|---|---|---|---|")
     for app in apps:
         for label in ("paced", "flood"):
