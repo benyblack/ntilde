@@ -161,7 +161,8 @@ cached rows still referenced it made Skia copy all 4 MB of it, hundreds of times
 CJK text the same problem left Ntilde at 5.2 GB. The fix
 ([#1158](https://github.com/benyblack/ntilde/pull/1158), which also carries
 [#1159](https://github.com/benyblack/ntilde/pull/1159)) is merged for the next release and brings these
-to a few hundred megabytes. [From 5.2 GB to 320 MB](/blog/memory-after-colour-heavy-output/) tells how we found and
+to a few hundred megabytes. The "with it" figures come from the NativeAOT build of `main` at `9b11d0a30`,
+after the merge, measured the same way. [From 5.2 GB to 320 MB](/blog/memory-after-colour-heavy-output/) tells how we found and
 fixed it.
 
 ## Where Ntilde is different

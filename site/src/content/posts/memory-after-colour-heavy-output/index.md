@@ -7,7 +7,7 @@ author: Behnam
 
 By the end of November Ntilde, a cross-platform terminal emulator, had caught up with Ghostty and passed iTerm2 on the shared compatibility tests: 64 supported rows each for Ntilde and Ghostty, 49 for iTerm2. If Ntilde was still behind the leading terminals, the gap had to be somewhere else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, where it stayed.
 
-Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on the build we actually ship.
+Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes are merged into `main` and will be in the next release.
 
 ## Memory after each change
 
@@ -29,7 +29,7 @@ The benchmark compared five things: bulk output throughput, key-to-screen latenc
 - **The same session in all three terminals.** Each app ran the login `zsh` with a private `ZDOTDIR` whose `.zshrc` handed control to one measurement script. Same shell, same prompt, same environment, and no terminal's own settings changed. Each window was sized to exactly 120×40 cells, checked with `TIOCGWINSZ`.
 - **Memory includes the helpers.** Ntilde runs shells in a session daemon by default, and iTerm2 runs them in `iTermServer`. Activity Monitor's "Memory" column for the app alone would flatter both.
 
-Two gaps stood out. Bulk output ran at 25–57 MB/s against Ghostty's 140–239 MB/s. And memory after colour-dense output went from about 190 MB to 6.0 GB, and stayed at 5.6 GB after 30 seconds of idle. The test was synthetic: 20 MB in which every cell has its own colours. Full-screen programs redraw with a lot of colour churn too, but they use the alternate screen, where Ntilde doesn't cache row pictures; there the same output spiked to 4.4 GB and dropped back once the next frame was drawn. A few gigabytes from colourful output was still the gap users were most likely to notice, so memory went first.
+Two gaps stood out. Bulk output ran at 25–57 MB/s against Ghostty's 140–239 MB/s. And memory after colour-dense output went from about 190 MB to 6.0 GB, and was still 5.6 GB after 30 seconds of idle, because no frame was drawn in that time. The next frame brings it down to the 2.2 GB in the table above. The test was synthetic: 20 MB in which every cell has its own colours. Full-screen programs redraw with a lot of colour churn too, but they use the alternate screen, where Ntilde doesn't cache row pictures; there the same output spiked to 4.4 GB and dropped back once the next frame was drawn. A few gigabytes from colourful output was still the gap users were most likely to notice, so memory went first.
 
 ## Step 1: find out who holds the memory
 
