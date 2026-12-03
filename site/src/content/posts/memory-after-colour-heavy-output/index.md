@@ -42,10 +42,10 @@ That suggested a mechanism. To draw text, each batch of glyphs draws from a snap
 
 A hypothesis that fits the stacks is still a hypothesis, so we tested it by switching pieces off:
 
-- **Row-picture caching off:** the CPU-side atlas copies fell from 1.9 GB to 61 MB. Half of the theory, confirmed.
+- **Row-picture caching off:** large allocations, the category that held the atlas copies, fell from 1.9 GB to 61 MB in total. Half of the theory, confirmed.
 - **Skia's GPU cache:** during the spike it held 1.89 GB in 1,240 textures, against a 29.5 MB budget. The spike was the same with a 64 MB budget, and asking Skia to purge every resource not in use freed none of it. The textures were still in use by the frame being drawn, so no cache setting could release them.
 
-The two halves were the same copies, seen twice. In the baseline runs the dense burst took 447 atlas snapshots and the CJK burst 736, and at the end row pictures still held 445 and 732 of them. Each held snapshot meant the next glyph drawn into the atlas copied it, and each copy was uploaded to the GPU as its own texture.
+The two halves were the same copies, seen twice. In the baseline runs the dense burst went through 447 atlas generations, each a fresh set of atlas snapshots, and the CJK burst through 736. At the end, row pictures still held 445 and 732 of those generations. While a generation was held, the next glyph drawn into the atlas copied the surface, and the copies were uploaded to the GPU as textures of their own.
 
 ## Step 2: page the atlas ([#1158](https://github.com/benyblack/ntilde/pull/1158))
 
