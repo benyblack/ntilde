@@ -43,9 +43,9 @@ That suggested a mechanism. To draw text, each batch of glyphs draws from a snap
 A hypothesis that fits the stacks is still a hypothesis, so we tested it by switching pieces off:
 
 - **Row-picture caching off:** the CPU-side atlas copies fell from 1.9 GB to 61 MB. Half of the theory, confirmed.
-- **Skia's GPU cache:** during the spike it held 1.89 GB in 1,240 textures, against a 29.5 MB budget. Capping it at 64 MB, and then forcing eviction, freed none of it. The textures were still in use by the frame being drawn, so no cache setting could release them.
+- **Skia's GPU cache:** during the spike it held 1.89 GB in 1,240 textures, against a 29.5 MB budget. The spike was the same with a 64 MB budget, and asking Skia to purge every resource not in use freed none of it. The textures were still in use by the frame being drawn, so no cache setting could release them.
 
-The two halves were the same copies, seen twice. In the baseline runs the dense burst made 447 full-atlas copies and the CJK burst 736, and at the end row pictures still held 445 and 732 of them. Each was also uploaded to the GPU as its own texture.
+The two halves were the same copies, seen twice. In the baseline runs the dense burst took 447 atlas snapshots and the CJK burst 736, and at the end row pictures still held 445 and 732 of them. Each held snapshot meant the next glyph drawn into the atlas copied it, and each copy was uploaded to the GPU as its own texture.
 
 ## Step 2: page the atlas ([#1158](https://github.com/benyblack/ntilde/pull/1158))
 
@@ -127,7 +127,7 @@ Ntilde now uses far less memory than iTerm2 after colour-heavy output and is wit
 
 1. **Measure the build users run.** A JIT build and a NativeAOT build of the same commit have different startup and memory profiles.
 2. **Count every process that holds the session.** Ntilde's daemon and iTerm2's server are part of what the user pays for.
-3. **Test a hypothesis by switching one thing off.** Turning off row-picture caching confirmed half of our theory in one run, and capping the GPU cache ruled out the obvious fix just as fast.
+3. **Test a hypothesis by switching one thing off.** Turning off row-picture caching confirmed half of our theory in one run, and a forced purge of Skia's GPU cache ruled out the obvious fix just as fast.
 4. **Measure the leaders with your own protocol before setting a target.** iTerm2's 338 MB at the end of our first session hid 745 MB after dense colours, and Ghostty's settled figure turned out to be either 77 or 229 MB.
 5. **Look for copies behind caches, and for work redone every frame.** The atlas balloon was cached row pictures keeping 4 MB images alive that were copied on every change. The font was the opposite: a 183 MB copy built again on every frame because nothing kept the shaper. The first needed smaller copies, the second a cache.
 6. **Know when the remaining cost is the platform's.** The last 250 MB of the peak belongs to the GPU driver, and the leaders pay it too.
