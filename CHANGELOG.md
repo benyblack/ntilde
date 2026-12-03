@@ -3,6 +3,20 @@
 User-facing changes, newest release first. This file starts with 0.12.0: the notes for earlier
 releases are on [GitHub Releases](https://github.com/benyblack/ntilde/releases).
 
+## 0.15.2
+
+0.15.2 lets the Arch package start on systems where `openssl` is 4.x, and publishes the Linux x64
+downloads that 0.15.1 is missing. It has the same app changes as 0.15.1.
+
+### Fixes
+
+- **Arch: Ntilde starts again with OpenSSL 4.** Arch's `openssl` package now ships only OpenSSL
+  4, which .NET cannot use, so the app quit at startup with "No usable version of libssl was
+  found". The package now depends on `openssl-3`, Arch's package for the OpenSSL 3 libraries.
+  If you installed an earlier build, `pacman -S openssl-3` fixes it too.
+- **Linux x64 downloads.** 0.15.1 was published without its Linux x64 AppImage, `.deb`,
+  tarball and Arch files, because this problem stopped that build. 0.15.2 has them all.
+
 ## 0.15.1
 
 0.15.1 fixes how much memory Ntilde keeps after colour-heavy output and draws such output much
