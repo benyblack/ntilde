@@ -56,19 +56,19 @@
 | Ghostty 1.4.0 | 230 (226–231) | 260 (260–262) | 263 (262–263) |
 | iTerm2 3.7.9 | 281 (281–283) | 304 (299–305) | 562 (295–829) |
 
-### Frame pacing under output (screen capture of the window, 120 Hz display)
+### Frame pacing under output (screen capture of the window; display refresh as recorded per row)
 
-| App | workload | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |
-|---|---|---|---|---|---|---|
-| Ntilde (AOT) | paced | 60 | 16.7 / 25.0 | 16.0% | 0.0% | 33 |
-| Ntilde (AOT) | flood | 60 | 16.7 / 16.7 | 4.0% | 0.0% | 25 |
-| Ntilde AOT, mux off (diag.) | paced | 60 | 16.7 / 16.7 | 2.3% | 0.0% | 25 |
-| Ntilde AOT, mux off (diag.) | flood | 60 | 16.7 / 25.0 | 7.1% | 0.0% | 33 |
-| Ntilde (JIT build) | paced | 60 | 16.7 / 25.0 | 7.2% | 0.0% | 25 |
-| Ntilde (JIT build) | flood | 60 | 16.7 / 25.0 | 6.5% | 0.0% | 25 |
-| Ghostty 1.4.0 | paced | 60 | 16.7 / 25.0 | 5.6% | 0.0% | 33 |
-| Ghostty 1.4.0 | flood | payload too short for the analysis window (at most 102 ms, 5 screen updates; the first 100 ms and last 50 ms are excluded) | | | | |
-| iTerm2 3.7.9 | paced | 58 | 16.7 / 25.0 | 36.1% | 0.0% | 42 |
-| iTerm2 3.7.9 | flood | 21 | 50.0 / 66.7 | 100.0% | 50.0% | 67 |
+| App | workload | display Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |
+|---|---|---|---|---|---|---|---|
+| Ntilde (AOT) | paced | 120 | 60 | 16.7 / 25.0 | 16.0% | 0.0% | 33 |
+| Ntilde (AOT) | flood | 120 | 60 | 16.7 / 16.7 | 4.0% | 0.0% | 25 |
+| Ntilde AOT, mux off (diag.) | paced | 120 | 60 | 16.7 / 16.7 | 2.3% | 0.0% | 25 |
+| Ntilde AOT, mux off (diag.) | flood | 120 | 60 | 16.7 / 25.0 | 7.1% | 0.0% | 33 |
+| Ntilde (JIT build) | paced | 120 | 60 | 16.7 / 25.0 | 7.2% | 0.0% | 25 |
+| Ntilde (JIT build) | flood | 120 | 60 | 16.7 / 25.0 | 6.5% | 0.0% | 25 |
+| Ghostty 1.4.0 | paced | 120 | 60 | 16.7 / 25.0 | 5.6% | 0.0% | 33 |
+| Ghostty 1.4.0 | flood | 120 | payload too short for the analysis window (at most 102 ms, 5 screen updates; the first 100 ms and last 50 ms are excluded) | | | | |
+| iTerm2 3.7.9 | paced | 120 | 58 | 16.7 / 25.0 | 36.1% | 0.0% | 42 |
+| iTerm2 3.7.9 | flood | 120 | 21 | 50.0 / 66.7 | 100.0% | 50.0% | 67 |
 
 Ntilde (AOT) render metrics (FrameTimeMs, 1304 frames over the whole metrics session, startup included, from ntilde-aot-render-metrics.jsonl): median 2.54, p95 3.60, max 23.8 ms; 0.5% over 8.3 ms, 0.2% over 16.7 ms

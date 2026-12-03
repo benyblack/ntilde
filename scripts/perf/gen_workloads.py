@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import random
+import sys
 
 MIB = 1024 * 1024
 
@@ -148,6 +149,22 @@ def scroll_region(size, rows):
     return b"".join(out)
 
 
+def require_private_dir(path):
+    """Create the output directory owner-only, or accept an existing one only when this user owns it, it is no symlink
+    and no one else can write to it (a predictable /tmp path left by another account is refused)."""
+    if not os.path.lexists(path):
+        os.makedirs(path, mode=0o700)
+    st = os.lstat(path)
+    if os.path.islink(path) or not os.path.isdir(path) or st.st_uid != os.getuid() or st.st_mode & 0o022:
+        sys.exit(f"{path} must be a directory owned by this user and writable by no one else")
+
+
+def open_private(path, mode):
+    """Open for writing without following a symlink planted at `path` (O_NOFOLLOW), owner-only for a new file."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    return os.fdopen(fd, mode)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out")
@@ -155,7 +172,7 @@ def main():
     parser.add_argument("--rows", type=int, default=40)
     parser.add_argument("--scale", type=float, default=1.0, help="multiply every size (smoke runs use 0.05)")
     args = parser.parse_args()
-    os.makedirs(args.out, exist_ok=True)
+    require_private_dir(args.out)
     s = args.scale
     specs = {
         "ascii_ansi_50m.txt": lambda: ascii_ansi(random.Random(1), int(50 * MIB * s)),
@@ -170,11 +187,11 @@ def main():
     manifest = {}
     for name, make in specs.items():
         data = make()
-        with open(os.path.join(args.out, name), "wb") as handle:
+        with open_private(os.path.join(args.out, name), "wb") as handle:
             handle.write(data)
         manifest[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         print(f"{name}: {len(data)} bytes")
-    with open(os.path.join(args.out, "manifest.json"), "w") as handle:
+    with open_private(os.path.join(args.out, "manifest.json"), "w") as handle:
         json.dump({"cols": args.cols, "rows": args.rows, "scale": s, "files": manifest}, handle, indent=2)
 
 

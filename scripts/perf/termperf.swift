@@ -405,9 +405,15 @@ func latency(pid: pid_t, samples: Int, out: String) {
         column += 1
         var found: FrameSink.Frame?
         let deadline = t0 + UInt64(1_000_000_000.0 * Double(timebase.denom) / Double(timebase.numer))
+        // The baseline for the echo is the last frame shown before the key-down (t0), not the one before the focus check:
+        // if the screen changed during the check, a post-key frame that only repeats that change is not the echo.
+        // refHash (pre-check) is kept only for the first harness's "oldMs".
+        var baseline = refHash
         while found == nil && now() < deadline {
             sleepMs(1)
-            found = sink.snapshot().dropFirst(before.count).first { $0.displayTime >= t0 && $0.hash != refHash }
+            let frames = sink.snapshot()
+            baseline = frames.last(where: { $0.displayTime < t0 })?.hash ?? refHash
+            found = frames.dropFirst(before.count).first { $0.displayTime >= t0 && $0.hash != baseline }
         }
         if occluded(pid, region) { discarded += 1; attempts -= 1; continue } // covered after the keystroke: not a sample
         if let f = found {
@@ -415,7 +421,8 @@ func latency(pid: pid_t, samples: Int, out: String) {
             let inCheck = after.filter { $0.displayTime >= tOld && $0.displayTime < t0 && $0.hash != refHash }
             let oldMatch = after.first { $0.displayTime >= tOld && $0.hash != refHash }
             var sample: [String: Any] = ["i": i, "ms": machMs(Int64(f.displayTime - t0)), "arrivalMs": machMs(Int64(f.arrival - t0)),
-                                         "checkMs": machMs(Int64(t0 - tOld)), "framesInCheck": inCheck.count]
+                                         "checkMs": machMs(Int64(t0 - tOld)), "framesInCheck": inCheck.count,
+                                         "baselineMoved": baseline != refHash]
             if let o = oldMatch { sample["oldMs"] = machMs(Int64(o.displayTime - tOld)) }
             results.append(sample)
         } else { missed += 1 }

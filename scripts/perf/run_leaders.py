@@ -114,7 +114,6 @@ def process_start_epoch(pid):
 
 ITERM_HELPER_PATTERN = "iTermServer-"
 TARGETED_COMMANDS = ("fit", "key", "latency", "frames", "terminate")
-MEMORY_PAYLOAD_BYTES = 4 * 52_428_800  # the clean-memory phase's "after 200 MB": 4 x ascii_ansi_50m at full scale
 MUX_ON_VARIANTS = ("ntilde", "ntilde-aot")  # default SessionPersistence (KeepOnClose); "ntilde-aot-direct" is off
 DOTNET_EPOCH_TICKS = 621355968000000000  # .NET ticks (100 ns) at 1970-01-01T00:00:00Z
 
@@ -268,6 +267,14 @@ class Harness:
         if daemon <= 1 or not start_ticks:
             return None
         return daemon if is_described_daemon(daemon, self.apps[name]["exe"], start_ticks) else None
+
+    def workload_scale(self):
+        """The scale gen_workloads.py recorded in the workload directory's manifest (None when it has none)."""
+        try:
+            with open(os.path.join(self.work, "manifest.json")) as f:
+                return json.load(f).get("scale")
+        except (OSError, ValueError):
+            return None
 
     def installed_version(self, name):
         """The bundle version of the app this run launches (CFBundleShortVersionString), or None outside a bundle."""
@@ -613,6 +620,10 @@ class Harness:
         """Clean memory states on a fresh launch: idle; 4 tabs with no output; after 200 MB of output in the first tab.
         (The main session's last reading follows its throughput/latency workloads, so it mixes tab cost with retained
         history; this phase separates the two.)"""
+        # "after 200 MB" holds only for the full-scale workloads: refuse a --scale smoke set before launching anything,
+        # so no reading of this session is taken under a label it would not deserve.
+        if self.workload_scale() != 1.0:
+            raise RuntimeError(f"the clean-memory phase needs full-scale workloads (gen_workloads.py scale 1.0), not {self.workload_scale()}")
         ctrl = os.path.join(self.out, "memory", f"{name}-{index:02d}")
         os.makedirs(ctrl)
         pid = self.launch(name, ctrl)
@@ -628,8 +639,6 @@ class Harness:
             result["tabs4"] = self.tabs(name, pid, ctrl)
             # The output goes to the first tab's tty whichever tab is in front, so no tab switch is needed.
             files = [os.path.join(self.work, "ascii_ansi_50m.txt")]
-            if os.path.getsize(files[0]) * 4 != MEMORY_PAYLOAD_BYTES:  # a --scale smoke workload: the label would lie
-                raise RuntimeError(f"the after-200 MB reading needs the full-scale ascii_ansi_50m.txt, not {os.path.getsize(files[0])} bytes")
             written = self.command(ctrl, state, {"op": "throughput", "files": files, "reps": 4, "pause": 0.2}, timeout=1800)
             result["after200MBBytes"] = sum(run["bytes"] for run in written["runs"])
             time.sleep(6)

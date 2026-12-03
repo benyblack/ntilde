@@ -11,6 +11,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyze  # noqa: E402
+import gen_workloads  # noqa: E402
 import run_leaders as rl  # noqa: E402
 
 EXE = "/tmp/build/Ntilde"
@@ -114,6 +115,39 @@ class OutputDirectory(unittest.TestCase):
             self.addCleanup(rl.shutil.rmtree, h.private, True)
             self.assertFalse(h.zdot.startswith(out))
             self.assertEqual(os.stat(h.private).st_mode & 0o777, 0o700)
+
+
+@unittest.skipUnless(os.name == "posix", "needs POSIX permissions and O_NOFOLLOW")
+class WorkloadDirectory(unittest.TestCase):
+    def test_a_planted_symlink_is_never_followed(self):
+        with tempfile.TemporaryDirectory() as d:
+            target, link = os.path.join(d, "victim"), os.path.join(d, "ascii_ansi_50m.txt")
+            with open(target, "w") as f:
+                f.write("keep")
+            os.symlink(target, link)
+            with self.assertRaises(OSError):
+                gen_workloads.open_private(link, "wb")
+            with open(target) as f:
+                self.assertEqual(f.read(), "keep")
+
+    def test_a_shared_directory_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.chmod(d, 0o777)
+            with self.assertRaises(SystemExit):
+                gen_workloads.require_private_dir(d)
+            os.chmod(d, 0o700)
+
+
+class MemoryPhaseScale(unittest.TestCase):
+    def test_a_scaled_down_workload_set_is_refused_before_any_launch(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "manifest.json"), "w") as f:
+                json.dump({"scale": 0.05}, f)
+            h = rl.Harness.__new__(rl.Harness)
+            h.work, h.out = d, d
+            h.launch = lambda *a, **k: self.fail("launched")
+            with self.assertRaises(RuntimeError):
+                h.memory_session("ghostty", 0)
 
 
 class WorkDirectory(unittest.TestCase):
@@ -241,6 +275,17 @@ class Analyze(unittest.TestCase):
                     json.dump({"versions": {"ghostty": version}}, f)
             with self.assertRaises(SystemExit):
                 analyze.load(paths)
+
+    def test_failed_sessions_are_listed_not_dropped(self):
+        summary = json.loads(self.run_analyze({"memory": [{"app": "ghostty", "index": 2, "error": "RuntimeError('grid is 80x24')"}]}))
+        self.assertEqual(summary["ghostty"]["failures"], [{"phase": "memory", "index": 2, "error": "RuntimeError('grid is 80x24')"}])
+        self.assertIn("Failed sessions", self.printed)
+
+    def test_pacing_rows_carry_the_recorded_display_rate(self):
+        run = lambda hz: {"payload": {"seconds": 2.0}, "changedFrameMs": [200, 217, 233, 250], "refreshHz": hz}  # noqa: E731
+        self.run_analyze({"sessions": [{"app": "ghostty", "index": 0, "frames": {"paced": run(60)}},
+                                       {"app": "ghostty", "index": 1, "frames": {"paced": run(120)}}]})
+        self.assertIn("| Ghostty | paced | 60/120 (mixed) |", self.printed)
 
     def test_labels_name_only_the_versions_the_results_record(self):
         self.run_analyze({"versions": {"ghostty": "9.9.9"}, "coldstart": [{"app": "ghostty", "index": 1, "markerMs": 1.0},

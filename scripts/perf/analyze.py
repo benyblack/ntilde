@@ -217,17 +217,20 @@ def main():
             lines.append(f"| {LABEL[app]} | " + " | ".join(cells) + " |")
 
     # Frame pacing (screen capture)
-    lines.append("\n### Frame pacing under output (screen capture of the window, 120 Hz display)\n")
-    lines.append("| App | workload | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("\n### Frame pacing under output (screen capture of the window; display refresh as recorded per row)\n")
+    lines.append("| App | workload | display Hz | screen updates/s (median) | interval median / p95 (ms) | gaps ≥ 24 ms | gaps ≥ 50 ms | worst gap (ms) |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for app in apps:
         for label in ("paced", "flood"):
             fs = [frame_stats(s["frames"][label], label) for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
             if not fs:
                 continue
             gaps = [g for f in fs for g in f["gaps"]]
+            runs_here = [s["frames"][label] for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
+            rates = sorted({r.get("refreshHz") for r in runs_here if r.get("refreshHz")})
+            hz = "/".join(f"{r:g}" for r in rates) + (" (mixed)" if len(rates) > 1 else "") if rates else "?"
             if not gaps:
-                lines.append(f"| {LABEL[app]} | {label} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})])} | | | | |")
+                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})])} | | | | |")
                 continue
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")
@@ -239,7 +242,8 @@ def main():
             truncated = sum(f["truncated"] for f in fs)
             summary[app]["frames"][label]["truncatedSessions"] = truncated
             shown = label + (f" (capture shorter than the payload in {truncated} session(s); overlap only)" if truncated else "")
-            lines.append(f"| {LABEL[app]} | {shown} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
+            summary[app]["frames"][label]["refreshHz"] = rates
+            lines.append(f"| {LABEL[app]} | {shown} | {hz} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
 
     # Ntilde render metrics
     for app in [a for a in apps if a.startswith("ntilde")]:
@@ -267,6 +271,17 @@ def main():
                          f"median {st['median']:.2f}, p95 {st['p95']:.2f}, max {st['max']:.1f} ms; "
                          f"{summary[app]['renderFrameTimeMs']['over8ms'] * 100:.1f}% over 8.3 ms, "
                          f"{summary[app]['renderFrameTimeMs']['over16ms'] * 100:.1f}% over 16.7 ms")
+
+    # Failed sessions: a partial collection must not read as a complete one.
+    failures = [(kind, app, entry.get("index"), entry["error"]) for kind, per_app in data.items() if kind != "versions"
+                for app, entries in per_app.items() for entry in entries if "error" in entry]
+    if failures:
+        lines.append("\n### Failed sessions (not in any table above)\n")
+        lines.append("| Phase | App | session | error |")
+        lines.append("|---|---|---|---|")
+        for kind, app, index, error in failures:
+            summary.setdefault(app, {}).setdefault("failures", []).append({"phase": kind, "index": index, "error": error})
+            lines.append(f"| {kind} | {LABEL.get(app, app)} | {index} | {error[:160].replace('|', '/')} |")
 
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
