@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Checks ci.yml's terminfo gate: scripts/ci/terminfo-gate-paths.sh, the terminfo_detect job and
+what depends on it.
+
+The gate skips the terminfo node tests on a PR that cannot change their result. Its two ways to go
+wrong are a skip that should have been a run (a change the tests read going untested, with every
+check green) and a terminfo test step nobody gated (the minutes it was meant to save stay spent).
+So this proves:
+  - the path rule, case by case, against this repository's own terminfo scripts: the always-run
+    areas, a file a test names by its path, a file a test reads through its directory, files no
+    test reads, and that an empty list and a failed `git grep` both run;
+  - that the three terminfo jobs carry the gate, and that every Script self-tests step that runs
+    terminfo tests or fetches their evidence skips only on run=false, while the rest of that job
+    does not wait on the decision at all;
+  - the Unit Tests roll-up's verdict: the terminfo jobs' skips pass only after run=false, and a
+    missing decision fails;
+  - that terminfo_detect diffs the merge commit against its base with rename detection off.
+Then that each of those checks refuses a mutated workflow.
+"""
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from dotnet_gate_paths_tests import jobs, needs, rollup_script
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / 'scripts/ci/terminfo-gate-paths.sh'
+WORKFLOW = ROOT / '.github/workflows/ci.yml'
+JOB_GATE = "needs.terminfo_detect.outputs.run == 'true'"
+STEP_GATE = "needs.terminfo_detect.outputs.run != 'false'"
+GATED = ['query_publication_guards', 'terminfo_real_bundle', 'private_clipboard_owned']
+# A Script self-tests step that runs terminfo tests or fetches their evidence.
+TERMINFO_STEP = re.compile(r'node-tests-run\.mjs|node --test|evidence-store\.mjs fetch|terminfo-triage\.py|terminfo-core-report\.py')
+
+CASES = [
+    # (changed paths, expected)
+    (['scripts/terminfo/routed-input-receipt.mjs'], 'true'),
+    (['docs/qa/terminfo/2026-11-11-x/summary.json'], 'true'),
+    (['scripts/terminfo-core-report.py'], 'true'),
+    (['scripts/build.sh'], 'true'),
+    (['scripts/ci/node-tests-durations.json'], 'true'),
+    (['package.json'], 'true'),
+    (['package-lock.json'], 'true'),
+    (['.github/workflows/ci.yml'], 'true'),
+    (['.github/workflows/terminfo-linux-launch.yml'], 'true'),
+    (['.github/actions/dotnet-sdk/action.yml'], 'true'),
+    # Named by a source guard (scripts/terminfo/*.test.mjs) or the triage inventory.
+    (['src/Ntilde.VT/AnsiParser.Osc.cs'], 'true'),
+    (['src/Ntilde.App/Controls/TerminalPane.Session.cs'], 'true'),
+    (['src/Ntilde.VT/TerminalBuffer.cs'], 'true'),
+    (['site/scripts/modern-summary.mjs'], 'true'),
+    # Read as a directory plus a name: pixels-png.test.mjs builds '.../Golden/shared/' + name + '.png'.
+    (['tests/Ntilde.App.Tests/Baselines/Golden/shared/NewSurface.png'], 'true'),
+    (['src/Ntilde.Rendering/GlyphCache.cs', 'src/Ntilde.Rendering/GlyphAtlas.cs'], 'false'),
+    (['tests/Ntilde.VT.Tests/NotATerminfoInput.cs'], 'false'),
+    (['packaging/arch/build-arch.sh'], 'false'),
+    (['.github/workflows/release.yml'], 'false'),
+    (['site/src/content/posts/x/index.md'], 'false'),
+    (['src/Ntilde.Rendering/GlyphCache.cs', 'scripts/terminfo/x.mjs'], 'true'),
+    ([], 'true'),
+    ([''], 'true'),
+]
+
+
+def find_bash():
+    for candidate in (r'C:\Program Files\Git\bin\bash.exe', r'C:\Program Files\Git\usr\bin\bash.exe'):
+        if Path(candidate).exists():
+            return candidate
+    return shutil.which('bash')
+
+
+def steps(block):
+    """The job's steps, each as its text."""
+    starts = [m.start() for m in re.finditer(r'^      - ', block, re.M)]
+    return [block[s:starts[i + 1] if i + 1 < len(starts) else len(block)] for i, s in enumerate(starts)]
+
+
+def wiring(text):
+    """What is wrong with the gate's wiring in this workflow text, as a list of messages."""
+    found = []
+    all_jobs = jobs(text)
+    detect = all_jobs.get('terminfo_detect')
+    if not detect:
+        return ['no terminfo_detect job']
+    if 'bash scripts/ci/terminfo-gate-paths.sh' not in detect or 'git diff --no-renames --name-only HEAD^1 HEAD' not in detect:
+        found.append('terminfo_detect does not decide with terminfo-gate-paths.sh on the merge commit against its base')
+    if 'fetch-depth: 2' not in detect:
+        found.append('terminfo_detect checks out too little history for HEAD^1')
+    if not re.search(r'if \[\[ "\$EVENT_NAME" != "pull_request" \]\]; then\n\s*echo "run=true" >> "\$GITHUB_OUTPUT"', detect):
+        found.append('terminfo_detect does not run everything outside pull requests')
+    for name in GATED:
+        block = all_jobs.get(name, '')
+        if 'terminfo_detect' not in needs(block) or re.findall(r'^    if: (.*)$', block, re.M) != [JOB_GATE]:
+            found.append(f'{name} does not wait for terminfo_detect and skip only on run=false')
+    scripts = all_jobs.get('script_self_tests', '')
+    if 'terminfo_detect' not in needs(scripts) or re.search(r'^    if:', scripts, re.M):
+        found.append('script_self_tests must wait for terminfo_detect without skipping as a whole')
+    gated_steps = 0
+    for step in steps(scripts):
+        commands = '\n'.join(line for line in step.splitlines() if not line.lstrip().startswith('#'))
+        condition = re.search(r'^        if: (.*)$', step, re.M)
+        if TERMINFO_STEP.search(commands) and 'node_tests_shard_tests.py' not in commands:
+            gated_steps += 1
+            if not condition or STEP_GATE not in condition[1]:
+                name = re.search(r'name: (.*)', step)
+                found.append(f'script_self_tests step {name[1] if name else step[:40]!r} runs terminfo work without the gate')
+        elif condition and 'terminfo_detect' in condition[1]:
+            name = re.search(r'name: (.*)', step)
+            found.append(f'script_self_tests step {name[1] if name else step[:40]!r} is not terminfo work but skips with it')
+    if gated_steps < 4:
+        found.append(f'expected the four terminfo steps of script_self_tests, found {gated_steps}')
+    return found
+
+
+ROLLUP = [
+    # (terminfo, publication, replay, clipboard, passes)
+    ('true', 'success', 'success', 'success', True),
+    ('false', 'skipped', 'skipped', 'skipped', True),
+    ('true', 'skipped', 'skipped', 'skipped', False),   # run=true and the jobs did not run
+    ('', 'skipped', 'skipped', 'skipped', False),       # no decision (terminfo_detect failed)
+    ('', 'success', 'success', 'success', False),       # no decision, even with everything green
+    ('false', 'skipped', 'failure', 'skipped', False),
+    ('false', 'success', 'skipped', 'skipped', False),  # a lone skip is not run=false's skip
+    ('true', 'success', 'cancelled', 'success', False),
+]
+
+
+def rollup_problems(script, bash):
+    found = []
+    for terminfo, publication, replay, clipboard, passes in ROLLUP:
+        env = {**os.environ, 'dotnet': 'true', 'result': 'success', 'analyzers': 'success', 'scripts': 'success',
+               'terminfo': terminfo, 'publication': publication, 'replay': replay, 'clipboard': clipboard}
+        ran = subprocess.run([bash, '-c', script], env=env, capture_output=True, text=True)
+        if (ran.returncode == 0) != passes:
+            found.append(f'roll-up with terminfo={terminfo!r} publication={publication} replay={replay} '
+                         f'clipboard={clipboard} {"failed" if passes else "passed"}')
+    return found
+
+
+def outside_repository(bash):
+    """A git grep that cannot run (no repository) must not read as "nothing matched"."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, 'GIT_CEILING_DIRECTORIES': str(Path(tmp).parent)}
+        ran = subprocess.run([bash, str(SCRIPT)], input='src/x.cs\n', cwd=tmp, env=env, capture_output=True, text=True)
+    return [] if ran.stdout == 'run=true\n' else [f'outside a repository the rule said {ran.stdout.strip()!r}']
+
+
+def main():
+    bash = find_bash()
+    assert bash, 'bash not found'
+    for paths, expected in CASES:
+        out = subprocess.run([bash, str(SCRIPT)], input=''.join(p + '\n' for p in paths), cwd=ROOT, capture_output=True, text=True)
+        assert out.returncode == 0 and out.stdout == f'run={expected}\n', f'{paths}: {out.stdout!r} (exit {out.returncode}), wanted run={expected}'
+    problems = outside_repository(bash)
+    assert not problems, problems
+
+    text = WORKFLOW.read_text(encoding='utf-8')
+    problems = wiring(text)
+    assert not problems, problems
+    script = rollup_script(text)
+    problems = rollup_problems(script, bash)
+    assert not problems, problems
+    assert '"$py" scripts/tests/terminfo_gate_paths_tests.py' in jobs(text)['script_self_tests'], 'CI runs this test'
+
+    scripts = jobs(text)['script_self_tests']
+    mutants = {
+        'a terminfo job without the gate': wiring(text.replace(f'    needs: terminfo_detect\n    if: {JOB_GATE}\n', '', 1)),
+        'the node tests without the gate': wiring(text.replace(
+            f'      - name: Self-test terminfo cell observations without a desktop or collector installation\n        if: {STEP_GATE}\n',
+            '      - name: Self-test terminfo cell observations without a desktop or collector installation\n', 1)),
+        'a gate that runs only on true': wiring(text.replace(STEP_GATE, "needs.terminfo_detect.outputs.run == 'true'", 1)),
+        'a quick check that skips with it': wiring(text.replace(
+            "      - name: Self-test the NuGet cache paths\n        if: matrix.shard == 'rest'\n",
+            f"      - name: Self-test the NuGet cache paths\n        if: matrix.shard == 'rest' && {STEP_GATE}\n", 1)),
+        'the whole self-test job skipping': wiring(text.replace(scripts, scripts.replace('    needs: terminfo_detect\n', f'    needs: terminfo_detect\n    if: {JOB_GATE}\n', 1), 1)),
+        'a diff that detects renames': wiring(text.replace(
+            'changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"\n          echo "Changed files against the base:"\n          echo "$changed"\n          result="$(bash scripts/ci/terminfo-gate-paths.sh',
+            'changed="$(git diff --name-only HEAD^1 HEAD)"\n          echo "Changed files against the base:"\n          echo "$changed"\n          result="$(bash scripts/ci/terminfo-gate-paths.sh', 1)),
+        'a roll-up that passes any terminfo skip': rollup_problems(script.replace('if [ "$terminfo" = false ] && ', 'if ', 1), bash),
+        'a roll-up without a decision check': rollup_problems(script.replace('[ "$terminfo" = true ] || [ "$terminfo" = false ] ||', 'true ||', 1), bash),
+    }
+    # A mutation that did not apply leaves the text valid, so it shows up here as accepted too.
+    accepted = [label for label, found in mutants.items() if not found]
+    assert not accepted, f'accepted: {accepted}'
+    print(f'{len(CASES)} path cases, {len(GATED)} gated jobs, {len(ROLLUP)} roll-up verdicts; {len(mutants)} refusals passed')
+
+
+if __name__ == '__main__':
+    main()

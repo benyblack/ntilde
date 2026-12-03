@@ -25,7 +25,10 @@ def validate(text):
     blocks = jobs(text)
     lane, rollup, scripts = (blocks.get(key, '') for key in ('private_clipboard_owned', 'unit_tests', 'script_self_tests'))
     assert lane and rollup and scripts, 'missing evidence or required-rollup job'
-    assert not re.search(r'^    if:', lane, re.M), 'evidence job must run on every CI event'
+    # It skips only on terminfo_detect's run=false (scripts/tests/terminfo_gate_paths_tests.py).
+    assert re.findall(r'^    if: (.*)$', lane, re.M) == ["needs.terminfo_detect.outputs.run == 'true'"], \
+        'evidence job skips only on the terminfo gate'
+    assert re.search(r'^    needs: terminfo_detect$', lane, re.M), 'evidence job waits for terminfo_detect'
     assert 'continue-on-error' not in lane, 'the evidence job cannot suppress a failed test step'
     assert 'timeout-minutes: 10' in lane and "node-version: '24'" in lane
     assert 'os: [windows-latest, ubuntu-latest]' in lane and 'fail-fast: false' in lane
@@ -52,6 +55,8 @@ def main():
         'removed job': real.replace('\n  private_clipboard_owned:\n', '\n  private_clipboard_removed:\n'),
         'conditional job': real.replace('  private_clipboard_owned:\n', '  private_clipboard_owned:\n    if: false\n'),
         'missing prerequisite': real.replace('query_publication_guards, private_clipboard_owned, terminfo_real_bundle, analyzers]', 'query_publication_guards, analyzers]'),
+        'gated on something else': real.replace("    name: Owned private clipboard controls (${{ matrix.os }})\n    needs: terminfo_detect\n    if: needs.terminfo_detect.outputs.run == 'true'\n",
+                                                "    name: Owned private clipboard controls (${{ matrix.os }})\n    needs: terminfo_detect\n    if: github.event_name == 'push'\n"),
         'missing result': real.replace('needs.private_clipboard_owned.result', 'needs.private_clipboard_owned.outputs'),
         'ignored failure': real.replace('[ "$clipboard" = success ] ||', '[ true ] ||'),
         'lost full finalizer': real.replace(' scripts/terminfo/private-clipboard-receipt.test.mjs', ''),

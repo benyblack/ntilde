@@ -496,6 +496,14 @@ All PRs are automatically checked by CI:
 - script self-tests (`scripts/tests/*.py`, Windows + Linux — blocking): the
   CI helper scripts, such as the App.Tests shard split, tested against the
   workflow and the test sources they describe.
+- terminfo self-tests (`scripts/terminfo/*.test.mjs` and the terminfo Python
+  checks, Windows + Linux — blocking when they run). On a pull request they run
+  only if it changes something they read: anything under `scripts/` or
+  `docs/qa/`, the Node package files, `ci.yml`, a terminfo workflow,
+  `.github/actions/`, or a file a terminfo script names
+  (`scripts/ci/terminfo-gate-paths.sh`). Pushes to `main`, the nightly run and
+  manual runs always run them. If you add a terminfo test that reads another
+  file, name that file's path in the test, or the gate will not know about it.
 - unit tests (VT, Rendering, Architecture, Platform, McpServer, Mux, Shots — blocking)
 - headless App.Tests, in two lanes (`Lane!=PlatformBoot` and `Lane=PlatformBoot`)
   — **blocking**, on failures and on hangs. CI splits the first lane across four
