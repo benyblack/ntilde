@@ -114,6 +114,13 @@ ARCH_DLOPEN_MAP=(
 # they were ours. On Arch they arrive through fontconfig and glib2; listing them
 # again is redundant and namcap flags it. Verified against the running process on
 # Arch (2026-09-14): every one of them was mapped, none of them by us.
+#   openssl-3 - libssl.so.3 and libcrypto.so.3, dlopen'd by .NET's cryptography stack
+#       at GUI startup, so ldd and namcap are blind to them as they are to icu. Arch's
+#       `openssl` is 4.x and ships only libssl.so.4, which .NET 10 does not accept; the
+#       GUI then exits with "No usable version of libssl was found". `openssl-3` is
+#       Arch's compatibility package for the 3.x sonames. Caught by the v0.15.1 release
+#       smoke test, which the rc had passed an hour earlier on the same commit. The
+#       .deb gets libssl3 through build-deb.sh's ldd closure.
 #   hicolor-icon-theme - owns /usr/share/icons/hicolor and ships the pacman hook
 #       that rebuilds the icon cache. The PKGBUILD justifies having no .install
 #       scriptlet by pointing at that hook; without this dependency that argument is
@@ -131,6 +138,7 @@ ARCH_EXTRA_DEPENDS=(
   # a hard dependency on a package name that predates neither.
   gcc-libs
   icu
+  openssl-3
   hicolor-icon-theme
 )
 

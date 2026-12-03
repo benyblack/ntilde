@@ -11,7 +11,7 @@
 # What is on the list, and why it cannot matter to those jobs:
 #   - scripts/terminfo/ and scripts/terminfo-*: the terminfo qualification scripts. No project,
 #     build target or .NET test reads them; their own tests are the Script self-tests, which
-#     always run.
+#     terminfo_detect runs for any change under scripts/ (terminfo-gate-paths.sh).
 #   - docs/qa/: the qualification evidence those scripts publish. Nothing under src/ or tests/
 #     reads it.
 #   - scripts/ci/node-tests-*: the shard script, launcher and durations table of those same

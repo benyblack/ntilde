@@ -131,9 +131,11 @@ def check_launcher():
 def main():
     text = WORKFLOW.read_text(encoding='utf-8')
     block = job(text, 'script_self_tests')
-    matrix = re.search(r'^        shard: \[([^\]]+)\]', block, re.M)
+    # terminfo_detect's run=false reduces the matrix to the rest shard (terminfo_gate_paths_tests.py).
+    matrix = re.search(r"""^        shard: \$\{\{ fromJSON\(needs\.terminfo_detect\.outputs\.run == 'false' && '(\[[^']*\])' \|\| '(\[[^']*\])'\) \}\}$""", block, re.M)
     assert matrix, 'the job must have a shard matrix'
-    assert [value.strip() for value in matrix[1].split(',')] == shard.names(), 'the matrix must list exactly the script\'s shards, in order'
+    assert json.loads(matrix[2]) == shard.names(), 'the matrix must list exactly the script\'s shards, in order'
+    assert json.loads(matrix[1]) == [shard.REST], 'a skipped terminfo run keeps only the rest shard'
     assert shard.names()[-1] == shard.REST, 'REST, which also runs the quick checks, is last'
     # The launcher, not `node --test $files`, which sorts the files by name and so would undo the
     # longest-first order; it also records each file's seconds.

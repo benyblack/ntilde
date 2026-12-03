@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Threading;
 using SkiaSharp;
+using Ntilde.Rendering;
 using Ntilde.VT;
 
 namespace Ntilde.Shell
@@ -110,6 +111,10 @@ namespace Ntilde.Shell
         /// renderer. It also renders without the live row-picture cache: live frames repaint their
         /// dirty spans over the latest cached picture of each row, so that picture is the other half
         /// of the baseline, and the cache's disposal drain belongs to the render thread.
+        /// It draws through a glyph atlas of its own for the same reason: the live atlas publishes pages and
+        /// disposes retired images at the render thread's frame starts, so an image this pass resolved could be
+        /// disposed by a live frame before it is drawn. Agent captures do the same (AgentSessionRegistration).
+        /// The atlas is built the same way, so the pixels are the same; it lives only for this call.
         /// </remarks>
         internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target)
         {
@@ -117,15 +122,27 @@ namespace Ntilde.Shell
             Dispatcher.UIThread.VerifyAccess();
 
             _offscreenRenderDepth++;
+            _offscreenGlyphCache ??= new GlyphCache();
             try
             {
-                target.Render(this);
+                target.Render(this); // runs the draw operation synchronously, so the atlas can go after it
             }
             finally
             {
-                _offscreenRenderDepth--;
+                if (--_offscreenRenderDepth == 0)
+                {
+                    LastOffscreenGlyphEntriesForTest = _offscreenGlyphCache.EntryCount;
+                    _offscreenGlyphCache.Dispose();
+                    _offscreenGlyphCache = null;
+                }
             }
         }
+
+        // The glyph atlas of the RenderOffscreen pass in progress, if any. UI thread only.
+        private GlyphCache? _offscreenGlyphCache;
+
+        /// <summary>Glyphs the last <see cref="RenderOffscreen"/> pass cached in its own atlas.</summary>
+        internal int LastOffscreenGlyphEntriesForTest { get; private set; }
 
         private IDisposable? _kittyAnimationWake;
         private long _kittyAnimationWakeDue;
@@ -271,11 +288,14 @@ namespace Ntilde.Shell
                 cursorCol,
                 offscreen ? null : cacheLease?.Rows,
                 _enableComplexShaping,
-                cacheLease?.Glyphs,
+                offscreen ? _offscreenGlyphCache : cacheLease?.Glyphs,
                 _showRenderHud,
                 isolatedSnapshot: offscreen,
                 minimumContrast: _minimumContrast,
                 cacheLease: cacheLease,
+                // Like the row cache: the shaper cache's disposal drain belongs to the render thread, and this
+                // UI-thread pass could otherwise dispose a shaper a live frame is still shaping with.
+                shaperCache: offscreen ? null : cacheLease?.Shapers,
                 requestImageFrame: offscreen ? null : () => Dispatcher.UIThread.Post(InvalidateVisual, DispatcherPriority.Render),
                 preferredCursorStyle: _preferredCursorStyle,
                 textBlinkVisible: _textBlink.ForegroundVisible,

@@ -93,6 +93,22 @@ public class DrawPathAllocationTests
     }
 
     [AvaloniaFact]
+    public void WideFramesWithoutTheRowCache_AllocateNoAtlasBuffersPerRow()
+    {
+        // Rows wider than the pooled atlas buffers (256 sprites): a 300-column alternate screen redrawn whole. The
+        // batch is drawn in pooled chunks, not with buffers allocated for every row (36 bytes per sprite, ~11 KB a
+        // row). Measured on macOS when written: 409,527 bytes per frame, against 607,264 when every row allocated.
+        using var harness = new DrawPathHarness(300, Rows, withRowCache: false);
+        harness.FillWithTypicalOutput();
+        for (int i = 0; i < WarmupFrames; i++) harness.DrawFrame();
+
+        double bytes = harness.AllocatedBytesPerFrame(() => { }, MeasuredFrames);
+        MetricsArtifactWriter.WriteReport("draw-path-allocation-no-row-cache-300-cols",
+            string.Create(CultureInfo.InvariantCulture, $"no-row-cache-300-cols: {bytes:F0} bytes per frame (300x{Rows}, {MeasuredFrames} frames)"));
+        AssertWithin(bytes, 512 * 1024, "a full 300-column redraw");
+    }
+
+    [AvaloniaFact]
     public void FramesWithoutTheRowCache_StayWithinBudget()
     {
         // The alternate screen draws without the row cache, every row every frame.

@@ -10,108 +10,136 @@ namespace Ntilde.Rendering
         Color   // For color emojis (RGBA)
     }
 
+    /// <summary>Where a glyph was packed: which page of its atlas, and the rectangle within that page.</summary>
+    public readonly record struct AtlasSlot(int Page, SKRect Rect);
+
+    /// <summary>
+    /// The glyph atlas: per <see cref="AtlasType"/>, a list of small raster pages filled one after another.
+    /// </summary>
+    /// <remarks>
+    /// The atlas used to be one 1024² surface per type. Every batch flush after a new glyph had to
+    /// <c>Snapshot()</c> it, and the next glyph drawn into it made Skia copy all 4 MiB (copy-on-write),
+    /// so colour-dense or CJK output made hundreds of 4 MiB copies a second. The row pictures that
+    /// recorded <c>DrawAtlas</c> against those snapshots kept the CPU copies alive, and each one was
+    /// uploaded to the GPU as its own texture: GBs after one <c>cat</c>
+    /// (docs/perf/2026-12-leaders-comparison.md, Gap 1).
+    ///
+    /// With pages, glyphs only ever go into the newest ordinary page of a type, or, when large, onto a strip: one
+    /// shelf of the old surface. A full page is never drawn into again, so its snapshot stays valid and every
+    /// picture shares it, and a new glyph copies and uploads only the page or strip it went on. Where glyphs go, and
+    /// the limits that keep capacity at least that of the old surface, is <see cref="AtlasPacker"/>.
+    /// </remarks>
     public class GlyphAtlas : IDisposable
     {
+        /// <summary>
+        /// The old single surface's side: per type, the atlas holds at most AtlasSize² padded glyph pixels, and no
+        /// glyph may reach AtlasSize in either dimension (a glyph that large is never cached).
+        /// </summary>
         public const int AtlasSize = 1024;
-        private readonly SKSurface _alphaSurface;
-        private readonly SKSurface _colorSurface;
 
-        private int _alphaShelfY;
-        private int _alphaNextX;
-        private int _alphaMaxShelfHeight;
+        /// <summary>Side of an ordinary page. A glyph over half of it in either dimension goes on a strip instead.</summary>
+        public const int PageSize = 256;
 
-        private int _colorShelfY;
-        private int _colorNextX;
-        private int _colorMaxShelfHeight;
+        private readonly AtlasPacker _packer = new();
+        private readonly Func<SKImageInfo, SKSurface?> _createSurface;
+        private readonly List<SKSurface> _alphaPages = new();
+        private readonly List<SKSurface> _colorPages = new();
 
         public GlyphAtlas()
+            : this(info => SKSurface.Create(info))
         {
-            // Both surfaces use Rgba8888 — required for DrawAtlas with SKBlendMode.Modulate,
-            // which multiplies texture RGB (must be white=255) by vertex color to tint glyphs.
-            // Alpha8 would give RGB=(0,0,0) → all glyphs render black.
-            // 1024² is a 4× reduction from the original 2048², saving 12MB per atlas.
-            _alphaSurface = SKSurface.Create(new SKImageInfo(AtlasSize, AtlasSize, SKColorType.Rgba8888));
-            _colorSurface = SKSurface.Create(new SKImageInfo(AtlasSize, AtlasSize, SKColorType.Rgba8888));
-
-            // Clear surfaces
-            _alphaSurface.Canvas.Clear(SKColors.Transparent);
-            _colorSurface.Canvas.Clear(SKColors.Transparent);
         }
 
-        public SKRect? Pack(int width, int height, AtlasType type)
+        /// <summary>For tests: how a page's surface is made, so a failed allocation can be simulated.</summary>
+        internal GlyphAtlas(Func<SKImageInfo, SKSurface?> createSurface)
         {
-            if (type == AtlasType.Alpha8)
-                return PackOnSurface(ref _alphaNextX, ref _alphaShelfY, ref _alphaMaxShelfHeight, width, height);
-            else
-                return PackOnSurface(ref _colorNextX, ref _colorShelfY, ref _colorMaxShelfHeight, width, height);
+            _createSurface = createSurface;
         }
 
-        private static SKRect? PackOnSurface(ref int nextX, ref int shelfY, ref int maxShelfHeight, int w, int h)
+        /// <summary>Number of pages currently allocated for <paramref name="type"/>.</summary>
+        public int PageCount(AtlasType type) => Pages(type).Count;
+
+        /// <summary>Bytes of page surface allocated now, both types (each page is RGBA8888).</summary>
+        public long AllocatedBytes => (_packer.PageArea(AtlasType.Alpha8) + _packer.PageArea(AtlasType.Color)) * 4;
+
+        /// <summary>
+        /// Reserves room for a <paramref name="width"/> × <paramref name="height"/> glyph, or returns null when the
+        /// type's budget is spent (the caller evicts and retries). A glyph that is empty or reaches
+        /// <see cref="AtlasSize"/> in either dimension is never packed.
+        /// </summary>
+        public AtlasSlot? Pack(int width, int height, AtlasType type)
         {
-            // Add 1px padding to avoid bleeding
-            int pw = w + 1;
-            int ph = h + 1;
-
-            // Compute placement on local copies first, and only commit the cursor state if the
-            // glyph actually fits. Mutating on failure would advance the shelf cursor even when
-            // returning null, "poisoning" the atlas so a subsequent smaller glyph that would have
-            // fit the previous shelf's remaining space gets forced into a full reset instead.
-            int x = nextX;
-            int y = shelfY;
-            int shelfHeight = maxShelfHeight;
-
-            if (x + pw > AtlasSize)
+            if (_packer.Pack(width, height, type) is not { } placement) return null;
+            if (placement.NewPage)
             {
-                // Would overflow this shelf — move to the next one.
-                y += shelfHeight;
-                x = 0;
-                shelfHeight = 0;
+                // Rgba8888 for both types: DrawAtlas with SKBlendMode.Modulate multiplies texture RGB (must be
+                // white=255) by vertex color to tint glyphs. Alpha8 would give RGB=(0,0,0), so every glyph would
+                // render black.
+                var surface = _createSurface(new SKImageInfo(placement.PageWidth, placement.PageHeight, SKColorType.Rgba8888));
+                if (surface is null)
+                {
+                    // Undo the reservation first, or a later glyph is placed on a page with no surface.
+                    _packer.UndoNewPage(type);
+                    throw new InvalidOperationException($"Could not create a {placement.PageWidth}x{placement.PageHeight} glyph atlas page.");
+                }
+
+                surface.Canvas.Clear(SKColors.Transparent);
+                Pages(type).Add(surface);
             }
 
-            if (y + ph > AtlasSize)
-            {
-                // Atlas full — leave the cursor untouched so the caller can evict and retry.
-                return null;
-            }
-
-            var rect = SKRect.Create(x, y, w, h);
-            nextX = x + pw;
-            shelfY = y;
-            maxShelfHeight = ph > shelfHeight ? ph : shelfHeight;
-
-            return rect;
+            return new AtlasSlot(placement.Page, placement.Rect);
         }
 
-        public void DrawGlyph(SKRect rect, Action<SKCanvas> drawAction, AtlasType type)
+        public void DrawGlyph(AtlasSlot slot, Action<SKCanvas> drawAction, AtlasType type)
         {
-            var surface = type == AtlasType.Alpha8 ? _alphaSurface : _colorSurface;
-            var canvas = surface.Canvas;
+            var canvas = Pages(type)[slot.Page].Canvas;
             canvas.Save();
-            canvas.ClipRect(rect);
-            canvas.Translate(rect.Left, rect.Top);
+            canvas.ClipRect(slot.Rect);
+            canvas.Translate(slot.Rect.Left, slot.Rect.Top);
             drawAction(canvas);
             canvas.Restore();
         }
 
-        public SKImage GenerateAlphaImage() => _alphaSurface.Snapshot();
-        public SKImage GenerateColorImage() => _colorSurface.Snapshot();
+        /// <summary>An immutable image of one page; Skia shares the pixels until the page is next drawn into.</summary>
+        public SKImage GeneratePageImage(AtlasType type, int page) => Pages(type)[page].Snapshot();
 
+        /// <summary>
+        /// A copy of one region of a page, grown by a pixel and clipped to the page; <paramref name="bounds"/> becomes the
+        /// region actually copied. Unlike a whole-page image, later draws never copy the page for it.
+        /// </summary>
+        public SKImage GenerateRegionImage(AtlasType type, int page, ref SKRectI bounds)
+        {
+            var surface = Pages(type)[page];
+            // Sampling can reach a pixel past a sprite's rect. On the page that is the transparent gutter (or a
+            // neighbour's), so keep it in the copy: a tight crop would clamp to the glyph's edge pixels instead.
+            bounds.Inflate(1, 1);
+            var info = surface.Canvas.DeviceClipBounds;
+            bounds.Intersect(new SKRectI(0, 0, info.Width, info.Height));
+            return surface.Snapshot(bounds);
+        }
+
+        /// <summary>
+        /// Drops every page. Images already taken of them stay valid: each holds its own reference to
+        /// the pixels, which is what keeps pictures recorded against them correct.
+        /// </summary>
         public void Reset()
         {
-            _alphaShelfY = 0;
-            _alphaNextX = 0;
-            _alphaMaxShelfHeight = 0;
-            _colorShelfY = 0;
-            _colorNextX = 0;
-            _colorMaxShelfHeight = 0;
-            _alphaSurface.Canvas.Clear(SKColors.Transparent);
-            _colorSurface.Canvas.Clear(SKColors.Transparent);
+            DisposePages(_alphaPages);
+            DisposePages(_colorPages);
+            _packer.Reset();
+        }
+
+        private List<SKSurface> Pages(AtlasType type) => type == AtlasType.Alpha8 ? _alphaPages : _colorPages;
+
+        private static void DisposePages(List<SKSurface> pages)
+        {
+            foreach (var page in pages) page.Dispose();
+            pages.Clear();
         }
 
         public void Dispose()
         {
-            _alphaSurface.Dispose();
-            _colorSurface.Dispose();
+            Reset();
             GC.SuppressFinalize(this);
         }
     }

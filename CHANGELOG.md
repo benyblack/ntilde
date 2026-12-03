@@ -3,6 +3,44 @@
 User-facing changes, newest release first. This file starts with 0.12.0: the notes for earlier
 releases are on [GitHub Releases](https://github.com/benyblack/ntilde/releases).
 
+## 0.15.2
+
+0.15.2 lets the Arch package start on systems where `openssl` is 4.x, and publishes the Linux x64
+downloads that 0.15.1 is missing. It has the same app changes as 0.15.1.
+
+### Fixes
+
+- **Arch: Ntilde starts again with OpenSSL 4.** Arch's `openssl` package now ships only OpenSSL
+  4, which .NET cannot use, so the app quit at startup with "No usable version of libssl was
+  found". The package now depends on `openssl-3`, Arch's package for the OpenSSL 3 libraries.
+  If you installed an earlier build, `pacman -S openssl-3` fixes it too.
+- **Linux x64 downloads.** 0.15.1 was published without its Linux x64 AppImage, `.deb`,
+  tarball and Arch files, because this problem stopped that build. 0.15.2 has them all.
+
+## 0.15.1
+
+0.15.1 fixes how much memory Ntilde keeps after colour-heavy output and draws such output much
+faster. It also adds rxvt-unicode's OSC 720 viewport sequence.
+
+### Memory and rendering
+
+- **Far less memory after colour-heavy output.** 20 MB of output in which every cell has its own
+  colours left Ntilde at about 2.2 GB, or near 6 GB until another frame was drawn, and the same
+  amount of CJK text and emoji at about 5.2 GB. On a Mac they now settle at about 230 MB and
+  320 MB. The glyph atlas no longer copies itself while drawn rows still use it, and the CJK
+  fallback font is no longer loaded whole on every frame.
+  [How we found and fixed it](https://ntilde.com/blog/memory-after-colour-heavy-output/).
+- **Faster frames during heavy output.** Frames during that output draw more than ten times
+  faster: the median CJK frame fell from 379 ms to 13 ms.
+- **No wrong characters when the glyph atlas fills up.** When the atlas was rebuilt in the
+  middle of a row, a few characters could be drawn as other glyphs for one frame.
+
+### Terminal compatibility
+
+- **OSC 720** (rxvt-unicode), in ordinary local tabs: `OSC 720 ; n` scrolls the view `n` lines
+  back into the scrollback, and `OSC 720 ; 0` or an empty count after the `;` clears the saved
+  lines.
+
 ## 0.15.0
 
 0.15.0 brings Kitty file transfer and Unicode placeholders to persistent sessions, draws Sixel
