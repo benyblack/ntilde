@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Self-checks for the perf harness helpers that need no desktop: python3 -I scripts/perf/test_perf_helpers.py"""
+import io
 import json
 import os
 import shutil
@@ -73,6 +74,34 @@ class CleanupAcknowledgement(unittest.TestCase):
         self.assertFalse(rl.cleanup_is_complete(path, lambda pid: pid == 100, lambda: []))
         self.assertFalse(rl.cleanup_is_complete(path, lambda pid: False, lambda: [(7, f"{EXE} mux serve")]))
 
+    def test_a_recorded_pid_now_reused_by_another_process_does_not_keep_the_lease(self):
+        path = self.write("100 1796309078\n")
+        reused = lambda pid, start, alive: alive(pid) and start == 1796309999  # the live 100 started at another time
+        self.assertTrue(rl.cleanup_is_complete(path, lambda pid: True, lambda: [], same=reused))
+        same = lambda pid, start, alive: alive(pid) and start == 1796309078
+        self.assertFalse(rl.cleanup_is_complete(path, lambda pid: True, lambda: [], same=same))
+
+    def test_a_helper_newer_than_the_pre_launch_baseline_keeps_it_incomplete(self):
+        path = self.write("helpers iTermServer- 40,41\nlaunch /Applications/iTerm.app/Contents/MacOS/iTerm2\n")
+        users = lambda: [(40, "/Applications/iTerm.app/Contents/MacOS/iTermServer-3.7.9 x"), (41, "iTermServer-3.7.9 y")]
+        self.assertTrue(rl.cleanup_is_complete(path, lambda pid: False, users))
+        ours = lambda: users() + [(77, "/Applications/iTerm.app/Contents/MacOS/iTermServer-3.7.9 z")]
+        self.assertFalse(rl.cleanup_is_complete(path, lambda pid: False, ours))
+
+    def test_the_record_parses_pids_with_and_without_start_tokens(self):
+        pids, exes, helpers = rl.parse_launch_record(f"launch {EXE}\n100 1796309078\n101\nhelpers iTermServer- -\n1\n")
+        self.assertEqual(pids, [(100, 1796309078.0), (101, None)])
+        self.assertEqual(exes, [EXE])
+        self.assertEqual(helpers, [("iTermServer-", set())])
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("ps"), "needs ps")
+class ShellAncestry(unittest.TestCase):
+    def test_the_parent_chain_reaches_this_process_parent(self):
+        chain = rl.ancestors(os.getpid())
+        self.assertEqual(chain[0], os.getpid())
+        self.assertIn(os.getppid(), chain + [1])
+
 
 class MemoryReadings(unittest.TestCase):
     def harness(self, footprints):
@@ -110,11 +139,13 @@ class Analyze(unittest.TestCase):
                 json.dump(data, f)
             argv, stdout = sys.argv, sys.stdout
             sys.argv = ["analyze.py", summary, results]
-            sys.stdout = open(os.devnull, "w")
+            # An ASCII console, as on Windows (CP1252) or an ASCII locale: the tables' →, – and ≥ must not raise.
+            sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
             try:
                 analyze.main()
+                sys.stdout.flush()
+                self.printed = sys.stdout.buffer.getvalue().decode("utf-8")
             finally:
-                sys.stdout.close()
                 sys.argv, sys.stdout = argv, stdout
             with open(summary) as f:
                 return f.read()
@@ -131,6 +162,17 @@ class Analyze(unittest.TestCase):
         text = self.run_analyze({"sessions": sessions})
         self.assertNotIn("NaN", text)
         self.assertEqual(json.loads(text)["ghostty"]["frames"]["paced"]["worst"], 40)
+        self.assertIn("→", self.printed)
+
+    def test_a_payload_longer_than_the_capture_is_analysed_over_the_overlap_only(self):
+        # 2 s of payload, but the capture ended at 1 s: 20 updates in the first second.
+        times = [100 + 50 * i for i in range(17)]
+        run = {"payload": {"seconds": 2.0}, "changedFrameMs": times, "captureMs": 1000}
+        stats = analyze.frame_stats(run, "flood")
+        self.assertTrue(stats["truncated"])
+        self.assertAlmostEqual(stats["updatesPerSec"], 17 / 0.85, places=3)
+        old = analyze.frame_stats({"payload": {"seconds": 2.0}, "changedFrameMs": times}, "flood")  # no captureMs: 10 s
+        self.assertFalse(old["truncated"])
 
 
 class TooShortForPacing(unittest.TestCase):

@@ -414,13 +414,14 @@ func frames(pid: pid_t, seconds: Double, go: String, out: String) {
     let start = now()
     FileManager.default.createFile(atPath: go, contents: Data())
     sleepMs(seconds * 1000)
+    let captureMs = machMs(Int64(now() - start)) // analyze.py reads only the part of the payload the capture covered
     stopStream(stream)
     if occluded(pid, region) { fail("another window covered the measured region during the capture") }
     let list = sink.snapshot().filter { $0.displayTime >= start }
     var changed: [Double] = []
     var lastHash: UInt64 = 0
     for f in list where f.hash != lastHash { changed.append(machMs(Int64(f.displayTime - start))); lastHash = f.hash }
-    writeJSON(["changedFrameMs": changed, "refreshHz": refreshHz(display.displayID)], out)
+    writeJSON(["changedFrameMs": changed, "captureMs": captureMs, "refreshHz": refreshHz(display.displayID)], out)
 }
 
 func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
@@ -445,7 +446,7 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
     appendToPidsFile("launch \(exe)")
     try! process.run()
     // Record the pid for the desktop lease at once, so a crash or timeout of this tool cannot leave an unrecorded app.
-    appendToPidsFile("\(process.processIdentifier)")
+    appendToPidsFile("\(process.processIdentifier) \(Int(wall0))") // start token: lets cleanup tell a reused pid apart
     var hit: UInt64?
     while hit == nil && machMs(Int64(now() - t0)) < timeout * 1000 {
         sleepMs(2)

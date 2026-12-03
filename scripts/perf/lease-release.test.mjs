@@ -1,14 +1,17 @@
 // node --test scripts/perf/lease-release.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseLaunchRecord, releaseDecision, runsExecutable } from './lease-release.mjs';
+import { parseLaunchRecord, parseLstart, releaseDecision, runsExecutable } from './lease-release.mjs';
 
 const exe = '/Applications/iTerm.app/Contents/MacOS/iTerm2';
 const dead = () => false;
+const noStart = () => undefined;
+const procs = commands => commands.map((command, i) => ({ pid: 1000 + i, command }));
 
 test('the launched-pids file yields pids and launch intents, deduplicated', () => {
-    assert.deepEqual(parseLaunchRecord(`launch ${exe}\n4321\nlaunch ${exe}\n1\nnot a pid\n`), { pids: [4321], exes: [exe] });
-    assert.deepEqual(parseLaunchRecord(undefined), { pids: [], exes: [] });
+    assert.deepEqual(parseLaunchRecord(`launch ${exe}\n4321 1796309078\n4322\nlaunch ${exe}\n1\nnot a pid\nhelpers iTermServer- 7,8\n`),
+        { pids: [{ pid: 4321, start: 1796309078 }, { pid: 4322, start: undefined }], exes: [exe], helpers: [{ pattern: 'iTermServer-', baseline: [7, 8] }] });
+    assert.deepEqual(parseLaunchRecord(undefined), { pids: [], exes: [], helpers: [] });
 });
 
 test('a command line runs an executable only when the executable is its program, not an argument', () => {
@@ -19,29 +22,50 @@ test('a command line runs an executable only when the executable is its program,
 });
 
 test('a live recorded pid or a marked survivor keeps the lease, acknowledged or not', () => {
-    const record = { pids: [10, 11], exes: [exe] };
+    const record = { pids: [{ pid: 10 }, { pid: 11, start: 500 }], exes: [exe], helpers: [] };
     for (const acknowledged of [true, false]) {
-        assert.equal(releaseDecision({ record, acknowledged, alive: pid => pid === 11, commands: [], markedSurvivors: [] }).release, false);
-        assert.equal(releaseDecision({ record, acknowledged, alive: dead, commands: [], markedSurvivors: [99] }).release, false);
+        const base = { record, acknowledged, processes: [], markedSurvivors: [] };
+        assert.equal(releaseDecision({ ...base, alive: pid => pid === 11, startOf: () => 501 }).release, false);
+        assert.equal(releaseDecision({ ...base, alive: dead, startOf: noStart, markedSurvivors: [99] }).release, false);
     }
 });
 
+test('a recorded pid now reused by a process that started at another time does not keep the lease', () => {
+    const record = { pids: [{ pid: 11, start: 500 }], exes: [], helpers: [] };
+    const decision = releaseDecision({ record, acknowledged: true, alive: () => true, startOf: () => 9000, processes: [], markedSurvivors: [] });
+    assert.equal(decision.release, true);
+});
+
 test('an acknowledged cleanup with nothing alive releases', () => {
-    const decision = releaseDecision({ record: { pids: [10], exes: [exe] }, acknowledged: true, alive: dead, commands: [], markedSurvivors: [] });
+    const decision = releaseDecision({ record: { pids: [{ pid: 10 }], exes: [exe], helpers: [] }, acknowledged: true, alive: dead,
+        startOf: noStart, processes: [], markedSurvivors: [] });
     assert.equal(decision.release, true);
 });
 
 test('without an acknowledgement, an executable the run set out to launch that is still running keeps the lease', () => {
     // The interruption came between the spawn and the pid being recorded: no pid, but the app runs.
-    const decision = releaseDecision({ record: { pids: [], exes: [exe] }, acknowledged: false, alive: dead,
-        commands: [`${exe} -psn_0_123`], markedSurvivors: [] });
+    const decision = releaseDecision({ record: { pids: [], exes: [exe], helpers: [] }, acknowledged: false, alive: dead,
+        startOf: noStart, processes: procs([`${exe} -psn_0_123`]), markedSurvivors: [] });
     assert.equal(decision.release, false);
     assert.match(decision.reason, /no cleanup acknowledgement/);
 });
 
 test('without an acknowledgement, the lease is released only when the independent check finds nothing running', () => {
-    const decision = releaseDecision({ record: { pids: [10], exes: [exe] }, acknowledged: false, alive: dead,
-        commands: ['/usr/bin/top', `node x.mjs ${exe}`], markedSurvivors: [] });
+    const decision = releaseDecision({ record: { pids: [{ pid: 10 }], exes: [exe], helpers: [{ pattern: 'iTermServer-', baseline: [1001] }] },
+        acknowledged: false, alive: dead, startOf: noStart, processes: procs(['/usr/bin/top', 'iTermServer-3.7.9 users']), markedSurvivors: [] });
     assert.equal(decision.release, true);
     assert.match(decision.reason, /independent check/);
+});
+
+test('without an acknowledgement, a helper newer than its pre-launch baseline keeps the lease', () => {
+    const decision = releaseDecision({ record: { pids: [], exes: [], helpers: [{ pattern: 'iTermServer-', baseline: [1000] }] },
+        acknowledged: false, alive: dead, startOf: noStart, processes: procs(['iTermServer-3.7.9 users', 'iTermServer-3.7.9 ours']), markedSurvivors: [] });
+    assert.equal(decision.release, false);
+    assert.match(decision.reason, /helper newer than the baseline runs: 1001/);
+});
+
+test('ps lstart text parses as local time, and anything else as unknown', () => {
+    assert.equal(parseLstart('Thu Dec  3 15:44:38 2026'), new Date(2026, 11, 3, 15, 44, 38).getTime() / 1000);
+    assert.equal(parseLstart(''), undefined);
+    assert.equal(parseLstart('garbage'), undefined);
 });

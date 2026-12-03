@@ -277,7 +277,8 @@
     "skipShare": 0.1601525262154433,
     "stallShare": 0.0,
     "worst": 33.32808333333287,
-    "nGaps": 1049
+    "nGaps": 1049,
+    "truncatedSessions": 0
    },
    "flood": {
     "updatesPerSec": 60.18505477096428,
@@ -286,7 +287,8 @@
     "skipShare": 0.04032258064516129,
     "stallShare": 0.0,
     "worst": 24.999875000000003,
-    "nGaps": 124
+    "nGaps": 124,
+    "truncatedSessions": 0
    }
   },
   "renderFrameTimeMs": {
@@ -516,7 +518,8 @@
     "skipShare": 0.022857142857142857,
     "stallShare": 0.0,
     "worst": 25.004708333333383,
-    "nGaps": 700
+    "nGaps": 700,
+    "truncatedSessions": 0
    },
    "flood": {
     "updatesPerSec": 59.55338535733465,
@@ -525,7 +528,8 @@
     "skipShare": 0.07142857142857142,
     "stallShare": 0.0,
     "worst": 33.33204166666667,
-    "nGaps": 84
+    "nGaps": 84,
+    "truncatedSessions": 0
    }
   }
  },
@@ -790,7 +794,8 @@
     "skipShare": 0.07231208372978117,
     "stallShare": 0.0,
     "worst": 24.99991666666756,
-    "nGaps": 1051
+    "nGaps": 1051,
+    "truncatedSessions": 0
    },
    "flood": {
     "updatesPerSec": 59.76298678041954,
@@ -799,7 +804,8 @@
     "skipShare": 0.06521739130434782,
     "stallShare": 0.0,
     "worst": 24.999874999999975,
-    "nGaps": 92
+    "nGaps": 92,
+    "truncatedSessions": 0
    }
   }
  },
@@ -1081,7 +1087,8 @@
     "skipShare": 0.05645933014354067,
     "stallShare": 0.0,
     "worst": 33.33304166666676,
-    "nGaps": 1045
+    "nGaps": 1045,
+    "truncatedSessions": 0
    }
   }
  },
@@ -1363,7 +1370,8 @@
     "skipShare": 0.361328125,
     "stallShare": 0.0,
     "worst": 41.66633333333357,
-    "nGaps": 1024
+    "nGaps": 1024,
+    "truncatedSessions": 0
    },
    "flood": {
     "updatesPerSec": 20.729155644974632,
@@ -1372,7 +1380,8 @@
     "skipShare": 1.0,
     "stallShare": 0.5,
     "worst": 66.66625000000002,
-    "nGaps": 72
+    "nGaps": 72,
+    "truncatedSessions": 0
    }
   }
  }

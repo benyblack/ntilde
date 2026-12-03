@@ -39,7 +39,8 @@ def fmt(s, digits=0):
 def load(paths):
     merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}}
     for path in paths:
-        data = json.load(open(path))
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
         for kind in merged:
             per_app = {}
             for entry in data.get(kind, []):
@@ -49,9 +50,16 @@ def load(paths):
     return merged
 
 
-def frame_stats(run):
-    """Composited-frame intervals inside the payload window (go file -> payload end)."""
-    end_ms = run["payload"]["seconds"] * 1000
+# How long run_leaders.py captured each workload when a frames record predates termperf writing "captureMs".
+CAPTURE_MS = {"flood": 10000, "paced": 8000}
+
+
+def frame_stats(run, label):
+    """Composited-frame intervals inside the payload window (go file -> payload end), cut at the end of the capture:
+    a payload that outlasts the capture is analysed over the overlap only, and marked truncated."""
+    payload_ms = run["payload"]["seconds"] * 1000
+    capture_ms = run.get("captureMs", CAPTURE_MS[label])
+    end_ms = min(payload_ms, capture_ms)
     times = [t for t in run["changedFrameMs"] if 100 <= t <= end_ms - 50]
     gaps = [b - a for a, b in zip(times, times[1:])]
     # Every app tops out at ~60 composited updates/s in this capture even on the 120 Hz panel, so a gap of
@@ -59,7 +67,7 @@ def frame_stats(run):
     return {"updatesPerSec": len(times) / max((end_ms - 150) / 1000, 1e-9), "gaps": gaps,
             "skipShare": sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan"),
             "stallShare": sum(g >= 50 for g in gaps) / len(gaps) if gaps else float("nan"),
-            "maxGap": max(gaps) if gaps else float("nan")}
+            "maxGap": max(gaps) if gaps else float("nan"), "truncated": payload_ms > capture_ms}
 
 
 def too_short_reason(runs):
@@ -188,7 +196,7 @@ def main():
     lines.append("|---|---|---|---|---|---|---|")
     for app in apps:
         for label in ("paced", "flood"):
-            fs = [frame_stats(s["frames"][label]) for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
+            fs = [frame_stats(s["frames"][label], label) for s in data["sessions"].get(app, []) if label in s.get("frames", {})]
             if not fs:
                 continue
             gaps = [g for f in fs for g in f["gaps"]]
@@ -202,7 +210,10 @@ def main():
             summary.setdefault(app, {}).setdefault("frames", {})[label] = {"updatesPerSec": ups, "gapMedian": q(gaps, 0.5),
                                                                             "gapP95": q(gaps, 0.95), "skipShare": skip,
                                                                             "stallShare": stall, "worst": worst, "nGaps": len(gaps)}
-            lines.append(f"| {LABEL[app]} | {label} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
+            truncated = sum(f["truncated"] for f in fs)
+            summary[app]["frames"][label]["truncatedSessions"] = truncated
+            shown = label + (f" (capture shorter than the payload in {truncated} session(s); overlap only)" if truncated else "")
+            lines.append(f"| {LABEL[app]} | {shown} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
 
     # Ntilde render metrics
     for app in [a for a in apps if a.startswith("ntilde")]:
@@ -211,13 +222,15 @@ def main():
         for s in runs:
             path = os.path.join(s["_base"], "sessions", f"{app}-{s['index']:02d}-metrics", "render_metrics.jsonl")
             if os.path.exists(path):
-                ft += [json.loads(l)["FrameTimeMs"] for l in open(path) if l.strip()]
+                with open(path, encoding="utf-8") as f:
+                    ft += [json.loads(l)["FrameTimeMs"] for l in f if l.strip()]
                 sources.append(path)
         if not sources:  # the committed, flattened layout: one file per app beside the results
             for base in sorted({s["_base"] for s in runs}):
                 path = os.path.join(base, f"{app}-render-metrics.jsonl")
                 if os.path.exists(path):
-                    ft += [json.loads(l)["FrameTimeMs"] for l in open(path) if l.strip()]
+                    with open(path, encoding="utf-8") as f:
+                        ft += [json.loads(l)["FrameTimeMs"] for l in f if l.strip()]
                     sources.append(os.path.basename(path))
         if ft:
             st = stats(ft)
@@ -229,8 +242,16 @@ def main():
                          f"{summary[app]['renderFrameTimeMs']['over8ms'] * 100:.1f}% over 8.3 ms, "
                          f"{summary[app]['renderFrameTimeMs']['over16ms'] * 100:.1f}% over 16.7 ms")
 
-    json.dump(summary, open(out_json, "w"), indent=1)
-    print("\n".join(lines))
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=1)
+    # The tables hold non-ASCII (→, –, ≥): write UTF-8 whatever the console's code page (Windows CP1252, ASCII locales).
+    text = "\n".join(lines) + "\n"
+    if hasattr(sys.stdout, "buffer"):
+        sys.stdout.flush()
+        sys.stdout.buffer.write(text.encode("utf-8"))
+        sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(text)
 
 
 if __name__ == "__main__":

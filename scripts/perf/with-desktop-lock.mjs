@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireDesktopLease, findMarkedProcesses } from '../terminfo/desktop-lock.mjs';
-import { parseLaunchRecord, releaseDecision } from './lease-release.mjs';
+import { parseLaunchRecord, parseLstart, releaseDecision } from './lease-release.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const separator = process.argv.indexOf('--');
@@ -69,8 +69,13 @@ if (child.pid) {
 const record = parseLaunchRecord(existsSync(pidsFile) ? readFileSync(pidsFile, 'utf8') : '');
 let decision;
 try {
-    const commands = execFileSync('ps', ['-axww', '-o', 'command='], { encoding: 'utf8' }).split('\n').map(line => line.trim()).filter(Boolean);
-    decision = releaseDecision({ record, acknowledged: existsSync(ackFile), alive, commands, markedSurvivors: findMarkedProcesses(lease.record.markers) });
+    const ps = args => execFileSync('ps', args, { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } });
+    const processes = ps(['-axww', '-o', 'pid=,command=']).split('\n').map(line => /^\s*(\d+)\s+(.*)$/.exec(line))
+        .filter(Boolean).map(m => ({ pid: Number(m[1]), command: m[2].trim() }));
+    if (processes.length === 0) throw new Error('ps listed no processes');
+    const startOf = pid => { try { return parseLstart(ps(['-o', 'lstart=', '-p', String(pid)])); } catch { return undefined; } };
+    decision = releaseDecision({ record, acknowledged: existsSync(ackFile), alive, startOf, processes,
+        markedSurvivors: findMarkedProcesses(lease.record.markers) });
 } catch (error) {
     decision = { release: false, reason: `the survivor check failed: ${error.message}` };
 }

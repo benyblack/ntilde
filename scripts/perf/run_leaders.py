@@ -63,6 +63,28 @@ def process_table():
     return rows
 
 
+def ancestors(pid, limit=64):
+    """`pid` and its parent chain up to launchd, from `ps`."""
+    chain = []
+    while pid > 1 and len(chain) < limit:
+        chain.append(pid)
+        text = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        if not text.isdigit():
+            break
+        pid = int(text)
+    return chain
+
+
+def same_process(pid, start, alive):
+    """Alive and, when the record has a start time, still the process that started then (not a reused pid)."""
+    if not alive(pid):
+        return False
+    if start is None:
+        return True
+    actual = process_start_epoch(pid)
+    return actual is not None and abs(actual - start) < 2.5
+
+
 def runs_executable(command, exe):
     """Whether a command line runs `exe` itself (not one that merely names the path as an argument)."""
     return command == exe or command.startswith(exe + " ")
@@ -77,6 +99,7 @@ def process_start_epoch(pid):
     return time.mktime(time.strptime(" ".join(text.split()), "%a %b %d %H:%M:%S %Y"))
 
 
+ITERM_HELPER_PATTERN = "iTermServer-"
 MUX_ON_VARIANTS = ("ntilde", "ntilde-aot")  # default SessionPersistence (KeepOnClose); "ntilde-aot-direct" is off
 DOTNET_EPOCH_TICKS = 621355968000000000  # .NET ticks (100 ns) at 1970-01-01T00:00:00Z
 
@@ -145,10 +168,13 @@ class Harness:
         env.update(extra or {})
         return env
 
-    def record_pid(self, pid):
+    def record_pid(self, pid, start=None):
+        """`<pid> <start epoch>`: the start time lets both cleanup checks tell the process from a later one that reuses
+        its pid, so a recycled pid never keeps the lease forever. Read now when not given (the process must be alive)."""
         if self.pids_file:
+            start = process_start_epoch(pid) if start is None else start
             with open(self.pids_file, "a") as f:
-                f.write(f"{pid}\n")
+                f.write(f"{pid} {int(start)}\n" if start is not None else f"{pid}\n")
 
     def record_intent(self, exe):
         """Written before every launch, so the lease wrapper knows which executables this run may have started even if
@@ -200,7 +226,7 @@ class Harness:
             return [daemon] if daemon else []
         if name != "iterm2":
             return []
-        r = subprocess.run(["pgrep", "-f", "iTermServer-"], capture_output=True, text=True)
+        r = subprocess.run(["pgrep", "-f", ITERM_HELPER_PATTERN], capture_output=True, text=True)
         if r.returncode > 1:  # 1 is "no match"; anything above is a failed scan, never "none running"
             raise RuntimeError(f"pgrep failed ({r.returncode}): {r.stderr.strip()}")
         return [int(p) for p in r.stdout.split() if int(p) not in self.preexisting.get(name, ())]
@@ -220,12 +246,18 @@ class Harness:
             return None
         return daemon if is_described_daemon(daemon, self.apps[name]["exe"], start_ticks) else None
 
-    def require_mux_daemon(self, name):
-        """A mux-on variant's numbers count only when its shells really run in this root's verified daemon: a local pane
-        whose daemon failed to start falls back to the direct factory (docs/MODULE_OWNERSHIP.md, PersistentSessionFactory),
-        which would put direct-mode numbers under the mux-on label. The explicit direct variant needs none."""
-        if name in MUX_ON_VARIANTS and not self.ntilde_daemon_pid(name):
+    def require_mux_daemon(self, name, shell_pid):
+        """A mux-on variant's numbers count only when the measured shell really runs in this root's verified daemon: a
+        local pane falls back to the direct factory when the daemon cannot be reached or its spawn fails
+        (docs/MODULE_OWNERSHIP.md, PersistentSessionFactory), which would put direct-mode numbers under the mux-on
+        label. So the shell's parent chain must reach the daemon. The explicit direct variant needs none."""
+        if name not in MUX_ON_VARIANTS:
+            return
+        daemon = self.ntilde_daemon_pid(name)
+        if not daemon:
             raise RuntimeError(f"{name}: no verified mux daemon in its private root; its shells would run direct")
+        if daemon not in ancestors(shell_pid):
+            raise RuntimeError(f"{name}: the measured shell (pid {shell_pid}) does not run under the mux daemon {daemon}")
 
     def other_instances(self, name):
         """Processes of the same app that this harness did not launch. The harness refuses to run beside them, so it can
@@ -248,9 +280,14 @@ class Harness:
                                "the user's own instance")
 
     def note_preexisting_helpers(self, name):
-        """Called before each launch, so a helper of the user's own copy of the app is neither measured nor recorded."""
+        """Called before each launch, so a helper of the user's own copy of the app is neither measured nor recorded.
+        For iTerm2 the baseline also goes into the launched-pids file (`helpers <pattern> <pids>`): if the run is cut off
+        before record_helpers, both cleanup checks still treat any newer surviving iTermServer as the benchmark's."""
         self.preexisting[name] = set()
         self.preexisting[name] = set(self.helper_pids(name, 0))
+        if name == "iterm2" and self.pids_file:
+            with open(self.pids_file, "a") as f:
+                f.write(f"helpers {ITERM_HELPER_PATTERN} {','.join(map(str, sorted(self.preexisting[name]))) or '-'}\n")
 
     def record_helpers(self, name, pid):
         """Helpers outlive the app (the mux daemon by design; iTermServer until its shells exit), so they go into the
@@ -322,7 +359,7 @@ class Harness:
         earliest = time.time()
         proc = subprocess.Popen([app["exe"], *app["args"]], env=self.env(name, ctrl, extra_env), stdout=open(log_path, "w"),
                                 stderr=subprocess.STDOUT, start_new_session=True)
-        self.record_pid(proc.pid)
+        self.record_pid(proc.pid)  # an unreaped child: its pid cannot be reused before the start time is read
         self.remember_app(proc.pid, app["exe"], earliest, time.time())
         return proc.pid
 
@@ -409,7 +446,10 @@ class Harness:
             if ready:
                 with open(os.path.join(ctrl, ready[0])) as f:
                     result["shellStartedMs"] = (float(f.read().strip()) - result["launchWall"]) * 1000
-            self.require_mux_daemon(name)
+            if name in MUX_ON_VARIANTS:
+                if not ready:
+                    raise RuntimeError(f"{name}: no shell-ready file, so the shell's host cannot be checked")
+                self.require_mux_daemon(name, int(ready[0][len("shell-ready-"):]))
         finally:
             # Whatever failed after the spawn (termperf crashing or timing out included), stop the app it launched:
             # the pid comes from termperf's result, or from the lines it appended to the launched-pids file.
@@ -457,7 +497,8 @@ class Harness:
         size = self.command(ctrl, state, {"op": "size", "cols": COLS, "rows": ROWS, "timeout": 10})
         if fit.returncode != 0 or (size["cols"], size["rows"]) != (COLS, ROWS):
             raise RuntimeError(f"grid is {size['cols']}x{size['rows']} (fit exit {fit.returncode}): {fit.stdout} {fit.stderr}")
-        self.require_mux_daemon(name)
+        with open(os.path.join(ctrl, "job-ready")) as f:
+            self.require_mux_daemon(name, json.load(f)["pid"])  # term_job.py, a child of the measured shell
         return fit.stdout.strip()
 
     def wait_file(self, path, timeout=60):
@@ -653,19 +694,36 @@ def carry_lease_marker():
     return marker
 
 
-def cleanup_is_complete(pids_file, alive, table):
-    """True when every pid the run recorded has exited and no executable it set out to launch is running. `alive` and
-    `table` are injected so the check can be tested without processes."""
-    pids, exes = [], []
+def parse_launch_record(text):
+    """The launched-pids file: `<pid> [<start epoch>]`, `launch <exe>`, `helpers <pattern> <baseline pids|->`.
+    Mirrors lease-release.mjs, which reads the same file."""
+    pids, exes, helpers = [], [], []
+    for line in text.splitlines():
+        parts = line.split()
+        if line.startswith("launch "):
+            exes.append(line[len("launch "):])
+        elif line.startswith("helpers ") and len(parts) == 3:
+            helpers.append((parts[1], set() if parts[2] == "-" else {int(p) for p in parts[2].split(",")}))
+        elif parts and parts[0].isdigit() and int(parts[0]) > 1 and len(parts) <= 2:
+            pids.append((int(parts[0]), float(parts[1]) if len(parts) == 2 else None))
+    return pids, exes, helpers
+
+
+def cleanup_is_complete(pids_file, alive, table, same=same_process):
+    """True when every pid the run recorded has exited (a reused pid does not count), no executable it set out to launch
+    is running, and no helper newer than its pre-launch baseline survives. `alive`, `table` and `same` are injected so the
+    check can be tested without processes."""
+    text = ""
     if pids_file and os.path.exists(pids_file):
-        for line in open(pids_file).read().splitlines():
-            if line.startswith("launch "):
-                exes.append(line[len("launch "):])
-            elif line.strip().isdigit():
-                pids.append(int(line))
-    if any(alive(pid) for pid in pids):
+        with open(pids_file) as f:
+            text = f.read()
+    pids, exes, helpers = parse_launch_record(text)
+    if any(same(pid, start, alive) for pid, start in pids):
         return False
-    return not any(runs_executable(command, exe) for _, command in table() for exe in exes)
+    rows = table()
+    if any(runs_executable(command, exe) for _, command in rows for exe in exes):
+        return False
+    return not any(pattern in command and pid not in baseline for pid, command in rows for pattern, baseline in helpers)
 
 
 def main():
@@ -694,7 +752,10 @@ def main():
     for name in apps:
         h.require_no_other_instance(name)
     results_path = os.path.join(args.out, "results.json")
-    results = json.load(open(results_path)) if os.path.exists(results_path) else {"coldstart": [], "sessions": [], "metrics": []}
+    results = {"coldstart": [], "sessions": [], "metrics": []}
+    if os.path.exists(results_path):
+        with open(results_path) as f:
+            results = json.load(f)
 
     def save():  # temp file + rename, so an interrupted dump never destroys the checkpoint
         tmp = results_path + ".tmp"
