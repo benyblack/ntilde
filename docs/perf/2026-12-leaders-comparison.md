@@ -9,7 +9,7 @@ memory are not gaps.
 
 | Rank | Gap | Ntilde (AOT) | Ghostty 1.4.0 | iTerm2 3.7.9 | Will a user notice? |
 |---|---|---|---|---|---|
-| 1 | **Memory blow-up after colour-dense or CJK output** | 20 MB of attribute-dense output → **5.6 GB** footprint, still 5.6 GB after 30 s idle; end of a ~1 GB-output session **764 MB** | end of session 327 MB | end of session 338 MB | Yes: GBs from a TUI-style workload, swap pressure |
+| 1 | **Memory blow-up after colour-dense or CJK output** | 20 MB of attribute-dense output → **5.6 GB** footprint, still 5.6 GB after 30 s idle; end of a session with about 0.9 GB of output **764 MB** | end of session 327 MB | end of session 338 MB | Yes: GBs from a TUI-style workload, swap pressure |
 | 2 | **Bulk output throughput** | 25–57 MB/s | 140–239 MB/s (**2.4–9.3× faster**) | 4–34 MB/s | Yes: a 50 MB build log takes 1.6 s vs 0.23 s |
 | 3 | **Key-to-screen latency** (re-measured, see §2) | 44.7 ms median, 66.1 ms p95 | 33.7 / 63.8 ms | **31.9 / 51.1 ms** | Sensitive typists: +13 ms vs iTerm2, +11 ms vs Ghostty, but sessions vary widely |
 | 4 | Cold start (exec → first output on screen) | 375 ms | 318 ms | 699 ms | Barely: +57 ms vs Ghostty, faster than iTerm2 |
@@ -112,7 +112,8 @@ build. It is reported too, because its startup is very different.
      scrollback was empty when it was taken. It measures what each app keeps after its history is cleared, not a full
      scrollback.
    - **During the main session**: after start, after 100k lines (`lines_100k.txt`), and at the end of the session.
-     The end-of-session reading comes after the throughput, pacing and latency steps (about 1 GB of mixed output)
+     The end-of-session reading comes after the throughput, pacing and latency steps (about 0.9 GB of mixed output: 0.86 GB of throughput and flood payloads, plus the
+     100k lines and the paced stream)
      with 3 extra tabs.
 5. **Frame pacing**: the same window capture during (a) a paced build-log stream scheduled at 2,000 coloured lines/s
    for 6 s, and
@@ -224,7 +225,7 @@ Clean states, fresh launches, median (min–max):
 
 During the main session:
 
-| App | after start | after 100k lines | end of session (+3 tabs, ~1 GB of mixed output) |
+| App | after start | after 100k lines | end of session (+3 tabs, about 0.9 GB of mixed output) |
 |---|---|---|---|
 | Ntilde (AOT) | 175 | 261 | **764** (726–769) |
 | Ntilde AOT, mux off (diag.) | 154 | 206 | 666 (662–670) |

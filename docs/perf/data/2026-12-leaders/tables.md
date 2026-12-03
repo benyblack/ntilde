@@ -40,13 +40,13 @@
 
 ### Memory during the main session (MB, physical footprint incl. pty-host helper; median over sessions (min–max))
 
-| App | after start | after 100k lines | end of session (+3 tabs, after ~1 GB of output) | extra tabs opened |
+| App | after start | after 100k lines | end of session (+3 tabs, after the session's output) | extra tabs opened | output before the end reading (median) |
 |---|---|---|---|---|
-| Ntilde (AOT) | 175 (175–176) | 261 (259–269) | 764 (726–769) | [3, 3, 3] |
-| Ntilde AOT, mux off (diag.) | 154 (149–159) | 206 (201–210) | 666 (662–670) | [3, 3] |
-| Ntilde (JIT build) | 266 (266–268) | 370 (369–375) | 851 (831–855) | [3, 3, 3] |
-| Ghostty 1.4.0 | 230 (230–230) | 231 (231–234) | 327 (326–332) | [3, 3, 3] |
-| iTerm2 3.7.9 | 286 (286–287) | 285 (284–289) | 338 (331–350) | [3, 3, 3] |
+| Ntilde (AOT) | 175 (175–176) | 261 (259–269) | 764 (726–769) | [3, 3, 3] | 0.86 GB |
+| Ntilde AOT, mux off (diag.) | 154 (149–159) | 206 (201–210) | 666 (662–670) | [3, 3] | 0.86 GB |
+| Ntilde (JIT build) | 266 (266–268) | 370 (369–375) | 851 (831–855) | [3, 3, 3] | 0.86 GB |
+| Ghostty 1.4.0 | 230 (230–230) | 231 (231–234) | 327 (326–332) | [3, 3, 3] | 0.86 GB |
+| iTerm2 3.7.9 | 286 (286–287) | 285 (284–289) | 338 (331–350) | [3, 3, 3] | 0.86 GB |
 
 ### Memory, clean states (MB, physical footprint incl. pty-host helper; median (min–max) of fresh launches)
 

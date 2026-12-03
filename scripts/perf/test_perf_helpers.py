@@ -206,6 +206,20 @@ class TargetedCommands(unittest.TestCase):
                 h.tp(command, 1, "x")
 
 
+class BuildIdentity(unittest.TestCase):
+    def test_an_unbundled_build_is_identified_by_its_digest(self):
+        with tempfile.NamedTemporaryFile(delete=False) as f:
+            f.write(b"build one")
+        self.addCleanup(os.unlink, f.name)
+        h = rl.Harness.__new__(rl.Harness)
+        h.apps = {"ntilde-aot": {"exe": f.name}}
+        first = h.installed_version("ntilde-aot")
+        with open(f.name, "wb") as g:
+            g.write(b"build two")
+        self.assertTrue(first.startswith("build "))
+        self.assertNotEqual(first, h.installed_version("ntilde-aot"))
+
+
 class OtherInstances(unittest.TestCase):
     def test_an_install_path_with_spaces_is_recognised_from_the_executable_not_the_command_line(self):
         h = rl.Harness.__new__(rl.Harness)
@@ -376,8 +390,12 @@ class TooShortForPacing(unittest.TestCase):
         self.assertIn("payload too short for the analysis window", analyze.too_short_reason(runs))
         self.assertIn("5 screen updates", analyze.too_short_reason(runs))
 
+    def test_a_long_payload_without_updates_is_reported_as_a_frozen_display_not_a_short_payload(self):
+        runs = [{"payload": {"seconds": 6.0}, "changedFrameMs": [20, 40]}]
+        self.assertIn("did not keep updating", analyze.too_short_reason(runs, "paced"))
+
     def test_fewer_than_two_updates_says_so(self):
-        runs = [{"payload": {"seconds": 0.5}, "changedFrameMs": [30, 700]}]
+        runs = [{"payload": {"seconds": 0.12}, "changedFrameMs": [30, 700]}]
         self.assertEqual(analyze.too_short_reason(runs), "fewer than two screen updates during the payload")
 
 

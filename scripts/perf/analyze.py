@@ -88,9 +88,16 @@ def frame_stats(run, label):
             "maxGap": max(gaps) if gaps else float("nan"), "truncated": payload_ms > capture_ms}
 
 
-def too_short_reason(runs):
-    """Why a workload has no gaps to analyse. frame_stats drops the first 100 ms and the last 50 ms of the payload, so a
-    payload that ends within about 150 ms leaves no interval even when the screen updated several times."""
+def too_short_reason(runs, label="flood"):
+    """Why a workload has no gaps to analyse. frame_stats keeps the payload window (cut at the capture's end) minus its
+    first 100 ms and last 50 ms. When that window is empty, the payload was too short; when it is not, the screen simply
+    did not update twice inside it, which is a finding (a frozen display), not a short payload."""
+    usable = max(min(run["payload"]["seconds"] * 1000, run.get("captureMs", CAPTURE_MS[label])) - 150 for run in runs)
+    if usable > 0:
+        inside = max(sum(1 for t in run["changedFrameMs"]
+                         if 100 <= t <= min(run["payload"]["seconds"] * 1000, run.get("captureMs", CAPTURE_MS[label])) - 50)
+                     for run in runs)
+        return f"{inside} screen update(s) inside the {usable:.0f} ms analysis window: the display did not keep updating"
     longest = max(run["payload"]["seconds"] * 1000 for run in runs)
     updates = max(sum(1 for t in run["changedFrameMs"] if t <= run["payload"]["seconds"] * 1000) for run in runs)
     if updates >= 2:
@@ -197,7 +204,7 @@ def main():
 
     # Memory
     lines.append("\n### Memory during the main session (MB, physical footprint incl. pty-host helper; median over sessions (min–max))\n")
-    lines.append("| App | after start | after 100k lines | end of session (+3 tabs, after ~1 GB of output) | extra tabs opened |")
+    lines.append("| App | after start | after 100k lines | end of session (+3 tabs, after the session's output) | extra tabs opened | output before the end reading (median) |")
     lines.append("|---|---|---|---|---|")
     for app in apps:
         sess = [s for s in data["sessions"].get(app, []) if "memIdle" in s]
@@ -210,7 +217,12 @@ def main():
                                                 "rss": [s[key]["totalRssMB"] for s in sess if key in s]}
             cells.append(f"{statistics.median(vals):.0f} ({min(vals):.0f}–{max(vals):.0f})" if vals else "–")
         tabs = [s["memTabs"].get("extraTabs") for s in sess if "memTabs" in s]
-        lines.append(f"| {LABEL[app]} | " + " | ".join(cells) + f" | {tabs} |")
+        # The volume comes from the session's own byte counts (throughput runs plus pacing payloads), not a fixed
+        # label, so a smoke run or one with fewer repetitions is not shown as the full benchmark.
+        volume = [sum(r["bytes"] for r in s.get("throughput", [])) + sum(f["payload"].get("bytes", 0) for f in s.get("frames", {}).values())
+                  for s in sess if "memTabs" in s]
+        volume_cell = f"{statistics.median(volume) / 1e9:.2f} GB" if volume else "–"
+        lines.append(f"| {LABEL[app]} | " + " | ".join(cells) + f" | {tabs} | {volume_cell} |")
 
     # Clean memory phase (fresh launch per state set)
     if data["memory"]:
@@ -242,7 +254,7 @@ def main():
             rates = sorted({r.get("refreshHz") for r in runs_here if r.get("refreshHz")})
             hz = "/".join(f"{r:g}" for r in rates) + (" (mixed)" if len(rates) > 1 else "") if rates else "?"
             if not gaps:
-                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})])} | | | | |")
+                lines.append(f"| {LABEL[app]} | {label} | {hz} | {too_short_reason([s['frames'][label] for s in data['sessions'].get(app, []) if label in s.get('frames', {})], label)} | | | | |")
                 continue
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")

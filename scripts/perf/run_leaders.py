@@ -202,6 +202,7 @@ class Harness:
         self.pids_file = os.environ.get("PERF_LAUNCHED_PIDS_FILE")
         self.preexisting = {}  # helper pids that were running before this harness launched the app (not ours)
         self.identity = {}  # pid -> (executable, earliest, latest start time) of each app this harness launched
+        self.fitted = {}  # pid -> "x,y,w,h" of the window fit_grid sized
 
     # ---- process control -------------------------------------------------------------------------------
     def env(self, name, ctrl, extra=None):
@@ -314,7 +315,16 @@ class Harness:
         """The bundle version of the app this run launches (CFBundleShortVersionString), or None outside a bundle."""
         exe = self.apps[name]["exe"] or ""
         if "/Contents/MacOS/" not in exe:
-            return None
+            # An unbundled build (Ntilde's JIT or AOT output) has no version: identify it by its executable's digest,
+            # so a rebuilt binary is never merged under the label of the one measured before.
+            try:
+                digest = hashlib.sha256()
+                with open(exe, "rb") as f:
+                    for block in iter(lambda: f.read(1 << 20), b""):
+                        digest.update(block)
+                return "build " + digest.hexdigest()[:12]
+            except OSError:
+                return None
         try:
             with open(exe.split("/Contents/MacOS/")[0] + "/Contents/Info.plist", "rb") as f:
                 return plistlib.load(f).get("CFBundleShortVersionString")
@@ -588,6 +598,8 @@ class Harness:
             raise RuntimeError(f"grid is {size['cols']}x{size['rows']} (fit exit {fit.returncode}): {fit.stdout} {fit.stderr}")
         with open(os.path.join(ctrl, "job-ready")) as f:
             self.require_mux_daemon(name, json.load(f)["pid"])  # term_job.py, a child of the measured shell
+        placed = json.loads(fit.stdout)
+        self.fitted[pid] = f"{placed['x']},{placed['y']},{placed['w']},{placed['h']}"  # later steps act on this window only
         return fit.stdout.strip()
 
     def wait_file(self, path, timeout=60):
@@ -716,7 +728,7 @@ class Harness:
             # The job says when its preparation (clear, DA1 sync, reading the payload) is done and it waits for the go
             # file, so the recorder's clock starts at the payload, not at an assumed delay.
             self.wait_file(ready, 120)
-            self.tp("frames", pid, seconds, go, out)
+            self.tp("frames", pid, seconds, go, out, self.fitted[pid])
             res = os.path.join(ctrl, f"res-{n}.json")
             self.wait_file(res, 600)
             with open(res) as f:
@@ -739,7 +751,7 @@ class Harness:
         time.sleep(1.5)
         out = os.path.join(ctrl, "latency.json")
         try:
-            self.tp("latency", pid, samples, out, timeout=1800)
+            self.tp("latency", pid, samples, out, self.fitted[pid], timeout=1800)
         finally:
             open(stop, "w").close()
             self.wait_file(os.path.join(ctrl, f"res-{n}.json"), 30)

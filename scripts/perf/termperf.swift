@@ -6,8 +6,9 @@
 //   termperf fit <pid> <tty> <cols> <rows> <x> <y>        place the app's main window and size it to an exact pty grid
 //   termperf key <pid> <spec>                            e.g. cmd+t, ctrl+shift+t; only while <pid> is the active app
 //   termperf terminate <pid>                             ask that one app to quit (NSRunningApplication.terminate)
-//   termperf latency <pid> <samples> <out.json>          typometer-style key-to-screen latency
-//   termperf frames <pid> <seconds> <go-file> <out.json> composited frame times of the window while output runs
+//   termperf latency <pid> <samples> <out.json> <x,y,w,h>            typometer-style key-to-screen latency
+//   termperf frames <pid> <seconds> <go-file> <out.json> <x,y,w,h>   composited frame times of the window while output runs
+//     (<x,y,w,h> is the frame `fit` reported: both act on that window only)
 //   termperf coldstart <out.json> <timeout-s> <exe> [args...]   launch exe, time until the magenta marker is on screen
 //
 // Timing source: SCStreamFrameInfo.displayTime (mach absolute time of the composited frame) against
@@ -125,6 +126,19 @@ func occluded(_ pid: pid_t, _ region: CGRect, window: CGRect) -> Bool {
 
 func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
     abs(a.minX - b.minX) <= 2 && abs(a.minY - b.minY) <= 2 && abs(a.width - b.width) <= 2 && abs(a.height - b.height) <= 2
+}
+
+/// The window `fit` sized, found by the frame it reported ("x,y,w,h"), never "whichever window is main now": a second
+/// window of the same app that became main since would otherwise be measured and typed into. Fails if it is gone.
+func fittedWindow(_ pid: pid_t, _ spec: String) -> AXUIElement {
+    let parts = spec.split(separator: ",").compactMap { Double($0) }
+    guard parts.count == 4 else { fail("bad fitted frame \(spec)") }
+    let expected = CGRect(x: parts[0], y: parts[1], width: parts[2], height: parts[3])
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value) == .success,
+          let windows = value as? [AXUIElement], let window = windows.first(where: { sameFrame(axFrame($0), expected) })
+    else { fail("the fitted window (\(spec)) is gone or moved") }
+    return window
 }
 
 /// Whether the app's focused window is `window` (the one fitted and measured), still at `frame`: keys typed for a
@@ -367,9 +381,10 @@ func refreshHz(_ displayID: CGDirectDisplayID) -> Double {
 
 // MARK: - Commands
 
-func latency(pid: pid_t, samples: Int, out: String) {
-    guard let window = axMainWindow(pid) else { fail("no window") }
+func latency(pid: pid_t, samples: Int, out: String, fitted: String) {
+    let window = fittedWindow(pid, fitted)
     bringToFront(pid)
+    AXUIElementPerformAction(window, kAXRaiseAction as CFString)
     sleepMs(500)
     requireFront(pid)
     let frame = axFrame(window)
@@ -458,8 +473,9 @@ func latency(pid: pid_t, samples: Int, out: String) {
                "region": ["x": region.minX, "y": region.minY, "w": region.width, "h": region.height]], out)
 }
 
-func frames(pid: pid_t, seconds: Double, go: String, out: String) {
-    guard let window = axMainWindow(pid) else { fail("no window") }
+func frames(pid: pid_t, seconds: Double, go: String, out: String, fitted: String) {
+    let window = fittedWindow(pid, fitted)
+    AXUIElementPerformAction(window, kAXRaiseAction as CFString)
     let frame = axFrame(window)
     let region = CGRect(x: frame.minX, y: frame.minY + 40, width: frame.width, height: frame.height - 40)
     bringToFront(pid)
@@ -529,7 +545,12 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
         let windows = windowRects(process.processIdentifier)
         if windows.isEmpty { continue }
         pending.sort { $0.displayTime < $1.displayTime }
-        if let f = pending.first(where: { f in windows.contains { $0.insetBy(dx: -4, dy: -4).contains(f.magentaRect!) } }) { hit = f.displayTime }
+        // Inside one of the app's windows, and no other window in front of that window over the marker: the capture
+        // takes the whole display, so pixels inside the bounds could still come from an overlay.
+        if let f = pending.first(where: { f in windows.contains { w in
+            w.insetBy(dx: -4, dy: -4).contains(f.magentaRect!) && !occluded(process.processIdentifier, f.magentaRect!, window: w) } }) {
+            hit = f.displayTime
+        }
         pending.removeAll()
     }
     for s in streams { stopStream(s) }
@@ -552,10 +573,10 @@ case "key" where args.count == 4:
     post(pid: pid, key: key, flags: flags)
 case "terminate" where args.count == 3:
     exit(terminateApp(pid_t(args[2])!) ? 0 : 4)
-case "latency" where args.count == 5:
-    latency(pid: pid_t(args[2])!, samples: Int(args[3])!, out: args[4])
-case "frames" where args.count == 6:
-    frames(pid: pid_t(args[2])!, seconds: Double(args[3])!, go: args[4], out: args[5])
+case "latency" where args.count == 6:
+    latency(pid: pid_t(args[2])!, samples: Int(args[3])!, out: args[4], fitted: args[5])
+case "frames" where args.count == 7:
+    frames(pid: pid_t(args[2])!, seconds: Double(args[3])!, go: args[4], out: args[5], fitted: args[6])
 case "coldstart" where args.count >= 5:
     coldstart(out: args[2], timeout: Double(args[3])!, exe: args[4], args: Array(args.dropFirst(5)))
 default:
