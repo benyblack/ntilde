@@ -5,7 +5,7 @@ date: 2026-12-03
 author: Behnam
 ---
 
-By the end of November Ntilde, a cross-platform terminal emulator, had caught up with Ghostty and passed iTerm2 on the shared compatibility tests: 64 supported rows each for Ntilde and Ghostty, 49 for iTerm2. If Ntilde was still behind the leading terminals, the gap had to be somewhere else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, where it stayed.
+By the end of November Ntilde, a cross-platform terminal emulator, had matched Ghostty's count and passed iTerm2's on the shared compatibility tests: 64 supported rows each for Ntilde and Ghostty, 49 for iTerm2. That made it a good time to look at something else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, and it kept gigabytes of it.
 
 Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes are merged into `main` and will be in the next release.
 
@@ -87,7 +87,7 @@ Frames got faster again: the median frame went from 14.1 to 11.0 ms for dense co
 
 After #1159 every burst still peaked at about 250 MB above where it settled, even plain text. The footprint category was "Owned physical footprint (unmapped) (graphics)", which is memory the GPU driver charges to the process. A Metal System Trace showed it wasn't Ntilde's: its own Metal objects never passed 66 MB, and the window's drawable is a single 9.7 MB texture, reused. Any frame after a quiet period triggers the pool, even echoing 1 KB, and it doesn't grow with the window size, the number of frames or the content. It is released about a second after drawing stops.
 
-The leaders pay it too. iTerm2 holds about 150 MB of it permanently. Ghostty holds about 149 MB while output arrives and drops to 5 MB a second later, which is exactly why its settled readings were either 77 or 229 MB.
+The leaders pay it too. In our trace iTerm2 held about 150 MB of it for as long as we watched. Ghostty holds about 149 MB while output arrives and drops to 5 MB a second later, which is exactly why its settled readings were either 77 or 229 MB.
 
 The only way to avoid it is to stop using the GPU:
 
@@ -130,6 +130,6 @@ Ntilde now uses far less memory than iTerm2 after colour-heavy output and is wit
 3. **Test a hypothesis by switching one thing off.** Turning off row-picture caching confirmed half of our theory in one run, and capping the GPU cache ruled out the obvious fix just as fast.
 4. **Measure the leaders with your own protocol before setting a target.** iTerm2's 338 MB at the end of our first session hid 745 MB after dense colours, and Ghostty's settled figure turned out to be either 77 or 229 MB.
 5. **Look for a copy behind a cache.** Both big wins were the same shape: a cached object kept something alive that was copied on every change, a 4 MB atlas or a 183 MB font.
-6. **Know when the remaining cost is the platform's.** The last 250 MB belongs to the GPU driver, and the leaders pay it too.
+6. **Know when the remaining cost is the platform's.** The last 250 MB of the peak belongs to the GPU driver, and the leaders pay it too.
 
 Memory was the biggest gap the benchmark found, but not the only one. In the benchmark before these changes, bulk output was 2.4–9.3 times slower than Ghostty, and key-to-screen latency was 14 ms behind iTerm2. We haven't measured those on the merged build yet, and they are next, with the same loop: measure, attribute, switch one thing off, fix, and measure again.
