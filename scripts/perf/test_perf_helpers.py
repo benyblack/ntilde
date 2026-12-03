@@ -95,10 +95,32 @@ class CleanupAcknowledgement(unittest.TestCase):
         self.assertEqual(helpers, [("iTermServer-", set())])
 
 
+@unittest.skipUnless(os.name == "posix", "needs POSIX permissions")
+class OutputDirectory(unittest.TestCase):
+    def test_an_output_directory_others_can_write_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.chmod(d, 0o777)
+            with self.assertRaises(SystemExit):
+                rl.require_private_dir(d)
+            os.chmod(d, 0o700)
+            rl.require_private_dir(d)
+            fresh = os.path.join(d, "new")
+            rl.require_private_dir(fresh)
+            self.assertEqual(os.stat(fresh).st_mode & 0o777, 0o700)
+
+    def test_the_shell_setup_lives_outside_the_output_directory(self):
+        with tempfile.TemporaryDirectory() as out:
+            h = rl.Harness(out, "termperf", "work", EXE, EXE)
+            self.addCleanup(rl.shutil.rmtree, h.private, True)
+            self.assertFalse(h.zdot.startswith(out))
+            self.assertEqual(os.stat(h.private).st_mode & 0o777, 0o700)
+
+
 class WorkDirectory(unittest.TestCase):
     def test_a_relative_workload_directory_becomes_absolute(self):
         with tempfile.TemporaryDirectory() as out:
             h = rl.Harness(out, "termperf", "perf-work", EXE, EXE)
+            self.addCleanup(rl.shutil.rmtree, h.private, True)
             self.assertEqual(h.work, os.path.abspath("perf-work"))
 
 

@@ -65,7 +65,10 @@ def size():
     return cols, rows
 
 
-def wait_go(path, timeout=120):
+def wait_go(path, timeout=120, ready=None):
+    """Signals readiness (when asked) and waits for the recorder's go file."""
+    if ready:
+        open(ready, "w").close()
     deadline = time.time() + timeout
     while not os.path.exists(path):
         if time.time() > deadline:
@@ -106,7 +109,7 @@ def op_cat(cmd):
         clear()
         sync()
         if cmd.get("go"):
-            wait_go(cmd["go"])
+            wait_go(cmd["go"], ready=cmd.get("ready"))
         t0 = time.perf_counter()
         subprocess.run(["/bin/cat", cmd["file"]], stdout=OUT, check=True)
         sync()
@@ -124,7 +127,7 @@ def op_paced(cmd):
         clear()
         sync()
         if cmd.get("go"):
-            wait_go(cmd["go"])
+            wait_go(cmd["go"], ready=cmd.get("ready"))
         start = time.perf_counter()
         i, next_t = 0, start
         while time.perf_counter() - start < seconds and i < len(lines):

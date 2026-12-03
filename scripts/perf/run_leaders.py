@@ -20,6 +20,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -63,6 +64,16 @@ def process_table(column="command"):
         if pid_text.isdigit():
             rows.append((int(pid_text), command.strip()))
     return rows
+
+
+def require_private_dir(path):
+    """The output directory holds the shells' control files: create it owner-only, or accept an existing one only when
+    this user owns it and no one else can write to it (a shared /tmp path controlled by another account is refused)."""
+    if not os.path.exists(path):
+        os.makedirs(path, mode=0o700)
+    st = os.lstat(path)
+    if not os.path.isdir(path) or os.path.islink(path) or st.st_uid != os.getuid() or st.st_mode & 0o022:
+        sys.exit(f"--out {path} must be a directory owned by this user and writable by no one else")
 
 
 def ancestors(pid, limit=64):
@@ -133,12 +144,15 @@ class Harness:
         ntilde_aot_exe = os.path.realpath(ntilde_aot_exe) if ntilde_aot_exe else ntilde_aot_exe
         # Absolute: the measured shell can start anywhere (the user's home), and term_job.py opens these paths there.
         self.out, self.termperf, self.work = out, termperf, os.path.abspath(work)
-        self.zdot = os.path.join(out, "zdot")
-        os.makedirs(self.zdot, exist_ok=True)
-        with open(os.path.join(self.zdot, ".zshrc"), "w") as f:
+        # The files the measured shells source live in a fresh owner-only directory, never in the (possibly shared,
+        # possibly pre-existing) output directory, so no other account can replace what runs in them.
+        self.private = tempfile.mkdtemp(prefix="ntilde-perf-shell-")
+        self.zdot = os.path.join(self.private, "zdot")
+        os.mkdir(self.zdot, 0o700)
+        with open(os.path.join(self.zdot, ".zshrc"), "x") as f:
             f.write(ZSHRC)
-        self.job = os.path.join(out, "job.zsh")
-        with open(self.job, "w") as f:
+        self.job = os.path.join(self.private, "job.zsh")
+        with open(self.job, "x") as f:
             f.write(JOB_ZSH)
         # One private app-data root per Ntilde variant; "-direct" is the diagnostic variant with the mux daemon off.
         self.ntilde_appdata = {}
@@ -330,11 +344,12 @@ class Harness:
         self.record_helpers(name, pid)
         open(os.path.join(ctrl, "quit"), "w").close()
         time.sleep(2.5)  # TMOUT=1 shells exit, windows close
-        # Quit this pid only: Cmd+Q through termperf, which types only while this pid is the active app. (A bundle-id
-        # AppleScript quit could reach the user's own instance.) SIGTERM to the pid is the fallback.
-        if self.apps[name]["bundle"] and self.is_our_app(pid):
+        # Quit this pid only: termperf asks that process's own application object to terminate (an Apple Event to it
+        # alone; neither a bundle-id quit, which could reach the user's instance, nor a keystroke, which goes to whatever
+        # app has focus). An identity-checked SIGTERM is the fallback.
+        if self.is_our_app(pid):
             try:
-                self.tp("key", pid, "cmd+q", check=False, timeout=30)
+                self.tp("terminate", pid, check=False, timeout=30)
             except subprocess.TimeoutExpired:
                 pass
         if self.alive(pid):
@@ -627,7 +642,8 @@ class Harness:
                 ("paced", {"op": "paced", "file": os.path.join(self.work, "ascii_ansi_50m.txt"), "lines_per_sec": 2000,
                            "seconds": 6}, 8)):
             go = os.path.join(ctrl, f"go-{label}")
-            cmd = {**cmd, "go": go}
+            ready = os.path.join(ctrl, f"ready-{label}")
+            cmd = {**cmd, "go": go, "ready": ready}
             out = os.path.join(ctrl, f"frames-{label}.json")
             n = state["n"]
             # Start the payload command first (it blocks on the go file), then the recorder creates the go file.
@@ -636,7 +652,9 @@ class Harness:
                 json.dump(cmd, f)
             os.rename(tmp, os.path.join(ctrl, f"cmd-{n}.json"))
             state["n"] += 1
-            time.sleep(1.0)
+            # The job says when its preparation (clear, DA1 sync, reading the payload) is done and it waits for the go
+            # file, so the recorder's clock starts at the payload, not at an assumed delay.
+            self.wait_file(ready, 120)
             self.tp("frames", pid, seconds, go, out)
             res = os.path.join(ctrl, f"res-{n}.json")
             self.wait_file(res, 600)
@@ -764,7 +782,7 @@ def main():
         parser.error(f"unrecognized arguments: {' '.join(a for a in extra if a != marker)}")
     if not os.environ.get("PERF_DESKTOP_LEASE"):
         sys.exit("run under scripts/perf/with-desktop-lock.mjs")
-    os.makedirs(args.out, exist_ok=True)
+    require_private_dir(args.out)
     h = Harness(os.path.abspath(args.out), args.termperf, args.work, args.ntilde, args.ntilde_aot)
     apps = args.apps.split(",")
     phases = args.phases.split(",")
@@ -776,7 +794,14 @@ def main():
         with open(results_path) as f:
             results = json.load(f)
 
-    results["versions"] = {name: v for name in apps if (v := h.installed_version(name))}  # what this run measured
+    # What this run measures. A checkpoint keeps the versions of apps not in this run, and refuses to mix two versions of
+    # one app in one results file (the tables label each app with a single version).
+    installed = {name: v for name in apps if (v := h.installed_version(name))}
+    recorded = results.setdefault("versions", {})
+    conflicts = {name: (recorded[name], v) for name, v in installed.items() if recorded.get(name) not in (None, v)}
+    if conflicts:
+        sys.exit(f"{args.out} holds results for other versions {conflicts}; use a new --out")
+    recorded.update(installed)
 
     def save():  # temp file + rename, so an interrupted dump never destroys the checkpoint
         tmp = results_path + ".tmp"
@@ -799,6 +824,7 @@ def main():
             complete = False
         if complete:
             open(ack, "w").close()
+        shutil.rmtree(h.private, ignore_errors=True)
     log("done")
 
 

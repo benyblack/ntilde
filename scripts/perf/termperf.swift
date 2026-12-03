@@ -5,6 +5,7 @@
 //
 //   termperf fit <pid> <tty> <cols> <rows> <x> <y>        place the app's main window and size it to an exact pty grid
 //   termperf key <pid> <spec>                            e.g. cmd+t, ctrl+shift+t; only while <pid> is the active app
+//   termperf terminate <pid>                             ask that one app to quit (NSRunningApplication.terminate)
 //   termperf latency <pid> <samples> <out.json>          typometer-style key-to-screen latency
 //   termperf frames <pid> <seconds> <go-file> <out.json> composited frame times of the window while output runs
 //   termperf coldstart <out.json> <timeout-s> <exe> [args...]   launch exe, time until the magenta marker is on screen
@@ -122,6 +123,23 @@ func occluded(_ pid: pid_t, _ region: CGRect) -> Bool {
     return true
 }
 
+/// On-screen, normal-layer window bounds of `pid` (CG global coordinates).
+func windowRects(_ pid: pid_t) -> [CGRect] {
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
+    return list.compactMap { w in
+        guard (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int ?? 0) == 0,
+              let b = w[kCGWindowBounds as String] else { return nil }
+        return CGRect(dictionaryRepresentation: b as! CFDictionary)
+    }
+}
+
+/// Asks `pid` to quit through its own application object (an Apple Event to that process only, never a keystroke
+/// that whichever app has focus would receive). Returns whether the request was sent.
+func terminateApp(_ pid: pid_t) -> Bool {
+    guard let app = NSRunningApplication(processIdentifier: pid) else { return false }
+    return app.terminate()
+}
+
 func ptySize(_ ttyPath: String) -> (cols: Int, rows: Int) {
     let fd = open(ttyPath, O_RDONLY | O_NOCTTY | O_NONBLOCK)
     if fd < 0 { fail("cannot open \(ttyPath)") }
@@ -225,10 +243,13 @@ func keySpec(_ spec: String) -> (CGKeyCode, CGEventFlags) {
 // MARK: - Capture
 
 final class FrameSink: NSObject, SCStreamOutput {
-    struct Frame { let displayTime: UInt64; let arrival: UInt64; let hash: UInt64; let magenta: Int }
+    struct Frame { let displayTime: UInt64; let arrival: UInt64; let hash: UInt64; let magenta: Int; let magentaRect: CGRect? }
     let lock = NSLock()
     var frames: [Frame] = []
     var countMagenta = false
+    /// Where the captured image sits in CG global coordinates, and its pixels per point, to place magenta pixels.
+    var origin = CGPoint.zero
+    var scale: CGFloat = 1
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen,
@@ -243,6 +264,7 @@ final class FrameSink: NSObject, SCStreamOutput {
         let bytesPerRow = CVPixelBufferGetBytesPerRow(buffer), height = CVPixelBufferGetHeight(buffer), width = CVPixelBufferGetWidth(buffer)
         var hash: UInt64 = 1469598103934665603
         var magenta = 0
+        var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
         for y in 0..<height {
             let row = base.advanced(by: y * bytesPerRow)
             let words = row.assumingMemoryBound(to: UInt64.self)
@@ -252,12 +274,17 @@ final class FrameSink: NSObject, SCStreamOutput {
                 var x = 0
                 while x < width { // BGRA
                     let b = px[x * 4], g = px[x * 4 + 1], r = px[x * 4 + 2]
-                    if r > 200 && b > 200 && g < 70 { magenta += 1 }
+                    if r > 200 && b > 200 && g < 70 {
+                        magenta += 1
+                        minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+                    }
                     x += 2
                 }
             }
         }
-        lock.lock(); frames.append(Frame(displayTime: displayTime, arrival: arrival, hash: hash, magenta: magenta)); lock.unlock()
+        let rect = maxX < 0 ? nil : CGRect(x: origin.x + CGFloat(minX) / scale, y: origin.y + CGFloat(minY) / scale,
+                                           width: CGFloat(maxX - minX + 1) / scale, height: CGFloat(maxY - minY + 1) / scale)
+        lock.lock(); frames.append(Frame(displayTime: displayTime, arrival: arrival, hash: hash, magenta: magenta, magentaRect: rect)); lock.unlock()
     }
 
     func snapshot() -> [Frame] { lock.lock(); defer { lock.unlock() }; return frames }
@@ -435,6 +462,7 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
     var sinks: [FrameSink] = []
     for display in content.displays {
         let sink = FrameSink(); sink.countMagenta = true
+        sink.origin = CGDisplayBounds(display.displayID).origin; sink.scale = 0.5
         sinks.append(sink)
         streams.append(startStream(globalRect: nil, display: display, sink: sink, scale: 0.5, fps: 120))
     }
@@ -452,12 +480,24 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
     try! process.run()
     // Record the pid for the desktop lease at once, so a crash or timeout of this tool cannot leave an unrecorded app.
     appendToPidsFile("\(process.processIdentifier) \(Int(wall0))") // start token: lets cleanup tell a reused pid apart
+    // The marker counts only inside the launched app's own window: magenta elsewhere (a notification, another app)
+    // is not the terminal drawing. A candidate waits until the app's window is listed, then is accepted or dropped.
     var hit: UInt64?
+    var seen = Array(repeating: 0, count: sinks.count)
+    var pending: [FrameSink.Frame] = []
     while hit == nil && machMs(Int64(now() - t0)) < timeout * 1000 {
         sleepMs(2)
-        for sink in sinks {
-            if let f = sink.snapshot().first(where: { $0.magenta > 300 && $0.displayTime >= t0 }) { hit = f.displayTime }
+        for (i, sink) in sinks.enumerated() {
+            let frames = sink.snapshot()
+            pending += frames[seen[i]...].filter { $0.magenta > 300 && $0.displayTime >= t0 && $0.magentaRect != nil }
+            seen[i] = frames.count
         }
+        if pending.isEmpty { continue }
+        let windows = windowRects(process.processIdentifier)
+        if windows.isEmpty { continue }
+        pending.sort { $0.displayTime < $1.displayTime }
+        if let f = pending.first(where: { f in windows.contains { $0.insetBy(dx: -4, dy: -4).contains(f.magentaRect!) } }) { hit = f.displayTime }
+        pending.removeAll()
     }
     for s in streams { stopStream(s) }
     var result: [String: Any] = ["pid": process.processIdentifier, "launchWall": wall0]
@@ -477,6 +517,8 @@ case "key" where args.count == 4:
     requireFront(pid)
     let (key, flags) = keySpec(args[3])
     post(pid: pid, key: key, flags: flags)
+case "terminate" where args.count == 3:
+    exit(terminateApp(pid_t(args[2])!) ? 0 : 4)
 case "latency" where args.count == 5:
     latency(pid: pid_t(args[2])!, samples: Int(args[3])!, out: args[4])
 case "frames" where args.count == 6:
