@@ -63,4 +63,4 @@
 | iTerm2 3.7.9 | paced | 58 | 16.7 / 25.0 | 36.1% | 0.0% | 42 |
 | iTerm2 3.7.9 | flood | 21 | 50.0 / 66.7 | 100.0% | 50.0% | 67 |
 
-Ntilde (AOT) render metrics (FrameTimeMs, 1304 frames over the flood + paced workloads, from ntilde-aot-render-metrics.jsonl): median 2.54, p95 3.59, max 23.8 ms; 0.5% over 8.3 ms, 0.2% over 16.7 ms
+Ntilde (AOT) render metrics (FrameTimeMs, 1304 frames over the flood + paced workloads, from ntilde-aot-render-metrics.jsonl): median 2.54, p95 3.60, max 23.8 ms; 0.5% over 8.3 ms, 0.2% over 16.7 ms

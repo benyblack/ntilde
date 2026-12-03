@@ -86,6 +86,7 @@ class Harness:
             "ntilde-aot-direct": {"exe": ntilde_aot_exe, "args": [], "bundle": None, "newtab": "cmd+t"},
         }
         self.pids_file = os.environ.get("PERF_LAUNCHED_PIDS_FILE")
+        self.preexisting = {}  # helper pids that were running before this harness launched the app (not ours)
 
     # ---- process control -------------------------------------------------------------------------------
     def env(self, name, ctrl, extra=None):
@@ -127,7 +128,18 @@ class Harness:
         else:
             return []
         out = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True).stdout.split()
-        return [int(p) for p in out]
+        return [int(p) for p in out if int(p) not in self.preexisting.get(name, ())]
+
+    def note_preexisting_helpers(self, name):
+        """Called before each launch, so a helper of the user's own copy of the app is neither measured nor recorded."""
+        self.preexisting[name] = set()
+        self.preexisting[name] = set(self.helper_pids(name, 0))
+
+    def record_helpers(self, name, pid):
+        """Helpers outlive the app (the mux daemon by design; iTermServer until its shells exit), so they go into the
+        lease's launched-pids file too: if one survives the run, the wrapper retains the lease instead of releasing it."""
+        for helper in self.helper_pids(name, pid):
+            self.record_pid(helper)
 
     def stop_ntilde_daemon(self, name):
         """The daemon keeps the environment of the launch that started it and would serve the next launch's shells,
@@ -142,6 +154,7 @@ class Harness:
                 os.kill(helper, signal.SIGKILL)
 
     def quit(self, name, pid, ctrl):
+        self.record_helpers(name, pid)
         open(os.path.join(ctrl, "quit"), "w").close()
         time.sleep(2.5)  # TMOUT=1 shells exit, windows close
         bundle = self.apps[name]["bundle"]
@@ -172,6 +185,7 @@ class Harness:
     def launch(self, name, ctrl, extra_env=None):
         if name.startswith("ntilde"):
             self.stop_ntilde_daemon(name)
+        self.note_preexisting_helpers(name)
         app = self.apps[name]
         log_path = os.path.join(ctrl, "app.log")
         proc = subprocess.Popen([app["exe"], *app["args"]], env=self.env(name, ctrl, extra_env), stdout=open(log_path, "w"),
@@ -222,11 +236,13 @@ class Harness:
         app = self.apps[name]
         if name.startswith("ntilde"):
             self.stop_ntilde_daemon(name)
+        self.note_preexisting_helpers(name)
         extra = {"PERF_COLDSTART": "1"}
         if name.startswith("ntilde"):  # Ntilde's own phase timestamps (docs/performance/startup-measurement.md)
             extra.update({"NTILDE_STARTUP_METRICS": "1", "NTILDE_STARTUP_METRICS_OUT": os.path.join(ctrl, "startup_metrics.jsonl")})
         env = self.env(name, ctrl, extra)
         result_path = os.path.join(ctrl, "coldstart.json")
+        # termperf appends the app's pid to PERF_LAUNCHED_PIDS_FILE itself, right after spawning it.
         r = subprocess.run([self.termperf, "coldstart", result_path, "20", app["exe"], *app["args"]], env=env,
                            capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
@@ -234,7 +250,6 @@ class Harness:
         with open(result_path) as f:
             result = json.load(f)
         pid = result["pid"]
-        self.record_pid(pid)
         time.sleep(1.0)
         ready = [p for p in os.listdir(ctrl) if p.startswith("shell-ready-")]
         if ready:
@@ -266,6 +281,18 @@ class Harness:
             raise RuntimeError(f"{cmd['op']} failed: {result}")
         return result
 
+    def fit_grid(self, name, pid, tty, ctrl, state):
+        """Places the window and sizes it to the target grid; raises unless the shell's own tty reports COLS x ROWS.
+        termperf fit exits 3 when it cannot converge, and the job's size op returns whatever size it ends at, so both
+        are checked: no reading is ever taken from a window of another size."""
+        time.sleep(1.5)
+        self.record_helpers(name, pid)
+        fit = self.tp("fit", pid, tty, COLS, ROWS, *PLACE, check=False)
+        size = self.command(ctrl, state, {"op": "size", "cols": COLS, "rows": ROWS, "timeout": 10})
+        if fit.returncode != 0 or (size["cols"], size["rows"]) != (COLS, ROWS):
+            raise RuntimeError(f"grid is {size['cols']}x{size['rows']} (fit exit {fit.returncode}): {fit.stdout} {fit.stderr}")
+        return fit.stdout.strip()
+
     def wait_file(self, path, timeout=60):
         deadline = time.time() + timeout
         while not os.path.exists(path):
@@ -286,12 +313,7 @@ class Harness:
             self.wait_file(os.path.join(ctrl, "job-ready"), 60)
             with open(os.path.join(ctrl, "job-ready")) as f:
                 tty = json.load(f)["tty"]
-            time.sleep(1.5)
-            fit = self.tp("fit", pid, tty, COLS, ROWS, *PLACE, check=False)
-            result["fit"] = fit.stdout.strip()
-            size = self.command(ctrl, state, {"op": "size", "cols": COLS, "rows": ROWS, "timeout": 10})
-            if (size["cols"], size["rows"]) != (COLS, ROWS):
-                raise RuntimeError(f"grid is {size['cols']}x{size['rows']}, fit said {fit.stdout} {fit.stderr}")
+            result["fit"] = self.fit_grid(name, pid, tty, ctrl, state)
             log(f"{name}#{index}: grid {COLS}x{ROWS} ok, pid {pid}")
             if metrics:
                 result["frames"] = self.frame_runs(name, pid, ctrl, state)
@@ -331,8 +353,7 @@ class Harness:
             self.wait_file(os.path.join(ctrl, "job-ready"), 60)
             with open(os.path.join(ctrl, "job-ready")) as f:
                 tty = json.load(f)["tty"]
-            time.sleep(1.5)
-            self.tp("fit", pid, tty, COLS, ROWS, *PLACE, check=False)
+            result["fit"] = self.fit_grid(name, pid, tty, ctrl, state)
             time.sleep(6)
             result["idle"] = self.memory(name, pid)
             result["tabs4"] = self.tabs(name, pid, ctrl)
@@ -453,6 +474,16 @@ def main():
         with open(results_path, "w") as f:
             json.dump(results, f, indent=1)
 
+    try:
+        run_phases(h, apps, phases, args, results, save)
+    finally:
+        for name in apps:  # leave no daemon of ours behind, whatever failed
+            if name.startswith("ntilde"):
+                h.stop_ntilde_daemon(name)
+    log("done")
+
+
+def run_phases(h, apps, phases, args, results, save):
     if "coldstart" in phases:
         # One unmeasured launch per app warms the page cache, then round-robin so drift hits every app alike.
         for name in apps:
@@ -480,7 +511,6 @@ def main():
         for i in range(args.sessions):
             results["metrics"].append(guarded(lambda: h.session(name, i, 0, 0, metrics=True), name, i))
             save()
-    log("done")
 
 
 if __name__ == "__main__":

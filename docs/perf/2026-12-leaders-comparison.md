@@ -16,8 +16,11 @@ memory are not gaps.
 | 5 | Frame pacing under output | ~60 updates/s, 4–16% skipped 60 Hz updates, no stall ≥ 50 ms | same band | worst (36% skipped, 21 updates/s under a flood) | No measurable gap at the resolution available |
 | — | Baseline memory | **175 MB idle, 226 MB with 4 tabs** | 230 / 260 MB | 281 / 304 MB | No gap: Ntilde is lowest |
 
-Gap 1 now has a confirmed cause and two open fix PRs: benyblack/ntilde#1158 and #1159. With both, the dense and CJK
-cats settle at 0.24 and 0.35 GB instead of 2.2–5.3 GB; see Gap 1, "Fixes in review".
+Gap 1 now has a confirmed cause and a fix: benyblack/ntilde#1159 was folded into #1158, which merged into `main` as
+`9b11d0a3` after these measurements. With it, the dense and CJK cats settle at 0.24 and 0.35 GB instead of 2.2–5.3 GB;
+see Gap 1, "Fixes".
+
+Latency figures include a harness offset of at least about 10 ms that is the same for every app; see section 1.
 
 Ntilde means the NativeAOT publish of `main` at `0e635309` throughout: that is what releases ship
 (`PublishAot` in `src/Ntilde.App/Ntilde.App.csproj:11`). The plain `scripts/build.sh build -c Release` output is a JIT
@@ -71,13 +74,21 @@ build. It is reported too, because its startup is very different.
    avoid building and running third-party code.
 2. **Key-to-screen latency** (typometer method). `scripts/perf/termperf.swift` posts an `x` key event through the HID
    event tap, then streams the window region with ScreenCaptureKit and reports `displayTime` of the first composited
-   frame whose pixels differ, minus `mach_absolute_time()` taken just before the post. The terminal runs canonical-mode
+   frame whose pixels differ, minus `mach_absolute_time()` taken before the post. The terminal runs canonical-mode
    `read` with kernel echo, so no shell or line editor is in the path. The cursor is a steady block (DECSCUSR 2), so a
    blinking cursor can't produce a false change. Each sample waits for 100 ms of screen quiet plus a 40–140 ms random gap.
    200 samples × 3 sessions per app. The figure stops at the WindowServer's composited frame, not at the panel. Panel
    scan-out adds the same time for every app, so the comparison between apps holds, but absolute numbers are not "glass"
    latency. Safety: every key event is posted only after an immediate check that the target app is the active app. If
    it isn't, injection waits and then aborts.
+
+   **The latency figures here carry a harness offset.** In these runs the time origin was taken before that focus
+   check, and the check spins the run loop for 10 ms before the key-down is posted. So every latency in this report
+   includes at least about 10 ms of harness time that is not key-to-frame time. The offset is the same code path for
+   every app, so the differences between apps (+14 ms vs iTerm2, +4 ms vs Ghostty) hold, but the absolute values are
+   inflated by at least that much. The harness now takes the origin inside the post, after the check and immediately
+   before the key-down (`scripts/perf/termperf.swift`, `post`). These runs were not repeated with it. Also, the
+   line resets every 60 keys used up a sample slot, so each session measured 197 keys, not 200 (591 per app).
 3. **Cold start**: from `exec` of the app binary to the first composited frame showing a magenta block printed by
    `.zshrc` (ScreenCaptureKit on every display). The shell's own start time is recorded too (`$EPOCHREALTIME` against
    the launch wall clock). There is one unmeasured warm-up launch per app, then 10 launches interleaved in a random
@@ -91,8 +102,10 @@ build. It is reported too, because its startup is very different.
    - **During the main session**: after start, after 100k lines (`lines_100k.txt`), and at the end of the session.
      The end-of-session reading comes after the throughput, pacing and latency steps (about 1 GB of mixed output)
      with 3 extra tabs.
-5. **Frame pacing**: the same window capture during (a) a paced build-log stream of 2,000 coloured lines/s for 6 s, and
-   (b) a full-speed `cat` of 20 MiB. For Ntilde, `NTILDE_RENDER_METRICS` per-frame `FrameTimeMs` was also recorded, in
+5. **Frame pacing**: the same window capture during (a) a paced build-log stream scheduled at 2,000 coloured lines/s
+   for 6 s, and
+   (b) a full-speed `cat` of 20 MiB. The paced rate is the writer's schedule, not a measured delivery rate: when a
+   write blocks, the writer skips the later sleeps to catch up, so the terminal can receive bursts. For Ntilde, `NTILDE_RENDER_METRICS` per-frame `FrameTimeMs` was also recorded, in
    separate sessions so the logging couldn't affect the other numbers.
 
 Everything ran under the shared desktop lease (`scripts/perf/with-desktop-lock.mjs` →
@@ -308,7 +321,7 @@ launch per run and one `cat` per launch (`atlas_exp.py`).
      `GRContext.PurgeUnlockedResources` through the lease (`TerminalDrawOperation.cs:384-385`) on the next idle tick.
    - One later frame gave back about 3.7 GB in the runs above.
 
-**Fixes in review (open, not in the `main` measured here).** Two stacked PRs take a different route to fix 1. A
+**Fixes (merged into `main` as `9b11d0a3`, after the `main` measured here).** Two stacked PRs take a different route to fix 1. A
 pre-pass would run the row-drawing path twice per frame, and that path is already Gap 2, so they shrink each
 generation instead:
 - [benyblack/ntilde#1158](https://github.com/benyblack/ntilde/pull/1158) splits the atlas into 256² pages. Only the
@@ -321,7 +334,9 @@ generation instead:
   - It sizes `DrawAtlas` arrays exactly, so calls no longer draw a tail of empty sprites.
 
 They were measured with this harness: NativeAOT, a fresh launch per run, and two reps per cell. "Settled" is 30 s after
-the cat, and "peak" is the app's lifetime peak.
+the cat, and "peak" is the app's lifetime peak. Settled includes the pty-host helper (Ntilde's mux daemon, iTerm2's
+`iTermServer`), while peak is the app process alone, as in the published memory article. So a peak below the settled
+figure, as for iTerm2 on `vt_dense_cells`, is expected: the difference is at least the helper's share.
 
 | Workload (MB) | `main` settled / peak | #1158 settled / peak | #1159 settled / peak | Ghostty 1.4.0 settled / peak | iTerm2 3.7.9 settled / peak |
 | --- | --- | --- | --- | --- | --- |
@@ -349,8 +364,11 @@ daemon's part grew from 22 to 51 MB with 100k lines. This is small next to the a
 **Evidence.**
 - 25–57 MB/s against Ghostty's 140–239 MB/s, on every workload. The ratio is largest for plain scrolling text (9.3×)
   and smallest for attribute-dense redraws (2.4×).
-- Turning the mux daemon off makes almost no difference (23.6–74.2 MB/s). So the second parse in the daemon, and the
-  IPC, are not what sets the ceiling.
+- Turning the mux daemon off (`SessionPersistence: "Off"`) changes throughput by −11% to −3% on six of the seven
+  workloads. On those, the second parse in the daemon and the IPC are not what sets the ceiling.
+- `vt_dense_cells` is the exception: 74.2 MB/s with the mux off against 57.1 MB/s with it on, about 30% faster, and the
+  IQRs (73.8–74.6 and 56.7–58.0) do not overlap. On attribute-dense output, the daemon path does cost throughput; why
+  was not investigated.
 - A 5 s `sample` of the AOT daemon during an `ascii_ansi` flood (`data/2026-12-leaders/profile-flood-sample.txt`):
   - the single `MuxParse` thread spends about 92% of its samples in `ProcessChunk`;
   - most of that is `AnsiParser.ProcessOutput → FlushText → TerminalBuffer.WriteContent → WriteContentCore`, then
@@ -358,7 +376,7 @@ daemon's part grew from 22 to 51 MB with 100k lines. This is small next to the a
     `Rune.GetUnicodeCategory` and `NextTextElementLength`;
   - the `PtyRead` thread spends its time blocked, spin-waiting on the full parse queue.
 
-So the ceiling is the per-character cost of the VT write path, on one thread.
+So on the text-heavy workloads the ceiling is the per-character cost of the VT write path, on one thread.
 
 **Code path.**
 - Printable bytes are widened to UTF-16 and accumulated in a `StringBuilder`, then materialised as a new `string` per
@@ -381,7 +399,9 @@ So the ceiling is the per-character cost of the VT write path, on one thread.
 ### Gap 3: key-to-screen latency, +14 ms vs iTerm2, +4 ms vs Ghostty (median)
 
 **Evidence.**
-- Median 46.2 ms (p95 55.7) against iTerm2's 32.4 (37.2) and Ghostty's 42.4 (50.3).
+- Median 46.2 ms (p95 55.7) against iTerm2's 32.4 (37.2) and Ghostty's 42.4 (50.3). Every figure includes the harness
+  offset described in section 1 (at least about 10 ms, the same for every app), so the gaps hold but the absolute
+  values are high.
 - With the mux off, Ntilde measures 46.4 ms, so the extra IPC hop through the daemon is not the cause.
 - Ntilde's own render time is about 2.5 ms per frame, so drawing isn't the cause either.
 
@@ -430,6 +450,13 @@ python3 -I scripts/perf/gen_workloads.py /tmp/perf-work
 
 ```bash
 swiftc -O scripts/perf/termperf.swift -o /tmp/termperf
+```
+
+The run below includes the JIT build (app name `ntilde`), which the harness looks for at
+`src/Ntilde.App/bin/Release/net10.0/Ntilde` (or pass `--ntilde`). Build it first, or drop `ntilde` from `--apps`:
+
+```bash
+scripts/build.sh build -c Release src/Ntilde.App
 ```
 
 ```bash

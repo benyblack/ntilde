@@ -126,26 +126,38 @@ func fit(pid: pid_t, tty: String, cols: Int, rows: Int, origin: CGPoint) {
 
 let keyCodes: [String: CGKeyCode] = ["a": 0, "s": 1, "d": 2, "f": 3, "x": 7, "t": 17, "return": 36, "w": 13, "q": 12]
 
-func post(pid: pid_t, key: CGKeyCode, flags: CGEventFlags) {
+/// Posts one key press (modifiers as their own key events) and returns the mach time taken immediately before the
+/// first event was posted, after the focus check: the origin for latency measurement.
+@discardableResult
+func post(pid: pid_t, key: CGKeyCode, flags: CGEventFlags) -> UInt64 {
     let source = CGEventSource(stateID: .hidSystemState)
     // Modifiers are pressed as their own key events (a flag on the key event alone does not reach menu shortcuts).
     let modifiers: [(CGEventFlags, CGKeyCode)] = [(.maskCommand, 55), (.maskShift, 56), (.maskControl, 59), (.maskAlternate, 58)]
+    let pressed = modifiers.filter { flags.contains($0.0) }
     var held: CGEventFlags = []
-    var events: [CGEvent] = []
-    for (flag, code) in modifiers where flags.contains(flag) {
-        held.insert(flag)
-        let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)!; e.flags = held; events.append(e)
+    var keyIsDown = false
+    var firstPost: UInt64 = 0
+    func send(_ code: CGKeyCode, down: Bool) {
+        let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)!
+        e.flags = held
+        if firstPost == 0 { firstPost = now() }
+        e.post(tap: .cghidEventTap)
+        usleep(2000)
     }
-    let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)!; down.flags = held; events.append(down)
-    let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)!; up.flags = held; events.append(up)
-    for (flag, code) in modifiers.reversed() where flags.contains(flag) {
-        held.remove(flag)
-        let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)!; e.flags = held; events.append(e)
+    // Re-check immediately before every event: the HID tap delivers to the active app, so this is the guard that keeps
+    // keystrokes out of whatever the user may have switched to. If focus moved mid-sequence, release what is already
+    // down (a key-up reaching another app is harmless; a stuck modifier or auto-repeating key is not) and stop.
+    func ensureFront() {
+        guard frontmostWindowPid() != pid else { return }
+        if keyIsDown { send(key, down: false) }
+        for (flag, code) in pressed.reversed() where held.contains(flag) { held.remove(flag); send(code, down: false) }
+        fail("target pid \(pid) lost focus; refusing to type")
     }
-    // Re-check immediately before posting: the HID tap delivers to the active app, so this is the guard
-    // that keeps keystrokes out of whatever the user may have switched to.
-    guard frontmostWindowPid() == pid else { fail("target pid \(pid) lost focus; refusing to type") }
-    for e in events { e.post(tap: .cghidEventTap); usleep(2000) }
+    for (flag, code) in pressed { ensureFront(); held.insert(flag); send(code, down: true) }
+    ensureFront(); send(key, down: true); keyIsDown = true
+    ensureFront(); send(key, down: false); keyIsDown = false
+    for (flag, code) in pressed.reversed() { ensureFront(); held.remove(flag); send(code, down: false) }
+    return firstPost
 }
 
 /// Waits (bounded) until the target is the active app; never types otherwise.
@@ -286,7 +298,8 @@ func latency(pid: pid_t, samples: Int, out: String) {
     var results: [[String: Any]] = []
     var missed = 0
     var column = 0
-    for i in 0..<samples {
+    var attempts = 0 // measured key presses only: the unmeasured line resets do not use up a sample
+    while attempts < samples {
         // Quiet: no new frame for 100 ms.
         var stableSince = now(), lastCount = sink.snapshot().count
         while machMs(Int64(now() - stableSince)) < 100 {
@@ -303,8 +316,11 @@ func latency(pid: pid_t, samples: Int, out: String) {
             sleepMs(150)
             continue
         }
-        let t0 = now()
-        post(pid: pid, key: 7, flags: []) // 'x'
+        let i = attempts
+        attempts += 1
+        // The origin is taken inside post, after its focus check and right before the key-down is posted, so neither
+        // the check's run-loop spin nor a frame drawn during it counts toward the latency.
+        let t0 = post(pid: pid, key: 7, flags: []) // 'x'
         column += 1
         var found: FrameSink.Frame?
         let deadline = t0 + UInt64(1_000_000_000.0 * Double(timebase.denom) / Double(timebase.numer))
@@ -361,6 +377,13 @@ func coldstart(out: String, timeout: Double, exe: String, args: [String]) {
     let wall0 = Date().timeIntervalSince1970
     let t0 = now()
     try! process.run()
+    // Record the pid for the desktop lease at once, so a crash or timeout of this tool cannot leave an unrecorded app.
+    if let pidsFile = ProcessInfo.processInfo.environment["PERF_LAUNCHED_PIDS_FILE"], let h = FileHandle(forWritingAtPath: pidsFile)
+        ?? (FileManager.default.createFile(atPath: pidsFile, contents: nil) ? FileHandle(forWritingAtPath: pidsFile) : nil) {
+        h.seekToEndOfFile()
+        h.write("\(process.processIdentifier)\n".data(using: .utf8)!)
+        h.closeFile()
+    }
     var hit: UInt64?
     while hit == nil && machMs(Int64(now() - t0)) < timeout * 1000 {
         sleepMs(2)

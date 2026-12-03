@@ -3,6 +3,10 @@
 
 Usage: python3 -I scripts/perf/analyze.py OUT_JSON RESULTS.json [RESULTS.json ...]
 Later files override earlier ones per app (so an extra ntilde-aot run can be merged in).
+
+Render metrics are read from the harness's own layout, <results dir>/sessions/<app>-NN-metrics/render_metrics.jsonl.
+When that is absent, as in the committed docs/perf/data/2026-12-leaders/, the per-app concatenation
+<results dir>/<app>-render-metrics.jsonl is read instead.
 """
 import json
 import os
@@ -61,7 +65,7 @@ def frame_stats(run):
 def main():
     out_json, paths = sys.argv[1], sys.argv[2:]
     data = load(paths)
-    apps = [a for a in ORDER if a in data["sessions"] or a in data["coldstart"]]
+    apps = [a for a in ORDER if any(a in data[kind] for kind in ("sessions", "coldstart", "memory", "metrics"))]
     summary = {}
     lines = []
 
@@ -109,8 +113,8 @@ def main():
         shell = [r["shellStartedMs"] for r in runs if r.get("shellStartedMs") is not None]
         summary.setdefault(app, {})["coldstart"] = {**st, "shellMedian": statistics.median(shell) if shell else None,
                                                      "raw": [r["markerMs"] for r in runs]}
-        lines.append(f"| {LABEL[app]} | {st['n']} | {fmt(st)} | {st['min']:.0f}–{st['max']:.0f} | "
-                     f"{statistics.median(shell):.0f} |" if shell else "| – |")
+        shell_cell = f"{statistics.median(shell):.0f}" if shell else "–"
+        lines.append(f"| {LABEL[app]} | {st['n']} | {fmt(st)} | {st['min']:.0f}–{st['max']:.0f} | {shell_cell} |")
 
     # Memory
     lines.append("\n### Memory during the main session (MB, physical footprint incl. pty-host helper; median over sessions (min–max))\n")
@@ -161,7 +165,7 @@ def main():
             ups = statistics.median(f["updatesPerSec"] for f in fs)
             skip = sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan")
             stall = sum(g >= 50 for g in gaps) / len(gaps) if gaps else float("nan")
-            worst = max(f["maxGap"] for f in fs)
+            worst = max(gaps)  # per-session maxGap is NaN for a session with no gaps; never let NaN reach the JSON
             summary.setdefault(app, {}).setdefault("frames", {})[label] = {"updatesPerSec": ups, "gapMedian": q(gaps, 0.5),
                                                                             "gapP95": q(gaps, 0.95), "skipShare": skip,
                                                                             "stallShare": stall, "worst": worst, "nGaps": len(gaps)}
@@ -169,16 +173,25 @@ def main():
 
     # Ntilde render metrics
     for app in [a for a in apps if a.startswith("ntilde")]:
-        ft = []
-        for s in data["metrics"].get(app, []):
+        ft, sources = [], []
+        runs = [s for s in data["metrics"].get(app, []) if "error" not in s]
+        for s in runs:
             path = os.path.join(s["_base"], "sessions", f"{app}-{s['index']:02d}-metrics", "render_metrics.jsonl")
-            if "error" not in s and os.path.exists(path):
+            if os.path.exists(path):
                 ft += [json.loads(l)["FrameTimeMs"] for l in open(path) if l.strip()]
+                sources.append(path)
+        if not sources:  # the committed, flattened layout: one file per app beside the results
+            for base in sorted({s["_base"] for s in runs}):
+                path = os.path.join(base, f"{app}-render-metrics.jsonl")
+                if os.path.exists(path):
+                    ft += [json.loads(l)["FrameTimeMs"] for l in open(path) if l.strip()]
+                    sources.append(os.path.basename(path))
         if ft:
             st = stats(ft)
             summary.setdefault(app, {})["renderFrameTimeMs"] = {**st, "over8ms": sum(t > 8.33 for t in ft) / len(ft),
                                                                 "over16ms": sum(t > 16.7 for t in ft) / len(ft)}
-            lines.append(f"\n{LABEL[app]} render metrics (FrameTimeMs, {st['n']} frames over the flood + paced workloads): "
+            source = f", from {', '.join(sources)}" if all(os.sep not in x for x in sources) else ""
+            lines.append(f"\n{LABEL[app]} render metrics (FrameTimeMs, {st['n']} frames over the flood + paced workloads{source}): "
                          f"median {st['median']:.2f}, p95 {st['p95']:.2f}, max {st['max']:.1f} ms; "
                          f"{summary[app]['renderFrameTimeMs']['over8ms'] * 100:.1f}% over 8.3 ms, "
                          f"{summary[app]['renderFrameTimeMs']['over16ms'] * 100:.1f}% over 16.7 ms")
