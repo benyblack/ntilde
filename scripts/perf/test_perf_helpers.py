@@ -95,6 +95,21 @@ class CleanupAcknowledgement(unittest.TestCase):
         self.assertEqual(helpers, [("iTermServer-", set())])
 
 
+class OtherInstances(unittest.TestCase):
+    def test_an_install_path_with_spaces_is_recognised_from_the_executable_not_the_command_line(self):
+        h = rl.Harness.__new__(rl.Harness)
+        h.apps = {"ghostty": {"exe": "/Applications/Ghostty.app/Contents/MacOS/ghostty"}, "ntilde": {"exe": EXE}}
+        table = {"comm": [(10, "/Applications/Terminal Apps/Ghostty.app/Contents/MacOS/ghostty"), (11, EXE),
+                          (12, "/usr/bin/python3")]}
+        original = rl.process_table
+        rl.process_table = lambda column="command": table[column]
+        try:
+            self.assertEqual(h.other_instances("ghostty"), [10])
+            self.assertEqual(h.other_instances("ntilde"), [11])
+        finally:
+            rl.process_table = original
+
+
 @unittest.skipUnless(os.name == "posix" and shutil.which("ps"), "needs ps")
 class ShellAncestry(unittest.TestCase):
     def test_the_parent_chain_reaches_this_process_parent(self):

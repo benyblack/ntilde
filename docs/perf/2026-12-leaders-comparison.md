@@ -51,8 +51,11 @@ build. It is reported too, because its startup is very different.
   (`src/Ntilde.App/Shell/TerminalSettings.cs:15`), and `SessionPersistence = KeepOnClose`
   (`TerminalSettings.cs:125`), so shells run in the `ntilde mux serve` daemon. Each launch starts with no daemon running
   (the first-launch path), and the daemon is stopped after each launch.
-- Every window was moved to the built-in 120 Hz display and sized through Accessibility to an exact **120×40** pty grid
-  (checked with `TIOCGWINSZ`) before anything was timed.
+- In every fitted session (throughput, latency, memory, pacing and render metrics), the window was moved to the built-in
+  120 Hz display and sized through Accessibility to an exact **120×40** pty grid (checked with `TIOCGWINSZ`) before
+  anything was timed. Cold starts are the exception: no window is moved or resized (only Ghostty's command line asks
+  for 120×40), and the marker is detected on whichever display the window opens (`scripts/perf/termperf.swift`,
+  `coldstart`).
 - Every app ran the login `zsh` with a private `ZDOTDIR`. Its `.zshrc` hands the session to `scripts/perf/term_job.py`,
   so the shell, prompt and environment were identical in all three apps and no app's configuration had to be changed.
 - Default scrollback differs by app and was left at the defaults: Ghostty 50 MB (`scrollback-limit-bytes = 50000000` in `ghostty +show-config --default`), iTerm2 1,000 lines, Ntilde 10,000 lines.

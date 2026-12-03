@@ -50,10 +50,11 @@ printf '\\e[2 q'
 '''
 
 
-def process_table():
-    """(pid, full command line) for every process; -ww so a long command line is never cut at the terminal width."""
+def process_table(column="command"):
+    """(pid, full command line) for every process, or (pid, executable path) with column="comm"; -ww so nothing is cut
+    at the terminal width."""
     rows = []
-    r = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True)
+    r = subprocess.run(["ps", "-axww", "-o", f"pid=,{column}="], capture_output=True, text=True)
     if r.returncode != 0 or not r.stdout.strip():  # a failed scan is never evidence that nothing runs
         raise RuntimeError(f"ps failed ({r.returncode}): {r.stderr.strip()}")
     for line in r.stdout.splitlines():
@@ -125,6 +126,10 @@ def log(*parts):
 
 class Harness:
     def __init__(self, out, termperf, work, ntilde_exe, ntilde_aot_exe=None):
+        # Canonical absolute paths: the daemon runs from Environment.ProcessPath (MuxDaemonSpawner), so a relative or
+        # symlinked path would never match it, and every identity check compares paths exactly.
+        ntilde_exe = os.path.realpath(ntilde_exe) if ntilde_exe else ntilde_exe
+        ntilde_aot_exe = os.path.realpath(ntilde_aot_exe) if ntilde_aot_exe else ntilde_aot_exe
         self.out, self.termperf, self.work = out, termperf, work
         self.zdot = os.path.join(out, "zdot")
         os.makedirs(self.zdot, exist_ok=True)
@@ -263,15 +268,13 @@ class Harness:
         """Processes of the same app that this harness did not launch. The harness refuses to run beside them, so it can
         never quit, signal or type into the user's own copy."""
         exe = self.apps[name]["exe"]
-        # Matched on the executable (the first word of the command line), so a command that merely names the path as
-        # an argument, such as this harness's own, does not count. iTerm2 and Ghostty match from any install location.
+        # Matched on the executable, so a command that merely names the path as an argument, such as this harness's own,
+        # does not count. iTerm2 and Ghostty match from any install location.
         suffix = {"iterm2": "/Contents/MacOS/iTerm2", "ghostty": "/Contents/MacOS/ghostty"}.get(name)
-        found = []
-        for pid, command in process_table():
-            first = command.split(" ", 1)[0]
-            if (suffix and first.endswith(suffix)) or (not suffix and runs_executable(command, exe)):
-                found.append(pid)
-        return found
+        # The executable comes from `ps -o comm=` (the whole program path, spaces included), never from splitting the
+        # command line, so an install path such as "/Applications/Terminal Apps/Ghostty.app" is still recognised.
+        return [pid for pid, program in process_table("comm")
+                if (program.endswith(suffix) if suffix else program == exe)]
 
     def require_no_other_instance(self, name):
         others = self.other_instances(name)
@@ -458,7 +461,8 @@ class Harness:
             elif self.pids_file and os.path.exists(self.pids_file):
                 with open(self.pids_file) as f:
                     f.seek(offset)
-                    pids = [int(line) for line in f.read().splitlines() if line.strip().isdigit()]
+                    # `<pid> <start epoch>` lines; is_our_app below still checks the executable and start window.
+                    pids = [pid for pid, _ in parse_launch_record(f.read())[0]]
             for pid in pids:
                 self.remember_app(pid, app["exe"], earliest, time.time())
                 self.quit(name, pid, ctrl)
@@ -663,6 +667,8 @@ class Harness:
         count = len([p for p in os.listdir(ctrl) if p.startswith("tab-")])
         if count != 3:
             raise RuntimeError(f"{name}: {count} extra tabs confirmed, not 3; the 4-tab reading would be wrong")
+        for marker in [p for p in os.listdir(ctrl) if p.startswith("tab-")]:  # tab-$$: each new tab's shell
+            self.require_mux_daemon(name, int(marker[len("tab-"):]))  # a later tab can fall back to direct
         time.sleep(6)
         sample = self.memory(name, pid)
         sample["extraTabs"] = count
