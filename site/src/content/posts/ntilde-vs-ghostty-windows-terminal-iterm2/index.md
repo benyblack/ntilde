@@ -147,7 +147,7 @@ on Windows, so it isn't in this table. The method and raw data are in
 | | Ntilde | Ghostty | iTerm2 |
 |---|---|---|---|
 | Bulk output (MB/s, higher is better) | 25–57 | **140–239** | 4–34 |
-| Key to screen, median (ms; re-measured 3 December) | 44.7 | 33.7 | **31.9** |
+| Key to screen, median (ms; re-measured 3 December) | 44.7 | **33.7** | **31.9** |
 | Cold start to first output (ms) | 375 | **318** | 699 |
 | Memory 30 s after 20 MB of colour-dense output (app plus its helper process) | 2.2 GB before the fix (the app alone, after one more frame); about 230 MB with it | **77–229 MB** | about 745 MB |
 | Peak memory since launch (app process only) | 6.1 GB before the fix; about 470 MB with it | **247–255 MB** | 572–885 MB |
@@ -156,17 +156,19 @@ Before the fix, Ntilde only fell to that 2.2 GB once it drew another frame. In r
 frame followed, the app alone stayed at about 6.1 GB, after peaking at 6.3 GB.
 
 Ghostty is well ahead on throughput: a 50 MB build log takes about 1.6 seconds in Ntilde and 0.23
-in Ghostty. iTerm2 is the quickest from key press to screen, about 13 ms ahead of Ntilde, and Ghostty is
-about 11 ms ahead. Those are medians of 600 key presses per terminal over three sessions, and the sessions
+in Ghostty. From key press to screen, Ghostty and iTerm2 are within 2 ms of each other, a tie by the
+5 ms the benchmark treats as one, and Ntilde is about 11 ms behind Ghostty and 13 ms behind iTerm2. Those are medians of 600 key presses per terminal over three sessions, and the sessions
 vary more than the gaps do: per session, Ntilde trailed iTerm2 by 3.5–22 ms and Ghostty by 0.1–15 ms, but
 it was the slowest in every session.
 
 The first version of this table gave 46.2, 42.4 and 32.4 ms. The benchmark started its timer before a
 focus check that took about 12 ms, so every reading included that time. We fixed the benchmark and measured
 again on 3 December, with the NativeAOT build of `main` at `45473722a` (after the memory fix, which doesn't
-touch input) and the same Ghostty and iTerm2 versions. In the same run each keystroke was also timed the
-old way, and the old readings came out exactly the new ones plus the check, about 12 ms in every terminal,
-so the old figures were inflated by the same amount for all three. The gap to iTerm2 reproduced (about
+touch input) and the same Ghostty and iTerm2 versions. In that run each keystroke was also timed the old
+way, and the old readings came out exactly the new ones plus the check, which took about 12 ms in every
+terminal. The first run used the same timer, so its figures were inflated by a similar amount for all
+three, but we can't measure that run's offset now, so don't subtract 12 ms from them as an exact
+correction. The gap to iTerm2 reproduced (about
 14 ms then, 13 ms now). The gap to Ghostty didn't: it was 4 ms, which the benchmark counts as a tie, and
 it is 11 ms now. Given how much sessions vary, read both gaps as approximate.
 
