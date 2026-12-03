@@ -7,7 +7,7 @@ author: Behnam
 
 By the end of November Ntilde, a cross-platform terminal emulator, supported 74 of the 80 rows of the shared compatibility tests, and Ghostty and iTerm2 supported 69 each. That made it a good time to look at something else. So we measured speed and memory against Ghostty 1.4.0 and iTerm2 3.7.9 on one Mac, and found that a single 20 MB burst of colour-heavy output took Ntilde from about 190 MB to 6 GB, and it kept gigabytes of it.
 
-Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes are merged into `main` and will be in the next release.
+Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB and settles at about 230 MB instead of 2.2 GB, and CJK text settles at about 320 MB instead of 5.2 GB. Frames draw faster too. None of it came from guessing. Each step came from a memory trace, an experiment that switched one suspect off, and a re-measurement on a NativeAOT release build, the kind we ship. Both changes shipped in Ntilde 0.15.1.
 
 ## Memory after each change
 
@@ -134,4 +134,4 @@ Ntilde now uses far less memory than iTerm2 after colour-heavy output and is wit
 5. **Look for copies behind caches, and for work redone every frame.** The atlas balloon was cached row pictures keeping 4 MB images alive that were copied on every change. The font was the opposite: a 183 MB copy built again on every frame because nothing kept the shaper. The first needed smaller copies, the second a cache.
 6. **Know when the remaining cost is the platform's.** The last 250 MB of the peak belongs to the GPU driver, and the leaders pay it too.
 
-Memory was the biggest gap the benchmark found, but not the only one. In the benchmark before these changes, bulk output was 2.4–9.3 times slower than Ghostty, and key-to-screen latency was 14 ms behind iTerm2. We haven't measured those on the merged build yet, and they are next, with the same loop: measure, attribute, switch one thing off, fix, and measure again.
+Memory was the biggest gap the benchmark found, but not the only one. In the benchmark before these changes, bulk output was 2.4–9.3 times slower than Ghostty. Key-to-screen latency we have since measured again on the merged build, after fixing a timing error in the benchmark: Ntilde is about 11 ms behind Ghostty and 13 ms behind iTerm2 ([the corrected figures](/blog/ntilde-vs-ghostty-windows-terminal-iterm2/#performance-on-macos)). Throughput hasn't been measured on the merged build yet. Both are next, with the same loop: measure, attribute, switch one thing off, fix, and measure again.
