@@ -31,8 +31,10 @@ if [[ -z "$changed" ]]; then
   exit 0
 fi
 
+# Git quotes a path with unusual characters ("scripts/terminfo/caf\303\251.test.mjs"), which the
+# prefixes below would not see, so any quoted path runs the tests.
 # Here-string, not `echo | grep`: a long list would make echo take SIGPIPE under pipefail.
-if grep -qE '^(scripts/|docs/qa/|package(-lock)?\.json$|\.github/workflows/ci\.ya?ml$|\.github/workflows/terminfo-[^/]+\.ya?ml$|\.github/actions/)' <<<"$changed"; then
+if grep -qE '^("|scripts/|docs/qa/|package(-lock)?\.json$|\.github/workflows/ci\.ya?ml$|\.github/workflows/terminfo-[^/]+\.ya?ml$|\.github/actions/)' <<<"$changed"; then
   echo "run=true"
   exit 0
 fi
@@ -46,7 +48,9 @@ patterns="$(while IFS= read -r path; do
   fi
 done <<<"$changed")"
 
-if git grep -q -F -f <(printf '%s\n' "$patterns") -- 'scripts/terminfo/*' 'scripts/terminfo-*' 'scripts/tests/terminfo_*'; then
+# Not this gate's own test, whose cases name paths precisely so that they do NOT match.
+if git grep -q -F -f <(printf '%s\n' "$patterns") -- 'scripts/terminfo/*' 'scripts/terminfo-*' 'scripts/tests/terminfo_*' \
+    ':!scripts/tests/terminfo_gate_paths_tests.py'; then
   echo "run=true"
 else
   status=$?

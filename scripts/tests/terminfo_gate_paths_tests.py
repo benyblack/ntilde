@@ -31,6 +31,7 @@ SCRIPT = ROOT / 'scripts/ci/terminfo-gate-paths.sh'
 WORKFLOW = ROOT / '.github/workflows/ci.yml'
 JOB_GATE = "needs.terminfo_detect.outputs.run == 'true'"
 STEP_GATE = "needs.terminfo_detect.outputs.run != 'false'"
+MATRIX = """        shard: ${{ fromJSON(needs.terminfo_detect.outputs.run == 'false' && '["rest"]' || '["a","b","c","rest"]') }}\n"""
 GATED = ['query_publication_guards', 'terminfo_real_bundle', 'private_clipboard_owned']
 # A Script self-tests step that runs terminfo tests or fetches their evidence.
 TERMINFO_STEP = re.compile(r'node-tests-run\.mjs|node --test|evidence-store\.mjs fetch|terminfo-triage\.py|terminfo-core-report\.py')
@@ -60,6 +61,9 @@ CASES = [
     (['.github/workflows/release.yml'], 'false'),
     (['site/src/content/posts/x/index.md'], 'false'),
     (['src/Ntilde.Rendering/GlyphCache.cs', 'scripts/terminfo/x.mjs'], 'true'),
+    # Git's quoting of a non-ASCII name: the prefixes cannot see it, so it runs.
+    (['"scripts/terminfo/caf\\303\\251.test.mjs"'], 'true'),
+    (['"src/Ntilde.Rendering/caf\\303\\251.cs"'], 'true'),
     ([], 'true'),
     ([''], 'true'),
 ]
@@ -98,6 +102,8 @@ def wiring(text):
     scripts = all_jobs.get('script_self_tests', '')
     if 'terminfo_detect' not in needs(scripts) or re.search(r'^    if:', scripts, re.M):
         found.append('script_self_tests must wait for terminfo_detect without skipping as a whole')
+    if MATRIX not in scripts:
+        found.append('script_self_tests does not keep every shard unless terminfo_detect said run=false')
     gated_steps = 0
     for step in steps(scripts):
         commands = '\n'.join(line for line in step.splitlines() if not line.lstrip().startswith('#'))
@@ -179,6 +185,8 @@ def main():
         'a diff that detects renames': wiring(text.replace(
             'changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"\n          echo "Changed files against the base:"\n          echo "$changed"\n          result="$(bash scripts/ci/terminfo-gate-paths.sh',
             'changed="$(git diff --name-only HEAD^1 HEAD)"\n          echo "Changed files against the base:"\n          echo "$changed"\n          result="$(bash scripts/ci/terminfo-gate-paths.sh', 1)),
+        'a matrix that drops shards without a decision': wiring(text.replace(
+            "needs.terminfo_detect.outputs.run == 'false' && '[\"rest\"]'", "needs.terminfo_detect.outputs.run != 'true' && '[\"rest\"]'", 1)),
         'a roll-up that passes any terminfo skip': rollup_problems(script.replace('if [ "$terminfo" = false ] && ', 'if ', 1), bash),
         'a roll-up without a decision check': rollup_problems(script.replace('[ "$terminfo" = true ] || [ "$terminfo" = false ] ||', 'true ||', 1), bash),
     }
