@@ -11,7 +11,7 @@ Two pull requests later, the same burst peaks at about 470 MB instead of 6 GB an
 
 ## Memory after each change
 
-![A bar chart of settled memory after 20 MB of output. Every cell its own colours: 2,200 MB before, 228–233 MB now, against 77–229 MB for Ghostty and about 745 MB for iTerm2. CJK text and emoji: 5,200 MB before, 320–322 MB now, against 98–119 MB for Ghostty and 109–148 MB for iTerm2.](./chart.svg)
+![A bar chart of settled memory after 20 MB of output. Every cell its own colours: 2,200 MB before (after one more frame was drawn; until then Ntilde held 5.6–5.9 GB), 228–233 MB now, against 77–229 MB for Ghostty and about 745 MB for iTerm2. CJK text and emoji: 5,200 MB before, 320–322 MB now, against 98–119 MB for Ghostty and 109–148 MB for iTerm2.](./chart.svg)
 
 | 20 MB of output | main before | after [#1158](https://github.com/benyblack/ntilde/pull/1158) | after [#1159](https://github.com/benyblack/ntilde/pull/1159) and review | Ghostty 1.4.0 | iTerm2 3.7.9 |
 | --- | --- | --- | --- | --- | --- |

@@ -13,7 +13,7 @@
 <text x="298" y="71" font-size="11" fill="#9aa5b1">iTerm2</text>
 <line x1="60" x2="740" y1="330" y2="330" stroke="#616e7c"/>
 <rect x="112.0" y="232.7" width="50" height="97.3" fill="#52606d"/>
-<text x="137.0" y="226.7" font-size="11" text-anchor="middle" fill="#e4e7eb">2,200</text>
+<text x="137.0" y="226.7" font-size="11" text-anchor="middle" fill="#e4e7eb">2,200*</text>
 <rect x="174.0" y="319.7" width="50" height="10.3" fill="#3fb984" fill-opacity="0.85"/>
 <text x="199.0" y="313.7" font-size="11" text-anchor="middle" fill="#e4e7eb">228–233</text>
 <rect x="236.0" y="319.9" width="50" height="10.1" fill="#5b8def" fill-opacity="0.85"/>
@@ -30,4 +30,5 @@
 <rect x="638.0" y="323.5" width="50" height="6.5" fill="#c792ea" fill-opacity="0.85"/>
 <text x="663.0" y="317.5" font-size="11" text-anchor="middle" fill="#e4e7eb">109–148</text>
 <text x="570.0" y="352" font-size="12" text-anchor="middle" fill="#9aa5b1">CJK text and emoji</text>
+<text x="60" y="384" font-size="11" fill="#9aa5b1">* After one more frame was drawn; until then Ntilde held 5.6–5.9 GB.</text>
 </svg>
