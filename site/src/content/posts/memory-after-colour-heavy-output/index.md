@@ -45,7 +45,7 @@ A hypothesis that fits the stacks is still a hypothesis, so we tested it by swit
 - **Row-picture caching off:** the CPU-side atlas copies fell from 1.9 GB to 61 MB. Half of the theory, confirmed.
 - **Skia's GPU cache:** during the spike it held 1.89 GB in 1,240 textures, against a 29.5 MB budget. Capping it at 64 MB, and then forcing eviction, freed none of it. The textures were still in use by the frame being drawn, so no cache setting could release them.
 
-The two halves were the same copies, seen twice: about 450 full-atlas copies per dense burst, and 720–1,030 for CJK, each kept in memory by a row picture and uploaded to the GPU as its own texture.
+The two halves were the same copies, seen twice. In the baseline runs the dense burst made 447 full-atlas copies and the CJK burst 736, and at the end row pictures still held 445 and 732 of them. Each was also uploaded to the GPU as its own texture.
 
 ## Step 2: page the atlas ([#1158](https://github.com/benyblack/ntilde/pull/1158))
 
@@ -58,7 +58,7 @@ It also made frames much faster. On `main`, frames during the burst spent most o
 | Dense colours | 213.6 ms | 13.0 ms |
 | CJK | 378.9 ms | 28.2 ms |
 
-The same burst is now shown in four to six times as many frames, for less than half the total render time.
+The same burst is now rendered in four to six times as many frames, for less than half the total render time.
 
 ### The bug that fell out
 
@@ -111,7 +111,7 @@ Software rendering removes the pool, but in the same runs the median dense frame
 - **Capacity.** A paged atlas must not hold fewer glyphs than the single 1024×1024 surface it replaced, or some text would trigger more rebuilds than before. Five rounds found layouts that lost capacity: a long, narrow glyph that got a whole page to itself, and mixes of sizes that wasted page edges. Large glyphs now share strips, and each glyph type may hold 1.5 times the old surface's glyph pixels, spread over at most 2.5 times its area in pages. A test sweeps glyph sizes and mixes of sizes against the old packer. One case still loses up to 5%: colour glyphs exactly 84 pixels tall, where the transparent border around each colour glyph leaves room for two rows per page instead of three. That needs a very large font and that exact height, so we accepted it.
 - **Making the fix itself slow.** Some first versions added work to the hot path: a rescan of the whole row for every draw call, a fresh buffer allocation for every row wider than 256 cells, and full-page images republished mid-frame. Each was bounded or removed before merge.
 
-None of the review fixes cost memory. We measured the merged build again with the same protocol: dense colours settle at 228–233 MB, against 238 MB before review, and CJK at 320–322 MB, against 351 MB. The median CJK frame fell from 18.1 to 13.0 ms, so the same output was drawn in about twice as many frames. The slowest frame is always the first one, when the glyph cache is still empty and 1,900 to 2,500 glyphs are drawn at once: 58 ms for dense colours and up to 231 ms for CJK. After that, nine frames in ten take under 19 ms for dense colours and under 28 ms for CJK.
+None of the review fixes cost memory. We measured the merged build again with the same protocol: dense colours settle at 228–233 MB, against 238 MB before review, and CJK at 320–322 MB, against 351 MB. The median CJK frame fell from 18.1 to 13.0 ms, so the same output was rendered in about twice as many frames. The slowest frame is always the first one, when the glyph cache is still empty and 1,900 to 2,500 glyphs are drawn at once: 58 ms for dense colours and up to 231 ms for CJK. After that, nine frames in ten take under 19 ms for dense colours and under 28 ms for CJK.
 
 ## Where Ntilde stands now
 
