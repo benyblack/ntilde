@@ -35,7 +35,7 @@ Two gaps stood out. Bulk output ran at 25–57 MB/s against Ghostty's 140–239 
 
 `malloc_history -callTree -invert` on the AOT build, right after the dense burst, attributed 3.8 GB of live allocations. Two branches held almost all of it, and both sat inside the code that draws one row of text:
 
-- **1.83 GB** under drawing a new glyph into the glyph atlas, the 1024×1024 image that holds every glyph shape Ntilde has drawn.
+- **1.83 GB** under drawing a new glyph into the glyph atlas: two fixed 1024×1024 images, one for plain glyphs and one for colour glyphs, that cache the glyph shapes Ntilde has drawn.
 - **1.82 GB** under replaying a cached row picture.
 
 That suggested a mechanism. To draw text, each batch of glyphs draws from a snapshot of the atlas, and the first batch after the atlas changes takes a new one. Skia images are copy-on-write: if a snapshot is still referenced when the next glyph is drawn into the atlas, Skia copies the whole 4 MB surface first. And Ntilde caches recorded row pictures, which hold on to the snapshots they drew from. Colour-dense output adds new glyph variants on almost every row, so almost every row pinned another 4 MB copy.
@@ -43,9 +43,9 @@ That suggested a mechanism. To draw text, each batch of glyphs draws from a snap
 A hypothesis that fits the stacks is still a hypothesis, so we tested it by switching pieces off:
 
 - **Row-picture caching off:** large allocations, the category that held the atlas copies, fell from 1.9 GB to 61 MB in total. Half of the theory, confirmed.
-- **Skia's GPU cache:** during the spike it held 1.89 GB in 1,240 textures, against a 29.5 MB budget. The spike was the same with a 64 MB budget. Asking Skia to purge every resource not in use, after the 30-second reading, freed nothing either. Whatever its budget, the cache wasn't what held the memory.
+- **Skia's GPU cache:** during the spike it held 1.89 GB in 1,240 textures, against a 29.5 MB budget. The spike was the same with a 64 MB budget, and the cache released those textures only at a later frame flush, which is why drawing one more frame freed gigabytes. The budget wasn't what kept them, so tuning it couldn't help.
 
-The two halves were the same copies, seen twice. In the baseline runs the dense burst went through 447 atlas generations, each a fresh set of atlas snapshots, and the CJK burst through 736. At the end, 445 and 732 of those generations were still held: the atlas's current one, and nearly all the rest by cached row pictures. While a generation was held, the next glyph drawn into the atlas copied the surface, and the copies were uploaded to the GPU as textures of their own.
+The two halves were the same copies, seen twice. In the baseline runs the dense burst went through 447 atlas generations, each a fresh set of atlas snapshots, and the CJK burst through 736. At the end, 445 and 732 of those generations were still held: the atlas's current one, and nearly all the rest by cached row pictures. While a generation was held, the next glyph drawn into the atlas copied the surface, and the copies were uploaded to the GPU as textures of their own. The textures went at the next frame flush; the copies in memory stayed as long as the row pictures did.
 
 ## Step 2: page the atlas ([#1158](https://github.com/benyblack/ntilde/pull/1158))
 
