@@ -163,14 +163,16 @@ it was the slowest in every session.
 
 The first version of this table gave 46.2, 42.4 and 32.4 ms. The benchmark started its timer before a
 focus check that took about 12 ms, so every reading included that time. We fixed the benchmark and measured
-again on 3 December, with the NativeAOT build of `main` at `45473722a` (after the memory fix, which doesn't
-touch input) and the same Ghostty and iTerm2 versions. In that run each keystroke was also timed the old
+again on 3 December, with the NativeAOT build of `main` at `45473722a` and the same Ghostty and iTerm2
+versions. That build includes the memory fix, which changes how Ntilde draws (not how it handles input),
+and drawing the echoed key is part of what this test measures. In that run each keystroke was also timed the old
 way, and the old readings came out exactly the new ones plus the check, which took about 12 ms in every
 terminal. The first run used the same timer, so its figures were inflated by a similar amount for all
 three, but we can't measure that run's offset now, so don't subtract 12 ms from them as an exact
-correction. The gap to iTerm2 reproduced (about
-14 ms then, 13 ms now). The gap to Ghostty didn't: it was 4 ms, which the benchmark counts as a tie, and
-it is 11 ms now. Given how much sessions vary, read both gaps as approximate.
+correction. The gap to iTerm2 is about the same as before (about
+14 ms then, 13 ms now). The gap to Ghostty isn't: it was 4 ms, which the benchmark counts as a tie, and
+it is 11 ms now. The two runs differ in both the benchmark and the Ntilde build, so the change can't be
+put down to either one, and given how much sessions vary, read both gaps as approximate.
 
 The memory test writes 20 MB of text
 in which every cell has its own colours. Before the fix, drawing new glyphs into the glyph atlas while
