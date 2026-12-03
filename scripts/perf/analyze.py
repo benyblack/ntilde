@@ -43,9 +43,14 @@ def load(paths, legacy_versions=None):
     predates that field; one app with two versions across the files is refused, as one label could not name both."""
     merged = {"coldstart": {}, "sessions": {}, "metrics": {}, "memory": {}, "latency": {}, "versions": {}}
     unversioned = set()
+    workloads = None
     for path in paths:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
+        if data.get("workloads") is not None:  # results from different workload sets never share a row
+            if workloads not in (None, data["workloads"]):
+                sys.exit(f"{path}: measured on another workload set than an earlier file")
+            workloads = data["workloads"]
         present = {entry["app"] for kind in merged if kind != "versions" for entry in data.get(kind, [])}
         for app in sorted(present):
             version = data.get("versions", {}).get(app) or (legacy_versions or {}).get(app)
@@ -86,6 +91,11 @@ def frame_stats(run, label):
             "skipShare": sum(g >= 24 for g in gaps) / len(gaps) if gaps else float("nan"),
             "stallShare": sum(g >= 50 for g in gaps) / len(gaps) if gaps else float("nan"),
             "maxGap": max(gaps) if gaps else float("nan"), "truncated": payload_ms > capture_ms}
+
+
+def usable_ms(run, label):
+    """Length of frame_stats' analysis window: the payload (cut at the capture's end) minus its first 100 / last 50 ms."""
+    return min(run["payload"]["seconds"] * 1000, run.get("captureMs", CAPTURE_MS[label])) - 150
 
 
 def too_short_reason(runs, label="flood"):
@@ -264,8 +274,11 @@ def main():
                                                                             "gapP95": q(gaps, 0.95), "skipShare": skip,
                                                                             "stallShare": stall, "worst": worst, "nGaps": len(gaps)}
             truncated = sum(f["truncated"] for f in fs)
+            frozen = sum(1 for f, run in zip(fs, runs_here) if not f["gaps"] and usable_ms(run, label) > 0)
+            summary[app]["frames"][label]["frozenSessions"] = frozen
             summary[app]["frames"][label]["truncatedSessions"] = truncated
             shown = label + (f" (capture shorter than the payload in {truncated} session(s); overlap only)" if truncated else "")
+            shown += f" ({frozen} session(s) froze: under two updates in the analysis window)" if frozen else ""
             summary[app]["frames"][label]["refreshHz"] = rates
             lines.append(f"| {LABEL[app]} | {shown} | {hz} | {ups:.0f} | {q(gaps, 0.5):.1f} / {q(gaps, 0.95):.1f} | {skip * 100:.1f}% | {stall * 100:.1f}% | {worst:.0f} |")
 

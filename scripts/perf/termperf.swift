@@ -395,6 +395,13 @@ func latency(pid: pid_t, samples: Int, out: String, fitted: String) {
     let sink = FrameSink()
     let stream = startStream(globalRect: region, display: display, sink: sink, scale: 2)
     sleepMs(800)
+    // A baseline frame is required: an empty capture would read as a stable screen, and the first frame to arrive
+    // after a key-down would then count as its echo even if it showed the unchanged terminal.
+    let waitStart = now()
+    while sink.snapshot().isEmpty {
+        if machMs(Int64(now() - waitStart)) > 5000 { stopStream(stream); fail("no captured frame of the window within 5 s") }
+        sleepMs(20)
+    }
     var results: [[String: Any]] = []
     var missed = 0
     var column = 0

@@ -309,6 +309,7 @@
     "stallShare": 0.0,
     "worst": 33.32808333333287,
     "nGaps": 1049,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -322,6 +323,7 @@
     "stallShare": 0.0,
     "worst": 24.999875000000003,
     "nGaps": 124,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -557,6 +559,7 @@
     "stallShare": 0.0,
     "worst": 25.004708333333383,
     "nGaps": 700,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -570,6 +573,7 @@
     "stallShare": 0.0,
     "worst": 33.33204166666667,
     "nGaps": 84,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -840,6 +844,7 @@
     "stallShare": 0.0,
     "worst": 24.99991666666756,
     "nGaps": 1051,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -853,6 +858,7 @@
     "stallShare": 0.0,
     "worst": 24.999874999999975,
     "nGaps": 92,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -1170,6 +1176,7 @@
     "stallShare": 0.0,
     "worst": 33.33304166666676,
     "nGaps": 1045,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -1487,6 +1494,7 @@
     "stallShare": 0.0,
     "worst": 41.66633333333357,
     "nGaps": 1024,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120
@@ -1500,6 +1508,7 @@
     "stallShare": 0.5,
     "worst": 66.66625000000002,
     "nGaps": 72,
+    "frozenSessions": 0,
     "truncatedSessions": 0,
     "refreshHz": [
      120

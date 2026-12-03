@@ -6,7 +6,7 @@ import { parseLaunchRecord, parseLstart, releaseDecision, runsExecutable } from 
 const exe = '/Applications/iTerm.app/Contents/MacOS/iTerm2';
 const dead = () => false;
 const noStart = () => undefined;
-const procs = commands => commands.map((command, i) => ({ pid: 1000 + i, command }));
+const procs = commands => commands.map((command, i) => ({ pid: 1000 + i, command, program: command.split(' ')[0] }));
 
 test('the launched-pids file yields pids and launch intents, deduplicated', () => {
     assert.deepEqual(parseLaunchRecord(`launch ${exe}\n4321 1796309078\n4322\nlaunch ${exe}\n1\nnot a pid\nhelpers iTermServer- 7,8\n`),
@@ -62,6 +62,12 @@ test('without an acknowledgement, a helper newer than its pre-launch baseline ke
         acknowledged: false, alive: dead, startOf: noStart, processes: procs(['iTermServer-3.7.9 users', 'iTermServer-3.7.9 ours']), markedSurvivors: [] });
     assert.equal(decision.release, false);
     assert.match(decision.reason, /helper newer than the baseline runs: 1001/);
+});
+
+test('a process that only mentions the helper name in its arguments is not a helper', () => {
+    const decision = releaseDecision({ record: { pids: [], exes: [], helpers: [{ pattern: 'iTermServer-', baseline: [] }] },
+        acknowledged: false, alive: dead, startOf: noStart, processes: procs(['/usr/bin/grep iTermServer-']), markedSurvivors: [] });
+    assert.equal(decision.release, true);
 });
 
 test('ps lstart text parses as local time, and anything else as unknown', () => {

@@ -43,7 +43,8 @@ const stillRunning = ({ pid, start }, alive, startOf) => {
 };
 
 /**
- * Whether the lease may be released. `processes` is `[{ pid, command }]` for every process; `startOf(pid)` its start
+ * Whether the lease may be released. `processes` is `[{ pid, command, program }]` for every process (program: the
+ * executable path from `ps -o comm=`); `startOf(pid)` its start
  * time in epoch seconds (undefined when gone).
  * - A recorded process still running (a reused pid does not count), or one carrying the lease's markers: retain.
  * - The harness acknowledged its cleanup: release.
@@ -58,7 +59,9 @@ export function releaseDecision({ record, acknowledged, alive, startOf, processe
     if (acknowledged) return { release: true, reason: `harness acknowledged cleanup; ${record.pids.length} launched pids exited` };
     const running = record.exes.filter(exe => processes.some(({ command }) => runsExecutable(command, exe)));
     if (running.length) return { release: false, reason: `no cleanup acknowledgement, and a launched executable is running: ${running.join(', ')}` };
-    const helpers = processes.filter(({ pid, command }) => record.helpers.some(({ pattern, baseline }) => command.includes(pattern) && !baseline.includes(pid)));
+    // Helpers by executable name (ps comm), never by a command line that merely mentions the pattern.
+    const helpers = processes.filter(({ pid, program }) => record.helpers.some(({ pattern, baseline }) =>
+        (program ?? '').split('/').pop().startsWith(pattern) && !baseline.includes(pid)));
     if (helpers.length) return { release: false, reason: `no cleanup acknowledgement, and a helper newer than the baseline runs: ${helpers.map(h => h.pid).join(',')}` };
     return { release: true, reason: `no cleanup acknowledgement; independent check: ${record.pids.length} launched pids exited and none of `
         + `${record.exes.length} launched executables or new helpers is running` };

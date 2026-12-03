@@ -75,6 +75,9 @@ try {
     const processes = ps(['-axww', '-o', 'pid=,command=']).split('\n').map(line => /^\s*(\d+)\s+(.*)$/.exec(line))
         .filter(Boolean).map(m => ({ pid: Number(m[1]), command: m[2].trim() }));
     if (processes.length === 0) throw new Error('ps listed no processes');
+    const programs = new Map(ps(['-axww', '-o', 'pid=,comm=']).split('\n').map(line => /^\s*(\d+)\s+(.*)$/.exec(line))
+        .filter(Boolean).map(m => [Number(m[1]), m[2].trim()]));
+    for (const entry of processes) entry.program = programs.get(entry.pid) ?? '';
     const startOf = pid => { try { return parseLstart(ps(['-o', 'lstart=', '-p', String(pid)])); } catch { return undefined; } };
     decision = releaseDecision({ record, acknowledged: existsSync(ackFile), alive, startOf, processes,
         markedSurvivors: findMarkedProcesses(lease.record.markers) });

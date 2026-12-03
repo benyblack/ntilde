@@ -84,10 +84,12 @@ class CleanupAcknowledgement(unittest.TestCase):
 
     def test_a_helper_newer_than_the_pre_launch_baseline_keeps_it_incomplete(self):
         path = self.write("helpers iTermServer- 40,41\nlaunch /Applications/iTerm.app/Contents/MacOS/iTerm2\n")
-        users = lambda: [(40, "/Applications/iTerm.app/Contents/MacOS/iTermServer-3.7.9 x"), (41, "iTermServer-3.7.9 y")]
-        self.assertTrue(rl.cleanup_is_complete(path, lambda pid: False, users))
-        ours = lambda: users() + [(77, "/Applications/iTerm.app/Contents/MacOS/iTermServer-3.7.9 z")]
-        self.assertFalse(rl.cleanup_is_complete(path, lambda pid: False, ours))
+        users = lambda: [(40, "/Applications/iTerm.app/Contents/MacOS/iTermServer-3.7.9"), (41, "iTermServer-3.7.9")]  # noqa: E731
+        self.assertTrue(rl.cleanup_is_complete(path, lambda pid: False, lambda: [], programs=users))
+        ours = lambda: users() + [(77, "/Applications/iTerm.app/Contents/MacOS/iTermServer-3.7.9")]  # noqa: E731
+        self.assertFalse(rl.cleanup_is_complete(path, lambda pid: False, lambda: [], programs=ours))
+        mentions = lambda: users() + [(78, "/usr/bin/grep")]  # an argument naming iTermServer- is not a helper  # noqa: E731
+        self.assertTrue(rl.cleanup_is_complete(path, lambda pid: False, lambda: [], programs=mentions))
 
     def test_the_record_parses_pids_with_and_without_start_tokens(self):
         pids, exes, helpers = rl.parse_launch_record(f"launch {EXE}\n100 1796309078\n101\nhelpers iTermServer- -\n1\n")
@@ -372,6 +374,14 @@ class Analyze(unittest.TestCase):
                                                                         {"app": "iterm2", "index": 1, "markerMs": 1.0}]})
         self.assertIn("| Ghostty 9.9.9 |", self.printed)
         self.assertIn("| iTerm2 |", self.printed)
+
+    def test_a_frozen_session_is_reported_even_when_other_sessions_have_gaps(self):
+        normal = {"payload": {"seconds": 2.0}, "changedFrameMs": [200, 217, 233, 250]}
+        frozen = {"payload": {"seconds": 6.0}, "changedFrameMs": [20]}
+        summary = json.loads(self.run_analyze({"sessions": [{"app": "ghostty", "index": 0, "frames": {"paced": normal}},
+                                                            {"app": "ghostty", "index": 1, "frames": {"paced": frozen}}]}))
+        self.assertEqual(summary["ghostty"]["frames"]["paced"]["frozenSessions"], 1)
+        self.assertIn("1 session(s) froze", self.printed)
 
     def test_a_payload_longer_than_the_capture_is_analysed_over_the_overlap_only(self):
         # 2 s of payload, but the capture ended at 1 s: 20 updates in the first second.

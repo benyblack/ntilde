@@ -119,6 +119,11 @@ def same_process(pid, start, alive):
     return actual is not None and abs(actual - start) < 2.5
 
 
+def is_helper(program, pattern):
+    """Whether an executable path is a helper of the given name prefix (iTermServer-<version>)."""
+    return os.path.basename(program).startswith(pattern)
+
+
 def runs_executable(command, exe):
     """Whether a command line runs `exe` itself (not one that merely names the path as an argument)."""
     return command == exe or command.startswith(exe + " ")
@@ -272,10 +277,9 @@ class Harness:
             return [daemon] if daemon else []
         if name != "iterm2":
             return []
-        r = subprocess.run(["pgrep", "-f", ITERM_HELPER_PATTERN], capture_output=True, text=True)
-        if r.returncode > 1:  # 1 is "no match"; anything above is a failed scan, never "none running"
-            raise RuntimeError(f"pgrep failed ({r.returncode}): {r.stderr.strip()}")
-        return [int(p) for p in r.stdout.split() if int(p) not in self.preexisting.get(name, ())]
+        # By executable (ps comm), not by a command-line match that any process naming the string would satisfy.
+        return [pid for pid, program in process_table("comm")
+                if is_helper(program, ITERM_HELPER_PATTERN) and pid not in self.preexisting.get(name, ())]
 
     def ntilde_daemon_pid(self, name):
         """The daemon serving this variant's private root, from <root>/mux/mux-endpoint.json, if it is alive and still
@@ -311,17 +315,38 @@ class Harness:
         if os.path.getsize(path) != entry.get("bytes") or digest.hexdigest() != entry.get("sha256"):
             raise RuntimeError(f"{path} does not match its full-scale manifest entry; regenerate the workloads")
 
+    def workload_digests(self):
+        """{file: sha256} of the workload set, from its manifest; the files on disk must match it."""
+        with open(os.path.join(self.work, "manifest.json")) as f:
+            manifest = json.load(f)
+        digests = {}
+        for name, entry in manifest.get("files", {}).items():
+            digest = hashlib.sha256()
+            with open(os.path.join(self.work, name), "rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(block)
+            if digest.hexdigest() != entry.get("sha256"):
+                raise RuntimeError(f"{name} does not match {self.work}/manifest.json; regenerate the workloads")
+            digests[name] = entry["sha256"]
+        return digests
+
     def installed_version(self, name):
         """The bundle version of the app this run launches (CFBundleShortVersionString), or None outside a bundle."""
         exe = self.apps[name]["exe"] or ""
         if "/Contents/MacOS/" not in exe:
-            # An unbundled build (Ntilde's JIT or AOT output) has no version: identify it by its executable's digest,
-            # so a rebuilt binary is never merged under the label of the one measured before.
+            # An unbundled build (Ntilde's JIT or AOT output) has no version: identify it by a digest of the executable
+            # and every assembly and native library beside it. For a JIT build the executable is only the apphost; the
+            # code is in Ntilde.dll and its siblings, so a rebuilt renderer changes the digest even when the apphost
+            # does not.
             try:
+                folder = os.path.dirname(exe)
+                parts = [exe] + sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith((".dll", ".dylib")))
                 digest = hashlib.sha256()
-                with open(exe, "rb") as f:
-                    for block in iter(lambda: f.read(1 << 20), b""):
-                        digest.update(block)
+                for path in parts:
+                    digest.update(os.path.basename(path).encode() + b"\0")
+                    with open(path, "rb") as f:
+                        for block in iter(lambda: f.read(1 << 20), b""):
+                            digest.update(block)
                 return "build " + digest.hexdigest()[:12]
             except OSError:
                 return None
@@ -820,7 +845,7 @@ def parse_launch_record(text):
     return pids, exes, helpers
 
 
-def cleanup_is_complete(pids_file, alive, table, same=same_process):
+def cleanup_is_complete(pids_file, alive, table, same=same_process, programs=lambda: process_table("comm")):
     """True when every pid the run recorded has exited (a reused pid does not count), no executable it set out to launch
     is running, and no helper newer than its pre-launch baseline survives. `alive`, `table` and `same` are injected so the
     check can be tested without processes."""
@@ -834,7 +859,10 @@ def cleanup_is_complete(pids_file, alive, table, same=same_process):
     rows = table()
     if any(runs_executable(command, exe) for _, command in rows for exe in exes):
         return False
-    return not any(pattern in command and pid not in baseline for pid, command in rows for pattern, baseline in helpers)
+    if not helpers:
+        return True
+    return not any(is_helper(program, pattern) and pid not in baseline
+                   for pid, program in programs() for pattern, baseline in helpers)
 
 
 def main():
@@ -881,6 +909,12 @@ def main():
     if conflicts:
         sys.exit(f"{args.out} holds results for other versions {conflicts}; use a new --out")
     recorded.update(installed)
+    # The workload set too: a smoke set and a full-scale set share file names, so results from both must never land in
+    # one checkpoint (or one table row).
+    workloads = h.workload_digests()
+    if results.get("workloads") not in (None, workloads):
+        sys.exit(f"{args.out} holds results for another workload set; use a new --out")
+    results["workloads"] = workloads
 
     def save():  # a fresh, exclusively created temp file + rename: atomic, and never writes through a planted entry
         fd, tmp = tempfile.mkstemp(prefix=".results-", suffix=".json", dir=args.out)
