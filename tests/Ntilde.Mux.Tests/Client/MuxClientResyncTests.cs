@@ -97,7 +97,7 @@ public sealed class MuxClientResyncTests
             fake.Raw.Send(MuxFrames.Output(id, 0, "0123456789"u8));
             fake.Raw.Send(MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, id, 4, FakeMuxServerEnd.SnapshotJson("back", streamSeq: 4)));
 
-            await TestWait.UntilAsync(() => !client.IsConnected, "the client drops the connection");
+            await TestWait.UntilAsync(() => client.DisconnectReason is not null, "the client drops the connection and says why");
             Assert.Equal(MuxErrorCodes.ProtocolError, client.DisconnectReason);
             Assert.Equal(["snapshot@0+0", "out:0123456789"], pane.Events);
         }
@@ -112,7 +112,7 @@ public sealed class MuxClientResyncTests
         {
             fake.Raw.Send(MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, id, 3, FakeMuxServerEnd.SnapshotJson("x", streamSeq: 3)));
 
-            await TestWait.UntilAsync(() => !client.IsConnected, "the client drops the connection");
+            await TestWait.UntilAsync(() => client.DisconnectReason is not null, "the client drops the connection and says why");
             Assert.Equal(MuxErrorCodes.ProtocolError, client.DisconnectReason);
             Assert.Equal(["snapshot@0+0"], pane.Events);
         }
@@ -127,7 +127,7 @@ public sealed class MuxClientResyncTests
         {
             fake.Raw.Send(MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, id, 3, "{not a snapshot"u8));
 
-            await TestWait.UntilAsync(() => !client.IsConnected, "the client drops the connection");
+            await TestWait.UntilAsync(() => client.DisconnectReason is not null, "the client drops the connection and says why");
             Assert.Equal(MuxErrorCodes.ProtocolError, client.DisconnectReason);
             Assert.Equal(["snapshot@0+0"], pane.Events);
         }

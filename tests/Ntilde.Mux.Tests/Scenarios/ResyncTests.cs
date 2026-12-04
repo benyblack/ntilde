@@ -58,6 +58,7 @@ public sealed class ResyncTests
         // A request made while the queue is full of output is answered, not read as a slow client.
         Task ping = client.PingAsync(Ct);
         host.Fake(id).Emit("the last line\r\n");
+        await host.Mux(id).FlushAsync(); // parsed while the client still lags, so the resync's snapshot includes it
         gate.Set();
         await ping;
         await host.SettleAsync(id, client);
