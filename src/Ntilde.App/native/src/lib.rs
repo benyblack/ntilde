@@ -681,19 +681,32 @@ enum ReadWait {
     Cancelled,
 }
 
-/// Makes the master non-blocking for one read, the drain a cancel allows on macOS (codex and
-/// coderabbit review of #1167), and gives back the flags to restore after it. What the cancel counted
-/// may not be there to read: a read that began before the cancel takes those bytes uncounted, and
-/// TIOCOUTQ counts output that flow control is holding back - even output select just called
-/// readable, if a job stops it in between. A blocking read would then not end while a job holds the
-/// terminal. `None` if the flags cannot be set.
+/// One read of the master that does not block: the drain a cancel allows on macOS (codex and
+/// coderabbit review of #1167). What the cancel counted may not be there to read: a read that began
+/// before the cancel takes those bytes uncounted, and TIOCOUTQ counts output that flow control is
+/// holding back - even output select just called readable, if a job stops it in between. A blocking
+/// read would then not end while a job holds the terminal. With nothing to read this is `Ok(0)`,
+/// and the cancelled read ends as at EOF; so it is if the master cannot be made non-blocking.
 ///
-/// The writer shares these flags, so they go back at once: a write still waits for room, except one
-/// that begins in the moment of the read, and the cancel has killed the shell it would be for.
+/// The writer shares the master's flags, so they go back at once: a write still waits for room,
+/// except one that begins in the moment of the read, and the cancel has killed the shell it would
+/// be for.
 #[cfg(target_os = "macos")]
-fn make_nonblocking(master: std::os::fd::RawFd) -> Option<c_int> {
+fn read_without_blocking<R: Read + ?Sized>(
+    master: std::os::fd::RawFd,
+    reader: &mut R,
+    buf: &mut [u8],
+) -> std::io::Result<usize> {
     let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
-    (flags >= 0 && unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) } == 0).then_some(flags)
+    if flags < 0 || unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) } != 0 {
+        return Ok(0);
+    }
+    let read = reader.read(buf);
+    unsafe { libc::fcntl(master, libc::F_SETFL, flags) };
+    match read {
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(0),
+        read => read,
+    }
 }
 
 /// Waits until `master` has something to read (data, EOF or an error - read() tells which) or the
@@ -744,7 +757,7 @@ std::thread_local! {
 /// macOS: poll(2) does not support devices, and a pty master is one; select(2) does. A descriptor
 /// past select's range gets no wait: its read is the plain blocking read, as before #548, and a
 /// cancel does not end one that has begun. A read that begins after the cancel does not block there
-/// either, since the drain a cancel allows is non-blocking on macOS (`make_nonblocking`).
+/// either, since the drain a cancel allows is non-blocking on macOS (`read_without_blocking`).
 #[cfg(target_os = "macos")]
 fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Result<ReadWait> {
     use std::os::fd::AsRawFd;
@@ -1169,20 +1182,12 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
             // only what is left of the drain the cancel allowed, counted against it.
             #[cfg(unix)]
             let mut counted = false;
-            #[cfg(target_os = "macos")]
-            let mut flags_to_restore = None;
             #[cfg(unix)]
             let buf = match wait_for_read(state.master_fd, &state.cancel) {
                 Ok(ReadWait::Ready) => match state.cancel.allowance() {
                     None => buf,
                     Some(0) => return 0,
                     Some(left) => {
-                        // macOS: the drain must not block, whatever the count said.
-                        #[cfg(target_os = "macos")]
-                        match make_nonblocking(state.master_fd) {
-                            Some(flags) => flags_to_restore = Some(flags),
-                            None => return 0,
-                        }
                         counted = true;
                         let allowed = left.min(buf.len());
                         &mut buf[..allowed]
@@ -1194,11 +1199,15 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     return -1;
                 }
             };
-            let read = reader.read(buf);
+            // macOS: the drain a cancel allows must not block, whatever the count said.
             #[cfg(target_os = "macos")]
-            if let Some(flags) = flags_to_restore {
-                unsafe { libc::fcntl(state.master_fd, libc::F_SETFL, flags) };
-            }
+            let read = if counted {
+                read_without_blocking(state.master_fd, &mut **reader, buf)
+            } else {
+                reader.read(buf)
+            };
+            #[cfg(not(target_os = "macos"))]
+            let read = reader.read(buf);
             let result = match read {
                 Ok(n) => {
                     #[cfg(unix)]
@@ -1207,9 +1216,6 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     }
                     n as c_int
                 }
-                // The drain found nothing it could read: the cancelled read ends, as at EOF.
-                #[cfg(target_os = "macos")]
-                Err(e) if counted && e.kind() == std::io::ErrorKind::WouldBlock => 0,
                 Err(e) => {
                     // pty_read still collapses every failure to -1, because the managed read loop
                     // treats the code as opaque and retries a bounded number of times either way.
