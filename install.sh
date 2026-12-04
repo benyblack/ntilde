@@ -38,7 +38,16 @@ cleanup() {
     fi
 }
 
-has() { command -v "$1" >/dev/null 2>&1; }
+has() {
+    has_cmd=$1
+    command -v "$has_cmd" >/dev/null 2>&1
+}
+
+# curl that refuses any protocol but HTTPS, on the first request and on every
+# redirect it follows.
+fetch() {
+    curl --proto '=https' --proto-redir '=https' "$@"
+}
 
 # Print a command in dry-run mode, run it otherwise.
 run() {
@@ -52,7 +61,7 @@ run() {
 # The tag of the latest release, from the redirect GitHub sends for
 # /releases/latest. The redirect has no API rate limit.
 latest_tag() {
-    url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
+    url=$(fetch -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
         die "could not reach github.com to find the latest release"
     tag=${url##*/}
     case "$tag" in
@@ -76,12 +85,14 @@ resolve_tag() {
 # of the releases API. Prints nothing if the API is unreachable, rate limited,
 # or has no digest for the asset.
 asset_sha256() {
-    json=$(curl -fsSL -H 'Accept: application/vnd.github+json' \
-        "https://api.github.com/repos/$REPO/releases/tags/$1" 2>/dev/null) || return 0
+    sum_tag=$1
+    sum_asset=$2
+    json=$(fetch -fsSL -H 'Accept: application/vnd.github+json' \
+        "https://api.github.com/repos/$REPO/releases/tags/$sum_tag" 2>/dev/null) || return 0
     # One JSON member per line. Each asset object starts with its API "url";
     # pair its "digest" with its "browser_download_url" whatever their order.
     # shellcheck disable=SC2020
-    printf '%s\n' "$json" | tr ',{}' '\n\n\n' | awk -v name="$2" '
+    printf '%s\n' "$json" | tr ',{}' '\n\n\n' | awk -v name="$sum_asset" '
         function flush() {
             if (u != "" && index(u, "/" name "\"") > 0) { print d; found = 1; exit }
             u = ""; d = ""
@@ -94,10 +105,11 @@ asset_sha256() {
 }
 
 file_sha256() {
+    sum_file=$1
     if has sha256sum; then
-        sha256sum "$1" | awk '{print $1}'
+        sha256sum "$sum_file" | awk '{print $1}'
     elif has shasum; then
-        shasum -a 256 "$1" | awk '{print $1}'
+        shasum -a 256 "$sum_file" | awk '{print $1}'
     else
         return 1
     fi
@@ -106,22 +118,25 @@ file_sha256() {
 # download TAG ASSET DEST: fetch a release asset and check it against the
 # digest GitHub recorded for it.
 download() {
-    url="https://github.com/$REPO/releases/download/$1/$2"
+    dl_tag=$1
+    dl_asset=$2
+    dl_dest=$3
+    url="https://github.com/$REPO/releases/download/$dl_tag/$dl_asset"
     say "Downloading $url"
-    curl -fL --retry 3 --progress-bar -o "$3" "$url" ||
-        die "download failed: $url (is $1 a release of $REPO, and does it ship $2?)"
+    fetch -fL --retry 3 --progress-bar -o "$dl_dest" "$url" ||
+        die "download failed: $url (is $dl_tag a release of $REPO, and does it ship $dl_asset?)"
 
-    expected=$(asset_sha256 "$1" "$2")
+    expected=$(asset_sha256 "$dl_tag" "$dl_asset")
     if [ -z "$expected" ]; then
-        warn "GitHub gave no checksum for $2 (API rate limit?); skipping verification"
+        warn "GitHub gave no checksum for $dl_asset (API rate limit?); skipping verification"
         return 0
     fi
-    actual=$(file_sha256 "$3") || {
+    actual=$(file_sha256 "$dl_dest") || {
         warn "no sha256sum or shasum found; skipping verification"
         return 0
     }
     if [ "$actual" != "$expected" ]; then
-        die "checksum mismatch for $2: expected $expected, got $actual"
+        die "checksum mismatch for $dl_asset: expected $expected, got $actual"
     fi
     say "Checksum OK (sha256 $actual)"
 }
@@ -129,11 +144,9 @@ download() {
 install_macos() {
     tag=$1
     arch=$(uname -m)
-    if [ "$arch" != "arm64" ]; then
-        # A shell under Rosetta reports x86_64 on Apple silicon.
-        if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != "1" ]; then
-            die "Ntilde for macOS ships for Apple silicon only; this Mac is $arch"
-        fi
+    # A shell under Rosetta reports x86_64 on Apple silicon.
+    if [ "$arch" != "arm64" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != "1" ]; then
+        die "Ntilde for macOS ships for Apple silicon only; this Mac is $arch"
     fi
 
     asset="ntilde-Setup-osx-arm64-$tag.pkg"
@@ -223,6 +236,22 @@ install_linux() {
     check_fuse "$app"
 }
 
+# Quote a path as one Exec argument of a desktop entry: backslash-escape the
+# characters the quoting rules reserve, double every backslash for the string
+# escape rules, which apply first, and write % as %% so it is not read as a
+# field code.
+desktop_exec_arg() {
+    exec_path=$1
+    printf '"%s"\n' "$(printf '%s' "$exec_path" |
+        sed -e 's/[\\"`$]/\\&/g' -e 's/\\/\\\\/g' -e 's/%/%%/g')"
+}
+
+# Escape a desktop entry string value: only the backslash matters in a path.
+desktop_string() {
+    value=$1
+    printf '%s\n' "$value" | sed -e 's/\\/\\\\/g'
+}
+
 # Add an app-menu entry and its icon. The icon comes out of the AppImage, which
 # can unpack itself without FUSE.
 install_linux_menu_entry() {
@@ -249,8 +278,8 @@ Type=Application
 Name=Ntilde
 GenericName=Terminal Emulator
 Comment=A modern terminal emulator
-Exec="$app"
-Icon=$icon
+Exec=$(desktop_exec_arg "$app")
+Icon=$(desktop_string "$icon")
 Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=shell;prompt;command;commandline;terminal;
@@ -264,6 +293,7 @@ EOF
 
 # AppImages mount themselves with FUSE 2. Point at the fix when it is missing.
 check_fuse() {
+    fuse_app=$1
     if has fusermount && { [ -e /usr/lib/x86_64-linux-gnu/libfuse.so.2 ] ||
         [ -e /usr/lib/aarch64-linux-gnu/libfuse.so.2 ] ||
         ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; }; then
@@ -271,7 +301,7 @@ check_fuse() {
     fi
     warn "FUSE 2 was not found, which AppImages need to start."
     warn "Install it (Debian/Ubuntu: sudo apt install fuse; Fedora: sudo dnf install fuse fuse-libs),"
-    warn "or start Ntilde with: $1 --appimage-extract-and-run"
+    warn "or start Ntilde with: $fuse_app --appimage-extract-and-run"
 }
 
 main() {
