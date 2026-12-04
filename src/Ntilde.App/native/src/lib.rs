@@ -645,12 +645,6 @@ impl CancelPipe {
         }
     }
 
-    /// Whether a cancel has come, whatever it left to drain.
-    #[cfg(target_os = "macos")]
-    fn is_cancelled(&self) -> bool {
-        self.allowance().is_some()
-    }
-
     /// Counts `n` bytes, read by a read that began after the cancel, against the drain.
     fn drained(&self, n: usize) {
         let _ = self.drain_left.fetch_update(
@@ -685,10 +679,20 @@ fn bytes_waiting(master: std::os::fd::RawFd) -> usize {
 enum ReadWait {
     Ready,
     Cancelled,
-    /// macOS, a descriptor past select's range: there was no wait, and nothing says the master can
-    /// be read without blocking.
-    #[cfg(target_os = "macos")]
-    Unwaited,
+}
+
+/// Makes reads of the master non-blocking, for the drain a cancel allows on macOS (codex review of
+/// #1167). What the cancel counted may not be there to read: a read that began before the cancel
+/// takes those bytes uncounted, and TIOCOUTQ counts output that flow control is holding back - even
+/// output select just called readable, if a job stops it in between. A blocking read would then not
+/// end while a job holds the terminal. The flag is never cleared: the cancel has killed the shell,
+/// and a write to that terminal now fails where it would have waited.
+#[cfg(target_os = "macos")]
+fn set_nonblocking(master: std::os::fd::RawFd) -> bool {
+    let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+    flags >= 0
+        && (flags & libc::O_NONBLOCK != 0
+            || unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) } == 0)
 }
 
 /// Waits until `master` has something to read (data, EOF or an error - read() tells which) or the
@@ -737,21 +741,16 @@ std::thread_local! {
 }
 
 /// macOS: poll(2) does not support devices, and a pty master is one; select(2) does. A descriptor
-/// past select's range gets no wait at all (`ReadWait::Unwaited`), and its read is the plain blocking
-/// read, as before #548: a cancel that comes once that read has begun does not end it.
-///
-/// A cancel that came before it does: pty_read then ends the read at once and drains nothing.
-/// Nothing in that range can tell whether the master can be read without blocking. The count the
-/// cancel took may be stale - a read that began before the cancel takes those bytes uncounted - and
-/// TIOCOUTQ also counts output that flow control is holding back, which no read gets. Either way the
-/// blocking read would not end while a job holds the terminal (codex review of #1167).
+/// past select's range gets no wait: its read is the plain blocking read, as before #548, and a
+/// cancel does not end one that has begun. A read that begins after the cancel does not block there
+/// either, since the drain a cancel allows is non-blocking on macOS (`set_nonblocking`).
 #[cfg(target_os = "macos")]
 fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Result<ReadWait> {
     use std::os::fd::AsRawFd;
     let cancel_fd = cancel.read_end.as_raw_fd();
     let select_range = select_range();
     if master >= select_range || cancel_fd >= select_range {
-        return Ok(ReadWait::Unwaited);
+        return Ok(ReadWait::Ready);
     }
     loop {
         let mut readable: libc::fd_set = unsafe { std::mem::zeroed() };
@@ -1175,21 +1174,17 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     None => buf,
                     Some(0) => return 0,
                     Some(left) => {
+                        // macOS: the drain must not block, whatever the count said.
+                        #[cfg(target_os = "macos")]
+                        if !set_nonblocking(state.master_fd) {
+                            return 0;
+                        }
                         counted = true;
                         let allowed = left.min(buf.len());
                         &mut buf[..allowed]
                     }
                 },
                 Ok(ReadWait::Cancelled) => return 0,
-                // No wait, so no word that the master can be read: the drain a cancel allows is not
-                // taken here. One look at the cancel decides, so none can slip in between two.
-                #[cfg(target_os = "macos")]
-                Ok(ReadWait::Unwaited) => {
-                    if state.cancel.is_cancelled() {
-                        return 0;
-                    }
-                    buf
-                }
                 Err(e) => {
                     set_last_error(format!("pty read failed: waiting for the master failed: {e}"));
                     return -1;
@@ -1203,6 +1198,9 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     }
                     n as c_int
                 }
+                // The drain found nothing it could read: the cancelled read ends, as at EOF.
+                #[cfg(target_os = "macos")]
+                Err(e) if counted && e.kind() == std::io::ErrorKind::WouldBlock => 0,
                 Err(e) => {
                     // pty_read still collapses every failure to -1, because the managed read loop
                     // treats the code as opaque and retries a bounded number of times either way.
@@ -2208,36 +2206,44 @@ mod cancel_read_tests {
         assert_eq!(waiting_becomes(0), 0, "read, it is no longer waiting");
     }
 
-    /// A descriptor past select's range has no wait a cancel can end (codex review of #1167), and
-    /// nothing there says whether the master can be read without blocking: the cancel's count can be
-    /// stale, or count output that flow control holds back. So a cancelled read ends at once there
-    /// and takes none of the drain, though the master holds output and the cancel counted it.
+    /// The drain a cancel allows does not block (codex review of #1167). The count can promise more
+    /// than a read gets - here five bytes more than the master holds - and past select's range
+    /// nothing looks at the master before the read. The read takes what is there, and the next one
+    /// ends at once, though the job that holds the terminal runs on.
     #[cfg(target_os = "macos")]
     #[test]
-    fn past_selects_range_a_cancelled_read_ends_at_once() {
+    fn a_cancelled_read_does_not_block_on_a_count_the_master_cannot_meet() {
         let _guard = crate::handle_test_lock();
         let c_cmd = CString::new("/bin/sh").unwrap();
-        let c_args = CString::new("-c \"printf 'last line'; exec sleep 60\"").unwrap();
+        let c_args = CString::new("-c \"printf 'last line'; exec sleep 20\"").unwrap();
         let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
         assert!(!state.is_null(), "spawn failed");
         let master = unsafe { (*state).master_fd };
 
-        let output = "last line".len();
+        let output = b"last line";
         let deadline = Instant::now() + std::time::Duration::from_secs(10);
-        while bytes_waiting(master) != output && Instant::now() < deadline {
+        while bytes_waiting(master) != output.len() && Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        pty_cancel_read(state);
-        assert_eq!(unsafe { (*state).cancel.allowance() }, Some(output), "the cancel counted the output");
+        // The pipe's own cancel, not pty_cancel_read: that kills the job, and the slave must stay
+        // open, or the read ends on EOF whether it blocks or not.
+        unsafe { (*state).cancel.cancel(output.len() + 5) };
 
         // A range of 0 puts every descriptor past it, as in a process with over a thousand open.
         TEST_SELECT_RANGE.with(|range| range.set(Some(0)));
+        let started = Instant::now();
         let mut buf = [0u8; 64];
-        let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+        let first = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+        let mut rest = [0u8; 64];
+        let second = pty_read(state, rest.as_mut_ptr(), rest.len() as c_int);
+        let took = started.elapsed();
         TEST_SELECT_RANGE.with(|range| range.set(None));
 
-        assert_eq!(rc, 0, "the cancelled read went on to a read that could block");
-        assert_eq!(bytes_waiting(master), output, "and it took nothing");
+        assert_eq!(first, output.len() as c_int, "what the master held is still read");
+        assert_eq!(&buf[..output.len()], output);
+        assert_eq!(second, 0, "the rest of the count is not there: the read ends");
+        // Blocking, it would return only when the job exits, 20 s on.
+        assert!(took < std::time::Duration::from_secs(10), "the cancelled read blocked for {took:?}");
         pty_close(state);
     }
 
