@@ -656,10 +656,19 @@ impl CancelPipe {
 }
 
 /// How many bytes the master holds right now: what a cancel lets the read drain. 0 if unknown.
+///
+/// macOS asks with TIOCOUTQ, not FIONREAD. Master and slave share one tty there, and FIONREAD on
+/// either end counts that tty's input queue - what was written to the master and the slave has not
+/// read yet. With the shell's output waiting it says 0, and a cancelled read then dropped that
+/// output. What the master reads is the tty's output queue, which TIOCOUTQ counts.
 #[cfg(unix)]
 fn bytes_waiting(master: std::os::fd::RawFd) -> usize {
+    #[cfg(target_os = "macos")]
+    let request = libc::TIOCOUTQ;
+    #[cfg(not(target_os = "macos"))]
+    let request = libc::FIONREAD;
     let mut waiting: c_int = 0;
-    if unsafe { libc::ioctl(master, libc::FIONREAD, &mut waiting) } == 0 && waiting > 0 {
+    if unsafe { libc::ioctl(master, request, &mut waiting) } == 0 && waiting > 0 {
         waiting as usize
     } else {
         0
@@ -670,6 +679,34 @@ fn bytes_waiting(master: std::os::fd::RawFd) -> usize {
 enum ReadWait {
     Ready,
     Cancelled,
+}
+
+/// One read of the master that does not block: the drain a cancel allows on macOS (codex and
+/// coderabbit review of #1167). What the cancel counted may not be there to read: a read that began
+/// before the cancel takes those bytes uncounted, and TIOCOUTQ counts output that flow control is
+/// holding back - even output select just called readable, if a job stops it in between. A blocking
+/// read would then not end while a job holds the terminal. With nothing to read this is `Ok(0)`,
+/// and the cancelled read ends as at EOF; so it is if the master cannot be made non-blocking.
+///
+/// The writer shares the master's flags, so they go back at once: a write still waits for room,
+/// except one that begins in the moment of the read, and the cancel has killed the shell it would
+/// be for.
+#[cfg(target_os = "macos")]
+fn read_without_blocking<R: Read + ?Sized>(
+    master: std::os::fd::RawFd,
+    reader: &mut R,
+    buf: &mut [u8],
+) -> std::io::Result<usize> {
+    let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+    if flags < 0 || unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) } != 0 {
+        return Ok(0);
+    }
+    let read = reader.read(buf);
+    unsafe { libc::fcntl(master, libc::F_SETFL, flags) };
+    match read {
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(0),
+        read => read,
+    }
 }
 
 /// Waits until `master` has something to read (data, EOF or an error - read() tells which) or the
@@ -700,13 +737,33 @@ fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Re
     }
 }
 
+/// The first descriptor select(2) cannot take.
+#[cfg(target_os = "macos")]
+fn select_range() -> c_int {
+    // A test seam: a read on the test's own thread is past the range without a descriptor that
+    // high, which the host's limits may not allow.
+    #[cfg(test)]
+    if let Some(range) = TEST_SELECT_RANGE.with(std::cell::Cell::get) {
+        return range;
+    }
+    libc::FD_SETSIZE as c_int
+}
+
+#[cfg(all(test, target_os = "macos"))]
+std::thread_local! {
+    static TEST_SELECT_RANGE: std::cell::Cell<Option<c_int>> = const { std::cell::Cell::new(None) };
+}
+
 /// macOS: poll(2) does not support devices, and a pty master is one; select(2) does. A descriptor
-/// past select's range falls back to the plain blocking read, as before #548.
+/// past select's range gets no wait: its read is the plain blocking read, as before #548, and a
+/// cancel does not end one that has begun. A read that begins after the cancel does not block there
+/// either, since the drain a cancel allows is non-blocking on macOS (`read_without_blocking`).
 #[cfg(target_os = "macos")]
 fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Result<ReadWait> {
     use std::os::fd::AsRawFd;
     let cancel_fd = cancel.read_end.as_raw_fd();
-    if master >= libc::FD_SETSIZE as c_int || cancel_fd >= libc::FD_SETSIZE as c_int {
+    let select_range = select_range();
+    if master >= select_range || cancel_fd >= select_range {
         return Ok(ReadWait::Ready);
     }
     loop {
@@ -1142,7 +1199,16 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     return -1;
                 }
             };
-            let result = match reader.read(buf) {
+            // macOS: the drain a cancel allows must not block, whatever the count said.
+            #[cfg(target_os = "macos")]
+            let read = if counted {
+                read_without_blocking(state.master_fd, &mut **reader, buf)
+            } else {
+                reader.read(buf)
+            };
+            #[cfg(not(target_os = "macos"))]
+            let read = reader.read(buf);
+            let result = match read {
                 Ok(n) => {
                     #[cfg(unix)]
                     if counted {
@@ -2092,6 +2158,166 @@ mod cancel_read_tests {
         }
         let text = String::from_utf8_lossy(&seen);
         assert!(text.contains("END"), "the cancel dropped what the master held: read {} bytes {text:?}", seen.len());
+        pty_close(state);
+    }
+
+    /// What the cancel measures is what the master can read - the slave's output - and nothing of
+    /// what was written to the master. macOS answers FIONREAD on a master with the second and 0 for
+    /// the first, so a cancel there allowed no drain at all.
+    #[cfg(unix)]
+    #[test]
+    fn bytes_waiting_counts_the_output_the_master_holds_and_not_its_input() {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        let (mut master, mut slave) = (0 as c_int, 0 as c_int);
+        let opened = unsafe {
+            libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut())
+        };
+        assert_eq!(opened, 0, "openpty failed: {}", std::io::Error::last_os_error());
+        let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+
+        // Raw, so nothing is echoed back to the master and no newline is rewritten on the way out.
+        let mut attrs: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave.as_raw_fd(), &mut attrs) }, 0);
+        unsafe { libc::cfmakeraw(&mut attrs) };
+        assert_eq!(unsafe { libc::tcsetattr(slave.as_raw_fd(), libc::TCSANOW, &attrs) }, 0);
+        assert_eq!(bytes_waiting(master.as_raw_fd()), 0, "an idle master holds nothing");
+
+        // The kernel may hand the bytes over a moment after the write returns: wait for the count.
+        let waiting_becomes = |expected: usize| {
+            let deadline = Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                let waiting = bytes_waiting(master.as_raw_fd());
+                if waiting == expected || Instant::now() >= deadline {
+                    return waiting;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+
+        let output = b"last line";
+        let written = unsafe { libc::write(slave.as_raw_fd(), output.as_ptr().cast(), output.len()) };
+        assert_eq!(written, output.len() as isize);
+        assert_eq!(waiting_becomes(output.len()), output.len(), "the slave's output is what the master holds");
+
+        let input = b"typed";
+        let written = unsafe { libc::write(master.as_raw_fd(), input.as_ptr().cast(), input.len()) };
+        assert_eq!(written, input.len() as isize);
+        // Checked only once the slave has that input to read, so a count of both directions cannot
+        // pass by being asked too early (codex review of #1167).
+        let deadline = Instant::now() + std::time::Duration::from_secs(5);
+        let mut queued: c_int = 0;
+        while queued != input.len() as c_int && Instant::now() < deadline {
+            assert_eq!(unsafe { libc::ioctl(slave.as_raw_fd(), libc::FIONREAD, &mut queued) }, 0);
+            if queued != input.len() as c_int {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+        assert_eq!(queued, input.len() as c_int, "the input never reached the slave");
+        assert_eq!(bytes_waiting(master.as_raw_fd()), output.len(), "input written to the master is not counted");
+
+        let mut buf = [0u8; 64];
+        let read = unsafe { libc::read(master.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
+        assert_eq!(read, output.len() as isize);
+        assert_eq!(waiting_becomes(0), 0, "read, it is no longer waiting");
+    }
+
+    /// The drain a cancel allows does not block (codex review of #1167). The count can promise more
+    /// than a read gets - here five bytes more than the master holds - and past select's range
+    /// nothing looks at the master before the read. The read takes what is there, and the next one
+    /// ends at once, though the job that holds the terminal runs on.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_cancelled_read_does_not_block_on_a_count_the_master_cannot_meet() {
+        let _guard = crate::handle_test_lock();
+        let c_cmd = CString::new("/bin/sh").unwrap();
+        let c_args = CString::new("-c \"printf 'last line'; exec sleep 20\"").unwrap();
+        let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
+        assert!(!state.is_null(), "spawn failed");
+        let master = unsafe { (*state).master_fd };
+
+        let output = b"last line";
+        let deadline = Instant::now() + std::time::Duration::from_secs(10);
+        while bytes_waiting(master) != output.len() && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // The pipe's own cancel, not pty_cancel_read: that kills the job, and the slave must stay
+        // open, or the read ends on EOF whether it blocks or not.
+        unsafe { (*state).cancel.cancel(output.len() + 5) };
+
+        // A range of 0 puts every descriptor past it, as in a process with over a thousand open.
+        TEST_SELECT_RANGE.with(|range| range.set(Some(0)));
+        let started = Instant::now();
+        let mut buf = [0u8; 64];
+        let first = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+        let mut rest = [0u8; 64];
+        let second = pty_read(state, rest.as_mut_ptr(), rest.len() as c_int);
+        let took = started.elapsed();
+        TEST_SELECT_RANGE.with(|range| range.set(None));
+
+        assert_eq!(first, output.len() as c_int, "what the master held is still read");
+        assert_eq!(&buf[..output.len()], output);
+        assert_eq!(second, 0, "the rest of the count is not there: the read ends");
+        // Blocking, it would return only when the job exits, 20 s on.
+        assert!(took < std::time::Duration::from_secs(10), "the cancelled read blocked for {took:?}");
+        pty_close(state);
+    }
+
+    /// The case both reviews of #1167 named: the terminal's output is stopped, so the master holds
+    /// what the cancel counted and no read can have it. Past select's range nothing screens that
+    /// out before the read, which must end and not wait for the output to start again. It takes
+    /// nothing, and leaves the master as it was: blocking, for the writer that shares its flags.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_cancelled_read_does_not_wait_for_stopped_output_to_resume() {
+        let _guard = crate::handle_test_lock();
+        let c_cmd = CString::new("/bin/sh").unwrap();
+        let c_args = CString::new("-c \"printf 'last line'; exec sleep 60\"").unwrap();
+        let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
+        assert!(!state.is_null(), "spawn failed");
+        let master = unsafe { (*state).master_fd };
+
+        let slave_name = unsafe { libc::ptsname(master) };
+        assert!(!slave_name.is_null(), "the slave has no name: {}", std::io::Error::last_os_error());
+        let slave_path = unsafe { std::ffi::CStr::from_ptr(slave_name) }.to_owned();
+        let flow = move |action: c_int| {
+            let slave = unsafe { libc::open(slave_path.as_ptr(), libc::O_RDWR | libc::O_NOCTTY) };
+            assert!(slave >= 0, "cannot open the slave: {}", std::io::Error::last_os_error());
+            assert_eq!(unsafe { libc::tcflow(slave, action) }, 0);
+            unsafe { libc::close(slave) };
+        };
+        flow(libc::TCOOFF);
+
+        let output = "last line".len();
+        let deadline = Instant::now() + std::time::Duration::from_secs(10);
+        while bytes_waiting(master) != output && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // The pipe's own cancel, not pty_cancel_read, which kills the job.
+        unsafe { (*state).cancel.cancel(bytes_waiting(master)) };
+        assert_eq!(unsafe { (*state).cancel.allowance() }, Some(output), "the cancel counted the stopped output");
+
+        // A read that does block here would block for good: stopped output holds up the job's exit
+        // too. So that the test fails and does not hang, the output starts again after a while, and
+        // the blocked read then returns it. Starting it takes nothing from the master, so the
+        // checks below stand whenever it happens.
+        let (read_returned, wait) = std::sync::mpsc::channel::<()>();
+        let rescue = std::thread::spawn(move || {
+            if wait.recv_timeout(std::time::Duration::from_secs(5)).is_err() {
+                flow(libc::TCOON);
+            }
+        });
+
+        TEST_SELECT_RANGE.with(|range| range.set(Some(0)));
+        let mut buf = [0u8; 64];
+        let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+        TEST_SELECT_RANGE.with(|range| range.set(None));
+        let _ = read_returned.send(());
+        rescue.join().expect("the rescue thread failed");
+
+        assert_eq!(rc, 0, "stopped output cannot be read, and the read waited until it could be");
+        assert_eq!(bytes_waiting(master), output, "and it took nothing");
+        let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+        assert_eq!(flags & libc::O_NONBLOCK, 0, "the master was left non-blocking");
         pty_close(state);
     }
 
