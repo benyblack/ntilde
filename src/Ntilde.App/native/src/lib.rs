@@ -2276,7 +2276,9 @@ mod cancel_read_tests {
         assert!(!state.is_null(), "spawn failed");
         let master = unsafe { (*state).master_fd };
 
-        let slave_path = unsafe { std::ffi::CStr::from_ptr(libc::ptsname(master)) }.to_owned();
+        let slave_name = unsafe { libc::ptsname(master) };
+        assert!(!slave_name.is_null(), "the slave has no name: {}", std::io::Error::last_os_error());
+        let slave_path = unsafe { std::ffi::CStr::from_ptr(slave_name) }.to_owned();
         let flow = move |action: c_int| {
             let slave = unsafe { libc::open(slave_path.as_ptr(), libc::O_RDWR | libc::O_NOCTTY) };
             assert!(slave >= 0, "cannot open the slave: {}", std::io::Error::last_os_error());
