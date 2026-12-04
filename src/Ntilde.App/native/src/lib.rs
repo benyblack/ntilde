@@ -2265,17 +2265,19 @@ mod cancel_read_tests {
     fn a_cancelled_read_does_not_wait_for_stopped_output_to_resume() {
         let _guard = crate::handle_test_lock();
         let c_cmd = CString::new("/bin/sh").unwrap();
-        let c_args = CString::new("-c \"printf 'last line'; exec sleep 20\"").unwrap();
+        let c_args = CString::new("-c \"printf 'last line'; exec sleep 60\"").unwrap();
         let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
         assert!(!state.is_null(), "spawn failed");
         let master = unsafe { (*state).master_fd };
 
-        // Stopped through a descriptor of the test's own, closed again at once: the job alone holds
-        // the slave, so a read that does block ends when the job does and the test can say so.
-        let slave = unsafe { libc::open(libc::ptsname(master), libc::O_RDWR | libc::O_NOCTTY) };
-        assert!(slave >= 0, "cannot open the slave: {}", std::io::Error::last_os_error());
-        assert_eq!(unsafe { libc::tcflow(slave, libc::TCOOFF) }, 0);
-        unsafe { libc::close(slave) };
+        let slave_path = unsafe { std::ffi::CStr::from_ptr(libc::ptsname(master)) }.to_owned();
+        let flow = move |action: c_int| {
+            let slave = unsafe { libc::open(slave_path.as_ptr(), libc::O_RDWR | libc::O_NOCTTY) };
+            assert!(slave >= 0, "cannot open the slave: {}", std::io::Error::last_os_error());
+            assert_eq!(unsafe { libc::tcflow(slave, action) }, 0);
+            unsafe { libc::close(slave) };
+        };
+        flow(libc::TCOOFF);
 
         let output = "last line".len();
         let deadline = Instant::now() + std::time::Duration::from_secs(10);
@@ -2286,16 +2288,25 @@ mod cancel_read_tests {
         unsafe { (*state).cancel.cancel(bytes_waiting(master)) };
         assert_eq!(unsafe { (*state).cancel.allowance() }, Some(output), "the cancel counted the stopped output");
 
+        // A read that does block here would block for good: stopped output holds up the job's exit
+        // too. So that the test fails and does not hang, the output starts again after a while, and
+        // the blocked read then returns it. Starting it takes nothing from the master, so the
+        // checks below stand whenever it happens.
+        let (read_returned, wait) = std::sync::mpsc::channel::<()>();
+        let rescue = std::thread::spawn(move || {
+            if wait.recv_timeout(std::time::Duration::from_secs(5)).is_err() {
+                flow(libc::TCOON);
+            }
+        });
+
         TEST_SELECT_RANGE.with(|range| range.set(Some(0)));
-        let started = Instant::now();
         let mut buf = [0u8; 64];
         let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
-        let took = started.elapsed();
         TEST_SELECT_RANGE.with(|range| range.set(None));
+        let _ = read_returned.send(());
+        rescue.join().expect("the rescue thread failed");
 
-        assert_eq!(rc, 0, "stopped output cannot be read: the read ends");
-        // Blocking, it would return only when the job exits, 20 s on.
-        assert!(took < std::time::Duration::from_secs(10), "the cancelled read blocked for {took:?}");
+        assert_eq!(rc, 0, "stopped output cannot be read, and the read waited until it could be");
         assert_eq!(bytes_waiting(master), output, "and it took nothing");
         let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
         assert_eq!(flags & libc::O_NONBLOCK, 0, "the master was left non-blocking");
