@@ -145,6 +145,10 @@ jobs:
   # Runs on Windows as well as Linux: rusty_pty's ConPTY code is behind #[cfg(windows)], so its
   # tests - including the Win32 handle-leak regression test added for #120 - are compiled out
   # entirely on Linux and were never actually exercised by CI.
+  #
+  # And on macOS: its pty is not Linux's. FIONREAD on a pty master counts the wrong direction
+  # there, so a cancelled read dropped what the master held, and the test for exactly that
+  # failed on every Mac while this lane, on Linux alone, stayed green.
   rust-ffi-tests:
     name: Rust FFI Tests (${{ matrix.os }})
     needs: dotnet_detect
@@ -154,7 +158,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust
