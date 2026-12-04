@@ -656,10 +656,19 @@ impl CancelPipe {
 }
 
 /// How many bytes the master holds right now: what a cancel lets the read drain. 0 if unknown.
+///
+/// macOS asks with TIOCOUTQ, not FIONREAD. Master and slave share one tty there, and FIONREAD on
+/// either end counts that tty's input queue - what was written to the master and the slave has not
+/// read yet. With the shell's output waiting it says 0, and a cancelled read then dropped that
+/// output. What the master reads is the tty's output queue, which TIOCOUTQ counts.
 #[cfg(unix)]
 fn bytes_waiting(master: std::os::fd::RawFd) -> usize {
+    #[cfg(target_os = "macos")]
+    let request = libc::TIOCOUTQ;
+    #[cfg(not(target_os = "macos"))]
+    let request = libc::FIONREAD;
     let mut waiting: c_int = 0;
-    if unsafe { libc::ioctl(master, libc::FIONREAD, &mut waiting) } == 0 && waiting > 0 {
+    if unsafe { libc::ioctl(master, request, &mut waiting) } == 0 && waiting > 0 {
         waiting as usize
     } else {
         0
@@ -2093,6 +2102,56 @@ mod cancel_read_tests {
         let text = String::from_utf8_lossy(&seen);
         assert!(text.contains("END"), "the cancel dropped what the master held: read {} bytes {text:?}", seen.len());
         pty_close(state);
+    }
+
+    /// What the cancel measures is what the master can read - the slave's output - and nothing of
+    /// what was written to the master. macOS answers FIONREAD on a master with the second and 0 for
+    /// the first, so a cancel there allowed no drain at all.
+    #[cfg(unix)]
+    #[test]
+    fn bytes_waiting_counts_the_output_the_master_holds_and_not_its_input() {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        let (mut master, mut slave) = (0 as c_int, 0 as c_int);
+        let opened = unsafe {
+            libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut())
+        };
+        assert_eq!(opened, 0, "openpty failed: {}", std::io::Error::last_os_error());
+        let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+
+        // Raw, so nothing is echoed back to the master and no newline is rewritten on the way out.
+        let mut attrs: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave.as_raw_fd(), &mut attrs) }, 0);
+        unsafe { libc::cfmakeraw(&mut attrs) };
+        assert_eq!(unsafe { libc::tcsetattr(slave.as_raw_fd(), libc::TCSANOW, &attrs) }, 0);
+        assert_eq!(bytes_waiting(master.as_raw_fd()), 0, "an idle master holds nothing");
+
+        // The kernel may hand the bytes over a moment after the write returns: wait for the count.
+        let waiting_becomes = |expected: usize| {
+            let deadline = Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                let waiting = bytes_waiting(master.as_raw_fd());
+                if waiting == expected || Instant::now() >= deadline {
+                    return waiting;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+
+        let output = b"last line";
+        let written = unsafe { libc::write(slave.as_raw_fd(), output.as_ptr().cast(), output.len()) };
+        assert_eq!(written, output.len() as isize);
+        assert_eq!(waiting_becomes(output.len()), output.len(), "the slave's output is what the master holds");
+
+        let input = b"typed";
+        let written = unsafe { libc::write(master.as_raw_fd(), input.as_ptr().cast(), input.len()) };
+        assert_eq!(written, input.len() as isize);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(bytes_waiting(master.as_raw_fd()), output.len(), "input written to the master is not counted");
+
+        let mut buf = [0u8; 64];
+        let read = unsafe { libc::read(master.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
+        assert_eq!(read, output.len() as isize);
+        assert_eq!(waiting_becomes(0), 0, "read, it is no longer waiting");
     }
 
     /// The other side of draining (codex review of #577): a job that writes without pause keeps the
