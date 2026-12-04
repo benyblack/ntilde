@@ -711,12 +711,21 @@ fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Re
 
 /// macOS: poll(2) does not support devices, and a pty master is one; select(2) does. A descriptor
 /// past select's range falls back to the plain blocking read, as before #548.
+///
+/// Except once cancelled. Nothing then says the master still holds what the cancel counted - a read
+/// that began before the cancel may have taken it without counting it - and a blocking read of an
+/// empty master does not end while a job holds the terminal. So a cancelled read there goes on only
+/// while the master holds something (codex review of #1167).
 #[cfg(target_os = "macos")]
 fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Result<ReadWait> {
     use std::os::fd::AsRawFd;
     let cancel_fd = cancel.read_end.as_raw_fd();
     if master >= libc::FD_SETSIZE as c_int || cancel_fd >= libc::FD_SETSIZE as c_int {
-        return Ok(ReadWait::Ready);
+        return Ok(if cancel.allowance().is_some() && bytes_waiting(master) == 0 {
+            ReadWait::Cancelled
+        } else {
+            ReadWait::Ready
+        });
     }
     loop {
         let mut readable: libc::fd_set = unsafe { std::mem::zeroed() };
@@ -2145,13 +2154,88 @@ mod cancel_read_tests {
         let input = b"typed";
         let written = unsafe { libc::write(master.as_raw_fd(), input.as_ptr().cast(), input.len()) };
         assert_eq!(written, input.len() as isize);
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        // Checked only once the slave has that input to read, so a count of both directions cannot
+        // pass by being asked too early (codex review of #1167).
+        let deadline = Instant::now() + std::time::Duration::from_secs(5);
+        let mut queued: c_int = 0;
+        while queued != input.len() as c_int && Instant::now() < deadline {
+            assert_eq!(unsafe { libc::ioctl(slave.as_raw_fd(), libc::FIONREAD, &mut queued) }, 0);
+            if queued != input.len() as c_int {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+        assert_eq!(queued, input.len() as c_int, "the input never reached the slave");
         assert_eq!(bytes_waiting(master.as_raw_fd()), output.len(), "input written to the master is not counted");
 
         let mut buf = [0u8; 64];
         let read = unsafe { libc::read(master.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
         assert_eq!(read, output.len() as isize);
         assert_eq!(waiting_becomes(0), 0, "read, it is no longer waiting");
+    }
+
+    /// A descriptor past select's range has no wait a cancel can end (codex review of #1167). The
+    /// count the cancel took can be stale there: a read that began before it takes those bytes
+    /// uncounted. The next read must end and not block on the empty master.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn past_selects_range_a_cancelled_read_does_not_wait_on_an_empty_master() {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        let (mut master, mut slave) = (0 as c_int, 0 as c_int);
+        let opened = unsafe {
+            libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut())
+        };
+        assert_eq!(opened, 0, "openpty failed: {}", std::io::Error::last_os_error());
+        let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+        let mut attrs: libc::termios = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::tcgetattr(slave.as_raw_fd(), &mut attrs) }, 0);
+        unsafe { libc::cfmakeraw(&mut attrs) };
+        assert_eq!(unsafe { libc::tcsetattr(slave.as_raw_fd(), libc::TCSANOW, &attrs) }, 0);
+
+        // The same master at a descriptor select cannot take, which needs a limit above that number.
+        let floor = libc::FD_SETSIZE as c_int;
+        let mut limit: libc::rlimit = unsafe { std::mem::zeroed() };
+        assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) }, 0);
+        if limit.rlim_cur <= floor as libc::rlim_t {
+            limit.rlim_cur = limit.rlim_max.min(4096);
+            assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0, "cannot raise the descriptor limit");
+        }
+        let high = unsafe { libc::fcntl(master.as_raw_fd(), libc::F_DUPFD_CLOEXEC, floor) };
+        assert!(high >= floor, "no descriptor past select's range: {}", std::io::Error::last_os_error());
+        let high = unsafe { OwnedFd::from_raw_fd(high) };
+        let waiting_becomes = |expected: usize| {
+            let deadline = Instant::now() + std::time::Duration::from_secs(5);
+            while bytes_waiting(high.as_raw_fd()) != expected && Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            bytes_waiting(high.as_raw_fd())
+        };
+
+        let cancel = CancelPipe::new().expect("cancel pipe");
+        assert!(
+            matches!(wait_for_read(high.as_raw_fd(), &cancel), Ok(ReadWait::Ready)),
+            "before a cancel it is the plain blocking read"
+        );
+
+        let output = b"last line";
+        let written = unsafe { libc::write(slave.as_raw_fd(), output.as_ptr().cast(), output.len()) };
+        assert_eq!(written, output.len() as isize);
+        assert_eq!(waiting_becomes(output.len()), output.len());
+        cancel.cancel(bytes_waiting(high.as_raw_fd()));
+        assert!(
+            matches!(wait_for_read(high.as_raw_fd(), &cancel), Ok(ReadWait::Ready)),
+            "what the master holds is still read"
+        );
+
+        // The read that began before the cancel takes it, and the allowance still says it is there.
+        let mut buf = [0u8; 64];
+        let read = unsafe { libc::read(high.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
+        assert_eq!(read, output.len() as isize);
+        assert_eq!(waiting_becomes(0), 0);
+        assert_eq!(cancel.allowance(), Some(output.len()));
+        assert!(
+            matches!(wait_for_read(high.as_raw_fd(), &cancel), Ok(ReadWait::Cancelled)),
+            "the read would block on a master that holds nothing"
+        );
     }
 
     /// The other side of draining (codex review of #577): a job that writes without pause keeps the
