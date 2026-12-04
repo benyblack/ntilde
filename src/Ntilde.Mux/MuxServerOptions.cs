@@ -32,7 +32,10 @@ public sealed class MuxServerOptions
     /// Stream bytes (Output, ResizeEvent, responses, notifications) queued-but-unwritten per client
     /// before it is disconnected as too slow. Snapshot frames, and the <c>readScreen</c> responses that
     /// carry one, are accounted separately, against <see cref="MaxQueuedSnapshotBytes"/>, so neither an
-    /// attach nor a screen read costs the connection its budget (spec §7).
+    /// attach nor a screen read costs the connection its budget (spec §7). For a client that accepts a
+    /// resync (<c>HelloParams.Resync</c>), Output frames are counted on their own against this same figure,
+    /// and running over it makes that session's subscriber skip ahead by snapshot instead of disconnecting
+    /// the client.
     /// </summary>
     public long ClientSendBudgetBytes { get; init; } = 16L * 1024 * 1024;
 

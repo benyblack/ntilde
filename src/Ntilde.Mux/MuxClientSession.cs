@@ -565,7 +565,7 @@ public sealed class MuxClientSession : ITerminalSession, ITerminalSessionCapabil
     {
         try
         {
-            DeliverSnapshotCore(seq, snapshot, byteCount);
+            DeliverSnapshotCore(seq, snapshot, byteCount, resync: false);
         }
         finally
         {
@@ -573,7 +573,31 @@ public sealed class MuxClientSession : ITerminalSession, ITerminalSessionCapabil
         }
     }
 
-    private void DeliverSnapshotCore(long seq, TerminalStateSnapshot snapshot, int byteCount)
+    /// <summary>How many resync snapshots this session has adopted (<see cref="DeliverResync"/>): each one skipped output the daemon did not send.</summary>
+    internal int ResyncCount => Volatile.Read(ref _resyncCount);
+
+    private int _resyncCount;
+
+    /// <summary>
+    /// Delivery thread: the daemon stopped sending this session's output because this client fell behind, and
+    /// <paramref name="snapshot"/> is where the session stands now. It replaces the state as an attach's snapshot does
+    /// (<see cref="SnapshotReceived"/>), and the stream goes on from it. Only a session that follows the stream takes
+    /// one: after a detach, a fault or a disconnect it is dropped, as output is. A resync never moves the stream back.
+    /// </summary>
+    internal void DeliverResync(long seq, TerminalStateSnapshot snapshot, int byteCount)
+    {
+        long expected = Interlocked.Read(ref _expectedOffset);
+        if (expected < 0) return;
+        if (seq < 0 || seq > long.MaxValue - MaxIncompleteUtf8Bytes || seq + (snapshot.DecoderTail?.Length ?? 0) < expected)
+        {
+            throw new MuxProtocolException(MuxErrorCodes.ProtocolError,
+                $"Session {Id}: resync at stream offset {seq}, behind the {expected} already delivered.");
+        }
+
+        DeliverSnapshotCore(seq, snapshot, byteCount, resync: true);
+    }
+
+    private void DeliverSnapshotCore(long seq, TerminalStateSnapshot snapshot, int byteCount, bool resync)
     {
         if (Volatile.Read(ref _disposed) != 0) return;
         SixelPolicyAdmission.RequireClientSession(snapshot.RequiredSixelRasterPolicy, RequiredSixelRasterPolicy, _client.MaxSixelRasterPolicy);
@@ -628,7 +652,11 @@ public sealed class MuxClientSession : ITerminalSession, ITerminalSessionCapabil
             return;
         }
 
-        Interlocked.Exchange(ref _attachedSeq, snapshot.StreamSeq);
+        // The snapshot is a new stream position: a t=f read parked for an output frame the daemon then did not send (a
+        // resync) can never be claimed, and would count against the next chunk's.
+        lock (_fileGate) _files.Clear();
+        if (resync) Interlocked.Increment(ref _resyncCount);
+        else Interlocked.Exchange(ref _attachedSeq, snapshot.StreamSeq); // AttachedSeq stays the attach's own
         SnapshotReceived?.Invoke(snapshot);
         Interlocked.Exchange(ref _deliveredOffset, next);
     }

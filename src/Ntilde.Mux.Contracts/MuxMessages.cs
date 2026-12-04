@@ -52,6 +52,16 @@ public sealed record HelloParams
     public bool ByteInput { get; init; }
 
     /// <summary>
+    /// The client accepts a resync: a <see cref="MuxFrameKind.Snapshot"/> frame with request id 0 for a session it is
+    /// attached to, which replaces that session's state and stream position as an attach's snapshot does. A daemon
+    /// sends one, instead of disconnecting the client as <c>client_too_slow</c>, when the client has fallen a whole
+    /// output budget behind a session (Phase 1 spec §7, 2026-12-04). Additive: an older daemon ignores it and never
+    /// sends one; a daemon never sends one to a client that did not offer this.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Resync { get; init; }
+
+    /// <summary>
     /// Phase 4 (spec §2.5, additive; an older daemon ignores it): a stable id of the GUI instance.
     /// A hello carrying the same id as a live connection closes that connection first - after an SSH
     /// link drops, the daemon still holds the old half-open one with the GUI's sinks attached. Null
