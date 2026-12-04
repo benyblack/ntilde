@@ -719,6 +719,23 @@ fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Re
     }
 }
 
+/// The first descriptor select(2) cannot take.
+#[cfg(target_os = "macos")]
+fn select_range() -> c_int {
+    // A test seam: a read on the test's own thread is past the range without a descriptor that
+    // high, which the host's limits may not allow.
+    #[cfg(test)]
+    if let Some(range) = TEST_SELECT_RANGE.with(std::cell::Cell::get) {
+        return range;
+    }
+    libc::FD_SETSIZE as c_int
+}
+
+#[cfg(all(test, target_os = "macos"))]
+std::thread_local! {
+    static TEST_SELECT_RANGE: std::cell::Cell<Option<c_int>> = const { std::cell::Cell::new(None) };
+}
+
 /// macOS: poll(2) does not support devices, and a pty master is one; select(2) does. A descriptor
 /// past select's range gets no wait at all (`ReadWait::Unwaited`), and its read is the plain blocking
 /// read, as before #548: a cancel that comes once that read has begun does not end it.
@@ -730,19 +747,9 @@ fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Re
 /// blocking read would not end while a job holds the terminal (codex review of #1167).
 #[cfg(target_os = "macos")]
 fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Result<ReadWait> {
-    wait_for_read_within(libc::FD_SETSIZE as c_int, master, cancel)
-}
-
-/// `wait_for_read`, with select's range passed in: a test reaches the fallback without needing a
-/// descriptor that high, which the host's limits may not allow.
-#[cfg(target_os = "macos")]
-fn wait_for_read_within(
-    select_range: c_int,
-    master: std::os::fd::RawFd,
-    cancel: &CancelPipe,
-) -> std::io::Result<ReadWait> {
     use std::os::fd::AsRawFd;
     let cancel_fd = cancel.read_end.as_raw_fd();
+    let select_range = select_range();
     if master >= select_range || cancel_fd >= select_range {
         return Ok(ReadWait::Unwaited);
     }
@@ -2203,39 +2210,35 @@ mod cancel_read_tests {
 
     /// A descriptor past select's range has no wait a cancel can end (codex review of #1167), and
     /// nothing there says whether the master can be read without blocking: the cancel's count can be
-    /// stale, or count output that flow control holds back. So the wait reports that it did not
-    /// wait, whatever the master holds, and a read that finds itself cancelled then ends at once.
+    /// stale, or count output that flow control holds back. So a cancelled read ends at once there
+    /// and takes none of the drain, though the master holds output and the cancel counted it.
     #[cfg(target_os = "macos")]
     #[test]
-    fn past_selects_range_the_wait_reports_that_it_did_not_wait() {
-        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-        let (mut master, mut slave) = (0 as c_int, 0 as c_int);
-        let opened = unsafe {
-            libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut())
-        };
-        assert_eq!(opened, 0, "openpty failed: {}", std::io::Error::last_os_error());
-        let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
-        let cancel = CancelPipe::new().expect("cancel pipe");
+    fn past_selects_range_a_cancelled_read_ends_at_once() {
+        let _guard = crate::handle_test_lock();
+        let c_cmd = CString::new("/bin/sh").unwrap();
+        let c_args = CString::new("-c \"printf 'last line'; exec sleep 60\"").unwrap();
+        let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
+        assert!(!state.is_null(), "spawn failed");
+        let master = unsafe { (*state).master_fd };
 
-        // A range of 0 puts every descriptor past it, as a process with over a thousand open would be.
-        let past_range = |cancel: &CancelPipe| wait_for_read_within(0, master.as_raw_fd(), cancel);
-        assert!(matches!(past_range(&cancel), Ok(ReadWait::Unwaited)));
-        assert!(!cancel.is_cancelled(), "before a cancel the read goes on to the plain blocking read");
-
-        let output = b"last line";
-        let written = unsafe { libc::write(slave.as_raw_fd(), output.as_ptr().cast(), output.len()) };
-        assert_eq!(written, output.len() as isize);
-        let deadline = Instant::now() + std::time::Duration::from_secs(5);
-        while bytes_waiting(master.as_raw_fd()) != output.len() && Instant::now() < deadline {
+        let output = "last line".len();
+        let deadline = Instant::now() + std::time::Duration::from_secs(10);
+        while bytes_waiting(master) != output && Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        cancel.cancel(bytes_waiting(master.as_raw_fd()));
-        assert_eq!(cancel.allowance(), Some(output.len()), "the cancel counted the output");
-        assert!(
-            matches!(past_range(&cancel), Ok(ReadWait::Unwaited)),
-            "output waiting and a drain allowed must not pass for a master that is ready to read"
-        );
-        assert!(cancel.is_cancelled(), "which is what ends the read");
+        pty_cancel_read(state);
+        assert_eq!(unsafe { (*state).cancel.allowance() }, Some(output), "the cancel counted the output");
+
+        // A range of 0 puts every descriptor past it, as in a process with over a thousand open.
+        TEST_SELECT_RANGE.with(|range| range.set(Some(0)));
+        let mut buf = [0u8; 64];
+        let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+        TEST_SELECT_RANGE.with(|range| range.set(None));
+
+        assert_eq!(rc, 0, "the cancelled read went on to a read that could block");
+        assert_eq!(bytes_waiting(master), output, "and it took nothing");
+        pty_close(state);
     }
 
     /// The other side of draining (codex review of #577): a job that writes without pause keeps the
