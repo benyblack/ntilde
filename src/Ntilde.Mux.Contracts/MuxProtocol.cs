@@ -21,6 +21,13 @@ public static class MuxProtocol
     public const int FrameHeaderBytes = 5;
 
     /// <summary>
+    /// The request id of a <see cref="MuxFrameKind.Snapshot"/> frame that answers no attach: a resync, which a daemon
+    /// sends only to a client whose hello offered <see cref="HelloParams.Resync"/>. An attach never has this id
+    /// (its reply is the snapshot, so it needs one of its own).
+    /// </summary>
+    public const long ResyncRequestId = 0;
+
+    /// <summary>
     /// Real range negotiation (client and daemon builds drift): the highest version both sides
     /// speak, or null when the ranges do not overlap or either is inverted.
     /// </summary>

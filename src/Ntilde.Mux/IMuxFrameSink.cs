@@ -2,6 +2,29 @@ using Ntilde.Mux.Contracts;
 
 namespace Ntilde.Mux;
 
+/// <summary>What a sink did with an output frame (<see cref="IMuxFrameSink.OfferOutput"/>).</summary>
+internal enum MuxOfferResult
+{
+    /// <summary>Taken: the sink follows the stream.</summary>
+    Accepted,
+
+    /// <summary>Not taken, for lack of room: the sink stays subscribed and waits for a resync.</summary>
+    Lagging,
+
+    /// <summary>Not taken, and the sink is gone: the session unsubscribes it.</summary>
+    Refused,
+}
+
+/// <summary>Who a lagging sink tells that it has caught up: the session whose output it refused (<see cref="IMuxFrameSink.OfferOutput"/>).</summary>
+internal interface IMuxLagObserver
+{
+    /// <summary>
+    /// Everything <paramref name="sink"/> had queued when it answered <see cref="MuxOfferResult.Lagging"/> to the offer
+    /// that carried <paramref name="token"/> has been written. Called once per such answer, from any thread; never blocks.
+    /// </summary>
+    void OnCaughtUp(IMuxFrameSink sink, long token);
+}
+
 /// <summary>Where a session offers frames: a server connection in production, a recorder in tests.</summary>
 internal interface IMuxFrameSink
 {
@@ -11,6 +34,26 @@ internal interface IMuxFrameSink
     /// need not. Returning false means "drop me": the session unsubscribes the sink.
     /// </summary>
     bool TryEnqueue(MuxOutboundFrame frame);
+
+    /// <summary>
+    /// Offers one <see cref="MuxFrameKind.Output"/> frame of a session's stream, on that session's parse thread: never
+    /// blocks. A sink that has no room for it, and whose peer accepts a resync (<see cref="HelloParams.Resync"/>),
+    /// answers <see cref="MuxOfferResult.Lagging"/> instead of leaving: it has not taken the frame, the session sends it
+    /// nothing more that sits at a stream position, and the sink tells <paramref name="observer"/> once, with
+    /// <paramref name="token"/>, when everything it had queued before this offer has been written
+    /// (<see cref="IMuxLagObserver.OnCaughtUp"/>). The session then brings it back in step with a snapshot. No
+    /// callback is allocated per frame: this is the output path. Default: accept or leave, as <see cref="TryEnqueue"/> does.
+    /// </summary>
+    MuxOfferResult OfferOutput(MuxOutboundFrame frame, IMuxLagObserver observer, long token) =>
+        TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
+
+    /// <summary>
+    /// The session could not bring this sink back in step after <see cref="MuxOfferResult.Lagging"/> (its resync
+    /// snapshot failed): the sink ends as a too-slow client does. Parse thread; must not block or throw. Default: ignored.
+    /// </summary>
+    void DropAsTooSlow()
+    {
+    }
 
     /// <summary>
     /// True when this peer negotiated protocol v2 or later and so understands <c>sessionChanged</c> and
