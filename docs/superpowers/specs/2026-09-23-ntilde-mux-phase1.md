@@ -140,6 +140,7 @@ Methods (task-text name → shipped shape):
 | `ResizeEvent` | `ResizeEvent` frame | — |
 | `Exited` | notification `exited` | `{sessionId,exitCode}` |
 | *(added)* | notification `faulted` | `{sessionId,message?}`: the session's headless parser failed. It is the last frame for that session: the server drops every subscriber (and refuses later attaches) instead of letting the offset move on under them, which a client could only read as a gap. The client raises `MuxClientSession.Faulted`, detaches locally, and keeps the connection. Additive: an older client ignores it and sees the stream stop. |
+| *(added 2026-12-04)* | **`Snapshot` frame**, request id 0 | A resync (§7): replaces an attached session's state and stream position as an attach's snapshot does. Sent only to a client whose `hello` carried `resync: true`; a client that did not offer it reads one as unsolicited (`protocol_error`). The stream offset never moves back. An older daemon ignores the hello member and never sends one. |
 | `SessionInfo` | `sessionInfo` | `{sessionId}` → `{running,exitCode,hasActiveChildProcesses,pid}` |
 | `StartRecording`, `StopRecording` | `startRecording`, `stopRecording` | `{sessionId,path}` / `{sessionId}` → `{}` |
 | `EnableFlightRecording`, `DisableFlightRecording` | same names | `{sessionId,maxBytes}` / `{sessionId}` → `{}` |
@@ -183,6 +184,54 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   limit still goes out, and parallel attaches on one GUI connection while other sessions' output is
   queued never read as a slow client. Overflowing either account disconnects that client
   immediately as `client_too_slow`, and the parse thread and the other clients never wait.
+- **Resync instead of a drop (added 2026-12-04):** a client whose `hello` offered `resync` is not
+  disconnected for falling behind on output. A window parses the same bytes as its local daemon and can
+  be the slower of the two: measured on macOS, a 500 MB `cat` put the window 16 MiB behind after about
+  4 s, the daemon dropped the connection, and every pane on it stopped at "[Multiplexer disconnected]".
+  For such a client, Output frames have an account of their own (same limit, `ClientSendBudgetBytes`),
+  so the stream account holds only ResizeEvent and control frames and a reply never overflows because
+  output is queued. When a session's Output frame does not fit (and the session already has output
+  queued on that connection: a session with none queued, or with less than a sixteenth of the budget,
+  is always taken while the account stays within twice the budget, so a quiet pane does not pay for
+  a flooding neighbour), the frame is not sent and that subscriber **lags**: it stays attached, and gets
+  no Output, FileTransfer or ResizeEvent frame for the session, since each sits at a stream offset it
+  will not reach. Once the connection has written every frame it had queued at that moment, the
+  session sends a snapshot of its state now (the scrollback rows and size limit of the subscriber's
+  attach; no resize, no change of subscription) in a `Snapshot` frame with request id 0, and output
+  flows again from that offset. The skipped output is not sent: the headless buffer already holds what
+  it amounted to. The child's exit resyncs a lagging subscriber at once, ahead of `exited`, so it ends
+  on the final screen. The wait is what paces it: a client that reads nothing costs the session
+  nothing, and one that reads slowly gets at most one snapshot per drained backlog. A resync snapshot
+  that cannot be built or is over the attach's size limit ends the client as `client_too_slow`, as
+  before. One that only finds no room beside other queued snapshots (several panes of one window
+  catching up together) is not sent: the subscriber goes on lagging and a new snapshot is taken once
+  the queue has been written; an `exited` it missed meanwhile follows that snapshot. Resync snapshots
+  are charged to an account of their own (bound `MaxQueuedSnapshotBytes`), never to the snapshot
+  account, so bringing one pane back in step cannot take the room an attach's snapshot or a
+  `readScreen` reply needs. A resync always carries parser state: a client reads one without it as a
+  `protocol_error`. A window that cannot restore a resync lets go of that session (a detach; the
+  shell keeps running) and shows the disconnected banner, since the stream goes on from a position its
+  buffer is not at. **A lagging client that stops reading is still dropped:** when a session waits to
+  resynchronise a subscriber and the connection has taken no bytes for `LaggingClientStallTimeout`
+  (2 min, seen past that time by two of the daemon's ticks in a row; progress is counted in 64 KiB
+  write slices, the finest a stream reports), the client is disconnected as `client_too_slow`,
+  so it cannot keep an exited session from being reaped. A reader that is slow but advancing is not
+  affected (writes are sliced, so a large frame on a slow link shows progress). The wait runs from
+  the refused frame until the resync snapshot that answers it is written, and is timed from its own
+  start, not from an idle connection's last write. A FileTransfer frame that does not fit the snapshot
+  account makes such a subscriber lag in the same way, where it disconnects any other client. A
+  restore in the window clears a selection made on the rows it replaced. **Known limits,**
+  each the limit of any snapshot, met here without a reattach: (1) the window's scrollback after a
+  resync is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000 by default), so a pane
+  that keeps more history than that loses the rows beyond it, although the daemon still has them;
+  (2) snapshot import clears OSC 133 marks, so a prompt whose marks fell in the skipped output has no
+  Command Assist until the next prompt; (3) pane state that only the window's own parser callbacks
+  set (tab title, working directory, and other effects of the skipped output such as a bell, a
+  notification or an OSC 52 write) is not replayed, and stays as it was until the stream sets it
+  again. Reconciling (2) and (3) from the daemon's state after a resync is open work. A client that did not offer `resync` (an older build, a hand-written one) is disconnected
+  exactly as above. Rejected alternatives: reconnecting the dropped client on its own (every pane of
+  the window pays for one pane's flood, and the client cannot tell this drop from a dead daemon), and
+  slowing the pty read to the slowest client (one stuck client would stall the shell).
 - #473 asked for a geometry *rejection ceiling* (not a clamp). The ceiling lives at the transport
   boundary, on the client, where the payload's origin is known. `ValidateBufferState` stays
   structural.
@@ -210,6 +259,7 @@ of scope, because it would touch the VT hot path.
    stays hermetic, with no native dependency.
 5. **`client_too_slow` is recorded server-side, not delivered.** The peer is by definition not
    reading, so the reason cannot travel. It is the connection's `CloseReason` and is logged.
+   (Since 2026-12-04 a client that offered `resync` is skipped ahead by snapshot instead, §7.)
 6. **Subscribe, then attach:** `MuxClient.OpenSession(id, …)` returns an unattached
    `MuxClientSession`. The caller wires events, then calls `AttachAsync`, so no event can be raised
    before a handler exists and nothing has to be buffered.

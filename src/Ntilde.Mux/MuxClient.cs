@@ -152,7 +152,7 @@ public sealed class MuxClient : IDisposable
             client = new MuxClient(stream, options);
             WelcomeResult welcome = await client.RequestAsync(
                 MuxMethods.Hello,
-                new HelloParams { MinVersion = options.MinProtocolVersion, MaxVersion = options.MaxProtocolVersion, ClientKind = options.ClientKind, ClientInstanceId = options.ClientInstanceId, ByteInput = true, MaxSixelRasterPolicy = options.MaxSixelRasterPolicy, MaxImagePolicy = options.MaxImagePolicy },
+                new HelloParams { MinVersion = options.MinProtocolVersion, MaxVersion = options.MaxProtocolVersion, ClientKind = options.ClientKind, ClientInstanceId = options.ClientInstanceId, ByteInput = true, Resync = options.AcceptResync, MaxSixelRasterPolicy = options.MaxSixelRasterPolicy, MaxImagePolicy = options.MaxImagePolicy },
                 MuxJsonContext.Default.HelloParams,
                 MuxJsonContext.Default.WelcomeResult,
                 cancellationToken).ConfigureAwait(false);
@@ -761,6 +761,12 @@ public sealed class MuxClient : IDisposable
             throw Malformed(MuxFrameKind.Snapshot);
         }
 
+        if (requestId == MuxProtocol.ResyncRequestId)
+        {
+            OnResync(sessionId, seq, json);
+            return;
+        }
+
         if (!_pendingAttaches.TryRemove(requestId, out MuxClientSession? session))
         {
             if (_abandonedAttaches.TryRemove(requestId, out MuxClientSession? abandoned) && abandoned.Id == sessionId)
@@ -801,6 +807,37 @@ public sealed class MuxClient : IDisposable
 
         session.DeliverSnapshot(seq, snapshot, json.Length);
         tcs?.TrySetResult(new MuxResponse { Id = requestId });
+    }
+
+    /// <summary>
+    /// A snapshot no attach asked for (<see cref="MuxProtocol.ResyncRequestId"/>): this client fell an output budget
+    /// behind the session, and the daemon skips it ahead instead of disconnecting it (<see cref="MuxClientOptions.AcceptResync"/>).
+    /// A session that is no longer open here ignores it, as it ignores output still in flight after a detach. One this
+    /// client cannot adopt (malformed, or past <see cref="MuxClientOptions.AttachLimits"/>) ends the connection: the
+    /// daemon has stopped sending the output it replaces, so there is no stream left to follow.
+    /// </summary>
+    private void OnResync(Guid sessionId, long seq, ReadOnlySpan<byte> json)
+    {
+        if (!_options.AcceptResync)
+        {
+            throw new MuxProtocolException(MuxErrorCodes.ProtocolError, $"Unsolicited snapshot for {sessionId}: this client offered no resync.");
+        }
+
+        // Before decoding, as output is dropped before it is parsed: a session that was detached and opened again while
+        // this was in flight is in the table but follows nothing yet, and a snapshot it will not adopt must not be held
+        // against this client's limits (which would end the connection for every other pane).
+        if (!_sessions.TryGetValue(sessionId, out MuxClientSession? session) || !session.IsAttached) return;
+        TerminalStateSnapshot snapshot = DecodeSnapshot(json);
+
+        // An attach may carry a buffer only, and the restore then leaves the parser where it is. Here that would be
+        // where the skipped output found it: a mode or a half-read sequence the daemon has since left.
+        if (snapshot.Parser is null)
+        {
+            throw new MuxProtocolException(MuxErrorCodes.ProtocolError, $"Resync for {sessionId} carries no parser state.");
+        }
+
+        ImagePolicyAdmission.RequireClientSnapshot(snapshot, session.RequiredImagePolicy); // before any callback sees it
+        session.DeliverResync(seq, snapshot, json.Length);
     }
 
     /// <summary>

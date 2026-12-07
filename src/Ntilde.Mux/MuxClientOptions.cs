@@ -22,6 +22,14 @@ public sealed class MuxClientOptions
     /// </summary>
     public long MaxOverflowBytes { get; init; } = 8 * 1024 * 1024;
 
+    /// <summary>
+    /// Offered in the hello (<see cref="HelloParams.Resync"/>): a daemon this client has fallen behind may replace an
+    /// attached session's state with a newer snapshot (<see cref="MuxClientSession.SnapshotReceived"/> is raised again,
+    /// on the delivery thread, as for a re-attach) instead of disconnecting the client as too slow. False: the client
+    /// is disconnected, as before the offer existed.
+    /// </summary>
+    public bool AcceptResync { get; init; } = true;
+
     public MuxAttachLimits AttachLimits { get; init; } = new();
     public Action<string>? Log { get; init; }
 }

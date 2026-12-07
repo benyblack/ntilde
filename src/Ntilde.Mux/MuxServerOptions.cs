@@ -32,7 +32,10 @@ public sealed class MuxServerOptions
     /// Stream bytes (Output, ResizeEvent, responses, notifications) queued-but-unwritten per client
     /// before it is disconnected as too slow. Snapshot frames, and the <c>readScreen</c> responses that
     /// carry one, are accounted separately, against <see cref="MaxQueuedSnapshotBytes"/>, so neither an
-    /// attach nor a screen read costs the connection its budget (spec §7).
+    /// attach nor a screen read costs the connection its budget (spec §7). For a client that accepts a
+    /// resync (<c>HelloParams.Resync</c>), Output frames are counted on their own against this same figure,
+    /// and running over it makes that session's subscriber skip ahead by snapshot instead of disconnecting
+    /// the client.
     /// </summary>
     public long ClientSendBudgetBytes { get; init; } = 16L * 1024 * 1024;
 
@@ -44,6 +47,15 @@ public sealed class MuxServerOptions
     public long MaxQueuedSnapshotBytes { get; init; } = 256L * 1024 * 1024;
 
     public int MaxSnapshotBytes { get; init; } = MuxProtocol.MaxFrameBytes - MuxFrames.SnapshotHeaderBytes;
+
+    /// <summary>
+    /// How long a connection may take no bytes at all while a session waits to resynchronise a subscriber on it
+    /// before the client is disconnected as too slow (<see cref="MuxServer.DropStalledClients"/>). A client that
+    /// accepts a resync is not dropped for being behind, so without this one that has stopped reading with its
+    /// transport still open would stay attached for good, and an exited session it is attached to would never be
+    /// reaped. A slow reader that still advances is not affected. Zero or negative: never.
+    /// </summary>
+    public TimeSpan LaggingClientStallTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// The cap on a <c>readScreen</c> snapshot (serialized bytes): <see cref="MuxReadScreenLimits.MaxSnapshotBytes"/>.

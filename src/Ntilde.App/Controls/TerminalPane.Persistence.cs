@@ -540,11 +540,52 @@ namespace Ntilde.Controls
             catch (Exception ex)
             {
                 TerminalLogger.Log($"[TerminalPane] snapshot restore for {source.Id} failed: {ex.Message}");
+
+                // A resync (the session says so, and so does any later snapshot of a session this pane already shows):
+                // the daemon skipped output this window was too far behind to be sent, and the stream goes on from the
+                // snapshot's position. This buffer is not at that position, so what comes next must not be parsed into
+                // it. The pane lets go of the session (which keeps running in the daemon) and says so; Enter reattaches.
+                if (source.ResyncCount > 0 || ReferenceEquals(Volatile.Read(ref _muxRestoredSession), source))
+                {
+                    source.Detach(userDetached: false);
+                    this.Dispatcher.Post(() => HandleMuxResyncNotRestored(source));
+                }
+
                 return;
             }
 
-            this.Dispatcher.Post(() => { if (IsCurrentMux(source)) TermView.NotifySessionResizedBuffer(); });
+            Volatile.Write(ref _muxRestoredSession, source);
+            this.Dispatcher.Post(() =>
+            {
+                if (!IsCurrentMux(source)) return;
+                // The restore replaced every row, scrollback included: a selection made before it names rows by
+                // position, and those positions now hold other text.
+                TermView.ClearSelection();
+                TermView.NotifySessionResizedBuffer();
+            });
             QueueOutputUiRefresh();
+        }
+
+        /// <summary>The session whose snapshot this pane last restored (delivery thread writes): a later one for it is a resync.</summary>
+        private MuxClientSession? _muxRestoredSession;
+
+        /// <summary>
+        /// UI thread. The pane let go of <paramref name="source"/> because it could not restore a resync. Its shell is
+        /// still running, so Enter takes it back, as after a drop: for a remote pane that means the reattach is this
+        /// pane's own session, joined Shared (Phase 4 spec §7.4), or another client sharing it would make the reattach
+        /// start a fresh shell instead.
+        /// </summary>
+        private void HandleMuxResyncNotRestored(MuxClientSession source)
+        {
+            if (!IsCurrentMux(source) || _muxConnectionLost || _muxReconnecting) return;
+            if (FollowsRemoteSession)
+            {
+                KeepForReattach(source.Id);
+                EnterRemoteWaitingForEnter(RemoteAbandonedBanner(_remoteHostName));
+                return;
+            }
+
+            HandleMuxConnectionLost(source, MuxDisconnectedBanner);
         }
 
         /// <summary>Delivery thread: the mux resized at this point in the stream; the pane follows exactly there.</summary>

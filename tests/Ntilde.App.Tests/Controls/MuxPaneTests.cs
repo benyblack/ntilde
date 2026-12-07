@@ -536,6 +536,51 @@ public sealed class MuxPaneTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_snapshot_restore_clears_a_selection_made_on_the_rows_it_replaces()
+    {
+        MuxClientSession s = StartPane();
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        _mux.Fake(s.Id).Emit("selected text\r\n");
+        SettleAndAssertEqual(s.Id, "before the resync");
+        _pane!.TermView.SetSelectionForTest(0, 0, 0, 7);
+        Assert.True(_pane.TermView.HasSelection());
+
+        // What a resync delivers: every row is replaced, so the positions the selection names hold other text.
+        TerminalStateSnapshot snapshot = Task.Run(() => m.InvokeAsync(() => m.CaptureSnapshot(100))).GetAwaiter().GetResult();
+        _pane.HandleMuxSnapshot(s, snapshot);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(_pane.TermView.HasSelection());
+        Assert.True(s.IsAttached);
+    }
+
+    [AvaloniaFact]
+    public void A_resync_the_pane_cannot_restore_makes_it_let_go_of_the_session()
+    {
+        // A snapshot for a session the pane already shows is a resync (the daemon skipped output this window was too
+        // far behind to be sent): the stream goes on from its position. A pane that could not restore it is not at
+        // that position, so it must stop following rather than parse what comes next into the wrong state.
+        MuxClientSession s = StartPane();
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        _mux.Fake(s.Id).Emit("before\r\n");
+        SettleAndAssertEqual(s.Id, "before the resync");
+        TerminalStateSnapshot snapshot = Task.Run(() => m.InvokeAsync(() => m.CaptureSnapshot(100))).GetAwaiter().GetResult();
+        snapshot.Rows = 0; // no restore accepts it
+
+        _pane!.HandleMuxSnapshot(s, snapshot);
+
+        Assert.False(s.IsAttached);
+        PumpUntil(() => BufferText(_pane.Buffer!).Contains(TerminalPane.MuxDisconnectedBanner), "the pane says it let go");
+        PumpUntil(() => m.AttachedClients == 0, "the daemon no longer sends to it");
+        Assert.False(m.IsExited); // the shell keeps running in the daemon, for Enter to reattach
+
+        _mux.Fake(s.Id).Emit("AFTER-THE-FAILED-RESYNC\r\n");
+        Task.Run(() => m.FlushAsync()).GetAwaiter().GetResult();
+        Settle(s.Id);
+        Assert.DoesNotContain("AFTER-THE-FAILED-RESYNC", BufferText(_pane.Buffer!));
+    }
+
+    [AvaloniaFact]
     public void An_unreachable_daemon_gives_a_local_session_and_the_unavailable_notice()
     {
         using var deadHost = new MuxConnectionHost(_ => throw new MuxUnavailableException("down"), "x", null);

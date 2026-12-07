@@ -263,6 +263,7 @@ public sealed class MuxDaemonHost : IDisposable
             {
                 int reaped = _server.ReapExitedSessions(_options.ReapGrace);
                 if (reaped > 0) Log($"[MuxDaemon] reaped {reaped} exited session(s)");
+                _server.DropStalledClients(); // each drop is logged by its connection
 
                 // Its own catch: a descriptor that cannot be written must not skip the stop checks below.
                 try

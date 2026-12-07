@@ -29,7 +29,7 @@ namespace Ntilde.Mux;
 /// <b>The mux answers device queries</b>: <c>OnResponse</c> goes to the session and nowhere else.
 /// </para>
 /// </remarks>
-public sealed class HeadlessTerminalSession : IDisposable
+public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
 {
     internal const int DataQueueCapacity = 256;
 
@@ -49,6 +49,23 @@ public sealed class HeadlessTerminalSession : IDisposable
     private readonly List<IMuxFrameSink> _subscribers = new(); // parse thread only
     private readonly HashSet<IMuxFrameSink> _readOnlySinks = new(); // parse thread only: subscribers attached ReadOnly
     private readonly Dictionary<IMuxFrameSink, long> _attachRequestIds = new(); // parse thread only: each subscriber's latest successful attach
+
+    // Parse thread only: what each subscriber's latest successful attach allowed its snapshot, for a resync's.
+    private readonly Dictionary<IMuxFrameSink, (int MaxScrollbackRows, int MaxSnapshotBytes)> _snapshotLimits = new();
+
+    /// <summary>
+    /// Parse thread only: subscribers that had no room for an output frame (<see cref="MuxOfferResult.Lagging"/>), with
+    /// the token of that offer and the stream offset the frame sat at. A lagging subscriber gets nothing that sits at a
+    /// stream position (output, file transfers, resize events) until a snapshot has brought it back in step
+    /// (<see cref="Resync"/>): when it has written what it had queued (<see cref="OnCaughtUp"/>), or at once when the
+    /// child exits. It still gets everything else, and still counts as attached.
+    /// </summary>
+    private readonly Dictionary<IMuxFrameSink, (long Token, long FromOffset)> _laggingSinks = new();
+    private long _lagToken;            // parse thread only: the last token handed out
+    private long _resyncLoggedAtMs = long.MinValue / 2; // parse thread only: resyncs are reported at most once per ResyncLogIntervalMs
+    private int _resyncsSinceLog;
+    private long _resyncBytesSinceLog;
+    private const long ResyncLogIntervalMs = 5000;
 
     // Parse thread only: what each interactive subscriber last presented as KittyKeyboardEnabled. The
     // parser's enable flag is the AND, and its supported flags the intersection, over these (Phase 4 spec §4 item 5); see RecomputeKitty.
@@ -1004,10 +1021,12 @@ public sealed class HeadlessTerminalSession : IDisposable
             return;
         }
 
-        if (_subscribers.Count > 0)
+        // Only when somebody follows the stream (the lagging are subscribers too): a frame nobody is offered would
+        // still cost a buffer and a copy of the chunk, on the path a flood runs through.
+        if (_subscribers.Count > _laggingSinks.Count)
         {
             ForwardFileReads(seq);
-            Broadcast(MuxFrames.Output(Id, seq, data));
+            BroadcastOutput(MuxFrames.Output(Id, seq, data), seq);
         }
 
         _fileReads.Clear();
@@ -1035,8 +1054,10 @@ public sealed class HeadlessTerminalSession : IDisposable
     {
         foreach ((string path, byte[]? data) in _fileReads)
         {
-            if (_subscribers.Count == 0) return;
-            Broadcast(MuxFrames.FileTransfer(Id, seq, path, data ?? ReadOnlySpan<byte>.Empty, data is not null));
+            // Offered as the output frame it precedes is: a subscriber with no room for a file starts lagging here, and
+            // is then not offered the chunk either. Nobody left following: no frame is built.
+            if (_subscribers.Count <= _laggingSinks.Count) return;
+            BroadcastOutput(MuxFrames.FileTransfer(Id, seq, path, data ?? ReadOnlySpan<byte>.Empty, data is not null), seq);
         }
     }
 
@@ -1051,13 +1072,23 @@ public sealed class HeadlessTerminalSession : IDisposable
             _parser.ResetContexts();
             if (_subscribers.Count > 0)
             {
+                // No output follows the exit, so nothing else would bring a lagging subscriber back in step: it gets the
+                // final screen now, queued behind what it still has to read, and then the exit like everyone else.
+                ResyncAllLagging();
                 if (Volatile.Read(ref _killRequested) != 0) SendKilled();
-                Broadcast(ExitedFrame());
+
+                // One whose snapshot found no room is lagging still: its exit follows its snapshot (Resync), or the
+                // session's end below.
+                Broadcast(ExitedFrame(), FollowingOnly());
             }
         }
 
         if (terminal)
         {
+            // The session ends here, so a subscriber still lagging (its resync found no room, now or when the child
+            // exited before it was killed) has no later turn: it is given its final screen, room or not, and then the
+            // exit it was not sent above.
+            foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) Resync(sink, announceExit: true, last: true);
             ForgetAll();
             PublishAttachedCount();
 
@@ -1194,6 +1225,8 @@ public sealed class HeadlessTerminalSession : IDisposable
 
         if (!_subscribers.Contains(sink)) _subscribers.Add(sink);
         _attachRequestIds[sink] = requestId;
+        _snapshotLimits[sink] = (maxScrollbackRows, limit);
+        EndLag(sink); // a re-attach's snapshot brings a lagging subscriber back in step as a resync would
         if (presentation.SupportsSixelScrolling) _sixelLayoutSinks.Add(sink);
         else _sixelLayoutSinks.Remove(sink);
         if (presentation.KittyKeyboardSupportedFlags.HasValue) _keyboardCapabilitySinks.Add(sink);
@@ -1297,6 +1330,8 @@ public sealed class HeadlessTerminalSession : IDisposable
         _keyboardCapabilitySinks.Remove(sink);
         _sixelLayoutSinks.Remove(sink);
         _attachRequestIds.Remove(sink);
+        _snapshotLimits.Remove(sink);
+        if (!EndLag(sink)) CancelCatchUp(sink); // not lagging, but a resync snapshot of this session may still be on its way to it
         if (_kittyBySink.Remove(sink)) RecomputeKitty();
         ReportSubscription(sink, subscribed: false, readOnly: false);
     }
@@ -1340,10 +1375,20 @@ public sealed class HeadlessTerminalSession : IDisposable
     /// </summary>
     private void ForgetAll()
     {
-        foreach (IMuxFrameSink sink in _subscribers) ReportSubscription(sink, subscribed: false, readOnly: false);
+        foreach (IMuxFrameSink sink in _subscribers)
+        {
+            ReportSubscription(sink, subscribed: false, readOnly: false);
+
+            // Every one of them, not only the lagging: a resync snapshot already handed over may still be on its way to
+            // a subscriber that no longer lags, and nobody waits for it once the subscription is gone.
+            CancelCatchUp(sink);
+        }
+
         _subscribers.Clear();
         _readOnlySinks.Clear();
         _attachRequestIds.Clear();
+        _snapshotLimits.Clear();
+        _laggingSinks.Clear();
         _kittyBySink.Clear();
         _keyboardCapabilitySinks.Clear();
         _sixelLayoutSinks.Clear();
@@ -1564,7 +1609,8 @@ public sealed class HeadlessTerminalSession : IDisposable
 
         // Never while faulted: the offset has moved on without Output frames, so an event at it
         // would read as a gap (EnterFaulted already dropped every subscriber; this is the belt).
-        if (_subscribers.Count > 0 && !IsFaulted) Broadcast(MuxFrames.ResizeEvent(Id, Interlocked.Read(ref _rawOffset), cols, rows));
+        // Nor to a lagging subscriber: the event sits at an offset its stream never reaches, and its resync carries the size.
+        if (_subscribers.Count > 0 && !IsFaulted) Broadcast(MuxFrames.ResizeEvent(Id, Interlocked.Read(ref _rawOffset), cols, rows), FollowingOnly());
         if (IsExited) return;
 
         // The buffer and every client have already moved to the new size, so a child that fails to
@@ -1607,6 +1653,162 @@ public sealed class HeadlessTerminalSession : IDisposable
         {
             frame.Release();
         }
+    }
+
+    /// <summary>The filter for a frame that sits at a stream position: every subscriber when none lags (null), else those that follow the stream.</summary>
+    private Func<IMuxFrameSink, bool>? FollowingOnly() => _laggingSinks.Count == 0 ? null : sink => !_laggingSinks.ContainsKey(sink);
+
+    /// <summary>
+    /// Parse thread only: one chunk's Output frame (or a FileTransfer frame that precedes it), at stream offset
+    /// <paramref name="seq"/>, to every subscriber that follows the stream. One that has no room for it and can be resynchronised starts lagging instead of being dropped
+    /// (<see cref="IMuxFrameSink.OfferOutput"/>): a window that parses more slowly than this session produces would
+    /// otherwise lose every pane on its connection (Phase 1 spec §7, 2026-12-04).
+    /// </summary>
+    private void BroadcastOutput(MuxOutboundFrame frame, long seq)
+    {
+        try
+        {
+            for (int i = _subscribers.Count - 1; i >= 0; i--)
+            {
+                IMuxFrameSink sink = _subscribers[i];
+                if (_laggingSinks.Count > 0 && _laggingSinks.ContainsKey(sink)) continue;
+                switch (sink.OfferOutput(frame, this, _lagToken + 1))
+                {
+                    case MuxOfferResult.Accepted:
+                        break;
+                    case MuxOfferResult.Lagging:
+                        _laggingSinks[sink] = (++_lagToken, seq);
+                        break;
+                    default:
+                        _subscribers.RemoveAt(i);
+                        DropRefusingSink(sink);
+                        break;
+                }
+            }
+        }
+        finally
+        {
+            frame.Release();
+        }
+    }
+
+    /// <summary>
+    /// A lagging subscriber has written everything it had queued when it refused the output frame offered with
+    /// <paramref name="token"/>. Any thread (a connection's sender); the resync itself runs on the parse thread, between
+    /// two chunks. A token that is no longer the subscriber's (it left, re-attached, or was resynchronised at the exit)
+    /// does nothing.
+    /// </summary>
+    void IMuxLagObserver.OnCaughtUp(IMuxFrameSink sink, long token) =>
+        EnqueueControl(() =>
+        {
+            if (_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag) && lag.Token == token) Resync(sink, announceExit: true);
+        });
+
+    /// <summary>
+    /// Parse thread only: the one way a subscriber stops lagging without its callback having been what ended it. The
+    /// sink is told, so it does not go on counting this session among those waiting on it.
+    /// </summary>
+    private bool EndLag(IMuxFrameSink sink)
+    {
+        if (!_laggingSinks.Remove(sink)) return false;
+        CancelCatchUp(sink);
+        return true;
+    }
+
+    private void CancelCatchUp(IMuxFrameSink sink)
+    {
+        try { sink.CancelCatchUp(this); }
+        catch (Exception ex) { Log($"[Mux] session {Id}: cancelling a catch-up wait failed: {ex.Message}"); }
+    }
+
+    /// <summary>Tests: how many subscribers are lagging, read on the parse thread after every control item queued before it.</summary>
+    internal Task<int> LaggingSubscribersForTestAsync() => InvokeAsync(() => _laggingSinks.Count);
+
+    private void ResyncAllLagging()
+    {
+        if (_laggingSinks.Count == 0) return;
+        foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) Resync(sink, announceExit: false); // the caller broadcasts the exit
+    }
+
+    /// <summary>
+    /// Parse thread only: brings a lagging subscriber back in step with a snapshot of the state now, as its attach
+    /// allowed one (same scrollback rows, same size limit), in a Snapshot frame with <see cref="MuxProtocol.ResyncRequestId"/>.
+    /// The output it missed is not sent: this session's buffer already holds what it amounted to. Unlike an attach, it
+    /// resizes nothing and changes no subscription. A subscriber that cannot be given the snapshot ends as a too-slow
+    /// client did before resync existed; one that only has no room for it now (<see cref="IMuxFrameSink.OfferResync"/>)
+    /// goes on lagging and is given a new one later. <paramref name="announceExit"/>: a subscriber whose resync waited
+    /// past the child's exit was not sent <c>exited</c> then, and gets it here, after its final screen.
+    /// <paramref name="last"/>: the session is ending, so there is no later; the sink takes the snapshot whatever room
+    /// it has, on the resync account.
+    /// </summary>
+    private void Resync(IMuxFrameSink sink, bool announceExit, bool last = false)
+    {
+        if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
+        EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
+        if (BuildResyncFrame(sink, out long seq) is not { } frame) return;
+
+        MuxOfferResult result;
+        try { result = OfferResyncFrame(sink, frame, last); }
+        finally { frame.Release(); }
+        if (result == MuxOfferResult.Lagging)
+        {
+            _laggingSinks[sink] = (++_lagToken, lag.FromOffset); // the same lag, waiting again
+            return;
+        }
+
+        if (result != MuxOfferResult.Accepted)
+        {
+            // A sink that refuses a frame is gone (Broadcast drops it the same way).
+            if (_subscribers.Remove(sink)) DropRefusingSink(sink);
+            return;
+        }
+
+        if (announceExit && IsExited) Offer(sink, ExitedFrame());
+        ReportResync(seq, Math.Max(0, seq - lag.FromOffset));
+    }
+
+    /// <summary>
+    /// Parse thread only: the Snapshot frame a resync of <paramref name="sink"/> sends, at stream offset
+    /// <paramref name="seq"/>. Null when it cannot be built or is over the size its attach allowed: the sink has then been
+    /// dropped as too slow.
+    /// </summary>
+    private MuxOutboundFrame? BuildResyncFrame(IMuxFrameSink sink, out long seq)
+    {
+        seq = 0;
+        try
+        {
+            (int rows, int limit) = _snapshotLimits[sink];
+            TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
+            seq = snapshot.StreamSeq;
+            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+            if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
+            return MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
+        }
+        catch (Exception ex)
+        {
+            Log($"[Mux] session {Id}: a client that fell behind the output could not be resynchronised ({ex.Message}); dropping it as too slow");
+            if (_subscribers.Remove(sink)) DropRefusingSink(sink);
+            try { sink.DropAsTooSlow(); }
+            catch (Exception drop) { Log($"[Mux] session {Id}: dropping a too-slow client failed: {drop.Message}"); }
+            return null;
+        }
+    }
+
+    /// <summary>A resync snapshot waits for room (<see cref="IMuxFrameSink.OfferResync"/>); the last one of an ending session cannot, and is taken whatever the room.</summary>
+    private MuxOfferResult OfferResyncFrame(IMuxFrameSink sink, MuxOutboundFrame frame, bool last) =>
+        sink.OfferResync(frame, this, _lagToken + 1, final: last);
+
+    /// <summary>Reported, not silent: the client's window skipped output. Bounded, because a long flood resyncs several times a second.</summary>
+    private void ReportResync(long seq, long skippedBytes)
+    {
+        _resyncsSinceLog++;
+        _resyncBytesSinceLog += skippedBytes;
+        long now = Environment.TickCount64;
+        if (now - _resyncLoggedAtMs < ResyncLogIntervalMs) return;
+        Log($"[Mux] session {Id}: a client fell behind the output and was resynchronised by snapshot at stream offset {seq} ({_resyncsSinceLog} resync(s), {_resyncBytesSinceLog} stream bytes not sent to it, since the last report)");
+        _resyncLoggedAtMs = now;
+        _resyncsSinceLog = 0;
+        _resyncBytesSinceLog = 0;
     }
 
     /// <summary>
