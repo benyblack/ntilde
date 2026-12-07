@@ -97,7 +97,7 @@ public partial class TerminalPane
         AvaloniaProperty.Register<TerminalPane, Rect>("SplitRevealBounds");
 
     private bool _isFindBarOpen;
-    private CancellationTokenSource? _findBarFade;
+    private Action? _stopFindBarFade;
 
     private void SetFindBarOpen(bool open)
     {
@@ -122,7 +122,7 @@ public partial class TerminalPane
             SetFindFieldsFocusable(false);
         }
 
-        if (animate && from != (open ? 1 : 0))
+        if (animate && Math.Abs(from - (open ? 1 : 0)) >= 0.001)
             _ = FadeFindBarAsync(from, open);
         else
             SearchPanel.IsVisible = open;
@@ -137,9 +137,9 @@ public partial class TerminalPane
 
     private void CancelFindBarFade()
     {
-        if (_findBarFade is not { } cancellation) return;
-        _findBarFade = null;
-        cancellation.Cancel();
+        if (_stopFindBarFade is not { } stop) return;
+        _stopFindBarFade = null;
+        stop();
         SearchPanel.ClearValue(OpacityProperty);
         SearchPanel.IsVisible = _isFindBarOpen;
     }
@@ -147,7 +147,8 @@ public partial class TerminalPane
     private async Task FadeFindBarAsync(double from, bool open)
     {
         using var cancellation = new CancellationTokenSource();
-        _findBarFade = cancellation;
+        Action stop = cancellation.Cancel;
+        _stopFindBarFade = stop;
         SearchPanel.Opacity = open ? from : 0;
         try
         {
@@ -156,9 +157,9 @@ public partial class TerminalPane
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         finally
         {
-            if (_findBarFade == cancellation)
+            if (_stopFindBarFade == stop)
             {
-                _findBarFade = null;
+                _stopFindBarFade = null;
                 SearchPanel.IsVisible = open;
                 SearchPanel.ClearValue(OpacityProperty);
             }
@@ -193,6 +194,7 @@ public partial class TerminalPane
 
     private void ClearSearchMatchPulse()
     {
+        if (SearchMatchPulseLayer.Children.Count == 0) return;
         SearchMatchPulseLayer.Classes.Remove("animate-match");
         SearchMatchPulseLayer.Children.Clear();
     }

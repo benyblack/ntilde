@@ -668,9 +668,13 @@ namespace Ntilde.Controls
 
             TermView.ScrollStateChanged += (offset, max) =>
             {
+                // Clear the previous outline before search navigation draws the next one.
+                bool clearOnDispatch = !this.Dispatcher.CheckAccess();
+                if (!clearOnDispatch) ClearSearchMatchPulse();
                 // Dispatch to UI thread to update ScrollBar value
                 this.Dispatcher.Post(() =>
                 {
+                    if (clearOnDispatch) ClearSearchMatchPulse();
                     _isUpdatingScroll = true;
                     try
                     {
@@ -1256,7 +1260,6 @@ namespace Ntilde.Controls
                 this.Dispatcher.Post(() => SearchCount.Text = $"{idx}/{total}");
             };
             TermView.SearchMatchNavigated += PulseSearchMatch;
-            TermView.ScrollStateChanged += (_, _) => ClearSearchMatchPulse();
             TermView.SizeChanged += (_, _) => ClearSearchMatchPulse();
         }
 

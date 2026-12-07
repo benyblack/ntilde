@@ -8,11 +8,11 @@ namespace Ntilde;
 
 public partial class MainWindow
 {
-    private CancellationTokenSource? _paneMovePreview;
+    private Action? _cancelPaneMovePreview;
 
     private async Task MovePaneAsync(MoveDirection direction)
     {
-        _paneMovePreview?.Cancel();
+        _cancelPaneMovePreview?.Invoke();
         if (!TryGetSelectedTab(out var tab) || _currentPane is not { Parent: Grid sourceGrid } source ||
             FindAdjacentPane(source, direction) is not { Parent: Grid targetGrid } target ||
             ReferenceEquals(source, target)) return;
@@ -67,7 +67,8 @@ public partial class MainWindow
         Canvas.SetTop(cue, origin.Y);
 
         using var cancellation = new CancellationTokenSource();
-        _paneMovePreview = cancellation;
+        Action cancel = cancellation.Cancel;
+        _cancelPaneMovePreview = cancel;
         target.DetachedFromVisualTree += OnDetached;
         SizeChanged += OnResized;
         PaneCloseLayer.Children.Add(cue);
@@ -85,7 +86,7 @@ public partial class MainWindow
             PaneCloseLayer.Children.Remove(cue);
             target.DetachedFromVisualTree -= OnDetached;
             SizeChanged -= OnResized;
-            if (_paneMovePreview == cancellation) _paneMovePreview = null;
+            if (_cancelPaneMovePreview == cancel) _cancelPaneMovePreview = null;
         }
 
         void OnDetached(object? sender, VisualTreeAttachmentEventArgs e) => cancellation.Cancel();

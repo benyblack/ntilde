@@ -273,7 +273,7 @@ namespace Ntilde
                     };
                 }
 
-                if (offset == previousOffset) continue;
+                if (Math.Abs(offset - previousOffset) < 0.1) continue;
                 tab.RenderTransform = CreateTabDragTranslation(offset);
                 _tabDragNeighbors[tab] = offset;
             }
