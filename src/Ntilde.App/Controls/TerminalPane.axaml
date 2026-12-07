@@ -24,6 +24,8 @@
             </Style.Animations>
         </Style>
         <Style Selector="Canvas#SearchMatchPulseLayer Border">
+            <!-- The terminal grid already snaps these bounds at the effective render scale. -->
+            <Setter Property="UseLayoutRounding" Value="False" />
             <Setter Property="BorderBrush" Value="{DynamicResource NtAccentBorder}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
@@ -114,7 +116,7 @@
                 </ContextMenu>
             </Grid.ContextMenu>
 
-            <Panel Name="BroadcastTargetOutline" Grid.RowSpan="2" Margin="1" ZIndex="45" IsVisible="False" IsHitTestVisible="False">
+            <Panel Name="BroadcastTargetOutline" Grid.RowSpan="2" Margin="1" ZIndex="110" IsVisible="False" IsHitTestVisible="False">
                 <Border BorderBrush="{DynamicResource NtTabAttention}" BorderThickness="1" Opacity="0.55" />
                 <Border Name="BroadcastPulse" BorderBrush="{DynamicResource NtTabAttention}" BorderThickness="3" Opacity="0" />
             </Panel>

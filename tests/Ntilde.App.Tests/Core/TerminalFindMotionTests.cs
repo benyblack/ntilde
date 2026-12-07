@@ -66,29 +66,41 @@ public sealed class TerminalFindMotionTests : IDisposable, IClassFixture<TestApp
     }
 
     [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Match_navigation_emphasizes_the_selected_match_only_when_motion_is_enabled(bool reduceMotion)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void Match_navigation_emphasizes_the_selected_match_only_when_motion_is_enabled(bool reduceMotion, bool doubleWidth)
     {
         var (window, pane) = OpenTerminal();
         window.ShouldReduceMotion = () => reduceMotion;
         var view = Assert.IsType<TerminalView>(pane.ActiveControl);
         var overlay = pane.FindControl<Canvas>("SearchMatchPulseLayer")!;
         var buffer = view.Buffer!;
-        new AnsiParser(buffer, false).Process("\r\nneedle-motion\r\nnext needle-motion\r\n");
+        const double renderScale = 1.3;
+        view.SetRenderScalingForTest(renderScale);
+        view.SetMetricsForTest(8.3f, 16.3f);
+        var parser = new AnsiParser(buffer, false);
+        parser.Process("\x1b[2;1Hneedle-motion\x1b[3;1H");
+        if (doubleWidth) parser.Process("\x1b#6");
+        parser.Process("next needle-motion");
         view.Search("needle-motion");
         Assert.Empty(overlay.Children);
 
         view.NextMatch();
 
-        var matchBounds = Assert.Single(view.GetActiveSearchMatchBounds());
         if (reduceMotion)
             Assert.Empty(overlay.Children);
         else
         {
+            const int originPx = 5;
+            const int cellWidthPx = 11;
+            const int cellHeightPx = 21;
+            int widthPx = cellWidthPx * (doubleWidth ? 2 : 1);
+            var expected = new Rect((originPx + 5 * widthPx) / renderScale, 2 * cellHeightPx / renderScale,
+                "needle-motion".Length * widthPx / renderScale, cellHeightPx / renderScale);
             var outline = Assert.Single(overlay.Children);
-            Assert.Equal(matchBounds.X, Canvas.GetLeft(outline));
-            Assert.Equal(matchBounds.Y, Canvas.GetTop(outline));
+            window.UpdateLayout();
+            Assert.Equal(expected, outline.Bounds);
             Assert.Contains("animate-match", overlay.Classes);
             Assert.False(overlay.IsHitTestVisible);
         }

@@ -367,7 +367,15 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
     {
         var (window, left, right) = OpenSplit();
         window.ShouldReduceMotion = () => reduceMotion;
+        var statusBar = left.FindControl<Border>("StatusBar")!;
+        statusBar.IsVisible = true;
         window.PressShortcut("toggle_broadcast_input", "Ctrl+Shift+B");
+        window.UpdateLayout();
+
+        var leftOutline = left.FindControl<Panel>("BroadcastTargetOutline")!;
+        Assert.Same(statusBar.Parent, leftOutline.Parent);
+        Assert.True(statusBar.Bounds.Intersects(leftOutline.Bounds));
+        Assert.True(leftOutline.ZIndex > statusBar.ZIndex);
 
         foreach (var pane in new[] { left, right })
         {
