@@ -451,6 +451,27 @@ public sealed class MuxServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Disconnects, as <c>client_too_slow</c>, every client that a session is waiting to resynchronise and whose
+    /// connection has taken no bytes for <see cref="MuxServerOptions.LaggingClientStallTimeout"/>. For the host's
+    /// periodic tick, like <see cref="ReapExitedSessions"/>: a connection is dropped only when two calls in a row
+    /// find it at the same standstill, so a machine waking from sleep does not drop a client that is about to read.
+    /// Returns how many were dropped.
+    /// </summary>
+    public int DropStalledClients()
+    {
+        long timeoutMs = (long)Options.LaggingClientStallTimeout.TotalMilliseconds;
+        if (timeoutMs <= 0) return 0;
+        long now = Environment.TickCount64;
+        int dropped = 0;
+        foreach (MuxServerConnection connection in _connections.Values)
+        {
+            if (connection.AbortIfLagStalled(now, timeoutMs)) dropped++;
+        }
+
+        return dropped;
+    }
+
     internal void OnConnectionClosed(MuxServerConnection connection)
     {
         _connections.TryRemove(connection.ConnectionId, out _);

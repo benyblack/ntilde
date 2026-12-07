@@ -140,6 +140,28 @@ public sealed class MuxClientResyncTests
     }
 
     [Fact]
+    public async Task A_resync_without_parser_state_disconnects_and_touches_no_buffer()
+    {
+        using var fake = FakeMuxServerEnd.Create();
+        (MuxClient client, ClientPaneModel pane, Guid id) = await AttachedAsync(fake);
+        using (client)
+        {
+            // A buffer-only snapshot is a valid attach payload; as a resync it would leave the parser where the skipped output found it.
+            Ntilde.VT.TerminalStateSnapshot bufferOnly = new Ntilde.VT.TerminalBuffer(80, 24).ExportState(100);
+            bufferOnly.StreamSeq = 3;
+            bufferOnly.DecoderTail = [];
+            bufferOnly.Parser = null!;
+            byte[] json = Ntilde.VT.TerminalStateSerializer.ToBytes(bufferOnly);
+            Assert.Null(Ntilde.VT.TerminalStateSerializer.FromBytes(json).Parser); // it arrives as it was sent: no parser state
+            fake.Raw.Send(MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, id, 3, json));
+
+            await TestWait.UntilAsync(() => client.DisconnectReason is not null, "the client drops the connection and says why");
+            Assert.Equal(MuxErrorCodes.ProtocolError, client.DisconnectReason);
+            Assert.Equal(["snapshot@0+0"], pane.Events);
+        }
+    }
+
+    [Fact]
     public async Task A_malformed_resync_disconnects_and_touches_no_buffer()
     {
         using var fake = FakeMuxServerEnd.Create();

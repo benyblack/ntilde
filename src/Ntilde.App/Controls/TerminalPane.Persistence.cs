@@ -540,12 +540,27 @@ namespace Ntilde.Controls
             catch (Exception ex)
             {
                 TerminalLogger.Log($"[TerminalPane] snapshot restore for {source.Id} failed: {ex.Message}");
+
+                // A later snapshot of a session this pane already shows is a resync: the daemon skipped output this
+                // window was too far behind to be sent, and the stream goes on from the snapshot's position. This
+                // buffer is not at that position, so what comes next must not be parsed into it. The pane lets go of
+                // the session (which keeps running in the daemon) and says so; Enter reattaches.
+                if (ReferenceEquals(Volatile.Read(ref _muxRestoredSession), source))
+                {
+                    source.Detach(userDetached: false);
+                    this.Dispatcher.Post(() => HandleMuxConnectionLost(source, MuxDisconnectedBanner));
+                }
+
                 return;
             }
 
+            Volatile.Write(ref _muxRestoredSession, source);
             this.Dispatcher.Post(() => { if (IsCurrentMux(source)) TermView.NotifySessionResizedBuffer(); });
             QueueOutputUiRefresh();
         }
+
+        /// <summary>The session whose snapshot this pane last restored (delivery thread writes): a later one for it is a resync.</summary>
+        private MuxClientSession? _muxRestoredSession;
 
         /// <summary>Delivery thread: the mux resized at this point in the stream; the pane follows exactly there.</summary>
         private void HandleMuxStreamResize(MuxClientSession source, int cols, int rows)

@@ -227,8 +227,8 @@ public sealed class ResyncTests
     [Fact]
     public async Task Two_panes_that_catch_up_together_are_both_resynchronised_whatever_the_snapshot_budget()
     {
-        // One snapshot is always taken; a second beside it has to fit this bound, and here never does. An attach's
-        // snapshot that does not fit ends the client; a resync's waits its turn instead.
+        // One resync snapshot is always taken; a second beside it has to fit this bound, and here never does. An
+        // attach's snapshot that does not fit its account ends the client; a resync's waits its turn instead.
         using var host = new MuxTestHost(
             new MuxServerOptions { ClientSendBudgetBytes = Budget, MaxQueuedSnapshotBytes = 1024, ForceConPtyFiltering = false }, pipeCapacityBytes: Pipe);
         string? closed = null;
@@ -237,6 +237,7 @@ public sealed class ResyncTests
         Guid first = await MuxTestHost.SpawnAsync(client);
         Guid second = await MuxTestHost.SpawnAsync(client);
         ClientPaneModel firstPane = await MuxTestHost.AttachPaneAsync(client, first);
+        await client.PingAsync(Ct); // the pong is written after the first snapshot's charge is refunded: the second attach's must not meet it
         ClientPaneModel secondPane = await MuxTestHost.AttachPaneAsync(client, second);
         using var gate = new ManualResetEventSlim(false);
         firstPane.Session.OutputBytesReceived += _ => gate.Wait(Ct);
@@ -258,6 +259,64 @@ public sealed class ResyncTests
         Assert.True(client.IsConnected);
         host.AssertPaneMatchesMux(first, firstPane, "the first pane");
         host.AssertPaneMatchesMux(second, secondPane, "the second pane");
+    }
+
+    [Fact]
+    public async Task A_lagging_client_whose_connection_stops_moving_is_dropped_and_its_exited_session_reaped()
+    {
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = TimeSpan.FromMilliseconds(200), ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        var closed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        MuxClient idle = await host.ConnectClientAsync(); // attached to nothing, never waited on
+        Guid id = await MuxTestHost.SpawnAsync(idle);
+        MuxClient client = await host.ConnectClientAsync();
+        ClientPaneModel pane = await MuxTestHost.AttachPaneAsync(client, id);
+        using ManualResetEventSlim gate = Stall(pane);
+        try
+        {
+            host.Server.ConnectionClosed += c => closed.TrySetResult(c.CloseReason);
+            EmitLines(host, id, 0, 4000);
+            host.Fake(id).Exit(0); // the shell ends while the client that stopped reading is still attached
+            await host.Mux(id).FlushAsync();
+            Assert.Equal(1, host.Mux(id).AttachedClients);
+            Assert.Equal(0, host.Server.ReapExitedSessions(TimeSpan.Zero)); // pinned by the attached client
+
+            // The first check only notes the standstill; a later one, past the timeout and at the same standstill, drops.
+            Assert.Equal(0, host.Server.DropStalledClients());
+            await TestWait.UntilAsync(() => host.Server.DropStalledClients() == 1, "the stalled client was dropped");
+
+            Assert.Equal(MuxErrorCodes.ClientTooSlow, await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+            await TestWait.UntilAsync(() => host.Mux(id).AttachedClients == 0, "the dropped client's subscription is gone");
+            Assert.Equal(1, host.Server.ReapExitedSessions(TimeSpan.Zero));
+            Assert.True(idle.IsConnected); // idle for as long, but nobody waited on it
+        }
+        finally
+        {
+            gate.Set();
+        }
+    }
+
+    [Fact]
+    public async Task A_client_nobody_waits_on_is_never_dropped_for_standing_still()
+    {
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = TimeSpan.FromMilliseconds(1), ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        MuxClient client = await host.ConnectClientAsync();
+        Guid id = await MuxTestHost.SpawnAsync(client);
+        ClientPaneModel pane = await MuxTestHost.AttachPaneAsync(client, id);
+        host.Fake(id).Emit("quiet\r\n");
+        await host.SettleAsync(id, client);
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.Equal(0, host.Server.DropStalledClients());
+            await Task.Delay(20, Ct);
+        }
+
+        Assert.True(client.IsConnected);
+        host.AssertPaneMatchesMux(id, pane, "an idle client");
     }
 
     [Fact]

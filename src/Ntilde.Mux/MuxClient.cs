@@ -828,6 +828,14 @@ public sealed class MuxClient : IDisposable
         // against this client's limits (which would end the connection for every other pane).
         if (!_sessions.TryGetValue(sessionId, out MuxClientSession? session) || !session.IsAttached) return;
         TerminalStateSnapshot snapshot = DecodeSnapshot(json);
+
+        // An attach may carry a buffer only, and the restore then leaves the parser where it is. Here that would be
+        // where the skipped output found it: a mode or a half-read sequence the daemon has since left.
+        if (snapshot.Parser is null)
+        {
+            throw new MuxProtocolException(MuxErrorCodes.ProtocolError, $"Resync for {sessionId} carries no parser state.");
+        }
+
         ImagePolicyAdmission.RequireClientSnapshot(snapshot, session.RequiredImagePolicy); // before any callback sees it
         session.DeliverResync(seq, snapshot, json.Length);
     }

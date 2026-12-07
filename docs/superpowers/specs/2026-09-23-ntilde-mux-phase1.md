@@ -204,7 +204,17 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   that cannot be built or is over the attach's size limit ends the client as `client_too_slow`, as
   before. One that only finds no room beside other queued snapshots (several panes of one window
   catching up together) is not sent: the subscriber goes on lagging and a new snapshot is taken once
-  the queue has been written; an `exited` it missed meanwhile follows that snapshot. **Known limits,**
+  the queue has been written; an `exited` it missed meanwhile follows that snapshot. Resync snapshots
+  are charged to an account of their own (bound `MaxQueuedSnapshotBytes`), never to the snapshot
+  account, so bringing one pane back in step cannot take the room an attach's snapshot or a
+  `readScreen` reply needs. A resync always carries parser state: a client reads one without it as a
+  `protocol_error`. A window that cannot restore a resync lets go of that session (a detach; the
+  shell keeps running) and shows the disconnected banner, since the stream goes on from a position its
+  buffer is not at. **A lagging client that stops reading is still dropped:** when a session waits to
+  resynchronise a subscriber and the connection has taken no bytes for `LaggingClientStallTimeout`
+  (2 min, seen by two of the daemon's ticks in a row), the client is disconnected as `client_too_slow`,
+  so it cannot keep an exited session from being reaped. A reader that is slow but advancing is not
+  affected (writes are sliced, so a large frame on a slow link shows progress). **Known limits,**
   each the limit of any snapshot, met here without a reattach: (1) the window's scrollback after a
   resync is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000 by default), so a pane
   that keeps more history than that loses the rows beyond it, although the daemon still has them;

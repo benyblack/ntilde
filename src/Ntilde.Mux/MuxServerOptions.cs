@@ -49,6 +49,15 @@ public sealed class MuxServerOptions
     public int MaxSnapshotBytes { get; init; } = MuxProtocol.MaxFrameBytes - MuxFrames.SnapshotHeaderBytes;
 
     /// <summary>
+    /// How long a connection may take no bytes at all while a session waits to resynchronise a subscriber on it
+    /// before the client is disconnected as too slow (<see cref="MuxServer.DropStalledClients"/>). A client that
+    /// accepts a resync is not dropped for being behind, so without this one that has stopped reading with its
+    /// transport still open would stay attached for good, and an exited session it is attached to would never be
+    /// reaped. A slow reader that still advances is not affected. Zero or negative: never.
+    /// </summary>
+    public TimeSpan LaggingClientStallTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
     /// The cap on a <c>readScreen</c> snapshot (serialized bytes): <see cref="MuxReadScreenLimits.MaxSnapshotBytes"/>.
     /// Tests lower it; it cannot be raised past that protocol cap.
     /// </summary>
