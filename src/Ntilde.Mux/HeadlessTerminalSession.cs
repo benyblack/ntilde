@@ -1737,33 +1737,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     {
         if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
         EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
-        MuxOutboundFrame frame;
-        long seq;
-        try
-        {
-            (int rows, int limit) = _snapshotLimits[sink];
-            TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
-            seq = snapshot.StreamSeq;
-            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
-            if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
-            frame = MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
-        }
-        catch (Exception ex)
-        {
-            Log($"[Mux] session {Id}: a client that fell behind the output could not be resynchronised ({ex.Message}); dropping it as too slow");
-            if (_subscribers.Remove(sink)) DropRefusingSink(sink);
-            try { sink.DropAsTooSlow(); }
-            catch (Exception drop) { Log($"[Mux] session {Id}: dropping a too-slow client failed: {drop.Message}"); }
-            return;
-        }
+        if (BuildResyncFrame(sink, out long seq) is not { } frame) return;
 
         MuxOfferResult result;
-        try
-        {
-            result = last
-                ? (sink.TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused)
-                : sink.OfferResync(frame, this, _lagToken + 1);
-        }
+        try { result = OfferResyncFrame(sink, frame, last); }
         finally { frame.Release(); }
         if (result == MuxOfferResult.Lagging)
         {
@@ -1779,10 +1756,48 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         }
 
         if (announceExit && IsExited) Offer(sink, ExitedFrame());
+        ReportResync(seq, Math.Max(0, seq - lag.FromOffset));
+    }
 
-        // Reported, not silent: the client's window skipped output. Bounded, because a long flood resyncs several times a second.
+    /// <summary>
+    /// Parse thread only: the Snapshot frame a resync of <paramref name="sink"/> sends, at stream offset
+    /// <paramref name="seq"/>. Null when it cannot be built or is over the size its attach allowed: the sink has then been
+    /// dropped as too slow.
+    /// </summary>
+    private MuxOutboundFrame? BuildResyncFrame(IMuxFrameSink sink, out long seq)
+    {
+        seq = 0;
+        try
+        {
+            (int rows, int limit) = _snapshotLimits[sink];
+            TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
+            seq = snapshot.StreamSeq;
+            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+            if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
+            return MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
+        }
+        catch (Exception ex)
+        {
+            Log($"[Mux] session {Id}: a client that fell behind the output could not be resynchronised ({ex.Message}); dropping it as too slow");
+            if (_subscribers.Remove(sink)) DropRefusingSink(sink);
+            try { sink.DropAsTooSlow(); }
+            catch (Exception drop) { Log($"[Mux] session {Id}: dropping a too-slow client failed: {drop.Message}"); }
+            return null;
+        }
+    }
+
+    /// <summary>A resync snapshot waits for room (<see cref="IMuxFrameSink.OfferResync"/>); the last one of an ending session is taken or refused, as an attach's is.</summary>
+    private MuxOfferResult OfferResyncFrame(IMuxFrameSink sink, MuxOutboundFrame frame, bool last)
+    {
+        if (!last) return sink.OfferResync(frame, this, _lagToken + 1);
+        return sink.TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
+    }
+
+    /// <summary>Reported, not silent: the client's window skipped output. Bounded, because a long flood resyncs several times a second.</summary>
+    private void ReportResync(long seq, long skippedBytes)
+    {
         _resyncsSinceLog++;
-        _resyncBytesSinceLog += Math.Max(0, seq - lag.FromOffset);
+        _resyncBytesSinceLog += skippedBytes;
         long now = Environment.TickCount64;
         if (now - _resyncLoggedAtMs < ResyncLogIntervalMs) return;
         Log($"[Mux] session {Id}: a client fell behind the output and was resynchronised by snapshot at stream offset {seq} ({_resyncsSinceLog} resync(s), {_resyncBytesSinceLog} stream bytes not sent to it, since the last report)");

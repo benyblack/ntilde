@@ -303,9 +303,9 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         {
             // A resync snapshot of that session still queued or in flight stays charged until it is written, but
             // nobody waits for it any more.
-            foreach (MuxOutboundFrame frame in _resyncFrames.Keys.ToArray())
+            foreach (MuxOutboundFrame frame in _resyncFrames.Where(entry => ReferenceEquals(entry.Value, observer)).Select(static entry => entry.Key).ToArray())
             {
-                if (ReferenceEquals(_resyncFrames[frame], observer)) _resyncFrames[frame] = null;
+                _resyncFrames[frame] = null;
             }
 
             if (_caughtUp.Count == 0) return;
