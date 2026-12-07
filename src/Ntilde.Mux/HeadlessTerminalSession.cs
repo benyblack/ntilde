@@ -1225,7 +1225,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         if (!_subscribers.Contains(sink)) _subscribers.Add(sink);
         _attachRequestIds[sink] = requestId;
         _snapshotLimits[sink] = (maxScrollbackRows, limit);
-        _laggingSinks.Remove(sink); // a re-attach's snapshot brings a lagging subscriber back in step as a resync would
+        EndLag(sink); // a re-attach's snapshot brings a lagging subscriber back in step as a resync would
         if (presentation.SupportsSixelScrolling) _sixelLayoutSinks.Add(sink);
         else _sixelLayoutSinks.Remove(sink);
         if (presentation.KittyKeyboardSupportedFlags.HasValue) _keyboardCapabilitySinks.Add(sink);
@@ -1330,7 +1330,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _sixelLayoutSinks.Remove(sink);
         _attachRequestIds.Remove(sink);
         _snapshotLimits.Remove(sink);
-        _laggingSinks.Remove(sink);
+        EndLag(sink);
         if (_kittyBySink.Remove(sink)) RecomputeKitty();
         ReportSubscription(sink, subscribed: false, readOnly: false);
     }
@@ -1379,7 +1379,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _readOnlySinks.Clear();
         _attachRequestIds.Clear();
         _snapshotLimits.Clear();
-        _laggingSinks.Clear();
+        foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) EndLag(sink);
         _kittyBySink.Clear();
         _keyboardCapabilitySinks.Clear();
         _sixelLayoutSinks.Clear();
@@ -1695,6 +1695,17 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             if (_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag) && lag.Token == token) Resync(sink, announceExit: true);
         });
 
+    /// <summary>
+    /// Parse thread only: the one way a subscriber stops lagging without its callback having been what ended it. The
+    /// sink is told, so it does not go on counting this session among those waiting on it.
+    /// </summary>
+    private void EndLag(IMuxFrameSink sink)
+    {
+        if (!_laggingSinks.Remove(sink)) return;
+        try { sink.CancelCatchUp(this); }
+        catch (Exception ex) { Log($"[Mux] session {Id}: cancelling a catch-up wait failed: {ex.Message}"); }
+    }
+
     /// <summary>Tests: how many subscribers are lagging, read on the parse thread after every control item queued before it.</summary>
     internal Task<int> LaggingSubscribersForTestAsync() => InvokeAsync(() => _laggingSinks.Count);
 
@@ -1715,7 +1726,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// </summary>
     private void Resync(IMuxFrameSink sink, bool announceExit)
     {
-        if (!_laggingSinks.Remove(sink, out (long Token, long FromOffset) lag)) return;
+        if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
+        EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
         MuxOutboundFrame frame;
         long seq;
         try

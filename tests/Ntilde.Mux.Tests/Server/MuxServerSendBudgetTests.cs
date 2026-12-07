@@ -78,6 +78,49 @@ public sealed class MuxServerSendBudgetTests
         }
     }
 
+    [Fact]
+    public async Task The_share_each_quiet_session_gets_stops_at_twice_the_budget_for_the_connection()
+    {
+        const int budget = 64 * 1024;
+        using var server = new MuxServer(new ScriptedSessionFactory(), new MuxServerOptions { ClientSendBudgetBytes = budget });
+        (Stream clientEnd, Stream serverEnd) = InMemoryDuplexPipe.Create(4096);
+        using var raw = new RawMuxConnection(clientEnd);
+        var connection = new MuxServerConnection(server, serverEnd);
+        connection.Start();
+        raw.Request(MuxMethods.Hello, new HelloParams { MinVersion = 1, MaxVersion = 1, ClientKind = "raw", Resync = true }, MuxJsonContext.Default.HelloParams);
+        Assert.Null((await raw.ReadResponseAsync()).Error);
+        var observer = new NullLagObserver();
+        try
+        {
+            // One pane floods until it lags; then pane after pane sends a little (within its share of budget / 16 = 4 KiB).
+            Guid flooding = Guid.NewGuid();
+            while (Offer(connection, flooding, 8 * 1024, observer) == MuxOfferResult.Accepted) { }
+
+            int taken = 0, lagging = 0;
+            for (int pane = 0; pane < 200; pane++)
+            {
+                if (Offer(connection, Guid.NewGuid(), 3 * 1024, observer) == MuxOfferResult.Accepted) taken++;
+                else lagging++;
+            }
+
+            Assert.True(taken > 0, "a quiet pane is taken although the account is full");
+            Assert.True(lagging > 0, "but not without end: a window with many panes is bounded too");
+            Assert.InRange(connection.QueuedBytesForTest.Stream, budget, (2 * budget) + (4 * 1024));
+            Assert.Null(connection.CloseReason);
+        }
+        finally
+        {
+            connection.Abort("test over");
+        }
+    }
+
+    private static MuxOfferResult Offer(MuxServerConnection connection, Guid session, int bytes, IMuxLagObserver observer)
+    {
+        MuxOutboundFrame frame = MuxFrames.Output(session, 0, new byte[bytes]);
+        try { return connection.OfferOutput(frame, observer, 1); }
+        finally { frame.Release(); }
+    }
+
     private sealed class NullLagObserver : IMuxLagObserver
     {
         public void OnCaughtUp(IMuxFrameSink sink, long token)

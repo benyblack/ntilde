@@ -192,7 +192,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   so the stream account holds only ResizeEvent and control frames and a reply never overflows because
   output is queued. When a session's Output frame does not fit (and the session already has output
   queued on that connection: a session with none queued, or with less than a sixteenth of the budget,
-  is always taken, so a quiet pane does not pay for a flooding neighbour), the frame is not sent and that subscriber **lags**: it stays attached, and gets
+  is always taken while the account stays within twice the budget, so a quiet pane does not pay for
+  a flooding neighbour), the frame is not sent and that subscriber **lags**: it stays attached, and gets
   no Output, FileTransfer or ResizeEvent frame for the session, since each sits at a stream offset it
   will not reach. Once the connection has written every frame it had queued at that moment, the
   session sends a snapshot of its state now (the scrollback rows and size limit of the subscriber's

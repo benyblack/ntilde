@@ -365,6 +365,33 @@ public sealed class ResyncTests
     }
 
     [Fact]
+    public async Task A_pane_that_detaches_while_lagging_does_not_leave_its_connection_open_to_the_stall_check()
+    {
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = StallTimeout, ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        string? closed = null;
+        MuxClient healthy = await host.ConnectClientAsync();
+        Guid id = await MuxTestHost.SpawnAsync(healthy);
+        RawMuxConnection raw = await AttachRawResyncClientAsync(host, id);
+        host.Server.ConnectionClosed += c => closed = c.CloseReason ?? "closed";
+
+        EmitLines(host, id, 0, 4000);
+        await host.Mux(id).FlushAsync();
+        Assert.Equal(1, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+        // The window closes that pane (its other panes stay on the connection) and then reads nothing for a long time.
+        raw.Request(MuxMethods.Detach, new DetachParams { SessionId = id }, MuxJsonContext.Default.DetachParams);
+        await TestWait.UntilAsync(() => host.Mux(id).AttachedClients == 0, "the detach was handled");
+        Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+        long later = PastTheStallTimeout();
+        Assert.Equal(0, host.Server.DropStalledClients(later));
+        Assert.Equal(0, host.Server.DropStalledClients(later)); // nobody waits on it: not dropped, however long it stands still
+        Assert.Null(closed);
+    }
+
+    [Fact]
     public async Task The_stall_timeout_counts_from_the_start_of_the_wait_not_from_an_idle_connections_last_write()
     {
         TimeSpan timeout = TimeSpan.FromSeconds(1);

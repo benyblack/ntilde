@@ -63,7 +63,8 @@ internal sealed class MuxServerConnection : IMuxFrameSink
 
     /// <summary>
     /// The part of <see cref="MuxServerOptions.ClientSendBudgetBytes"/> each session may have queued whatever the
-    /// others have (1 MiB of the default 16 MiB). The output account can run over by that much per session.
+    /// others have (1 MiB of the default 16 MiB), while the account as a whole stays within twice the budget: past
+    /// that, however many panes a window has, every session lags like any other.
     /// </summary>
     private const int QuietSessionShare = 16;
 
@@ -291,6 +292,23 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         return true;
     }
 
+    /// <summary>
+    /// A session no longer waits for this connection to catch up (<see cref="IMuxFrameSink.CancelCatchUp"/>): its entries
+    /// leave <see cref="_caughtUp"/>, so a pane that detached while lagging does not leave the connection looking
+    /// waited on, and open to the stall check, on behalf of nobody.
+    /// </summary>
+    public void CancelCatchUp(IMuxLagObserver observer)
+    {
+        lock (_gate)
+        {
+            if (_caughtUp.Count == 0) return;
+            (long After, IMuxLagObserver Observer, long Token)[] kept = _caughtUp.Where(wait => !ReferenceEquals(wait.Observer, observer)).ToArray();
+            if (kept.Length == _caughtUp.Count) return;
+            _caughtUp.Clear();
+            foreach ((long After, IMuxLagObserver Observer, long Token) wait in kept) _caughtUp.Enqueue(wait); // still in order of After
+        }
+    }
+
     /// <summary>The session could not resync this client (<see cref="IMuxFrameSink.DropAsTooSlow"/>): what it was before resync existed.</summary>
     public void DropAsTooSlow() => Abort(MuxErrorCodes.ClientTooSlow);
 
@@ -305,7 +323,8 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         if (!bulk && ChargedAsOutputLocked(frame))
         {
             if (_queuedOutputBytes + frame.Length <= limit) return true;
-            return !_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own) || own + frame.Length <= limit / QuietSessionShare;
+            if (!_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own)) return _queuedOutputBytes == 0 || _queuedOutputBytes <= 2 * limit;
+            return own + frame.Length <= limit / QuietSessionShare && _queuedOutputBytes + frame.Length <= 2 * limit;
         }
 
         long queued = bulk ? _queuedSnapshotBytes : _queuedBytes;

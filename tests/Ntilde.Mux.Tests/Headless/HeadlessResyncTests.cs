@@ -138,8 +138,10 @@ public sealed class HeadlessResyncTests
             slow.Lag = true;
             fake.Emit("ef");
             await mux.FlushAsync();
+            int cancelledBefore = slow.CatchUpCancellations;
             mux.PostDetach(slow);
             await mux.InvokeAsync(() => 0);
+            Assert.Equal(cancelledBefore + 1, slow.CatchUpCancellations); // the sink is told nobody waits on it any more
             slow.CatchUp();
             await mux.InvokeAsync(() => 0);
             Assert.Equal(["Snapshot@0", "Snapshot@2", "Output@2:cd"], slow.Recorded.Described);

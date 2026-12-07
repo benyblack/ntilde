@@ -43,6 +43,11 @@ internal sealed class LaggingFrameSink : IMuxFrameSink
 
     public void DropAsTooSlow() => DroppedAsTooSlow = true;
 
+    /// <summary>How many times the session said it no longer waits on this sink.</summary>
+    public int CatchUpCancellations { get; private set; }
+
+    public void CancelCatchUp(IMuxLagObserver observer) => CatchUpCancellations++;
+
     /// <summary>Tells the session this sink has written what it had queued when it answered the <paramref name="index"/>th lagging offer (the last one by default).</summary>
     public void CatchUp(int index = -1)
     {
