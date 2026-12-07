@@ -27,22 +27,35 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
     {
         var (window, tabs, _) = OpenWindow(vertical);
         window.ShouldReduceMotion = static () => false;
+        Vector? startingOffset = null;
+        double? startingOpacity = null;
+        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        tabs.Items.CollectionChanged += (_, e) =>
+        {
+            if (e.NewItems is not { Count: 1 } || e.NewItems[0] is not TabItem added) return;
+
+            added.PropertyChanged += (_, change) =>
+            {
+                if (change.Property == Visual.OpacityProperty && startingOpacity == null &&
+                    added.RenderTransform is TranslateTransform offset)
+                {
+                    startingOffset = new Vector(offset.X, offset.Y);
+                    startingOpacity = added.Opacity;
+                }
+
+                if (change.Property == Visual.RenderTransformProperty && added.RenderTransform == null)
+                    settled.TrySetResult();
+            };
+        };
 
         window.PressShortcut("new_tab", "Ctrl+Shift+T");
 
         var tab = Assert.IsType<TabItem>(tabs.SelectedItem);
         var pane = Assert.IsType<TerminalPane>(tab.Content);
-        var offset = Assert.IsType<TranslateTransform>(tab.RenderTransform);
+        var offset = Assert.IsType<Vector>(startingOffset);
         Assert.Equal(vertical, offset.Y > 0);
         Assert.Equal(!vertical, offset.X > 0);
-        Assert.InRange(tab.Opacity, 0.01, 0.99);
-
-        var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        tab.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == Visual.RenderTransformProperty && tab.RenderTransform == null)
-                settled.TrySetResult();
-        };
+        Assert.InRange(Assert.IsType<double>(startingOpacity), 0.01, 0.99);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(pane.ActiveControl, window.FocusManager!.GetFocusedElement());
