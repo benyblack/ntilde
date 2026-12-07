@@ -952,29 +952,41 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
         bool vertical = orientation == "Vertical";
         if (!vertical)
         {
-            // Hold the strip extent fixed while selection changes font weight and the
-            // live shell updates its tab title in the background.
+            // Keep the viewport and extent independent of changes to the title bar and tab labels.
+            window.FindControl<Grid>("TitleBar")!.Width = 300;
             foreach (var tab in tabs.Items.Cast<TabItem>()) tab.Width = 120;
         }
+
         tabs.SelectedItem = last;
         tabs.SelectedItem = first;
         Dispatcher.UIThread.RunJobs();
 
-        var scroll = Assert.Single(tabs.GetVisualDescendants().OfType<ScrollViewer>(),
-            control => control.Name == "PART_TabHeaderScrollViewer");
-        double Offset() => vertical ? scroll.Offset.Y : scroll.Offset.X;
-        double max = vertical ? scroll.Extent.Height - scroll.Viewport.Height : scroll.Extent.Width - scroll.Viewport.Width;
+        var scroll = InvokeFindTabHeaderScrollViewer(window)!;
+        var viewport = Assert.Single(scroll.GetVisualDescendants().OfType<ScrollContentPresenter>(),
+            presenter => ReferenceEquals(presenter.TemplatedParent, scroll));
         scroll.Offset = default;
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(max > 100);
+        window.UpdateLayout();
 
-        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnOffsetChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        double ViewportLength() => vertical ? viewport.Bounds.Height : viewport.Bounds.Width;
+
+        (double Start, double End) HeaderEdges()
         {
-            if (e.Property == ScrollViewer.OffsetProperty && Offset() >= max - 1) finished.TrySetResult();
+            var origin = last.TranslatePoint(default, viewport)!.Value;
+            double start = vertical ? origin.Y : origin.X;
+            return (start, start + (vertical ? last.Bounds.Height : last.Bounds.Width));
         }
 
-        scroll.PropertyChanged += OnOffsetChanged;
+        Assert.True(HeaderEdges().Start >= ViewportLength(), "The target tab must start outside the viewport.");
+
+        // Offset changes precede arrangement. Wait for the laid-out header to enter the viewport.
+        var revealed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnLayoutUpdated(object? sender, EventArgs e)
+        {
+            var (start, end) = HeaderEdges();
+            if (start >= -1 && end <= ViewportLength() + 1) revealed.TrySetResult();
+        }
+
+        viewport.LayoutUpdated += OnLayoutUpdated;
         try
         {
             // macOS cycles by strip order. Other platforms cycle by recency, with the
@@ -985,22 +997,17 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
                 window.PressShortcut("next_tab", "Ctrl+Tab");
             Assert.Same(last, tabs.SelectedItem);
             Dispatcher.UIThread.RunJobs();
-
-            if (reduceMotion)
-                Assert.InRange(Offset(), max - 1, max);
-            else
-                await finished.Task.WaitAsync(TimeSpan.FromSeconds(15));
-
             window.UpdateLayout();
-            var end = last.TranslatePoint(new Point(last.Bounds.Width, last.Bounds.Height), scroll)!.Value;
-            if (vertical)
-                Assert.InRange(end.Y, 0, scroll.Viewport.Height + 1);
-            else
-                Assert.InRange(end.X, 0, scroll.Viewport.Width + 1);
+
+            if (!reduceMotion) await revealed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var (start, end) = HeaderEdges();
+            Assert.InRange(start, -1, ViewportLength());
+            Assert.InRange(end, 0, ViewportLength() + 1);
         }
         finally
         {
-            scroll.PropertyChanged -= OnOffsetChanged;
+            viewport.LayoutUpdated -= OnLayoutUpdated;
         }
     }
 
