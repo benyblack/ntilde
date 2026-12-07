@@ -191,8 +191,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   For such a client, Output frames have an account of their own (same limit, `ClientSendBudgetBytes`),
   so the stream account holds only ResizeEvent and control frames and a reply never overflows because
   output is queued. When a session's Output frame does not fit (and the session already has output
-  queued on that connection: a session with none is always taken, so a quiet pane does not pay for a
-  flooding neighbour), the frame is not sent and that subscriber **lags**: it stays attached, and gets
+  queued on that connection: a session with none queued, or with less than a sixteenth of the budget,
+  is always taken, so a quiet pane does not pay for a flooding neighbour), the frame is not sent and that subscriber **lags**: it stays attached, and gets
   no Output, FileTransfer or ResizeEvent frame for the session, since each sits at a stream offset it
   will not reach. Once the connection has written every frame it had queued at that moment, the
   session sends a snapshot of its state now (the scrollback rows and size limit of the subscriber's
@@ -212,7 +212,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   shell keeps running) and shows the disconnected banner, since the stream goes on from a position its
   buffer is not at. **A lagging client that stops reading is still dropped:** when a session waits to
   resynchronise a subscriber and the connection has taken no bytes for `LaggingClientStallTimeout`
-  (2 min, seen by two of the daemon's ticks in a row), the client is disconnected as `client_too_slow`,
+  (2 min, seen past that time by two of the daemon's ticks in a row; progress is counted in 64 KiB
+  write slices, the finest a stream reports), the client is disconnected as `client_too_slow`,
   so it cannot keep an exited session from being reaped. A reader that is slow but advancing is not
   affected (writes are sliced, so a large frame on a slow link shows progress). The wait runs from
   the refused frame until the resync snapshot that answers it is written, and is timed from its own

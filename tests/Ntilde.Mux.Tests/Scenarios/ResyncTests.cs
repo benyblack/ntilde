@@ -136,7 +136,11 @@ public sealed class ResyncTests
             await TestWait.UntilAsync(() => healthyPane.Session.StreamPosition >= target, "the healthy client caught up", TimeSpan.FromSeconds(30));
         }
 
-        host.Fake(quiet).Emit("the other pane's output\r\n");
+        // Several small chunks, as a prompt and what follows it arrive: none is written yet, and none makes the pane lag.
+        host.Fake(quiet).Emit("the other pane's ");
+        host.Fake(quiet).Emit("output");
+        host.Fake(quiet).Emit("\r\n");
+        host.Fake(quiet).Emit("$ ");
         await host.Mux(quiet).FlushAsync();
         Assert.Equal(1, await host.Mux(flooded).LaggingSubscribersForTestAsync());
         Assert.Equal(0, await host.Mux(quiet).LaggingSubscribersForTestAsync());
@@ -153,7 +157,7 @@ public sealed class ResyncTests
 
         // The slow window's other pane lost nothing either, and the flooded one is back in step.
         Assert.Equal(0, quietPane.Session.ResyncCount);
-        Assert.Contains("out:the other pane's output\r\n", quietPane.Events);
+        Assert.Equal(["snapshot@0+0", "out:the other pane's ", "out:output", "out:\r\n", "out:$ "], quietPane.Events);
         host.AssertPaneMatchesMux(quiet, quietPane, "the slow window's other pane");
         Assert.Equal(1, slowPane.Session.ResyncCount);
         host.AssertPaneMatchesMux(flooded, slowPane, "the slow window's flooded pane");
@@ -265,7 +269,7 @@ public sealed class ResyncTests
     public async Task A_lagging_client_whose_connection_stops_moving_is_dropped_and_its_exited_session_reaped()
     {
         using var host = new MuxTestHost(
-            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = TimeSpan.FromMilliseconds(200), ForceConPtyFiltering = false },
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = StallTimeout, ForceConPtyFiltering = false },
             pipeCapacityBytes: Pipe);
         var closed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         MuxClient idle = await host.ConnectClientAsync(); // attached to nothing, never waited on
@@ -282,9 +286,14 @@ public sealed class ResyncTests
             Assert.Equal(1, host.Mux(id).AttachedClients);
             Assert.Equal(0, host.Server.ReapExitedSessions(TimeSpan.Zero)); // pinned by the attached client
 
-            // The first check only notes the standstill; a later one, past the timeout and at the same standstill, drops.
+            // Checks before the deadline observe nothing, however many. Past it, the first only notes the standstill (a
+            // reader that resumes has until the next one), and the second, at the same standstill, drops.
             Assert.Equal(0, host.Server.DropStalledClients());
-            await TestWait.UntilAsync(() => host.Server.DropStalledClients() == 1, "the stalled client was dropped");
+            Assert.Equal(0, host.Server.DropStalledClients());
+            long later = PastTheStallTimeout();
+            Assert.Equal(0, host.Server.DropStalledClients(later));
+            Assert.False(closed.Task.IsCompleted);
+            Assert.Equal(1, host.Server.DropStalledClients(later));
 
             Assert.Equal(MuxErrorCodes.ClientTooSlow, await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct));
             await TestWait.UntilAsync(() => host.Mux(id).AttachedClients == 0, "the dropped client's subscription is gone");
@@ -296,6 +305,11 @@ public sealed class ResyncTests
             gate.Set();
         }
     }
+
+    /// <summary>Long enough that no real pause in a test reaches it: the stall tests move the clock instead (<see cref="PastTheStallTimeout"/>).</summary>
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromHours(1);
+
+    private static long PastTheStallTimeout() => Environment.TickCount64 + (2 * (long)StallTimeout.TotalMilliseconds);
 
     /// <summary>A hand-driven client that offered resync, attached to <paramref name="id"/> with its attach snapshot already read.</summary>
     private static async Task<RawMuxConnection> AttachRawResyncClientAsync(MuxTestHost host, Guid id)
@@ -313,7 +327,7 @@ public sealed class ResyncTests
     public async Task A_client_that_stops_reading_inside_its_resync_snapshot_is_still_dropped()
     {
         using var host = new MuxTestHost(
-            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = TimeSpan.FromMilliseconds(200), ForceConPtyFiltering = false },
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = StallTimeout, ForceConPtyFiltering = false },
             pipeCapacityBytes: Pipe);
         var closed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         MuxClient healthy = await host.ConnectClientAsync();
@@ -343,7 +357,9 @@ public sealed class ResyncTests
 
         Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync()); // the session has done its part
         Assert.Equal(1, host.Mux(id).AttachedClients);
-        await TestWait.UntilAsync(() => host.Server.DropStalledClients() == 1, "the client stalled inside its resync was dropped");
+        long later = PastTheStallTimeout();
+        Assert.Equal(0, host.Server.DropStalledClients(later)); // noted
+        Assert.Equal(1, host.Server.DropStalledClients(later)); // and dropped: the snapshot still in flight is what is waited for
         Assert.Equal(MuxErrorCodes.ClientTooSlow, await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct));
         await TestWait.UntilAsync(() => host.Mux(id).AttachedClients == 0, "its subscription is gone");
     }
@@ -377,7 +393,9 @@ public sealed class ResyncTests
         Assert.Equal(1, host.Mux(id).AttachedClients);
 
         // ... and a full timeout of standing still does drop it.
-        await TestWait.UntilAsync(() => host.Server.DropStalledClients() == 1, "the stalled client was dropped after the timeout");
+        long later = Environment.TickCount64 + (2 * (long)timeout.TotalMilliseconds);
+        Assert.Equal(0, host.Server.DropStalledClients(later));
+        Assert.Equal(1, host.Server.DropStalledClients(later));
     }
 
     [Fact]

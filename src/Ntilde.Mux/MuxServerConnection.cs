@@ -55,10 +55,17 @@ internal sealed class MuxServerConnection : IMuxFrameSink
 
     /// <summary>
     /// Guarded by <see cref="_gate"/>: <see cref="_queuedOutputBytes"/> by session, for the sessions that have any. A
-    /// session with nothing queued is never the one that lags: its frame is taken even when another session's output
-    /// has filled the account, so a quiet pane is not resynchronised because its neighbour floods.
+    /// session's frame is taken even when another session's output has filled the account, while the session itself
+    /// has nothing queued or stays within <see cref="QuietSessionShare"/> of the budget: a quiet pane (a prompt and
+    /// its newline in two chunks) is not resynchronised because its neighbour floods.
     /// </summary>
     private readonly Dictionary<Guid, long> _queuedOutputBySession = new();
+
+    /// <summary>
+    /// The part of <see cref="MuxServerOptions.ClientSendBudgetBytes"/> each session may have queued whatever the
+    /// others have (1 MiB of the default 16 MiB). The output account can run over by that much per session.
+    /// </summary>
+    private const int QuietSessionShare = 16;
 
     /// <summary>
     /// Guarded by <see cref="_gate"/>: what lagging sessions wait for. Each is due once <see cref="_writtenFrames"/>
@@ -78,8 +85,13 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     private readonly HashSet<MuxOutboundFrame> _resyncFrames = new(ReferenceEqualityComparer.Instance);
     private long _queuedResyncBytes;
 
-    /// <summary>What one write hands the transport at most, so a large frame on a slow link still shows progress (<see cref="_lastProgressTicks"/>).</summary>
-    private const int WriteSliceBytes = 256 * 1024;
+    /// <summary>
+    /// What one write hands the transport at most, so a large frame on a slow link still shows progress
+    /// (<see cref="_lastProgressTicks"/>). A <see cref="Stream"/> does not report a partial write, so this is the
+    /// grain of "progress": a peer that takes less than one slice per <see cref="MuxServerOptions.LaggingClientStallTimeout"/>
+    /// (about 0.5 KiB/s at the default) counts as standing still.
+    /// </summary>
+    private const int WriteSliceBytes = 64 * 1024;
 
     private long _lastProgressTicks = Environment.TickCount64; // when the transport last took bytes; the sender writes it
     private long _waitingSinceTicks;    // guarded by _gate: when a session began to wait on this connection (IsWaitedOnLocked turned true)
@@ -182,8 +194,8 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// its own, with the stream budget as its limit, and running over it is not the end of the connection: the frame is
     /// not taken, and <paramref name="observer"/> is told on the sender thread once every frame queued before this call
     /// has been written. The other stream frames (responses, notifications) keep the stream account to themselves, so a
-    /// queue full of output cannot make a small reply read as a slow client. A session with no output queued here is
-    /// always taken (<see cref="_queuedOutputBySession"/>), so the account can run over by one frame per session. A
+    /// queue full of output cannot make a small reply read as a slow client. A session with little or no output queued
+    /// here is always taken (<see cref="_queuedOutputBySession"/>), so the account can run over by that much per session. A
     /// FileTransfer frame (a <c>t=f</c> file for the output frame that follows it) is offered here too: it stays on
     /// the snapshot account, but a resync client it does not fit lags the same way instead of being disconnected.
     /// </summary>
@@ -252,8 +264,9 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// <summary>
     /// For the server's periodic check (<see cref="MuxServer.DropStalledClients"/>): ends this connection as
     /// <c>client_too_slow</c> when a session is waiting to resynchronise a subscriber on it and the transport has
-    /// taken no bytes for <paramref name="timeoutMs"/> of that wait, as seen by two checks in a row. A connection
-    /// nobody waits on is never dropped here, however idle.
+    /// taken no bytes for <paramref name="timeoutMs"/> of that wait, as seen past that time by two checks in a row: the
+    /// first only notes the standstill, so a reader that resumes (a machine waking up, a late tick) has until the next
+    /// check to take something. A connection nobody waits on is never dropped here, however idle.
     /// </summary>
     internal bool AbortIfLagStalled(long nowTicks, long timeoutMs)
     {
@@ -267,8 +280,9 @@ internal sealed class MuxServerConnection : IMuxFrameSink
             }
 
             since = Math.Max(Volatile.Read(ref _lastProgressTicks), _waitingSinceTicks);
-            bool stalled = _stallObservedAt == since && nowTicks - since >= timeoutMs;
-            _stallObservedAt = since;
+            bool expired = nowTicks - since >= timeoutMs;
+            bool stalled = expired && _stallObservedAt == since;
+            _stallObservedAt = expired ? since : -1; // a check before the deadline is no observation of a stall
             if (!stalled) return false;
         }
 
@@ -290,7 +304,8 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         long limit = bulk ? _server.Options.MaxQueuedSnapshotBytes : _server.Options.ClientSendBudgetBytes;
         if (!bulk && ChargedAsOutputLocked(frame))
         {
-            return _queuedOutputBytes + frame.Length <= limit || !_queuedOutputBySession.ContainsKey(OutputSession(frame));
+            if (_queuedOutputBytes + frame.Length <= limit) return true;
+            return !_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own) || own + frame.Length <= limit / QuietSessionShare;
         }
 
         long queued = bulk ? _queuedSnapshotBytes : _queuedBytes;

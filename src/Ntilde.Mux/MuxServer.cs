@@ -458,18 +458,14 @@ public sealed class MuxServer : IDisposable
     /// find it at the same standstill, so a machine waking from sleep does not drop a client that is about to read.
     /// Returns how many were dropped.
     /// </summary>
-    public int DropStalledClients()
+    public int DropStalledClients() => DropStalledClients(Environment.TickCount64);
+
+    /// <summary>Tests: <see cref="DropStalledClients()"/> as of <paramref name="nowTicks"/> (<see cref="Environment.TickCount64"/> units), so no test waits out a timeout.</summary>
+    internal int DropStalledClients(long nowTicks)
     {
         long timeoutMs = (long)Options.LaggingClientStallTimeout.TotalMilliseconds;
         if (timeoutMs <= 0) return 0;
-        long now = Environment.TickCount64;
-        int dropped = 0;
-        foreach (MuxServerConnection connection in _connections.Values)
-        {
-            if (connection.AbortIfLagStalled(now, timeoutMs)) dropped++;
-        }
-
-        return dropped;
+        return _connections.Values.Count(connection => connection.AbortIfLagStalled(nowTicks, timeoutMs)); // each one checked, the dropped counted
     }
 
     internal void OnConnectionClosed(MuxServerConnection connection)
