@@ -48,6 +48,16 @@ internal interface IMuxFrameSink
         TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
 
     /// <summary>
+    /// Offers a lagging sink the snapshot that brings it back in step, on the session's parse thread: never blocks. A
+    /// sink that has no room for it now (another session's snapshot is still queued) answers
+    /// <see cref="MuxOfferResult.Lagging"/> again, with the same promise as <see cref="OfferOutput"/>: it has not taken
+    /// the frame, it goes on lagging, and it tells <paramref name="observer"/> with <paramref name="token"/> when what
+    /// it has queued is written, so the session can take a new snapshot then. Default: accept or leave.
+    /// </summary>
+    MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token) =>
+        TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
+
+    /// <summary>
     /// The session could not bring this sink back in step after <see cref="MuxOfferResult.Lagging"/> (its resync
     /// snapshot failed): the sink ends as a too-slow client does. Parse thread; must not block or throw. Default: ignored.
     /// </summary>

@@ -88,6 +88,27 @@ public sealed class MuxClientResyncTests
     }
 
     [Fact]
+    public async Task A_resync_for_a_session_opened_again_but_not_attached_is_dropped_before_it_is_decoded()
+    {
+        using var fake = FakeMuxServerEnd.Create();
+        (MuxClient client, ClientPaneModel pane, Guid id) = await AttachedAsync(fake);
+        using (client)
+        {
+            pane.Session.Detach(userDetached: false);
+            using (MuxInboundFrame? detach = await fake.Raw.ReadAsync()) Assert.Equal(MuxFrameKind.Request, detach?.Kind);
+            var reopened = new ClientPaneModel(client.OpenSession(id)); // in the table again, following nothing yet
+
+            // In flight when the old pane detached. Nothing adopts it, so even one that could not be adopted is no error.
+            fake.Raw.Send(MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, id, 7, "{not a snapshot"u8));
+            await SettleAsync(fake, client);
+
+            Assert.True(client.IsConnected);
+            Assert.Empty(reopened.Events);
+            Assert.Equal(0, reopened.Session.ResyncCount);
+        }
+    }
+
+    [Fact]
     public async Task A_resync_that_moves_the_stream_back_disconnects_with_protocol_error()
     {
         using var fake = FakeMuxServerEnd.Create();

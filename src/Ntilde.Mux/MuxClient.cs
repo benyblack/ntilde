@@ -823,7 +823,10 @@ public sealed class MuxClient : IDisposable
             throw new MuxProtocolException(MuxErrorCodes.ProtocolError, $"Unsolicited snapshot for {sessionId}: this client offered no resync.");
         }
 
-        if (!_sessions.TryGetValue(sessionId, out MuxClientSession? session)) return;
+        // Before decoding, as output is dropped before it is parsed: a session that was detached and opened again while
+        // this was in flight is in the table but follows nothing yet, and a snapshot it will not adopt must not be held
+        // against this client's limits (which would end the connection for every other pane).
+        if (!_sessions.TryGetValue(sessionId, out MuxClientSession? session) || !session.IsAttached) return;
         TerminalStateSnapshot snapshot = DecodeSnapshot(json);
         ImagePolicyAdmission.RequireClientSnapshot(snapshot, session.RequiredImagePolicy); // before any callback sees it
         session.DeliverResync(seq, snapshot, json.Length);

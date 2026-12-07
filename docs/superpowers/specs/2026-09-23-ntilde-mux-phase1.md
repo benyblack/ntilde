@@ -202,7 +202,17 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   on the final screen. The wait is what paces it: a client that reads nothing costs the session
   nothing, and one that reads slowly gets at most one snapshot per drained backlog. A resync snapshot
   that cannot be built or is over the attach's size limit ends the client as `client_too_slow`, as
-  before. A client that did not offer `resync` (an older build, a hand-written one) is disconnected
+  before. One that only finds no room beside other queued snapshots (several panes of one window
+  catching up together) is not sent: the subscriber goes on lagging and a new snapshot is taken once
+  the queue has been written; an `exited` it missed meanwhile follows that snapshot. **Known limits,**
+  each the limit of any snapshot, met here without a reattach: (1) the window's scrollback after a
+  resync is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000 by default), so a pane
+  that keeps more history than that loses the rows beyond it, although the daemon still has them;
+  (2) snapshot import clears OSC 133 marks, so a prompt whose marks fell in the skipped output has no
+  Command Assist until the next prompt; (3) pane state that only the window's own parser callbacks
+  set (tab title, working directory, and other effects of the skipped output such as a bell, a
+  notification or an OSC 52 write) is not replayed, and stays as it was until the stream sets it
+  again. Reconciling (2) and (3) from the daemon's state after a resync is open work. A client that did not offer `resync` (an older build, a hand-written one) is disconnected
   exactly as above. Rejected alternatives: reconnecting the dropped client on its own (every pane of
   the window pays for one pane's flood, and the client cannot tell this drop from a dead daemon), and
   slowing the pty read to the slowest client (one stuck client would stall the shell).

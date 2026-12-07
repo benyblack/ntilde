@@ -1021,7 +1021,9 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             return;
         }
 
-        if (_subscribers.Count > 0)
+        // Only when somebody follows the stream (the lagging are subscribers too): a frame nobody is offered would
+        // still cost a buffer and a copy of the chunk, on the path a flood runs through.
+        if (_subscribers.Count > _laggingSinks.Count)
         {
             ForwardFileReads(seq);
             BroadcastOutput(MuxFrames.Output(Id, seq, data), seq);
@@ -1072,12 +1074,18 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
                 // final screen now, queued behind what it still has to read, and then the exit like everyone else.
                 ResyncAllLagging();
                 if (Volatile.Read(ref _killRequested) != 0) SendKilled();
-                Broadcast(ExitedFrame());
+
+                // One whose snapshot found no room is lagging still: its exit follows its snapshot (Resync), or the
+                // session's end below.
+                Broadcast(ExitedFrame(), FollowingOnly());
             }
         }
 
         if (terminal)
         {
+            // The session ends here, so nothing will send a still-lagging subscriber the exit it was not sent above
+            // (now, or when the child exited before it was killed). It goes without its final screen.
+            if (_laggingSinks.Count > 0) Broadcast(ExitedFrame(), sink => _laggingSinks.ContainsKey(sink));
             ForgetAll();
             PublishAttachedCount();
 
@@ -1682,7 +1690,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     void IMuxLagObserver.OnCaughtUp(IMuxFrameSink sink, long token) =>
         EnqueueControl(() =>
         {
-            if (_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag) && lag.Token == token) Resync(sink);
+            if (_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag) && lag.Token == token) Resync(sink, announceExit: true);
         });
 
     /// <summary>Tests: how many subscribers are lagging, read on the parse thread after every control item queued before it.</summary>
@@ -1691,7 +1699,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     private void ResyncAllLagging()
     {
         if (_laggingSinks.Count == 0) return;
-        foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) Resync(sink);
+        foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) Resync(sink, announceExit: false); // the caller broadcasts the exit
     }
 
     /// <summary>
@@ -1699,9 +1707,11 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// allowed one (same scrollback rows, same size limit), in a Snapshot frame with <see cref="MuxProtocol.ResyncRequestId"/>.
     /// The output it missed is not sent: this session's buffer already holds what it amounted to. Unlike an attach, it
     /// resizes nothing and changes no subscription. A subscriber that cannot be given the snapshot ends as a too-slow
-    /// client did before resync existed.
+    /// client did before resync existed; one that only has no room for it now (<see cref="IMuxFrameSink.OfferResync"/>)
+    /// goes on lagging and is given a new one later. <paramref name="announceExit"/>: a subscriber whose resync waited
+    /// past the child's exit was not sent <c>exited</c> then, and gets it here, after its final screen.
     /// </summary>
-    private void Resync(IMuxFrameSink sink)
+    private void Resync(IMuxFrameSink sink, bool announceExit)
     {
         if (!_laggingSinks.Remove(sink, out (long Token, long FromOffset) lag)) return;
         MuxOutboundFrame frame;
@@ -1724,15 +1734,23 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             return;
         }
 
-        bool accepted;
-        try { accepted = sink.TryEnqueue(frame); }
+        MuxOfferResult result;
+        try { result = sink.OfferResync(frame, this, _lagToken + 1); }
         finally { frame.Release(); }
-        if (!accepted)
+        if (result == MuxOfferResult.Lagging)
+        {
+            _laggingSinks[sink] = (++_lagToken, lag.FromOffset); // the same lag, waiting again
+            return;
+        }
+
+        if (result != MuxOfferResult.Accepted)
         {
             // A sink that refuses a frame is gone (Broadcast drops it the same way).
             if (_subscribers.Remove(sink)) DropRefusingSink(sink);
             return;
         }
+
+        if (announceExit && IsExited) Offer(sink, ExitedFrame());
 
         // Reported, not silent: the client's window skipped output. Bounded, because a long flood resyncs several times a second.
         _resyncsSinceLog++;

@@ -169,6 +169,87 @@ public sealed class HeadlessResyncTests
     }
 
     [Fact]
+    public async Task A_resync_snapshot_the_sink_has_no_room_for_is_taken_again_later()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            var slow = new LaggingFrameSink { Lag = true, NoRoomForResync = true };
+            mux.PostAttach(slow, 1, 100, Presentation80x24, MuxProtocol.MaxFrameBytes);
+            fake.Emit("ab");
+            await mux.FlushAsync();
+            slow.CatchUp();
+            await mux.InvokeAsync(() => 0);
+
+            // Not taken, not dropped: still lagging, with a new token to call back with.
+            Assert.Equal(["Snapshot@0"], slow.Recorded.Described);
+            Assert.Equal(1, await mux.LaggingSubscribersForTestAsync());
+            Assert.Equal(1, mux.AttachedClients);
+            Assert.False(slow.DroppedAsTooSlow);
+            Assert.Equal(2, slow.LagTokens.Count);
+            Assert.NotEqual(slow.LagTokens[0], slow.LagTokens[1]);
+
+            fake.Emit("cd"); // still not offered
+            await mux.FlushAsync();
+            slow.CatchUp(0); // the first wait's token is spent
+            await mux.InvokeAsync(() => 0);
+            Assert.Equal(["Snapshot@0"], slow.Recorded.Described);
+
+            slow.NoRoomForResync = false;
+            slow.Lag = false;
+            slow.CatchUp();
+            await mux.InvokeAsync(() => 0);
+            fake.Emit("ef");
+            await mux.FlushAsync();
+
+            Assert.Equal(["Snapshot@0", "Snapshot@4", "Output@4:ef"], slow.Recorded.Described); // a snapshot of then, not the one refused
+            Assert.Equal(0, await mux.LaggingSubscribersForTestAsync());
+        }
+    }
+
+    [Fact]
+    public async Task An_exit_whose_resync_found_no_room_is_announced_after_the_snapshot_that_follows()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            var slow = new LaggingFrameSink { Lag = true, NoRoomForResync = true };
+            var other = new RecordingFrameSink();
+            mux.PostAttach(slow, 1, 100, Presentation80x24, MuxProtocol.MaxFrameBytes);
+            mux.PostAttach(other, 2, 100, Presentation80x24, MuxProtocol.MaxFrameBytes);
+            fake.Emit("last words");
+            fake.Exit(7);
+            await mux.FlushAsync();
+
+            Assert.Equal(["Snapshot@0"], slow.Recorded.Described); // neither the final screen nor the exit yet
+            Assert.Equal(["Snapshot@0", "Output@0:last words", "Exited:7"], other.Described);
+
+            slow.NoRoomForResync = false;
+            slow.CatchUp();
+            await mux.InvokeAsync(() => 0);
+            Assert.Equal(["Snapshot@0", "Snapshot@10", "Exited:7"], slow.Recorded.Described);
+        }
+    }
+
+    [Fact]
+    public async Task A_killed_session_tells_a_lagging_subscriber_it_exited_even_without_a_snapshot()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            var slow = new LaggingFrameSink { Lag = true, NoRoomForResync = true };
+            mux.PostAttach(slow, 1, 100, Presentation80x24, MuxProtocol.MaxFrameBytes);
+            fake.Emit("ab");
+            await mux.FlushAsync();
+            mux.Kill(); // the session ends here: nothing could send the exit later
+            await TestWait.UntilAsync(() => slow.Recorded.Described.Any(d => d.StartsWith("Exited:", StringComparison.Ordinal)), "the exit was announced");
+
+            Assert.Equal("Snapshot@0", slow.Recorded.Described[0]);
+            Assert.DoesNotContain(slow.Recorded.Described.Skip(1), d => d.StartsWith("Snapshot@", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public async Task A_subscriber_whose_resync_snapshot_is_over_its_attach_limit_ends_as_too_slow()
     {
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();

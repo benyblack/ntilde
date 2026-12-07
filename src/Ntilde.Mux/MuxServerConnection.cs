@@ -191,6 +191,29 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         return TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
     }
 
+    /// <summary>
+    /// A lagging session's resync snapshot, on its parse thread. Several panes of one window can catch up together,
+    /// and a snapshot that does not fit beside the ones still queued is no reason to drop the client (as it is for an
+    /// attach's, <see cref="TryEnqueue"/>): it is not taken, and the session is told when everything queued now has been
+    /// written, to take a new one then.
+    /// </summary>
+    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
+    {
+        lock (_gate)
+        {
+            if (_closed || _closeAfterFlush) return MuxOfferResult.Refused;
+            if (HasRoomLocked(frame))
+            {
+                EnqueueLocked(frame);
+                return MuxOfferResult.Accepted;
+            }
+
+            // No room means the frame's account is not empty, so a write is still to come and will find this entry.
+            _caughtUp.Enqueue((_enqueuedFrames, observer, token));
+            return MuxOfferResult.Lagging;
+        }
+    }
+
     /// <summary>The session could not resync this client (<see cref="IMuxFrameSink.DropAsTooSlow"/>): what it was before resync existed.</summary>
     public void DropAsTooSlow() => Abort(MuxErrorCodes.ClientTooSlow);
 

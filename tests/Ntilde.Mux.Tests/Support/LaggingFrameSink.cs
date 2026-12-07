@@ -17,6 +17,9 @@ internal sealed class LaggingFrameSink : IMuxFrameSink
     /// <summary>No room for the next output frame.</summary>
     public bool Lag { get; set; }
 
+    /// <summary>No room for a resync snapshot either: it is not taken, and the sink goes on lagging.</summary>
+    public bool NoRoomForResync { get; set; }
+
     public bool DroppedAsTooSlow { get; private set; }
 
     /// <summary>The token of every offer answered with <see cref="MuxOfferResult.Lagging"/>, in order.</summary>
@@ -27,6 +30,13 @@ internal sealed class LaggingFrameSink : IMuxFrameSink
     public MuxOfferResult OfferOutput(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
     {
         if (!Lag) return TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
+        lock (_gate) _waiting.Add((observer, token));
+        return MuxOfferResult.Lagging;
+    }
+
+    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
+    {
+        if (!NoRoomForResync) return TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
         lock (_gate) _waiting.Add((observer, token));
         return MuxOfferResult.Lagging;
     }

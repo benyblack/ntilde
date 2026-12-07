@@ -225,6 +225,42 @@ public sealed class ResyncTests
     }
 
     [Fact]
+    public async Task Two_panes_that_catch_up_together_are_both_resynchronised_whatever_the_snapshot_budget()
+    {
+        // One snapshot is always taken; a second beside it has to fit this bound, and here never does. An attach's
+        // snapshot that does not fit ends the client; a resync's waits its turn instead.
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, MaxQueuedSnapshotBytes = 1024, ForceConPtyFiltering = false }, pipeCapacityBytes: Pipe);
+        string? closed = null;
+        host.Server.ConnectionClosed += c => closed = c.CloseReason ?? "closed";
+        MuxClient client = await host.ConnectClientAsync();
+        Guid first = await MuxTestHost.SpawnAsync(client);
+        Guid second = await MuxTestHost.SpawnAsync(client);
+        ClientPaneModel firstPane = await MuxTestHost.AttachPaneAsync(client, first);
+        ClientPaneModel secondPane = await MuxTestHost.AttachPaneAsync(client, second);
+        using var gate = new ManualResetEventSlim(false);
+        firstPane.Session.OutputBytesReceived += _ => gate.Wait(Ct);
+        secondPane.Session.OutputBytesReceived += _ => gate.Wait(Ct);
+
+        EmitLines(host, first, 0, 4000);
+        EmitLines(host, second, 0, 4000);
+        await host.Mux(first).FlushAsync();
+        await host.Mux(second).FlushAsync();
+        Assert.Equal(1, await host.Mux(first).LaggingSubscribersForTestAsync());
+        Assert.Equal(1, await host.Mux(second).LaggingSubscribersForTestAsync());
+
+        gate.Set();
+        await TestWait.UntilAsync(() => firstPane.Session.ResyncCount > 0 && secondPane.Session.ResyncCount > 0, "both panes were resynchronised", TimeSpan.FromSeconds(30));
+        await host.SettleAsync(first, client);
+        await host.SettleAsync(second, client);
+
+        Assert.Null(closed);
+        Assert.True(client.IsConnected);
+        host.AssertPaneMatchesMux(first, firstPane, "the first pane");
+        host.AssertPaneMatchesMux(second, secondPane, "the second pane");
+    }
+
+    [Fact]
     public async Task A_lagging_client_that_goes_away_leaves_nothing_behind()
     {
         using var host = NewHost();
