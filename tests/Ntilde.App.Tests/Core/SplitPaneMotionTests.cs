@@ -91,6 +91,47 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
     }
 
     [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Pane_zoom_and_restore_keep_focus_and_honor_reduced_motion(bool reduceMotion)
+    {
+        var (window, _, pane) = OpenSplit();
+        window.ShouldReduceMotion = () => reduceMotion;
+        var before = pane.Bounds.Size;
+
+        await ToggleAndCheckAsync();
+        Assert.True(pane.Bounds.Width > before.Width);
+        await ToggleAndCheckAsync();
+        Assert.Equal(before, pane.Bounds.Size);
+
+        async Task ToggleAndCheckAsync()
+        {
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+            {
+                if (e.Property == Visual.RenderTransformProperty && pane.RenderTransform == null) finished.TrySetResult();
+            }
+
+            pane.PropertyChanged += OnChanged;
+            try
+            {
+                window.PressShortcut("toggle_pane_zoom", "Ctrl+Shift+Z");
+                Dispatcher.UIThread.RunJobs();
+                Assert.Same(pane.ActiveControl, window.FocusManager!.GetFocusedElement());
+                if (reduceMotion)
+                    Assert.Null(pane.RenderTransform);
+                else
+                    await finished.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                Assert.Equal(0, pane.ZIndex);
+            }
+            finally
+            {
+                pane.PropertyChanged -= OnChanged;
+            }
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(Orientation.Horizontal)]
     [InlineData(Orientation.Vertical)]
     public async Task The_divider_moves_with_the_reveal_without_resizing_the_new_pane(Orientation orientation)
@@ -247,4 +288,104 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
     private static Grid Indicator(TerminalPane pane) => pane.FindControl<Grid>("FocusBorder")!;
 
     private static Border Pulse(TerminalPane pane) => pane.FindControl<Border>("FocusPulse")!;
+
+    [AvaloniaFact]
+    public void The_command_palette_moves_the_active_pane()
+    {
+        var (window, left, right) = OpenSplit();
+        window.PressShortcut("command_palette", "Ctrl+Shift+P");
+        var search = window.FindControl<TextBox>("CommandSearchBox")!;
+        search.Text = "Pane: Move Left";
+        Dispatcher.UIThread.RunJobs();
+
+        var command = Assert.IsType<Ntilde.Shell.TerminalCommand>(window.FindControl<ListBox>("CommandList")!.SelectedItem);
+        Assert.Equal("move_pane_left", command.Id);
+        search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(0, Grid.GetColumn(right));
+        Assert.Equal(2, Grid.GetColumn(left));
+        Assert.Same(right.ActiveControl, window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Moving_a_pane_preserves_sessions_and_focus(bool reduceMotion, bool nested)
+    {
+        var (window, left, right) = OpenSplit();
+        var source = right;
+        if (nested)
+        {
+            var tab = Assert.IsType<TabItem>(window.FindControl<TabControl>("Tabs")!.SelectedItem);
+            WindowTestSupport.Invoke(window, "SplitPane", Orientation.Vertical);
+            Dispatcher.UIThread.RunJobs();
+            source = Assert.Single(window.AllPanesForTest(), pane => pane != left && pane != right);
+            Assert.NotNull(tab.Content);
+        }
+
+        window.ShouldReduceMotion = () => reduceMotion;
+        var sourceGrid = Assert.IsType<Grid>(source.Parent);
+        var targetGrid = Assert.IsType<Grid>(left.Parent);
+        var sourceSlot = (Grid.GetRow(source), Grid.GetColumn(source));
+        var targetSlot = (Grid.GetRow(left), Grid.GetColumn(left));
+        var sourceSession = source.Session;
+        var targetSession = left.Session;
+        var layer = window.FindControl<Canvas>("PaneCloseLayer")!;
+        var method = typeof(MainWindow).GetMethod("MovePaneAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var direction = Enum.Parse(method.GetParameters()[0].ParameterType, "Left");
+        var move = Assert.IsAssignableFrom<Task>(method.Invoke(window, [direction]));
+
+        if (reduceMotion)
+            Assert.Empty(layer.Children);
+        else
+        {
+            var cue = Assert.Single(layer.Children);
+            Assert.Equal("PaneMovePreview", cue.Name);
+            Assert.False(cue.IsHitTestVisible);
+            Assert.Equal(sourceSlot, (Grid.GetRow(source), Grid.GetColumn(source)));
+        }
+
+        await move.WaitAsync(TimeSpan.FromSeconds(15));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(layer.Children);
+        Assert.Same(targetGrid, source.Parent);
+        Assert.Same(sourceGrid, left.Parent);
+        Assert.Equal(targetSlot, (Grid.GetRow(source), Grid.GetColumn(source)));
+        Assert.Equal(sourceSlot, (Grid.GetRow(left), Grid.GetColumn(left)));
+        Assert.Same(sourceSession, source.Session);
+        Assert.Same(targetSession, left.Session);
+        Assert.Same(source.ActiveControl, window.FocusManager!.GetFocusedElement());
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Broadcast_highlights_the_split_and_keeps_a_steady_outline(bool reduceMotion)
+    {
+        var (window, left, right) = OpenSplit();
+        window.ShouldReduceMotion = () => reduceMotion;
+        window.PressShortcut("toggle_broadcast_input", "Ctrl+Shift+B");
+
+        foreach (var pane in new[] { left, right })
+        {
+            var outline = pane.FindControl<Panel>("BroadcastTargetOutline")!;
+            var pulse = pane.FindControl<Border>("BroadcastPulse")!;
+            Assert.True(outline.IsVisible);
+            Assert.False(outline.IsHitTestVisible);
+            Assert.Equal(!reduceMotion, pulse.Classes.Contains("animate-broadcast"));
+        }
+
+        window.ShouldReduceMotion = static () => true;
+        window.PressShortcut("toggle_pane_zoom", "Ctrl+Shift+Z");
+        Assert.False(right.FindControl<Panel>("BroadcastTargetOutline")!.IsVisible);
+        window.PressShortcut("toggle_pane_zoom", "Ctrl+Shift+Z");
+        Assert.True(right.FindControl<Panel>("BroadcastTargetOutline")!.IsVisible);
+        Assert.DoesNotContain("animate-broadcast", right.FindControl<Border>("BroadcastPulse")!.Classes);
+        window.PressShortcut("toggle_broadcast_input", "Ctrl+Shift+B");
+        Assert.False(left.FindControl<Panel>("BroadcastTargetOutline")!.IsVisible);
+        Assert.False(right.FindControl<Panel>("BroadcastTargetOutline")!.IsVisible);
+    }
 }

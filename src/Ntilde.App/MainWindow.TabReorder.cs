@@ -1,6 +1,12 @@
+using System.Collections.Specialized;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Ntilde.Shell;
 using Avalonia;
 
@@ -15,8 +21,8 @@ namespace Ntilde
         // A left press on a header host only ARMS a reorder; the drag begins once
         // TabDragModel.ShouldStartDrag sees >= 5 DIP of movement along the strip axis, so a
         // plain click keeps its select-on-press behavior. From that point the pressed header
-        // host holds pointer capture and is dimmed, PART_TabInsertIndicator marks the drop
-        // gap, and an auto-scroll DispatcherTimer runs near the viewport edges. The reorder
+        // host holds pointer capture and is dimmed, a preview marks the drop gap, and an
+        // auto-scroll DispatcherTimer runs near the viewport edges. The reorder
         // itself only moves entries inside Tabs.Items - the same TabItem instances and pane
         // content are reused (ApplyTabLayout's PART_SelectedContentHost ownership contract).
         private bool _isTabReorderDragging;
@@ -34,6 +40,11 @@ namespace Ntilde
         private double _tabDragPointerAxisPos = double.NaN;
         private int _tabDragInsertIndex;
         private DispatcherTimer? _tabDragAutoScrollTimer;
+        private TabItem? _tabDragSource;
+        private Control? _tabDragUnderlineLayer;
+        private TranslateTransform? _tabDragSourceOffset;
+        private readonly Dictionary<TabItem, double> _tabDragNeighbors = new();
+        private static readonly TimeSpan TabReorderSlideDuration = TimeSpan.FromMilliseconds(140);
         // True only inside the RemoveAt/Insert window of CommitTabReorder. TabControl is
         // AlwaysSelected, so removing the (selected) dragged tab promotes index 0 for the
         // microseconds before selection is restored - the SelectionChanged handler bails on
@@ -64,7 +75,7 @@ namespace Ntilde
         private void WireTabHeaderReorderDrag(TabItem tab, Border headerHost)
         {
             headerHost.PointerPressed += (_, e) => OnTabReorderPointerPressed(headerHost, e);
-            headerHost.PointerMoved += (_, e) => OnTabReorderPointerMoved(headerHost, e);
+            headerHost.PointerMoved += (_, e) => OnTabReorderPointerMoved(tab, headerHost, e);
             headerHost.PointerReleased += (_, e) => OnTabReorderPointerReleased(tab, headerHost, e);
             // Involuntary capture loss (another control steals it, window deactivates
             // mid-drag) must abort without committing - the same non-committing-cleanup
@@ -91,7 +102,7 @@ namespace Ntilde
             _tabDragPressAxisPos = GetTabStripAxisPosition(e);
         }
 
-        private void OnTabReorderPointerMoved(Border headerHost, PointerEventArgs e)
+        private void OnTabReorderPointerMoved(TabItem tab, Border headerHost, PointerEventArgs e)
         {
             if (_isTabReorderDragging)
             {
@@ -137,16 +148,37 @@ namespace Ntilde
             var axisPos = GetTabStripAxisPosition(e);
             if (!TabDragModel.ShouldStartDrag(_tabDragPressAxisPos, axisPos)) return;
 
-            BeginTabReorderDrag(headerHost, e);
+            BeginTabReorderDrag(tab, headerHost, e);
         }
 
-        private void BeginTabReorderDrag(Border headerHost, PointerEventArgs e)
+        private void BeginTabReorderDrag(TabItem tab, Border headerHost, PointerEventArgs e)
         {
+            if (_tabDragTabs == null) return;
+
             _isTabHeaderLeftPressPending = false;
             _isTabReorderDragging = true;
+            _tabDragSource = tab;
             _tabDragPointer = e.Pointer;
             e.Pointer.Capture(headerHost);
             headerHost.Opacity = 0.5;
+            _tabDragTabs.Items.CollectionChanged += OnTabDragItemsChanged;
+            _tabDragTabs.SelectionChanged += OnTabDragSelectionChanged;
+
+            if (!ShouldReduceMotion())
+            {
+                _stopTabExit?.Invoke();
+                if (_stopTabEntrances.TryGetValue(tab, out var stopEntrance)) stopEntrance();
+                _tabDragSourceOffset = new TranslateTransform();
+                tab.RenderTransform = _tabDragSourceOffset;
+                tab.ZIndex = 1;
+
+                if (!_isVerticalTabStrip && _tabSelectionUnderline?.GetVisualParent() is Control underlineLayer)
+                {
+                    _tabSelectionUnderline.Transitions = null;
+                    _tabDragUnderlineLayer = underlineLayer;
+                    underlineLayer.RenderTransform = _tabDragSourceOffset;
+                }
+            }
 
             UpdateTabDrag(e);
 
@@ -155,6 +187,13 @@ namespace Ntilde
             // events but the strip must keep scrolling.
             _tabDragAutoScrollTimer ??= CreateTabDragAutoScrollTimer();
             _tabDragAutoScrollTimer.Start();
+        }
+
+        private void OnTabDragItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => CancelTabReorderDrag();
+
+        private void OnTabDragSelectionChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_tabDragTabs?.SelectedItem != _tabDragSource) CancelTabReorderDrag();
         }
 
         private DispatcherTimer CreateTabDragAutoScrollTimer()
@@ -179,12 +218,72 @@ namespace Ntilde
             }
 
             _tabDragPointerAxisPos = axisPos - offset;
+            UpdateTabDropPreview(axisPos);
+        }
 
+        private void UpdateTabDropPreview(double axisPos)
+        {
             var bounds = GetTabHeaderBoundsInStrip();
             if (bounds.Count == 0) return;
 
             _tabDragInsertIndex = TabDragModel.ComputeInsertIndex(HeaderCenters(bounds), axisPos);
-            PositionTabInsertIndicator(bounds);
+            if (_tabDragSourceOffset == null)
+                PositionTabInsertIndicator(bounds);
+            else
+                SlideTabDragNeighbors(bounds, axisPos);
+        }
+
+        private void SlideTabDragNeighbors(List<(double Start, double End)> bounds, double axisPos)
+        {
+            if (_tabDragTabs is not { } tabs || _tabDragSource is not { } source ||
+                _tabDragSourceOffset is not { } sourceOffset) return;
+
+            int from = tabs.Items.IndexOf(source);
+            if (from < 0 || bounds.Count != tabs.Items.Count) return;
+            int to = GetTabDropIndex(from, bounds.Count);
+            var slot = bounds[from];
+            double size = slot.End - slot.Start;
+            double delta = Math.Clamp(axisPos - _tabDragPressAxisPos,
+                bounds[0].Start - slot.Start, bounds[^1].End - slot.End);
+            if (_isVerticalTabStrip)
+                sourceOffset.Y = delta;
+            else
+                sourceOffset.X = delta;
+
+            for (int i = 0; i < bounds.Count; i++)
+            {
+                double offset = 0;
+                if (i >= to && i < from) offset = size;
+                if (i > from && i <= to) offset = -size;
+                var tab = (TabItem)tabs.Items[i]!;
+                if (!_tabDragNeighbors.TryGetValue(tab, out var previousOffset))
+                {
+                    if (offset == 0) continue;
+
+                    if (_stopTabEntrances.TryGetValue(tab, out var stopEntrance)) stopEntrance();
+                    tab.RenderTransform = CreateTabDragTranslation(0);
+                    tab.Transitions = new Transitions
+                    {
+                        new TransformOperationsTransition
+                        {
+                            Property = RenderTransformProperty,
+                            Duration = TabReorderSlideDuration,
+                            Easing = new CubicEaseOut()
+                        }
+                    };
+                }
+
+                if (offset == previousOffset) continue;
+                tab.RenderTransform = CreateTabDragTranslation(offset);
+                _tabDragNeighbors[tab] = offset;
+            }
+        }
+
+        private TransformOperations CreateTabDragTranslation(double offset)
+        {
+            var transform = TransformOperations.CreateBuilder(1);
+            transform.AppendTranslate(_isVerticalTabStrip ? 0 : offset, _isVerticalTabStrip ? offset : 0);
+            return transform.Build();
         }
 
         private static List<double> HeaderCenters(List<(double Start, double End)> bounds)
@@ -224,7 +323,7 @@ namespace Ntilde
 
             foreach (var tab in tabs.Items.Cast<TabItem>())
             {
-                var topLeft = tab.TranslatePoint(new Point(0, 0), presenter);
+                var topLeft = GetTabLayoutOrigin(tab, presenter);
                 if (topLeft == null) continue;
                 bounds.Add(_isVerticalTabStrip
                     ? (topLeft.Value.Y, topLeft.Value.Y + tab.Bounds.Height)
@@ -326,14 +425,7 @@ namespace Ntilde
             // drop right after a scroll tick could pick the neighboring slot. Only move
             // the Offset afterwards; layout catches up by the next tick (33ms), which
             // then recomputes from the settled offset.
-            var bounds = GetTabHeaderBoundsInStrip();
-            if (bounds.Count > 0)
-            {
-                _tabDragInsertIndex = TabDragModel.ComputeInsertIndex(
-                    HeaderCenters(bounds), _tabDragPointerAxisPos + offset);
-            }
-
-            PositionTabInsertIndicator(bounds);
+            UpdateTabDropPreview(_tabDragPointerAxisPos + offset);
 
             scrollViewer.Offset = vertical
                 ? new Vector(scrollViewer.Offset.X, next)
@@ -371,10 +463,13 @@ namespace Ntilde
             // ComputeInsertIndex ran over the pre-reorder order (the dragged header never
             // leaves its slot during the drag), so a target past the dragged tab collapses by
             // one once the dragged tab is removed from Items.
-            int insertIndex = Math.Clamp(_tabDragInsertIndex, 0, tabs.Items.Count);
-            int newIndex = insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
+            ReorderTabInItems(tabs, draggedTab, GetTabDropIndex(oldIndex, tabs.Items.Count));
+        }
 
-            ReorderTabInItems(tabs, draggedTab, newIndex);
+        private int GetTabDropIndex(int oldIndex, int count)
+        {
+            int insertIndex = Math.Clamp(_tabDragInsertIndex, 0, count);
+            return insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
         }
 
         /// <summary>The single reorder primitive, shared by the drag commit
@@ -445,6 +540,29 @@ namespace Ntilde
         {
             _isTabReorderDragging = false;
             _isTabHeaderLeftPressPending = false;
+            if (_tabDragTabs is { } tabs)
+            {
+                tabs.Items.CollectionChanged -= OnTabDragItemsChanged;
+                tabs.SelectionChanged -= OnTabDragSelectionChanged;
+            }
+
+            foreach (var tab in _tabDragNeighbors.Keys)
+            {
+                tab.Transitions = null;
+                tab.ClearValue(RenderTransformProperty);
+            }
+
+            _tabDragNeighbors.Clear();
+            if (_tabDragSourceOffset != null)
+            {
+                _tabDragSource?.ClearValue(RenderTransformProperty);
+                _tabDragUnderlineLayer?.ClearValue(RenderTransformProperty);
+                _tabDragSource?.ClearValue(ZIndexProperty);
+            }
+
+            _tabDragSource = null;
+            _tabDragUnderlineLayer = null;
+            _tabDragSourceOffset = null;
             if (_tabDragPressedHost != null)
             {
                 _tabDragPressedHost.Opacity = 1;

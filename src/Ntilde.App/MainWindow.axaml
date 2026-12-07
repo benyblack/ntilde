@@ -39,6 +39,26 @@
         </Style>
 
         <!-- TabItem Styles for Transparency -->
+        <Style Selector="Border#TabAttentionPulse">
+            <Setter Property="BorderBrush" Value="{DynamicResource NtTabAttention}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Border#TabAttentionPulse.animate-attention">
+            <Style.Animations>
+                <Animation Duration="0:0:0.23" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0.95" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="1" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="1" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="ScaleTransform.ScaleX" Value="2" />
+                        <Setter Property="ScaleTransform.ScaleY" Value="2" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
         <Style Selector="TabItem">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontSize" Value="12"/>
@@ -165,15 +185,17 @@
                                             <ItemsPresenter Name="PART_ItemsPresenter"
                                                             ClipToBounds="True"
                                                             ItemsPanel="{TemplateBinding ItemsPanel}" />
-                                            <Border Name="PART_TabSelectionUnderline"
-                                                    Background="{DynamicResource NtTabIndicator}"
-                                                    Width="1"
-                                                    Height="2"
-                                                    HorizontalAlignment="Left"
-                                                    VerticalAlignment="Top"
-                                                    RenderTransformOrigin="0%,0%"
-                                                    IsHitTestVisible="False"
-                                                    IsVisible="False" />
+                                            <Panel IsHitTestVisible="False">
+                                                <Border Name="PART_TabSelectionUnderline"
+                                                        Background="{DynamicResource NtTabIndicator}"
+                                                        Width="1"
+                                                        Height="2"
+                                                        HorizontalAlignment="Left"
+                                                        VerticalAlignment="Top"
+                                                        RenderTransformOrigin="0%,0%"
+                                                        IsHitTestVisible="False"
+                                                        IsVisible="False" />
+                                            </Panel>
                                             <Canvas Name="PART_TabMotionLayer" ZIndex="2" IsHitTestVisible="False" />
                                         </Grid>
                                     </ScrollViewer>
@@ -289,6 +311,8 @@
             </Grid.ContextMenu>
             <TextBlock Name="FocusStripTitle" VerticalAlignment="Center" FontSize="11" Opacity="0.5" TextTrimming="CharacterEllipsis"/>
         </Grid>
+
+        <Canvas Name="FocusModeMotionLayer" ZIndex="99" ClipToBounds="True" IsHitTestVisible="False" />
 
         <!-- Overlay layer for custom buttons (right aligned, leaving space for the system caption
              buttons). Contents are built by MainWindow.RebuildTitleBar from TitleBarCatalog +

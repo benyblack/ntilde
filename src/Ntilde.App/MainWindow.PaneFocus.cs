@@ -141,10 +141,17 @@ namespace Ntilde
         }
 
         private enum MoveDirection { Left, Right, Up, Down }
-        private bool NavigatePane(MoveDirection dir) => NavigatePaneRecursive(_currentPane, dir);
-        private bool NavigatePaneRecursive(Control? start, MoveDirection dir)
+        private bool NavigatePane(MoveDirection dir)
         {
-            if (start == null || start.Parent is not Grid parentGrid) return false;
+            var before = _currentPane;
+            if (FindAdjacentPane(before, dir) is not { } target) return false;
+            FocusFirstPane(target);
+            return _currentPane != null && _currentPane != before;
+        }
+
+        private static TerminalPane? FindAdjacentPane(Control? start, MoveDirection dir)
+        {
+            if (start?.Parent is not Grid parentGrid) return null;
             int r = Grid.GetRow(start);
             int c = Grid.GetColumn(start);
 
@@ -173,13 +180,11 @@ namespace Ntilde
                     continue;
                 }
 
-                var before = _currentPane;
-                FocusFirstPane(sibling);
-                return _currentPane != null && _currentPane != before;
+                return FindFirstPane(sibling);
             }
             if (parentGrid.Parent is Control grandParent && (grandParent is Grid || grandParent is ContentPresenter || grandParent is TabItem))
-                return NavigatePaneRecursive(parentGrid, dir);
-            return false;
+                return FindAdjacentPane(parentGrid, dir);
+            return null;
         }
 
         private void FocusFirstPane(Control control)

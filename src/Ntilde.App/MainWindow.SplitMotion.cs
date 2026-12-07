@@ -15,6 +15,40 @@ namespace Ntilde;
 
 public partial class MainWindow
 {
+    private Rect? GetPaneBoundsInWindow(TerminalPane pane)
+    {
+        if (pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
+            pane.TranslatePoint(default, this) is not Point start ||
+            pane.TranslatePoint(new Point(pane.Bounds.Width, pane.Bounds.Height), this) is not Point end)
+        {
+            return null;
+        }
+
+        return new Rect(start, end);
+    }
+
+    private void AnimatePaneBounds(TerminalPane pane, Control? root, Rect previous, bool lift = true, bool resize = true)
+    {
+        pane.StopPaneBoundsMotion();
+        if (GetPaneBoundsInWindow(pane) is not { } target || target.Width <= 0 || target.Height <= 0) return;
+        if (!resize) previous = new Rect(previous.Position, target.Size);
+        if (previous == target) return;
+
+        // The layout and PTY size are already final. Animate only the focused pane's visual,
+        // above any siblings coming back into view during restore.
+        var layers = new List<(Control Control, int ZIndex)>();
+        for (Control? child = lift ? pane : null; child != null && child != root; child = child.GetVisualParent() as Control)
+        {
+            layers.Add((child, child.ZIndex));
+            child.ZIndex = Math.Max(1, child.ZIndex);
+        }
+
+        _ = pane.AnimatePaneBoundsFromAsync(previous, target, () =>
+        {
+            foreach (var (child, zIndex) in layers) child.ZIndex = zIndex;
+        });
+    }
+
     private sealed record ClosingSplitFrame(Grid Split, Bitmap Bitmap, Rect PaneBounds, Rect DividerBounds, bool ByColumns);
 
     private async ValueTask<ClosingSplitFrame?> CaptureClosingSplitAsync(TerminalPane pane, TabItem tab)

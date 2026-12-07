@@ -111,12 +111,7 @@ public sealed class TabStripThemeTests : IClassFixture<TestAppDataRoot>, IDispos
 
     private static Color TitleColor(TabItem tab)
     {
-        var title = tab.Header switch
-        {
-            Border { Child: TextBlock text } => text,
-            TextBlock text => text,
-            _ => throw new InvalidOperationException("unexpected header shape"),
-        };
+        var title = Assert.Single(tab.GetVisualDescendants().OfType<TextBlock>());
         return Assert.IsAssignableFrom<ISolidColorBrush>(title.Foreground).Color;
     }
 

@@ -88,6 +88,7 @@ namespace Ntilde
 
         private void RefreshLayoutModelForTab(TabItem tabItem)
         {
+            if (IsBroadcastEnabledForTab(tabItem)) UpdateBroadcastOutlines(tabItem, enabled: true);
             var root = GetLayoutRootForTab(tabItem);
             if (root == null)
             {
@@ -276,16 +277,15 @@ namespace Ntilde
         {
             if (!TryGetSelectedTab(out var tabItem)) return;
 
-            if (_paneZoomStateByTab.ContainsKey(tabItem))
+            bool restoring = _paneZoomStateByTab.ContainsKey(tabItem);
+            var pane = restoring ? tabItem.Content as TerminalPane : ResolvePaneForTab(tabItem);
+            if (pane == null) return;
+            var previousBounds = IsVisible && !ShouldReduceMotion() ? GetPaneBoundsInWindow(pane) : null;
+            bool changed = restoring ? ExitPaneZoom(tabItem, publishEvent: true) : EnterPaneZoom(tabItem, pane, publishEvent: true);
+            if (changed && previousBounds is { } bounds)
             {
-                ExitPaneZoom(tabItem, publishEvent: true);
-                return;
-            }
-
-            var pane = ResolvePaneForTab(tabItem);
-            if (pane != null)
-            {
-                EnterPaneZoom(tabItem, pane, publishEvent: true);
+                UpdateLayout();
+                AnimatePaneBounds(pane, tabItem.Content as Control, bounds);
             }
         }
 
@@ -418,7 +418,7 @@ namespace Ntilde
         private List<BroadcastReceiver> SiblingReceivers(TabItem tabItem, bool keyboardText = false)
         {
             var receivers = new List<BroadcastReceiver>();
-            foreach (var pane in EnumeratePanes(tabItem.Content as Control))
+            foreach (var pane in BroadcastPanes(tabItem))
             {
                 if (pane == _currentPane) continue;
                 var target = pane;
@@ -437,6 +437,8 @@ namespace Ntilde
             }
             return receivers;
         }
+
+        private static IEnumerable<TerminalPane> BroadcastPanes(TabItem tab) => EnumeratePanes(tab.Content as Control);
 
         /// <summary>
         /// Sends each receiver the keydown bytes its own modes request. For a text-capable
@@ -489,8 +491,18 @@ namespace Ntilde
             }
 
             UpdateBroadcastIndicator();
+            UpdateBroadcastOutlines(tabItem, enabled, pulse: enabled && IsVisible && !ShouldReduceMotion());
             RefreshLayoutModelForTab(tabItem);
             PublishPaneEvent(tabItem, ResolvePaneForTab(tabItem), PaneAuditEventKind.BroadcastToggled, enabled ? "on" : "off");
+        }
+
+        private void UpdateBroadcastOutlines(TabItem tab, bool enabled, bool pulse = false)
+        {
+            // Zoom uses only its live pane for input. Its stashed siblings need their
+            // outlines cleared until the split becomes the tab's content again.
+            var targets = enabled ? BroadcastPanes(tab).ToHashSet() : [];
+            foreach (var pane in PanesInTab(tab))
+                pane.UpdateBroadcastOutline(targets.Count > 1 && targets.Contains(pane), pulse);
         }
 
         private void UpdateBroadcastIndicator()
