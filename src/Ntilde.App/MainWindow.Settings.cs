@@ -247,6 +247,7 @@ namespace Ntilde
                 ApplySettingsToAllTabs();
                 UiScale.Apply(_settings.UiScale);
                 RebuildTitleBar();
+                UpdateMacTabMenuShortcuts();
                 ApplyTabLayout();
                 UpdateTransparencyHints();
                 ApplyAgentHostSettingsLive();

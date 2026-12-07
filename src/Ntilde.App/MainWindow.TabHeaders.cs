@@ -438,10 +438,8 @@ namespace Ntilde
                 // selection would shift the title 3px every time. (The selected tab's
                 // PART_Border needs the companion re-assert style in MainWindow.axaml's
                 // Window.Styles: App.axaml's selected underline setter outranks the template
-                // binding.) Horizontal: ClearValue rather than a local Thickness(0), so no
-                // leftover local value competes with the App.axaml selected style
-                // ("TabItem:selected /template/Border#PART_Border", BorderThickness 0 0 0 2),
-                // which keeps driving the underline — hence the asymmetry.
+                // binding.) Horizontal keeps the template's 2px bottom spacing clear for
+                // the shared underline and clears the local thickness from vertical mode.
                 if (_isVerticalTabStrip)
                 {
                     ti.BorderThickness = new Thickness(3, 0, 0, 0);

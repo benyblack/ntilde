@@ -13,6 +13,23 @@
         Foreground="{DynamicResource NtFg}"
         Background="Transparent">
     <Window.Styles>
+        <Style Selector="Border#CommandPalettePanel.animate-entrance">
+            <Style.Animations>
+                <Animation Duration="0:0:0.16">
+                    <Animation.Easing>
+                        <SplineEasing X1="0.2" Y1="0.75" X2="0.25" Y2="1" />
+                    </Animation.Easing>
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0.5" />
+                        <Setter Property="TranslateTransform.Y" Value="-6" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="TranslateTransform.Y" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
         <Style Selector="Button#BtnNewTab">
             <Setter Property="Opacity" Value="1.0"/>
         </Style>
@@ -35,6 +52,9 @@
         </Style>
         <Style Selector="TabItem:selected /template/ Border#PART_Border">
              <Setter Property="Background" Value="{DynamicResource NtTabSelectedFill}"/>
+        </Style>
+        <Style Selector="TabControl#Tabs:not(.vertical-tabs) TabItem:selected /template/ Border#PART_Border">
+            <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
 
         <!-- The vertical sidebar's surface (spec D6): a chrome panel with a 1px divider toward the
@@ -95,24 +115,33 @@
             <Setter Property="Height" Value="1"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
+        <Style Selector="GridSplitter.splitter-revealing">
+            <Setter Property="Background" Value="{DynamicResource NtFg3}"/>
+        </Style>
+        <Style Selector="GridSplitter.splitter-revealing[ResizeDirection=Columns] /template/ Rectangle#PART_Line">
+            <Setter Property="Width" Value="2"/>
+        </Style>
+        <Style Selector="GridSplitter.splitter-revealing[ResizeDirection=Rows] /template/ Rectangle#PART_Line">
+            <Setter Property="Height" Value="2"/>
+        </Style>
     </Window.Styles>
     <Grid x:Name="MainRoot" Background="Transparent" PointerPressed="TopLevel_PointerPressed">
         <!-- Unified background layer for the entire window -->
         <Grid x:Name="WindowBackground" IsHitTestVisible="False" />
 
         <!-- TabControl spanning full window, headers in title bar area -->
-        <TabControl Name="Tabs" Margin="0"
+        <controls:TerminalTabControl Name="Tabs" Margin="0"
                     TabStripPlacement="Top"
                     Padding="0"
                     BorderThickness="0"
                     ZIndex="60"
                     RenderOptions.BitmapInterpolationMode="HighQuality">
-            <TabControl.ItemsPanel>
+            <controls:TerminalTabControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" />
                 </ItemsPanelTemplate>
-            </TabControl.ItemsPanel>
-            <TabControl.Theme>
+            </controls:TerminalTabControl.ItemsPanel>
+            <controls:TerminalTabControl.Theme>
                 <ControlTheme TargetType="TabControl">
                     <Setter Property="Template">
                         <ControlTemplate>
@@ -132,9 +161,21 @@
                                                   Height="36"
                                                   HorizontalScrollBarVisibility="Hidden"
                                                   VerticalScrollBarVisibility="Disabled">
-                                        <ItemsPresenter Name="PART_ItemsPresenter"
-                                                      ClipToBounds="True"
-                                                      ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                        <Grid Name="PART_TabHeaderContent">
+                                            <ItemsPresenter Name="PART_ItemsPresenter"
+                                                            ClipToBounds="True"
+                                                            ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                            <Border Name="PART_TabSelectionUnderline"
+                                                    Background="{DynamicResource NtTabIndicator}"
+                                                    Width="1"
+                                                    Height="2"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    RenderTransformOrigin="0%,0%"
+                                                    IsHitTestVisible="False"
+                                                    IsVisible="False" />
+                                            <Canvas Name="PART_TabMotionLayer" ZIndex="2" IsHitTestVisible="False" />
+                                        </Grid>
                                     </ScrollViewer>
                                     <Border Name="PART_TabSidebarDivider"
                                             Width="1"
@@ -201,19 +242,20 @@
                                         </Button.Content>
                                     </Button>
                                 </Grid>
-                                <ContentPresenter Name="PART_SelectedContentHost"
-                                                Margin="0"
-                                                Background="Transparent"
-                                                Content="{TemplateBinding SelectedContent}"
-                                                ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                                <!-- Blend terminal draw operations together with the rest of the tab content. -->
+                                <Panel ClipToBounds="True" RenderOptions.RequiresFullOpacityHandling="True">
+                                    <ContentPresenter Name="PART_SelectedContentHost" />
+                                    <ContentPresenter Name="PART_SelectedContentHost2" IsVisible="False" />
+                                </Panel>
                             </DockPanel>
                         </ControlTemplate>
                     </Setter>
                 </ControlTheme>
-            </TabControl.Theme>
+            </controls:TerminalTabControl.Theme>
             <!-- Tabs added dynamically -->
-        </TabControl>
+        </controls:TerminalTabControl>
 
+        <Canvas Name="PaneCloseLayer" ZIndex="70" IsHitTestVisible="False" ClipToBounds="True"/>
 
 
         <!-- Home for TabOverflowBadge whenever Tab List (open_tab_list) is not Pinned. MainWindow's
@@ -440,7 +482,10 @@
 
         <!-- Command Palette Overlay -->
         <Grid Name="CommandPaletteOverlay" ZIndex="999" IsVisible="False" Background="{DynamicResource NtScrim}">
-            <Border Width="600" Height="400" Background="{DynamicResource NtOverlay}" BorderBrush="{DynamicResource NtAccentBorder}" BorderThickness="1" CornerRadius="4" VerticalAlignment="Top" Margin="0,80,0,0">
+            <Border Name="CommandPalettePanel" Width="600" Height="400" Background="{DynamicResource NtOverlay}" BorderBrush="{DynamicResource NtAccentBorder}" BorderThickness="1" CornerRadius="4" VerticalAlignment="Top" Margin="0,80,0,0">
+                <Border.RenderTransform>
+                    <TranslateTransform />
+                </Border.RenderTransform>
                 <Grid RowDefinitions="Auto, *">
                     <TextBox Name="CommandSearchBox" PlaceholderText="Type a command..." FontSize="14" Padding="10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource NtHairline}" Background="Transparent" />
                     <ListBox Name="CommandList" Grid.Row="1" Background="Transparent" BorderThickness="0">

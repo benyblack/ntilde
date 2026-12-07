@@ -94,7 +94,16 @@ public static class ShortcutCatalog
     private static ShortcutCatalogEntry[] AdaptTo(bool isMacOS)
     {
         return Entries
-            .Select(entry => entry with { DefaultBinding = ShortcutPlatform.DefaultBinding(entry.CommandId, entry.DefaultBinding, isMacOS) })
+            .Select(entry => entry with
+            {
+                Title = (isMacOS, entry.CommandId) switch
+                {
+                    (true, "next_tab") => "Tab: Next",
+                    (true, "prev_tab") => "Tab: Previous",
+                    _ => entry.Title
+                },
+                DefaultBinding = ShortcutPlatform.DefaultBinding(entry.CommandId, entry.DefaultBinding, isMacOS)
+            })
             .ToArray();
     }
 }

@@ -34,7 +34,7 @@ namespace Ntilde.Tests.Performance
             {
                 bool reverse = (i & 1) == 1;
                 var sw = Stopwatch.StartNew();
-                currentIndex = Ntilde.MainWindow.GetNextMruIndex(currentIndex, tabCount, reverse);
+                currentIndex = Ntilde.MainWindow.GetNextTabIndex(currentIndex, tabCount, reverse);
                 sw.Stop();
                 samplesMs[i] = sw.Elapsed.TotalMilliseconds;
             }

@@ -340,6 +340,25 @@ namespace Ntilde
             }
         }
 
+        private bool RunTabCycleShortcut(bool reverse)
+        {
+            RecordCommandUsage(reverse ? "prev_tab" : "next_tab");
+            return CycleTab(reverse);
+        }
+
+        private bool CycleTab(bool reverse)
+        {
+            if (!OperatingSystem.IsMacOS()) return SwitchTabByMru(reverse);
+            if (this.FindControl<TabControl>("Tabs") is not { } tabs) return false;
+
+            int targetIndex = GetNextTabIndex(tabs.SelectedIndex, tabs.Items.Count, reverse);
+            if (targetIndex < 0) return false;
+
+            LeaveFocusModeForNavigation();
+            tabs.SelectedIndex = targetIndex;
+            return true;
+        }
+
         private bool SwitchTabByMru(bool reverse)
         {
             var tabs = this.FindControl<TabControl>("Tabs");
@@ -357,7 +376,7 @@ namespace Ntilde
                 selectedIndex = 0;
             }
 
-            int targetIndex = GetNextMruIndex(selectedIndex, _tabMru.Count, reverse);
+            int targetIndex = GetNextTabIndex(selectedIndex, _tabMru.Count, reverse);
             if (targetIndex < 0) return false;
 
             var target = _tabMru[targetIndex];
@@ -370,16 +389,16 @@ namespace Ntilde
             return true;
         }
 
-        internal static int GetNextMruIndex(int selectedIndex, int mruCount, bool reverse)
+        internal static int GetNextTabIndex(int selectedIndex, int tabCount, bool reverse)
         {
-            if (mruCount < 2 || selectedIndex < 0 || selectedIndex >= mruCount)
+            if (tabCount < 2 || selectedIndex < 0 || selectedIndex >= tabCount)
             {
                 return -1;
             }
 
             return reverse
-                ? (selectedIndex - 1 + mruCount) % mruCount
-                : (selectedIndex + 1) % mruCount;
+                ? (selectedIndex - 1 + tabCount) % tabCount
+                : (selectedIndex + 1) % tabCount;
         }
 
         private async Task CopySelectedTabTitleAsync()
@@ -495,6 +514,7 @@ namespace Ntilde
             var tabItem = new TabItem { Content = pane };
             ConfigureTabHeader(tabItem, title);
             tabs.Items.Add(tabItem);
+            AnimateTabEntrance(tabItem);
             if (select) tabs.SelectedItem = tabItem;
             GetTabId(tabItem);
             GetOrCreateTabState(tabItem);
@@ -583,6 +603,7 @@ namespace Ntilde
             // with the true final selection and runs the full path.
             if (_isTabReorderCommitting) return;
 
+            _tabSelectionUnderline?.InvalidateArrange();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             bool updatedSpecific = false;
             foreach (var removed in e.RemovedItems.OfType<TabItem>())

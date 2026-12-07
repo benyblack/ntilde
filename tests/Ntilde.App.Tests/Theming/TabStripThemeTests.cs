@@ -62,14 +62,15 @@ public sealed class TabStripThemeTests : IClassFixture<TestAppDataRoot>, IDispos
         window.Show();
         try
         {
-            var selected = (TabItem)window.FindControl<TabControl>("Tabs")!.SelectedItem!;
+            var tabs = window.FindControl<TabControl>("Tabs")!;
+            var underline = tabs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_TabSelectionUnderline");
             var indicator = Application.Current!.FindResource(ThemeKeys.TabIndicator);
 
             window.UpdateTabVisuals();
-            Assert.Same(indicator, selected.BorderBrush);
+            Assert.Same(indicator, underline.Background);
 
             window.UpdateTabVisuals();
-            Assert.Same(indicator, selected.BorderBrush);
+            Assert.Same(indicator, underline.Background);
         }
         finally
         {
@@ -94,9 +95,11 @@ public sealed class TabStripThemeTests : IClassFixture<TestAppDataRoot>, IDispos
             var tabs = window.FindControl<TabControl>("Tabs")!;
             var sidebar = tabs.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "PART_TabSidebar");
             var divider = tabs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_TabSidebarDivider");
+            var underline = tabs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_TabSelectionUnderline");
             var expected = ThemeTokens.Derive(TestThemes.GitHubLight, 1.0);
             Assert.Equal(expected[ThemeKeys.SidebarBg], ((ISolidColorBrush)sidebar.Background!).Color);
             Assert.True(divider.IsVisible);
+            Assert.False(underline.IsVisible);
             Assert.Equal(expected[ThemeKeys.SidebarDivider], ((ISolidColorBrush)divider.Background!).Color);
         }
         finally

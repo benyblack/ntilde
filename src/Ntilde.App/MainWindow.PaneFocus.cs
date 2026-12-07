@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.LogicalTree;
@@ -19,6 +20,7 @@ namespace Ntilde
     public partial class MainWindow
     {
         private readonly Dictionary<TerminalPane, TabItem> _paneOwnerTab = new();
+        private (Guid TabId, Guid PaneId)? _lastPaneFocus;
 
         private static IEnumerable<TerminalPane> EnumeratePanes(Control? control)
         {
@@ -255,6 +257,27 @@ namespace Ntilde
             }
 
             return null;
+        }
+
+        private void OnWindowPaneGotFocus(object? sender, FocusChangedEventArgs e)
+        {
+            if ((e.Source as Control)?.FindAncestorOfType<TerminalPane>() is not { } pane) return;
+
+            UpdateActivePane(pane);
+            if (!_paneOwnerTab.TryGetValue(pane, out var ownerTab))
+            {
+                _lastPaneFocus = null;
+                return;
+            }
+
+            var focus = (TabId: GetPersistentTabId(ownerTab), pane.PaneId);
+            bool movedWithinTab = _lastPaneFocus is { } previous &&
+                previous.TabId == focus.TabId && previous.PaneId != focus.PaneId;
+            _lastPaneFocus = focus;
+            if (movedWithinTab)
+            {
+                pane.PulseSplitFocus(ShouldReduceMotion);
+            }
         }
 
         private void UpdateActivePane(TerminalPane pane)

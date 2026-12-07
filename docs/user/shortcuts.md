@@ -8,8 +8,7 @@ rebind them ([Rebinding](#rebinding)).
 On macOS every default that starts with `Ctrl+` uses `Cmd+` instead, with these exceptions:
 
 - **New Tab** is `Cmd+T`, not `Cmd+Shift+T`.
-- **Next / Previous tab** stay `Ctrl+Tab` / `Ctrl+Shift+Tab`, because `Cmd+Tab` switches
-  applications.
+- **Next / Previous tab** use `Ctrl+Tab` / `Ctrl+Shift+Tab` and follow the order of the tab strip.
 - **Command Assist Toggle** stays `Ctrl+Space`, because `Cmd+Space` opens Spotlight, and
   **Command Assist: Insert Selection** stays `Ctrl+Enter`.
 - `Ctrl+C` is always the interrupt on macOS; copy is `Cmd+C`.
@@ -28,8 +27,8 @@ platform.
 | Connection Manager | `Ctrl+Shift+K` | `Cmd+Shift+K` |
 | New Tab (default profile) | `Ctrl+Shift+T` | `Cmd+T` |
 | Close Tab | `Ctrl+W` | `Cmd+W` |
-| Tab: Next (most recently used) | `Ctrl+Tab` | `Ctrl+Tab` |
-| Tab: Previous (most recently used) | `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` |
+| Tab: Next | `Ctrl+Tab` (most recently used) | `Ctrl+Tab` (tab-strip order) |
+| Tab: Previous | `Ctrl+Shift+Tab` (most recently used) | `Ctrl+Shift+Tab` (tab-strip order) |
 | Tab: Move Previous | `Ctrl+Shift+PageUp` | `Cmd+Shift+PageUp` |
 | Tab: Move Next | `Ctrl+Shift+PageDown` | `Cmd+Shift+PageDown` |
 | Tab: Open Tab List | `Ctrl+Shift+O` | `Cmd+Shift+O` |

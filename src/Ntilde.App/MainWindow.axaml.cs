@@ -328,8 +328,11 @@ namespace Ntilde
             var tabs = this.FindControl<TabControl>("Tabs");
             WireTitleBar();
 
-            if (tabs != null)
+            if (tabs is TerminalTabControl terminalTabs)
             {
+                terminalTabs.CanCrossfade = () => IsVisible && !_isTabReorderCommitting && !ShouldReduceMotion();
+                InstallMacTabMenu(tabs);
+                tabs.TemplateApplied += OnTabStripTemplateApplied;
                 tabs.SelectionChanged += (_, e) => OnTabsSelectionChanged(tabs, e);
             }
             _startup.Checkpoint("MainWindow.AfterCoreUiWireup");
@@ -342,14 +345,7 @@ namespace Ntilde
             WireIndicatorAndToastButtons();
 
             // Global Focus Tracking
-            this.AddHandler(GotFocusEvent, (s, e) =>
-            {
-                var pane = (e.Source as Control)?.FindAncestorOfType<TerminalPane>();
-                if (pane != null)
-                {
-                    UpdateActivePane(pane);
-                }
-            }, RoutingStrategies.Bubble | RoutingStrategies.Tunnel);
+            this.AddHandler(GotFocusEvent, OnWindowPaneGotFocus, RoutingStrategies.Bubble | RoutingStrategies.Tunnel);
 
             OpenInitialTabs(tabs, services);
 
