@@ -82,7 +82,8 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     private const int WriteSliceBytes = 256 * 1024;
 
     private long _lastProgressTicks = Environment.TickCount64; // when the transport last took bytes; the sender writes it
-    private long _stallObservedAt = -1; // guarded by _gate: the progress stamp the last stall check saw while a session waited
+    private long _waitingSinceTicks;    // guarded by _gate: when a session began to wait on this connection (IsWaitedOnLocked turned true)
+    private long _stallObservedAt = -1; // guarded by _gate: the standstill the last stall check saw while a session waited
     private long _queuedSnapshotBytes; // bulk frames (snapshots, readScreen replies) queued + in flight
     private bool _closed;            // stream closed or closing now; nothing more is accepted
     private bool _closeAfterFlush;   // the queue ends with a final frame; the sender closes after it
@@ -182,14 +183,16 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// not taken, and <paramref name="observer"/> is told on the sender thread once every frame queued before this call
     /// has been written. The other stream frames (responses, notifications) keep the stream account to themselves, so a
     /// queue full of output cannot make a small reply read as a slow client. A session with no output queued here is
-    /// always taken (<see cref="_queuedOutputBySession"/>), so the account can run over by one frame per session.
+    /// always taken (<see cref="_queuedOutputBySession"/>), so the account can run over by one frame per session. A
+    /// FileTransfer frame (a <c>t=f</c> file for the output frame that follows it) is offered here too: it stays on
+    /// the snapshot account, but a resync client it does not fit lags the same way instead of being disconnected.
     /// </summary>
     public MuxOfferResult OfferOutput(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
     {
         lock (_gate)
         {
             if (_closed || _closeAfterFlush) return MuxOfferResult.Refused;
-            if (ChargedAsOutputLocked(frame))
+            if (ChargedAsOutputLocked(frame) || (_resync && frame.Kind == MuxFrameKind.FileTransfer))
             {
                 if (HasRoomLocked(frame))
                 {
@@ -197,7 +200,8 @@ internal sealed class MuxServerConnection : IMuxFrameSink
                     return MuxOfferResult.Accepted;
                 }
 
-                // This session has output queued (or it would have had room), so a write is still to come and will find this entry.
+                // The frame's account is not empty (or it would have had room), so a write is still to come and will find this entry.
+                NoteWaitBeginsLocked();
                 _caughtUp.Enqueue((_enqueuedFrames, observer, token));
                 return MuxOfferResult.Lagging;
             }
@@ -220,41 +224,55 @@ internal sealed class MuxServerConnection : IMuxFrameSink
             if (_closed || _closeAfterFlush) return MuxOfferResult.Refused;
             if (_queuedResyncBytes == 0 || _queuedResyncBytes + frame.Length <= _server.Options.MaxQueuedSnapshotBytes)
             {
+                NoteWaitBeginsLocked();
                 _resyncFrames.Add(frame); // before the enqueue: Account charges by it
                 EnqueueLocked(frame);
                 return MuxOfferResult.Accepted;
             }
 
             // No room means a resync snapshot is still queued, so a write is still to come and will find this entry.
+            NoteWaitBeginsLocked();
             _caughtUp.Enqueue((_enqueuedFrames, observer, token));
             return MuxOfferResult.Lagging;
         }
     }
 
     /// <summary>
+    /// Caller holds <see cref="_gate"/>. A session waits on this connection while it has a catch-up entry or a resync
+    /// snapshot that is not written yet: from the refused frame until the snapshot that answers it is on the wire.
+    /// </summary>
+    private bool IsWaitedOnLocked => _caughtUp.Count > 0 || _resyncFrames.Count > 0;
+
+    /// <summary>Caller holds <see cref="_gate"/>, before it adds what makes a session wait: a wait that begins now is timed from now, not from the last write of an idle connection.</summary>
+    private void NoteWaitBeginsLocked()
+    {
+        if (!IsWaitedOnLocked) _waitingSinceTicks = Environment.TickCount64;
+    }
+
+    /// <summary>
     /// For the server's periodic check (<see cref="MuxServer.DropStalledClients"/>): ends this connection as
     /// <c>client_too_slow</c> when a session is waiting to resynchronise a subscriber on it and the transport has
-    /// taken no bytes for <paramref name="timeoutMs"/>, as seen by two checks in a row. A connection nobody waits on
-    /// is never dropped here, however idle.
+    /// taken no bytes for <paramref name="timeoutMs"/> of that wait, as seen by two checks in a row. A connection
+    /// nobody waits on is never dropped here, however idle.
     /// </summary>
     internal bool AbortIfLagStalled(long nowTicks, long timeoutMs)
     {
-        long progress;
+        long since;
         lock (_gate)
         {
-            if (_closed || _closeAfterFlush || _caughtUp.Count == 0)
+            if (_closed || _closeAfterFlush || !IsWaitedOnLocked)
             {
                 _stallObservedAt = -1;
                 return false;
             }
 
-            progress = Volatile.Read(ref _lastProgressTicks);
-            bool stalled = _stallObservedAt == progress && nowTicks - progress >= timeoutMs;
-            _stallObservedAt = progress;
+            since = Math.Max(Volatile.Read(ref _lastProgressTicks), _waitingSinceTicks);
+            bool stalled = _stallObservedAt == since && nowTicks - since >= timeoutMs;
+            _stallObservedAt = since;
             if (!stalled) return false;
         }
 
-        SafeLog($"[MuxServer] connection {ConnectionId} has taken no bytes for {(nowTicks - progress) / 1000} s while a session waited to resynchronise it; disconnecting it.");
+        SafeLog($"[MuxServer] connection {ConnectionId} has taken no bytes for {(nowTicks - since) / 1000} s while a session waited to resynchronise it; disconnecting it.");
         Abort(MuxErrorCodes.ClientTooSlow);
         return true;
     }

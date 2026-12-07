@@ -36,7 +36,8 @@ internal interface IMuxFrameSink
     bool TryEnqueue(MuxOutboundFrame frame);
 
     /// <summary>
-    /// Offers one <see cref="MuxFrameKind.Output"/> frame of a session's stream, on that session's parse thread: never
+    /// Offers one frame that sits at a position of a session's stream, on that session's parse thread: a chunk's
+    /// <see cref="MuxFrameKind.Output"/> frame, or a <see cref="MuxFrameKind.FileTransfer"/> frame that precedes it. Never
     /// blocks. A sink that has no room for it, and whose peer accepts a resync (<see cref="HelloParams.Resync"/>),
     /// answers <see cref="MuxOfferResult.Lagging"/> instead of leaving: it has not taken the frame, the session sends it
     /// nothing more that sits at a stream position, and the sink tells <paramref name="observer"/> once, with

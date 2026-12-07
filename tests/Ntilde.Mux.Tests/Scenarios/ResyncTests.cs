@@ -297,6 +297,89 @@ public sealed class ResyncTests
         }
     }
 
+    /// <summary>A hand-driven client that offered resync, attached to <paramref name="id"/> with its attach snapshot already read.</summary>
+    private static async Task<RawMuxConnection> AttachRawResyncClientAsync(MuxTestHost host, Guid id)
+    {
+        RawMuxConnection raw = host.ConnectRaw();
+        raw.Request(MuxMethods.Hello, new HelloParams { MinVersion = 1, MaxVersion = 1, ClientKind = "raw", Resync = true }, MuxJsonContext.Default.HelloParams);
+        Assert.Null((await raw.ReadResponseAsync()).Error);
+        raw.Request(MuxMethods.Attach, new AttachParams { SessionId = id, MaxScrollbackRows = 10_000, Presentation = MuxTestHost.DefaultPresentation },
+            MuxJsonContext.Default.AttachParams);
+        using (MuxInboundFrame? snapshot = await raw.ReadAsync()) Assert.Equal(MuxFrameKind.Snapshot, snapshot?.Kind);
+        return raw;
+    }
+
+    [Fact]
+    public async Task A_client_that_stops_reading_inside_its_resync_snapshot_is_still_dropped()
+    {
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = TimeSpan.FromMilliseconds(200), ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        var closed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        MuxClient healthy = await host.ConnectClientAsync();
+        Guid id = await MuxTestHost.SpawnAsync(healthy);
+        RawMuxConnection raw = await AttachRawResyncClientAsync(host, id);
+        host.Server.ConnectionClosed += c => closed.TrySetResult(c.CloseReason);
+
+        EmitLines(host, id, 0, 4000); // far more scrollback than the pipe holds: the resync snapshot cannot be written unread
+        await host.Mux(id).FlushAsync();
+        Assert.Equal(1, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+        // Read the whole backlog and then only the header of the snapshot that follows it: the server's sender is now
+        // blocked inside the resync snapshot, with no catch-up wait left to stand for it.
+        byte[] header = new byte[MuxProtocol.FrameHeaderBytes];
+        while (true)
+        {
+            await raw.Stream.ReadExactlyAsync(header, Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            (MuxFrameKind kind, int length) = MuxFrameCodec.ReadHeader(header, MuxProtocol.MaxFrameBytes);
+            if (kind == MuxFrameKind.Snapshot)
+            {
+                Assert.True(length > Pipe, "the snapshot must not fit the pipe, or it would be written in full");
+                break;
+            }
+
+            await raw.Stream.ReadExactlyAsync(new byte[length], Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+
+        Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync()); // the session has done its part
+        Assert.Equal(1, host.Mux(id).AttachedClients);
+        await TestWait.UntilAsync(() => host.Server.DropStalledClients() == 1, "the client stalled inside its resync was dropped");
+        Assert.Equal(MuxErrorCodes.ClientTooSlow, await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        await TestWait.UntilAsync(() => host.Mux(id).AttachedClients == 0, "its subscription is gone");
+    }
+
+    [Fact]
+    public async Task The_stall_timeout_counts_from_the_start_of_the_wait_not_from_an_idle_connections_last_write()
+    {
+        TimeSpan timeout = TimeSpan.FromSeconds(1);
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = timeout, ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        MuxClient healthy = await host.ConnectClientAsync();
+        Guid id = await MuxTestHost.SpawnAsync(healthy);
+        RawMuxConnection raw = await AttachRawResyncClientAsync(host, id);
+        _ = raw;
+
+        await Task.Delay(timeout + TimeSpan.FromMilliseconds(200), Ct); // idle for longer than the timeout: its last write is old
+
+        // The first frame of the burst is bigger than the pipe, so the write blocks at once and stamps no progress; the
+        // second does not fit the budget beside it, and the wait begins.
+        byte[] chunk = new byte[60 * 1024];
+        Array.Fill(chunk, (byte)'x');
+        host.Fake(id).Emit(chunk);
+        host.Fake(id).Emit(chunk);
+        await host.Mux(id).FlushAsync();
+        Assert.Equal(1, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+        // Two checks straight away, as two daemon ticks would be: the wait is milliseconds old, whatever the connection did before.
+        Assert.Equal(0, host.Server.DropStalledClients());
+        Assert.Equal(0, host.Server.DropStalledClients());
+        Assert.Equal(1, host.Mux(id).AttachedClients);
+
+        // ... and a full timeout of standing still does drop it.
+        await TestWait.UntilAsync(() => host.Server.DropStalledClients() == 1, "the stalled client was dropped after the timeout");
+    }
+
     [Fact]
     public async Task A_client_nobody_waits_on_is_never_dropped_for_standing_still()
     {

@@ -536,6 +536,25 @@ public sealed class MuxPaneTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_snapshot_restore_clears_a_selection_made_on_the_rows_it_replaces()
+    {
+        MuxClientSession s = StartPane();
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        _mux.Fake(s.Id).Emit("selected text\r\n");
+        SettleAndAssertEqual(s.Id, "before the resync");
+        _pane!.TermView.SetSelectionForTest(0, 0, 0, 7);
+        Assert.True(_pane.TermView.HasSelection());
+
+        // What a resync delivers: every row is replaced, so the positions the selection names hold other text.
+        TerminalStateSnapshot snapshot = Task.Run(() => m.InvokeAsync(() => m.CaptureSnapshot(100))).GetAwaiter().GetResult();
+        _pane.HandleMuxSnapshot(s, snapshot);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(_pane.TermView.HasSelection());
+        Assert.True(s.IsAttached);
+    }
+
+    [AvaloniaFact]
     public void A_resync_the_pane_cannot_restore_makes_it_let_go_of_the_session()
     {
         // A snapshot for a session the pane already shows is a resync (the daemon skipped output this window was too

@@ -1054,8 +1054,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     {
         foreach ((string path, byte[]? data) in _fileReads)
         {
-            if (_subscribers.Count == 0) return;
-            Broadcast(MuxFrames.FileTransfer(Id, seq, path, data ?? ReadOnlySpan<byte>.Empty, data is not null), FollowingOnly());
+            // Offered as the output frame it precedes is: a subscriber with no room for a file starts lagging here, and
+            // is then not offered the chunk either. Nobody left following: no frame is built.
+            if (_subscribers.Count <= _laggingSinks.Count) return;
+            BroadcastOutput(MuxFrames.FileTransfer(Id, seq, path, data ?? ReadOnlySpan<byte>.Empty, data is not null), seq);
         }
     }
 
@@ -1648,8 +1650,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     private Func<IMuxFrameSink, bool>? FollowingOnly() => _laggingSinks.Count == 0 ? null : sink => !_laggingSinks.ContainsKey(sink);
 
     /// <summary>
-    /// Parse thread only: one chunk's Output frame, at stream offset <paramref name="seq"/>, to every subscriber that
-    /// follows the stream. One that has no room for it and can be resynchronised starts lagging instead of being dropped
+    /// Parse thread only: one chunk's Output frame (or a FileTransfer frame that precedes it), at stream offset
+    /// <paramref name="seq"/>, to every subscriber that follows the stream. One that has no room for it and can be resynchronised starts lagging instead of being dropped
     /// (<see cref="IMuxFrameSink.OfferOutput"/>): a window that parses more slowly than this session produces would
     /// otherwise lose every pane on its connection (Phase 1 spec §7, 2026-12-04).
     /// </summary>

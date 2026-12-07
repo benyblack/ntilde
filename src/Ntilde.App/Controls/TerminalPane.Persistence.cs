@@ -555,7 +555,14 @@ namespace Ntilde.Controls
             }
 
             Volatile.Write(ref _muxRestoredSession, source);
-            this.Dispatcher.Post(() => { if (IsCurrentMux(source)) TermView.NotifySessionResizedBuffer(); });
+            this.Dispatcher.Post(() =>
+            {
+                if (!IsCurrentMux(source)) return;
+                // The restore replaced every row, scrollback included: a selection made before it names rows by
+                // position, and those positions now hold other text.
+                TermView.ClearSelection();
+                TermView.NotifySessionResizedBuffer();
+            });
             QueueOutputUiRefresh();
         }
 

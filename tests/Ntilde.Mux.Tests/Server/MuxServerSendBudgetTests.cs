@@ -32,6 +32,59 @@ public sealed class MuxServerSendBudgetTests
         Assert.Equal(MuxErrorCodes.ClientTooSlow, connection.CloseReason);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_file_transfer_that_does_not_fit_makes_a_resync_client_lag_and_ends_any_other(bool resync)
+    {
+        // A t=f file goes ahead of the output frame it belongs to, on the snapshot account. A client that can be
+        // resynchronised must not lose its connection (every pane on it) because one pane's files outran it.
+        using var server = new MuxServer(new ScriptedSessionFactory(), new MuxServerOptions { MaxQueuedSnapshotBytes = 8 * 1024 });
+        (Stream clientEnd, Stream serverEnd) = InMemoryDuplexPipe.Create(4096);
+        using var raw = new RawMuxConnection(clientEnd);
+        var connection = new MuxServerConnection(server, serverEnd);
+        connection.Start();
+        raw.Request(MuxMethods.Hello, new HelloParams { MinVersion = 1, MaxVersion = 1, ClientKind = "raw", Resync = resync }, MuxJsonContext.Default.HelloParams);
+        Assert.Null((await raw.ReadResponseAsync()).Error);
+        // ... and now the client reads nothing more.
+
+        Guid session = Guid.NewGuid();
+        var observer = new NullLagObserver();
+        MuxOutboundFrame first = MuxFrames.FileTransfer(session, 0, "/tmp/a", new byte[6 * 1024], hasData: true);
+        MuxOutboundFrame second = MuxFrames.FileTransfer(session, 0, "/tmp/b", new byte[6 * 1024], hasData: true);
+        try
+        {
+            Assert.Equal(MuxOfferResult.Accepted, connection.OfferOutput(first, observer, 1)); // the account is empty
+            MuxOfferResult result = connection.OfferOutput(second, observer, 2);               // 12 KiB against 8 KiB
+
+            if (resync)
+            {
+                Assert.Equal(MuxOfferResult.Lagging, result);
+                Assert.Null(connection.CloseReason);
+                Assert.True(connection.TryEnqueue(MuxFrames.Response(new MuxResponse { Id = 9 }))); // a reply still fits its own account
+            }
+            else
+            {
+                Assert.Equal(MuxOfferResult.Refused, result);
+                await TestWait.UntilAsync(() => connection.CloseReason is not null, "the connection is closed");
+                Assert.Equal(MuxErrorCodes.ClientTooSlow, connection.CloseReason);
+            }
+        }
+        finally
+        {
+            first.Release();
+            second.Release();
+            connection.Abort("test over");
+        }
+    }
+
+    private sealed class NullLagObserver : IMuxLagObserver
+    {
+        public void OnCaughtUp(IMuxFrameSink sink, long token)
+        {
+        }
+    }
+
     [Fact]
     public void One_frame_larger_than_the_budget_is_accepted_when_nothing_is_queued()
     {
