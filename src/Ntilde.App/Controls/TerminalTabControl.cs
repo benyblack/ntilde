@@ -36,6 +36,8 @@ internal sealed class TerminalTabControl : TabControl
     {
         private readonly CrossFade _animation = new(TimeSpan.FromMilliseconds(150))
         {
+            // The presenters are reused when a switch interrupts the fade.
+            FillMode = FillMode.None,
             FadeInEasing = new CubicEaseInOut(),
             FadeOutEasing = new CubicEaseInOut()
         };

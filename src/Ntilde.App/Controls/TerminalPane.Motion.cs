@@ -147,6 +147,10 @@ public partial class TerminalPane
             try
             {
                 await reveal.RunAsync(this, cancellation.Token);
+                if (!cancellation.IsCancellationRequested)
+                {
+                    ApplyRevealBounds(end);
+                }
             }
             finally
             {

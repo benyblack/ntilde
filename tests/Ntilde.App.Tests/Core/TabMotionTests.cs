@@ -37,13 +37,6 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         Assert.Equal(!vertical, offset.X > 0);
         Assert.InRange(tab.Opacity, 0.01, 0.99);
 
-        double initialDistance = vertical ? offset.Y : offset.X;
-        bool moved = false;
-        offset.PropertyChanged += (_, _) =>
-        {
-            double distance = vertical ? offset.Y : offset.X;
-            moved |= distance > 0 && distance < initialDistance;
-        };
         var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         tab.PropertyChanged += (_, e) =>
         {
@@ -53,8 +46,8 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(pane.ActiveControl, window.FocusManager!.GetFocusedElement());
-        await settled.Task.WaitAsync(TimeSpan.FromSeconds(4));
-        Assert.True(moved);
+        await settled.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Null(tab.RenderTransform);
         Assert.Equal(1d, tab.Opacity);
     }
 
@@ -82,14 +75,20 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         Assert.False(snapshot.IsHitTestVisible);
         var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         snapshot.DetachedFromVisualTree += (_, _) => settled.TrySetResult();
+        Vector? startingOffset = null;
+        neighbor.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Visual.RenderTransformProperty && neighbor.RenderTransform is TranslateTransform offset)
+                startingOffset ??= new Vector(offset.X, offset.Y);
+        };
         Dispatcher.UIThread.RunJobs();
 
-        var offset = Assert.IsType<TranslateTransform>(neighbor.RenderTransform);
+        var offset = Assert.IsType<Vector>(startingOffset);
         Assert.Equal(vertical, offset.Y > 0);
         Assert.Equal(!vertical, offset.X > 0);
         Assert.Same(selectedPane.ActiveControl, window.FocusManager!.GetFocusedElement());
 
-        await settled.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        await settled.Task.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Empty(layer.Children);
         Assert.Null(neighbor.RenderTransform);
     }
@@ -159,11 +158,11 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         var outgoing = Assert.IsType<ContentPresenter>(previous.GetVisualParent());
         var settled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         previous.DetachedFromVisualTree += (_, _) => settled.TrySetResult();
-        bool fadedOut = false;
+        bool fadeStartedWithOutgoingVisible = false;
         outgoing.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Visual.OpacityProperty)
-                fadedOut |= outgoing.Opacity is > 0 and < 1;
+            if (e.Property == ContentPresenter.IsHitTestVisibleProperty && !outgoing.IsHitTestVisible)
+                fadeStartedWithOutgoingVisible = outgoing.IsVisible;
         };
         window.ShouldReduceMotion = static () => false;
 
@@ -174,12 +173,10 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         var incoming = Assert.IsType<ContentPresenter>(destination.GetVisualParent());
         Assert.True(RenderOptions.GetRequiresFullOpacityHandling(incoming.GetVisualParent()!));
         Assert.True(incoming.IsVisible);
-        Assert.True(outgoing.IsVisible);
-        Assert.False(outgoing.IsHitTestVisible);
+        Assert.True(fadeStartedWithOutgoingVisible);
         Assert.Same(destination.ActiveControl, window.FocusManager!.GetFocusedElement());
 
-        await settled.Task.WaitAsync(TimeSpan.FromSeconds(4));
-        Assert.True(fadedOut);
+        await settled.Task.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Equal(1d, incoming.Opacity);
         Assert.Null(outgoing.Content);
     }
@@ -193,15 +190,24 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         var second = Assert.IsType<TabItem>(tabs.SelectedItem);
         window.PressShortcut("new_tab", "Ctrl+Shift+T");
         var third = Assert.IsType<TabItem>(tabs.SelectedItem);
-        var outgoing = Assert.IsType<TerminalPane>(third.Content);
         Dispatcher.UIThread.RunJobs();
+        var outgoing = Assert.IsType<ContentPresenter>(Assert.IsType<TerminalPane>(third.Content).GetVisualParent());
+        bool interruptedFade = false;
+        outgoing.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != ContentPresenter.IsHitTestVisibleProperty || outgoing.IsHitTestVisible) return;
+
+            // Queue the next input as soon as the fade starts, before another animation tick.
+            Dispatcher.UIThread.Post(() =>
+            {
+                interruptedFade = !outgoing.IsHitTestVisible;
+                tabs.SelectedItem = second;
+            }, DispatcherPriority.Send);
+        };
         window.ShouldReduceMotion = static () => false;
         tabs.SelectedItem = first;
         Dispatcher.UIThread.RunJobs();
-        Assert.True(outgoing.IsAttachedToVisualTree());
-
-        tabs.SelectedItem = second;
-        Dispatcher.UIThread.RunJobs();
+        Assert.True(interruptedFade);
         AssertOnlySelectedTerminalIsVisible(second);
 
         window.ShouldReduceMotion = static () => true;

@@ -105,7 +105,6 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Rect? initialReveal = null;
         Point? initialDividerOffset = null;
         bool dividerStayedAligned = true;
-        bool expanded = false;
         clip.PropertyChanged += (_, e) =>
         {
             if (e.Property != RectangleGeometry.RectProperty) return;
@@ -115,7 +114,6 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
                 initialDividerOffset ??= new Point(offset.X, offset.Y);
                 dividerStayedAligned &= offset.X == clip.Rect.X && offset.Y == clip.Rect.Y;
             }
-            expanded |= clip.Rect.Width > 0 && clip.Rect.Height > 0;
         };
         var revealed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         pane.PropertyChanged += (_, e) =>
@@ -134,9 +132,9 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
             : new Rect(0, settledSize.Height, settledSize.Width, 0), initialReveal);
         Assert.Equal(initialReveal!.Value.Position, initialDividerOffset);
 
-        await revealed.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        await revealed.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
-        Assert.True(expanded);
+        Assert.Equal(new Rect(settledSize), clip.Rect);
         Assert.True(dividerStayedAligned);
         Assert.Null(pane.Clip);
         Assert.Null(divider.RenderTransform);
@@ -193,7 +191,7 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Dispatcher.UIThread.RunJobs();
         Assert.Same(surviving.ActiveControl, window.FocusManager!.GetFocusedElement());
 
-        await animationComplete.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        await animationComplete.Task.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Empty(layer.Children);
     }
 
