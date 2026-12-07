@@ -9,14 +9,14 @@ Shortcuts on this page are the Windows and Linux defaults; on macOS most use `Cm
 |---|---|---|
 | New tab (default profile) | `Ctrl+Shift+T` (`Cmd+T` on macOS) | New Tab, or *New Tab: profile* for another profile |
 | Close tab | `Ctrl+W` | Close Tab |
-| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Tab: Next (MRU) / Tab: Previous (MRU) |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Tab: Next / Tab: Previous (labeled MRU on Windows and Linux) |
 | Move tab left / right | `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` | Tab: Move Previous / Tab: Move Next |
 | List all tabs | `Ctrl+Shift+O` | Tab: Open Tab List |
 | Jump to a tab | | *Switch Tab: title* |
 | Vertical sidebar | `Ctrl+Shift+L` | Tabs: Toggle Vertical Tab Sidebar |
 
-**Switching** with `Ctrl+Tab` goes in most-recently-used order, not left to right, so it bounces
-between the two or three tabs you are working in.
+**Switching** with `Ctrl+Tab` follows the tab strip on macOS and most-recently-used order on
+Windows and Linux. Switching wraps at either end.
 
 **Reordering.** Drag a tab along the strip: the dragged tab dims and a marker shows where it will
 land, and dragging near either end scrolls the strip. `Escape` cancels a drag.

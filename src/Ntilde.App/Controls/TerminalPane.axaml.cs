@@ -1344,7 +1344,12 @@ namespace Ntilde.Controls
 
             if (FocusBorder != null)
             {
-                FocusBorder.IsVisible = false;
+                FocusBorder.IsVisible = IsActivePane && Parent is Grid split &&
+                    split.Children.Any(child => child is GridSplitter);
+                if (!FocusBorder.IsVisible || !focused)
+                {
+                    FocusPulse.Classes.Remove("animate-focus");
+                }
             }
 
             // Keep rendering crisp; dimming is now handled by overlay.

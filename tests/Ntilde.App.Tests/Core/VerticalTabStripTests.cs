@@ -431,8 +431,8 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
             Assert.NotNull(selectedBorder);
             Assert.Equal(new Avalonia.Thickness(3, 0, 0, 0), selectedBorder!.BorderThickness);
 
-            // Round-trip to horizontal: the local value must be cleared (not Thickness(0)),
-            // so the App.axaml selected style (0 0 0 2) keeps driving the underline.
+            // Round-trip to horizontal: clear the local left border thickness so the
+            // horizontal template owns the spacing for the shared underline.
             settings.TabStripOrientation = "Horizontal";
             window.ApplyTabLayout();
             Dispatcher.UIThread.RunJobs();

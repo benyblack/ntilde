@@ -124,10 +124,20 @@ namespace Ntilde
             _pendingVisualRefreshTabs.Remove(ti);
 
             if (ti.Content is Control content) DisposeControlTree(content, disposition, detach);
-            var tabs = this.FindControl<TabControl>("Tabs");
-            if (tabs != null)
+            if (this.FindControl<TabControl>("Tabs") is { } tabs)
             {
-                tabs.Items.Remove(ti);
+                var tabExit = CaptureTabExit(tabs, ti);
+                try
+                {
+                    tabs.Items.Remove(ti);
+                }
+                catch
+                {
+                    tabExit?.Bitmap.Dispose();
+                    throw;
+                }
+
+                if (tabExit != null) _ = AnimateTabExitAsync(tabExit);
                 if (tabs.Items.Count == 0) Close();
             }
 
@@ -172,6 +182,7 @@ namespace Ntilde
         {
             if (_closePaneInProgress || pane == null) return false;
             _closePaneInProgress = true;
+            ClosingSplitFrame? closingFrame = null;
 
             try
             {
@@ -227,6 +238,12 @@ namespace Ntilde
                     // read-only observers excluded (always null on v1, which keeps the old close). An exit-driven close never gets here:
                     // its shell is no longer running.
                     disposition = Ntilde.Shell.Mux.PaneDisposition.Leave;
+                }
+
+                closingFrame = await CaptureClosingSplitAsync(paneToClose, paneTab);
+                if (_teardownDone || paneToClose.FindLogicalAncestorOfType<TabItem>() != paneTab)
+                {
+                    return false;
                 }
 
                 // Check if we are in a split (Parent is Grid with multiple children/splitter)
@@ -294,6 +311,11 @@ namespace Ntilde
                         UpdatePaneAutomationLabels();
                         RefreshLayoutModelForTab(paneTab);
                         PublishPaneEvent(paneTab, paneToClose, PaneAuditEventKind.Close);
+                        if (closingFrame is { } frame && frame.Split == parentGrid && IsSelectedTab(paneTab))
+                        {
+                            closingFrame = null;
+                            _ = AnimateClosingSplitAsync(frame, paneTab, sibling);
+                        }
                         return true;
                     }
                 }
@@ -304,6 +326,7 @@ namespace Ntilde
             }
             finally
             {
+                closingFrame?.Bitmap.Dispose();
                 _closePaneInProgress = false;
             }
         }

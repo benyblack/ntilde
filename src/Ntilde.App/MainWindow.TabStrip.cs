@@ -1,4 +1,7 @@
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Media.Transformation;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.Controls.Primitives;
@@ -32,6 +35,7 @@ namespace Ntilde
         // before the lazy populate could fill it), so MainWindow owns the instance and
         // PopulateTabListMenu(anchorOverride: pill) fills + shows it on demand.
         private MenuFlyout? _tabOverflowPillFlyout;
+        private Border? _tabSelectionUnderline;
 
         // Stable keys for the command rows; tab rows use their TabItem as the key.
         private enum TabListAction { Rename, CopyTitle, CloseCurrent, CloseOthers, Pin, Protect }
@@ -359,6 +363,7 @@ namespace Ntilde
             if (tabs == null) return;
 
             bool vertical = TabStripLayout.IsVertical(_settings.TabStripOrientation);
+            if (_isVerticalTabStrip != vertical) _stopTabExit?.Invoke();
             _isVerticalTabStrip = vertical;
             tabs.Classes.Set("vertical-tabs", vertical);
 
@@ -485,6 +490,66 @@ namespace Ntilde
                 .FirstOrDefault(c => c.Name == name);
         }
 
+        private void OnTabStripTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+        {
+            var underline = e.NameScope.Find<Border>("PART_TabSelectionUnderline");
+            _tabSelectionUnderline = underline;
+            if (sender is not TabControl tabs || underline == null ||
+                e.NameScope.Find<Grid>("PART_TabHeaderContent") is not { } headerContent)
+            {
+                return;
+            }
+
+            TabItem? previousTab = null;
+            Rect previousTarget = default;
+            headerContent.LayoutUpdated += (_, _) =>
+            {
+                // Both elements share the scroll content's coordinates. Scrolling moves the
+                // underline with the headers, even while the render transform is animating.
+                if (_isVerticalTabStrip || _isFocusMode || tabs.SelectedItem is not TabItem selected ||
+                    selected.Bounds.Width <= 0 ||
+                    GetTabLayoutOrigin(selected, headerContent) is not Point tabOrigin)
+                {
+                    underline.Transitions = null;
+                    underline.IsVisible = false;
+                    previousTab = null;
+                    return;
+                }
+
+                var target = new Rect(tabOrigin + new Vector(0, selected.Bounds.Height - underline.Height),
+                    new Size(selected.Bounds.Width, underline.Height));
+                if (previousTab == selected && target == previousTarget) return;
+
+                // Reflow or reorder of the same selected tab tracks its new bounds immediately.
+                // On rapid selections Avalonia retargets from the current animated transform.
+                bool animate = previousTab != null && previousTab != selected && !ShouldReduceMotion();
+                if (animate)
+                {
+                    underline.Transitions ??= new Transitions
+                    {
+                        new TransformOperationsTransition
+                        {
+                            Property = RenderTransformProperty,
+                            Duration = TimeSpan.FromMilliseconds(140),
+                            Easing = new SplineEasing { X1 = 0.2, Y1 = 0.75, X2 = 0.25, Y2 = 1 }
+                        }
+                    };
+                }
+                else
+                {
+                    underline.Transitions = null;
+                }
+
+                var transform = TransformOperations.CreateBuilder(2);
+                transform.AppendScale(target.Width, 1);
+                transform.AppendTranslate(target.X, target.Y);
+                underline.RenderTransform = transform.Build();
+                underline.IsVisible = true;
+                previousTab = selected;
+                previousTarget = target;
+            };
+        }
+
         private void UpdateTabHeaderViewport()
         {
             var scrollViewer = FindTabHeaderScrollViewer();
@@ -499,6 +564,7 @@ namespace Ntilde
             // touched, so leaving restores exactly what was there.
             if (_isFocusMode)
             {
+                _stopTabExit?.Invoke();
                 if (sidebar != null) sidebar.IsVisible = false;
                 if (spacer != null) spacer.Height = FocusStripHeight;
                 return;
@@ -749,7 +815,7 @@ namespace Ntilde
             var scrollViewer = FindTabHeaderScrollViewer();
             if (tabs?.SelectedItem is not TabItem selected || scrollViewer == null) return;
 
-            var tabOrigin = selected.TranslatePoint(new Point(0, 0), scrollViewer);
+            var tabOrigin = GetTabLayoutOrigin(selected, scrollViewer);
             if (tabOrigin == null) return;
 
             double viewportWidth = scrollViewer.Bounds.Width;

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.Controls.Presenters;
+using Avalonia.VisualTree;
 using Ntilde.Shell;
 using Ntilde.VT;
 using System.Runtime.InteropServices;
@@ -202,6 +203,14 @@ namespace Ntilde
             if (tabItem.Content is not TerminalPane zoomedPane) return false;
 
             tabItem.Content = state.OriginalRoot;
+
+            // A tab switch can still be fading out this pane. Release its old presenter
+            // before restoring the pane to the split.
+            if (zoomedPane.GetVisualParent() is ContentPresenter { TemplatedParent: TerminalTabControl } presenterHost &&
+                ReferenceEquals(presenterHost.Content, zoomedPane))
+            {
+                presenterHost.Content = null;
+            }
 
             var placeholder = state.Placeholder;
             if (placeholder.Parent is Panel panel)
@@ -837,6 +846,7 @@ namespace Ntilde
             originalPane.MinWidth = Math.Max(originalPane.MinWidth, minPaneWidth);
             originalPane.MinHeight = Math.Max(originalPane.MinHeight, minPaneHeight);
             var grid = new Grid { Background = Brushes.Transparent, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
+            GridSplitter splitter;
 
             if (orientation == Avalonia.Layout.Orientation.Horizontal)
             {
@@ -844,7 +854,7 @@ namespace Ntilde
                 grid.ColumnDefinitions.Add(new ColumnDefinition(3, GridUnitType.Pixel)); // 3px hit area
                 grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MinWidth = minPaneWidth });
 
-                var splitter = new GridSplitter
+                splitter = new GridSplitter
                 {
                     Width = 3,
                     ResizeDirection = GridResizeDirection.Columns,
@@ -864,7 +874,7 @@ namespace Ntilde
                 grid.RowDefinitions.Add(new RowDefinition(3, GridUnitType.Pixel)); // 3px hit area
                 grid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star) { MinHeight = minPaneHeight });
 
-                var splitter = new GridSplitter
+                splitter = new GridSplitter
                 {
                     Height = 3,
                     ResizeDirection = GridResizeDirection.Rows,
@@ -902,6 +912,10 @@ namespace Ntilde
                 grid.Children.Add(newPane);
             }
             _currentPane = newPane;
+            if (ReferenceEquals(newPane.Parent, grid) && !ShouldReduceMotion())
+            {
+                newPane.RevealFromSplitter(splitter, orientation);
+            }
             Dispatcher.UIThread.Post(() => { newPane.ActiveControl.Focus(); this.InvalidateMeasure(); this.InvalidateArrange(); }, DispatcherPriority.Loaded);
             UpdatePaneAutomationLabels();
             if (TryGetSelectedTab(out selectedTab))

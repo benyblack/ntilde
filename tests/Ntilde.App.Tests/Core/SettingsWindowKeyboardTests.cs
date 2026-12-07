@@ -182,7 +182,8 @@ public sealed class SettingsWindowKeyboardTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            TextBox editor = SettingsPageTests.BindingEditorFor(window.GetPage<ShortcutsPage>(), "Tab: Next (MRU)");
+            var entry = ShortcutCatalog.GetEntries().Single(entry => entry.CommandId == "next_tab");
+            TextBox editor = SettingsPageTests.BindingEditorFor(window.GetPage<ShortcutsPage>(), entry.Title);
             editor.Focus();
 
             window.KeyPress(Key.Tab, RawInputModifiers.Control, PhysicalKey.Tab, "\t");
