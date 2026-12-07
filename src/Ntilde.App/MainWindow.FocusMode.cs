@@ -68,10 +68,12 @@ namespace Ntilde
         internal void EnterFocusMode()
         {
             if (_isFocusMode) return;
+            var fade = PrepareFocusModeMotion() ? CaptureFocusModeChrome() : null;
             _isFocusMode = true;
             SetWindowDecorationsTheme("NtildeFocusWindowDecorationsTheme");
             foreach (var pane in AllPanes()) pane.FocusChromeHidden = true;
             ApplyFocusModeChrome();
+            fade?.Invoke();
             RefreshAgentObserveIndicator();
             HoldShownUpdateToast();
         }
@@ -79,12 +81,14 @@ namespace Ntilde
         internal void LeaveFocusMode()
         {
             if (!_isFocusMode) return;
+            bool animate = PrepareFocusModeMotion();
             _isFocusMode = false;
             SetWindowDecorationsTheme("NtildeWindowDecorationsTheme");
             // Regenerates every generated title bar item with its own visibility.
             RebuildTitleBar();
             foreach (var pane in AllPanes()) pane.FocusChromeHidden = false;
             ApplyFocusModeChrome();
+            if (animate) FadeInFocusModeChrome();
             // A closed pane can never be looked at; the tab strip coming back is the acknowledgement.
             _focusCloseMarks.Clear();
             RefreshAgentObserveIndicator();

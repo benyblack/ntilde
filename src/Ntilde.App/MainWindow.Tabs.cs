@@ -29,6 +29,7 @@ namespace Ntilde
             public bool IsProtected { get; set; }
             public bool HasActivity { get; set; }
             public bool HasBell { get; set; }
+            public bool AttentionPresented { get; set; }
             public DateTime LastBellUtc { get; set; }
             public AgentHost.AgentAttentionTier AgentTier { get; set; }
 
@@ -356,6 +357,7 @@ namespace Ntilde
 
             LeaveFocusModeForNavigation();
             tabs.SelectedIndex = targetIndex;
+            QueueSelectedTabHeaderScroll(animate: true);
             return true;
         }
 
@@ -386,6 +388,7 @@ namespace Ntilde
             LeaveFocusModeForNavigation();
             _suppressMruTouchOnSelection = true;
             tabs.SelectedItem = target;
+            QueueSelectedTabHeaderScroll(animate: true);
             return true;
         }
 
@@ -650,7 +653,7 @@ namespace Ntilde
             UpdateFocusStrip();
             // The taskbar mirrors whichever tab is now selected (#271).
             RefreshTaskbarProgressFromSelection();
-            Dispatcher.UIThread.Post(EnsureSelectedTabHeaderVisible, DispatcherPriority.Background);
+            QueueSelectedTabHeaderScroll();
             sw.Stop();
             RendererStatistics.RecordTabSwitchTime(sw.ElapsedMilliseconds);
         }

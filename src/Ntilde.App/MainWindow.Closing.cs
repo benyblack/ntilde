@@ -101,6 +101,7 @@ namespace Ntilde
         /// <param name="detach">Panes the user chose to detach rather than close; they override <paramref name="disposition"/>.</param>
         private void CloseTabCore(TabItem ti, Ntilde.Shell.Mux.PaneDisposition disposition, IReadOnlySet<TerminalPane>? detach)
         {
+            if (_isTabReorderDragging) CancelTabReorderDrag();
             if (_paneZoomStateByTab.ContainsKey(ti))
             {
                 ExitPaneZoom(ti, publishEvent: false, activate: false); // the tab is going: see CloseTabCoreAsync

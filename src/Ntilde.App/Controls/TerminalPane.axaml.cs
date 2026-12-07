@@ -668,9 +668,13 @@ namespace Ntilde.Controls
 
             TermView.ScrollStateChanged += (offset, max) =>
             {
+                // Clear the previous outline before search navigation draws the next one.
+                bool clearOnDispatch = !this.Dispatcher.CheckAccess();
+                if (!clearOnDispatch) ClearSearchMatchPulse();
                 // Dispatch to UI thread to update ScrollBar value
                 this.Dispatcher.Post(() =>
                 {
+                    if (clearOnDispatch) ClearSearchMatchPulse();
                     _isUpdatingScroll = true;
                     try
                     {
@@ -1247,17 +1251,16 @@ namespace Ntilde.Controls
 
             SearchPrev.Click += (s, e) => TermView.PrevMatch();
             SearchNext.Click += (s, e) => TermView.NextMatch();
-            SearchClose.Click += (s, e) =>
-            {
-                SearchPanel.IsVisible = false;
-                TermView.ClearSearch();
-                TermView.Focus();
-            };
+            SearchClose.Click += (s, e) => SetFindBarOpen(false);
+            DetachedFromVisualTree += (_, _) => CancelFindBarFade();
 
             TermView.SearchStateChanged += (idx, total) =>
             {
+                ClearSearchMatchPulse();
                 this.Dispatcher.Post(() => SearchCount.Text = $"{idx}/{total}");
             };
+            TermView.SearchMatchNavigated += PulseSearchMatch;
+            TermView.SizeChanged += (_, _) => ClearSearchMatchPulse();
         }
 
         private void PerformSearch()
@@ -1274,20 +1277,7 @@ namespace Ntilde.Controls
             }
         }
 
-        public void ToggleSearch()
-        {
-            SearchPanel.IsVisible = !SearchPanel.IsVisible;
-            if (SearchPanel.IsVisible)
-            {
-                SearchBox.Focus();
-                PerformSearch();
-            }
-            else
-            {
-                TermView.ClearSearch();
-                TermView.Focus();
-            }
-        }
+        public void ToggleSearch() => SetFindBarOpen(!_isFindBarOpen);
 
         internal bool CanExplainSelection(string? selectedTextOverride = null)
         {

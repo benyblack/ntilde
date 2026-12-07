@@ -78,11 +78,12 @@ namespace Ntilde
                 VerticalAlignment = VerticalAlignment.Center
             };
 
+            var pulse = CreateTabAttentionPulse(new Thickness(-9, 0, 0, 0));
             var headerHost = new Border
             {
                 Background = Brushes.Transparent,
                 Padding = new Thickness(10, 4),
-                Child = headerText
+                Child = new Grid { Children = { headerText, pulse } }
             };
 
             headerHost.ContextFlyout = new MenuFlyout();
@@ -199,6 +200,7 @@ namespace Ntilde
             Grid.SetColumn(textColumn, 1);
             Grid.SetColumn(chipsColumn, 2);
             row.Children.Add(statusDot);
+            row.Children.Add(CreateTabAttentionPulse(statusDot.Margin));
             row.Children.Add(textColumn);
             row.Children.Add(chipsColumn);
 
@@ -216,6 +218,20 @@ namespace Ntilde
             ToolTip.SetTip(headerHost, FormatTabTooltipLine(text));
             return headerHost;
         }
+
+        private static Border CreateTabAttentionPulse(Thickness margin) => new()
+        {
+            Name = "TabAttentionPulse",
+            Width = 8,
+            Height = 8,
+            Margin = margin,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(4),
+            Opacity = 0,
+            IsHitTestVisible = false,
+            RenderTransform = new ScaleTransform()
+        };
 
         /// <summary>Walks a code-built header object graph by part name (constructed headers
         /// have no name scope, so FindControl can't see inside them).</summary>
@@ -456,10 +472,12 @@ namespace Ntilde
 
                 UpdateTabHeaderTooltip(ti);
 
+                var state = GetOrCreateTabState(ti);
                 if (_isVerticalTabStrip)
                 {
-                    UpdateVerticalTabExtras(ti, GetOrCreateTabState(ti));
+                    UpdateVerticalTabExtras(ti, state);
                 }
+                UpdateTabAttentionPulse(ti, state);
             }
 
             UpdateTabAutomationLabels();
@@ -468,6 +486,20 @@ namespace Ntilde
             UpdateFocusStrip();
             sw.Stop();
             RendererStatistics.RecordTabVisualUpdateTime(sw.ElapsedMilliseconds);
+        }
+
+        private void UpdateTabAttentionPulse(TabItem tab, TabRuntimeState state)
+        {
+            bool needsAttention = !tab.IsSelected && (state.HasBell ||
+                (_isVerticalTabStrip && state.RenderedStatus == TabTrackerStatus.Attention));
+            if (needsAttention == state.AttentionPresented) return;
+            state.AttentionPresented = needsAttention;
+
+            if (FindTabHeaderDescendant<Border>(tab.Header, "TabAttentionPulse") is { } pulse)
+            {
+                pulse.Classes.Set("animate-attention", needsAttention && pulse.IsEffectivelyVisible &&
+                    IsVisible && !_isFocusMode && !ShouldReduceMotion());
+            }
         }
 
         private void UpdateVerticalTabExtras(TabItem tab, TabRuntimeState state)

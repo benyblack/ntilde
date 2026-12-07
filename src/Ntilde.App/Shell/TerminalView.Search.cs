@@ -1,3 +1,4 @@
+using Avalonia;
 using Ntilde.VT;
 
 namespace Ntilde.Shell
@@ -15,6 +16,7 @@ namespace Ntilde.Shell
         private bool _searchCaseSensitive;
 
         public event Action<int, int>? SearchStateChanged;
+        internal event Action? SearchMatchNavigated;
 
         public void Search(string query, bool useRegex = false, bool caseSensitive = false)
         {
@@ -34,22 +36,43 @@ namespace Ntilde.Shell
             InvalidateVisual();
         }
 
-        public void NextMatch()
+        public void NextMatch() => MoveSearchMatch(1);
+
+        public void PrevMatch() => MoveSearchMatch(-1);
+
+        private void MoveSearchMatch(int step)
         {
             if (_searchMatches.Count == 0) return;
-            _activeSearchIndex = (_activeSearchIndex + 1) % _searchMatches.Count;
+            _activeSearchIndex = (_activeSearchIndex + step + _searchMatches.Count) % _searchMatches.Count;
             ScrollToMatch(_searchMatches[_activeSearchIndex]);
             SearchStateChanged?.Invoke(_activeSearchIndex + 1, _searchMatches.Count);
+            SearchMatchNavigated?.Invoke();
             InvalidateVisual();
         }
 
-        public void PrevMatch()
+        internal IEnumerable<Rect> GetActiveSearchMatchBounds()
         {
-            if (_searchMatches.Count == 0) return;
-            _activeSearchIndex = (_activeSearchIndex - 1 + _searchMatches.Count) % _searchMatches.Count;
-            ScrollToMatch(_searchMatches[_activeSearchIndex]);
-            SearchStateChanged?.Invoke(_activeSearchIndex + 1, _searchMatches.Count);
-            InvalidateVisual();
+            if (_buffer is not { } buffer || _activeSearchIndex < 0 ||
+                _metrics.CellWidth <= 0 || _metrics.CellHeight <= 0) yield break;
+
+            int first = Math.Max(0, buffer.TotalLines - buffer.Rows - ScrollOffset);
+            var match = _searchMatches[_activeSearchIndex];
+            if (match.LastAbsRow < first) yield break;
+            for (int i = 0; i < match.SpanCount; i++)
+            {
+                var span = match.GetSpan(i);
+                int row = span.AbsRow - first;
+                if (row < 0) continue;
+                if (row >= Rows) break;
+                var lineSize = buffer.LineSizeAtAbsoluteRow(span.AbsRow);
+                double cellWidth = _metrics.CellWidth * (lineSize == LineSize.SingleWidth ? 1 : 2);
+                int start = Math.Max(0, span.StartCol);
+                int end = Math.Min(TerminalBuffer.ColumnsForLineSize(lineSize, Cols) - 1, span.EndCol);
+                if (end < start) continue;
+
+                yield return new Rect(start * cellWidth, row * _metrics.CellHeight,
+                    (end - start + 1) * cellWidth, _metrics.CellHeight);
+            }
         }
 
         public void ClearSearch()

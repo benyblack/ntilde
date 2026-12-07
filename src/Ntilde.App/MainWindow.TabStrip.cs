@@ -36,6 +36,8 @@ namespace Ntilde
         // PopulateTabListMenu(anchorOverride: pill) fills + shows it on demand.
         private MenuFlyout? _tabOverflowPillFlyout;
         private Border? _tabSelectionUnderline;
+        private int _tabHeaderScrollRequest;
+        private static readonly TimeSpan TabHeaderScrollDuration = TimeSpan.FromMilliseconds(150);
 
         // Stable keys for the command rows; tab rows use their TabItem as the key.
         private enum TabListAction { Rename, CopyTitle, CloseCurrent, CloseOthers, Pin, Protect }
@@ -362,6 +364,8 @@ namespace Ntilde
             var tabs = this.FindControl<TabControl>("Tabs");
             if (tabs == null) return;
 
+            _tabHeaderScrollRequest++;
+            if (_isTabReorderDragging || _isTabHeaderLeftPressPending) CancelTabReorderDrag();
             bool vertical = TabStripLayout.IsVertical(_settings.TabStripOrientation);
             if (_isVerticalTabStrip != vertical) _stopTabExit?.Invoke();
             _isVerticalTabStrip = vertical;
@@ -492,6 +496,13 @@ namespace Ntilde
 
         private void OnTabStripTemplateApplied(object? sender, TemplateAppliedEventArgs e)
         {
+            if (e.NameScope.Find<ScrollViewer>("PART_TabHeaderScrollViewer") is { } scrollViewer)
+            {
+                // A gesture or scrollbar drag takes over from keyboard-driven motion.
+                scrollViewer.AddHandler(PointerPressedEvent, (_, _) => _tabHeaderScrollRequest++, RoutingStrategies.Tunnel);
+                scrollViewer.AddHandler(PointerWheelChangedEvent, (_, _) => _tabHeaderScrollRequest++, RoutingStrategies.Tunnel);
+            }
+
             var underline = e.NameScope.Find<Border>("PART_TabSelectionUnderline");
             _tabSelectionUnderline = underline;
             if (sender is not TabControl tabs || underline == null ||
@@ -522,7 +533,7 @@ namespace Ntilde
 
                 // Reflow or reorder of the same selected tab tracks its new bounds immediately.
                 // On rapid selections Avalonia retargets from the current animated transform.
-                bool animate = previousTab != null && previousTab != selected && !ShouldReduceMotion();
+                bool animate = previousTab != null && previousTab != selected && _tabDragSourceOffset == null && !ShouldReduceMotion();
                 if (animate)
                 {
                     underline.Transitions ??= new Transitions
@@ -564,6 +575,7 @@ namespace Ntilde
             // touched, so leaving restores exactly what was there.
             if (_isFocusMode)
             {
+                if (_isTabReorderDragging) CancelTabReorderDrag();
                 _stopTabExit?.Invoke();
                 if (sidebar != null) sidebar.IsVisible = false;
                 if (spacer != null) spacer.Height = FocusStripHeight;
@@ -587,10 +599,8 @@ namespace Ntilde
                 // or the in-progress drag is silently discarded (visible snap-back, and a
                 // release without another move would persist the reverted width).
                 //
-                // A reorder drag needs no analogous guard: it owns neither Width, Height nor
-                // Offset - only the insert indicator (positioned in PART_TabSidebar space) and
-                // the dragged header's opacity, none of which this method resets. Rewriting the
-                // identical sizing values below is a no-op for an in-flight reorder.
+                // Reordering uses these same settings-backed viewport dimensions. It previews
+                // the drop using render transforms and scrolls the viewport through Offset.
                 if (!_isTabStripGripDragging)
                 {
                     scrollViewer.Width = TabStripLayout.ClampSidebarWidth(_settings.VerticalTabStripWidth);
@@ -803,41 +813,71 @@ namespace Ntilde
             pill.Click += (_, _) => PopulateTabListMenu(showFlyout: true, anchorOverride: pill);
         }
 
-        private void EnsureSelectedTabHeaderVisible()
+        private void QueueSelectedTabHeaderScroll(bool animate = false)
         {
-            if (_isVerticalTabStrip)
+            int request = ++_tabHeaderScrollRequest;
+            Dispatcher.UIThread.Post(() =>
             {
-                (this.FindControl<TabControl>("Tabs")?.SelectedItem as Control)?.BringIntoView();
+                if (request == _tabHeaderScrollRequest) EnsureSelectedTabHeaderVisible(animate);
+            }, DispatcherPriority.Background);
+        }
+
+        private void EnsureSelectedTabHeaderVisible(bool animate = false)
+        {
+            var tabs = this.FindControl<TabControl>("Tabs");
+            var scrollViewer = FindTabHeaderScrollViewer();
+            if (_isFocusMode || _isTabReorderDragging || tabs?.SelectedItem is not TabItem selected || scrollViewer == null)
+                return;
+
+            animate = animate && IsVisible && !ShouldReduceMotion();
+            bool vertical = _isVerticalTabStrip;
+            if (vertical && !animate)
+            {
+                selected.BringIntoView();
                 return;
             }
 
-            var tabs = this.FindControl<TabControl>("Tabs");
-            var scrollViewer = FindTabHeaderScrollViewer();
-            if (tabs?.SelectedItem is not TabItem selected || scrollViewer == null) return;
+            if (GetTabLayoutOrigin(selected, scrollViewer) is not Point tabOrigin) return;
 
-            var tabOrigin = GetTabLayoutOrigin(selected, scrollViewer);
-            if (tabOrigin == null) return;
+            double viewportLength = vertical ? scrollViewer.Viewport.Height : scrollViewer.Bounds.Width;
+            if (viewportLength <= 0) return;
 
-            double viewportWidth = scrollViewer.Bounds.Width;
-            if (viewportWidth <= 0) return;
+            double firstEdge = vertical ? tabOrigin.Y : tabOrigin.X;
+            double lastEdge = firstEdge + (vertical ? selected.Bounds.Height : selected.Bounds.Width);
+            double padding = vertical ? 0 : 12;
+            var origin = scrollViewer.Offset;
+            double current = vertical ? origin.Y : origin.X;
+            double next = current;
+            if (firstEdge < 0) next += firstEdge - padding;
+            else if (lastEdge > viewportLength) next += lastEdge - viewportLength + padding;
 
-            double tabLeft = tabOrigin.Value.X;
-            double tabRight = tabLeft + selected.Bounds.Width;
-            double offsetX = scrollViewer.Offset.X;
-            double nextOffset = offsetX;
+            double max = vertical ? scrollViewer.Extent.Height - scrollViewer.Viewport.Height
+                : scrollViewer.Extent.Width - scrollViewer.Viewport.Width;
+            next = Math.Clamp(next, 0, Math.Max(0, max));
+            if (Math.Abs(next - current) <= 0.5) return;
 
-            if (tabLeft < 0)
+            var destination = vertical ? new Vector(origin.X, next) : new Vector(next, origin.Y);
+            if (animate)
+                AnimateTabHeaderScroll(scrollViewer, origin, destination);
+            else
+                scrollViewer.Offset = destination;
+        }
+
+        private void AnimateTabHeaderScroll(ScrollViewer scrollViewer, Vector origin, Vector destination)
+        {
+            int request = _tabHeaderScrollRequest;
+            TimeSpan? start = null;
+            var easing = new CubicEaseOut();
+            RequestAnimationFrame(Advance);
+
+            void Advance(TimeSpan frameTime)
             {
-                nextOffset = Math.Max(0, offsetX + tabLeft - 12);
-            }
-            else if (tabRight > viewportWidth)
-            {
-                nextOffset = Math.Max(0, offsetX + (tabRight - viewportWidth) + 12);
-            }
+                if (request != _tabHeaderScrollRequest || !scrollViewer.IsEffectivelyVisible || !IsVisible) return;
 
-            if (Math.Abs(nextOffset - offsetX) > 0.5)
-            {
-                scrollViewer.Offset = new Vector(nextOffset, scrollViewer.Offset.Y);
+                start ??= frameTime;
+                double progress = Math.Clamp((frameTime - start.Value) / TabHeaderScrollDuration, 0, 1);
+                scrollViewer.Offset = origin + (destination - origin) * easing.Ease(progress);
+                if (progress < 1) RequestAnimationFrame(Advance);
             }
         }
 

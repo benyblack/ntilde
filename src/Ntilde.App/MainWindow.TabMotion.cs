@@ -16,6 +16,7 @@ public partial class MainWindow
         AvaloniaProperty.RegisterAttached<MainWindow, Control, double>("TabMotionProgress");
 
     private Action? _stopTabExit;
+    private readonly Dictionary<TabItem, Action> _stopTabEntrances = new();
 
     // Measure the slot in the strip independently of any render transform on its header.
     private static Point? GetTabLayoutOrigin(TabItem tab, Visual relativeTo) =>
@@ -29,6 +30,7 @@ public partial class MainWindow
         var distance = _isVerticalTabStrip ? new Vector(0, 14) : new Vector(20, 0);
         var offset = new TranslateTransform();
         CancellationTokenSource? activeAnimation = null;
+        _stopTabEntrances.Add(tab, Stop);
         tab.RenderTransform = offset;
         UpdateFrame(0);
         tab.LayoutUpdated += OnFirstLayout;
@@ -54,11 +56,7 @@ public partial class MainWindow
             });
         }
 
-        void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
-        {
-            ClearMotion();
-            activeAnimation?.Cancel();
-        }
+        void OnDetached(object? sender, VisualTreeAttachmentEventArgs e) => Stop();
 
         void OnProgress(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
@@ -68,11 +66,18 @@ public partial class MainWindow
 
         void ClearMotion()
         {
+            if (!_stopTabEntrances.Remove(tab)) return;
             tab.LayoutUpdated -= OnFirstLayout;
             tab.DetachedFromVisualTree -= OnDetached;
             tab.PropertyChanged -= OnProgress;
             if (ReferenceEquals(tab.RenderTransform, offset)) tab.ClearValue(RenderTransformProperty);
             tab.ClearValue(OpacityProperty);
+        }
+
+        void Stop()
+        {
+            ClearMotion();
+            activeAnimation?.Cancel();
         }
 
         async Task RunAsync()
