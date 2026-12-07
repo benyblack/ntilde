@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless;
@@ -41,6 +42,7 @@ public sealed class MuxPaneResyncTests : IDisposable
     private readonly ManualResetEventSlim _gate = new(true);
     private TerminalPane? _pane;
     private Avalonia.Controls.Window? _window;
+    private MuxConnectionHost? _nativeHost; // a connection that offers the native SIXEL policy, for the test that needs it
 
     public MuxPaneResyncTests()
     {
@@ -58,6 +60,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         }
 
         _pane?.Dispose();
+        _nativeHost?.Dispose();
         _host.Dispose();
         _mux.Dispose();
         _gate.Dispose();
@@ -95,7 +98,7 @@ public sealed class MuxPaneResyncTests : IDisposable
 
     private void Settle(Guid id)
     {
-        MuxClient client = _host.CurrentClient!;
+        MuxClient client = (_nativeHost ?? _host).CurrentClient!; // the host the pane uses
         Task.Run(() => _mux.SettleAsync(id, client)).GetAwaiter().GetResult();
         Dispatcher.UIThread.RunJobs();
     }
@@ -276,6 +279,47 @@ public sealed class MuxPaneResyncTests : IDisposable
         // A selection made on the new rows copies them.
         _pane.TermView.SetSelectionForTest(buffer.Scrollback.Count, 0, buffer.Scrollback.Count, 5);
         Assert.False(string.IsNullOrEmpty(_pane.TermView.GetSelectedText()));
+    }
+
+    [AvaloniaFact]
+    public void A_pane_showing_more_than_half_the_image_budget_restores_a_resync_of_the_same_images()
+    {
+        // The pane's own image owners stay charged to the 256-placement budget until a later frame disposes them, so a
+        // restore that reserved a second owner for each of 129 images was refused, and the pane let go of its session.
+        // Native SIXEL is a session policy the client offers, and a session gets it only from a pane with real cell
+        // metrics: a hosted one.
+        _nativeHost = new MuxConnectionHost(ct => MuxClient.ConnectAsync(_mux.Listener.Connect(),
+            new MuxClientOptions { MaxSixelRasterPolicy = SixelRasterPolicy.PresenterNativeVersion }, ct), "test", null);
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = new MuxTerminalSessionFactory(_nativeHost, new RecordingSessionFactory(new FakeTerminalSession()), null);
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var s = (MuxClientSession)_pane.Session!;
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        const int count = 129;
+        Emit(s.Id, string.Concat(Enumerable.Range(1, count).Select(i => $"\u001bPq#1;2;100;0;0#1!{i}~\u001b\\\r\n")));
+        Settle(s.Id);
+        TerminalBuffer buffer = _pane!.Buffer!;
+        Assert.Equal(SixelRasterPolicy.PresenterNativeVersion, buffer.SixelRasterPolicyVersion);
+        Assert.Equal(count, buffer.Images.Count);
+        object[] owners = buffer.Images.Select(image => image.ImageHandle).ToArray();
+        Assert.All(owners, owner => Assert.IsNotType<SixelSource>(owner));
+
+        TerminalStateSnapshot snapshot = OffThread(() => m.InvokeAsync(() => m.CaptureSnapshot(1000)));
+        Assert.Equal(count, snapshot.Sixels!.Count);
+        _pane.HandleMuxSnapshot(s, snapshot); // what a resync delivers
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(s.IsAttached);
+        Assert.DoesNotContain(TerminalPane.MuxDisconnectedBanner, MuxTestText.VisibleText(buffer));
+        Assert.Equal(owners, buffer.Images.Select(image => image.ImageHandle).ToArray()); // each image kept its decoded owner
+
+        // And the stream goes on into the restored buffer.
+        Emit(s.Id, "after the resync\r\n");
+        Settle(s.Id);
+        Assert.Contains("after the resync", MuxTestText.VisibleText(buffer));
     }
 
     [AvaloniaFact]

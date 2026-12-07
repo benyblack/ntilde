@@ -218,7 +218,9 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   so it cannot keep an exited session from being reaped. A reader that is slow but advancing is not
   affected (writes are sliced, so a large frame on a slow link shows progress). The wait runs from
   the refused frame until the resync snapshot that answers it is written, and is timed from its own
-  start, not from an idle connection's last write. A FileTransfer frame that does not fit the snapshot
+  start, not from an idle connection's last write. The snapshot takes the place of the catch-up
+  entry it answers, including when the child's exit resynchronises a subscriber before that
+  entry's callback has come, so the wait is one wait and is not timed anew from the exit. A FileTransfer frame that does not fit the snapshot
   account makes such a subscriber lag in the same way, where it disconnects any other client. A
   restore in the window clears a selection made on the rows it replaced; the selection is tied to
   the buffer contents it was made on (`TerminalBuffer.ContentEpoch`, changed under the write lock by
@@ -253,6 +255,15 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   the skipped output are not replayed one by one, since their text and times went with the output:
   one textless cycle stands for them, so the last exit code and the agent status are the daemon's,
   and it writes no history entry and raises no failure insight.
+  *Native SIXEL images:* a pane's image owners stay charged to the 256-placement / 64 MiB budget
+  until a later frame disposes them, and a restore used to reserve a second owner for every image
+  in the snapshot first. A pane showing more than half the budget (129 placements) therefore could
+  not restore a snapshot of the very images it showed, and on a resync let go of its session. A
+  restore now succeeds whenever the snapshot fits the budget on its own, without ever charging
+  more than the budget: an image the pane already shows keeps its decoded owner, and a new image
+  whose credit the outgoing owners still hold is restored with its source and layout and is given
+  its raster when that credit returns (`docs/sixel-native-layout.md`, "Import boundary"). Until
+  then that image draws nothing.
   **Known limits.** (1) *Scrollback past the attach's row count.* The window's scrollback after a
   resync, as after an attach, is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000
   by default), so a pane that keeps more history than that has less than the daemon does. Keeping

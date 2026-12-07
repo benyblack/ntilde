@@ -1798,8 +1798,11 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// </summary>
     private void Resync(IMuxFrameSink sink, bool announceExit, bool last = false)
     {
-        if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
-        EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
+        // At the exit the sink's callback has not come yet, and the lag is over all the same. Its wait is not cancelled
+        // here, though: the offer below takes that wait's place on the sink (IMuxFrameSink.OfferResync), so a connection
+        // that has stood still since the lag began goes on being timed from then. A sink that is dropped instead is told
+        // by Forget.
+        if (!_laggingSinks.Remove(sink, out (long Token, long FromOffset) lag)) return;
         if (BuildResyncFrame(sink, out long seq) is not { } frame) return;
 
         MuxOfferResult result;

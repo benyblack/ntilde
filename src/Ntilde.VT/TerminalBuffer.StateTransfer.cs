@@ -152,7 +152,9 @@ namespace Ntilde.VT
             // before a single field is written. The decoded blobs and the synchronized-output
             // timestamp come back with it because proving them well-formed *is* decoding them.
             using var prepared = PrepareStateImport(snapshot, decoder: null);
-            return ImportPreparedState(snapshot, prepared);
+            IReadOnlyList<Hyperlink> links = ImportPreparedState(snapshot, prepared);
+            AdmitAwaitingNativeSixels(decoder: null); // the owners this import replaced are disposed: their credit is back
+            return links;
         }
 
         /// <summary>
@@ -432,6 +434,8 @@ namespace Ntilde.VT
             // Replace old decoder handles through the snapshot-session retirement gate.
             // Retained SIXEL, Kitty and iTerm2 sources are restored at their transferred
             // positions below, undecoded; TerminalStateTransfer.Restore decodes them.
+            // A native owner the staged import adopts is taken out first: it goes on, under its new placement.
+            DetachAdoptedNativeSixelsNoLock(prepared);
             ClearImagePlacements();
             ClearRetainedKittyImages();
             var placementOrder = new Dictionary<TerminalImage, int>();
@@ -441,7 +445,7 @@ namespace Ntilde.VT
             if (prepared.NativeImages is { } nativeImages)
             {
                 SetNativeSixelCellMetrics(prepared.NativeMetrics);
-                ImportNativeSixelPlacementsNoLock(snapshot.Sixels ?? [], nativeImages, placementOrder, expiredRows);
+                ImportNativeSixelPlacementsNoLock(snapshot.Sixels ?? [], nativeImages, prepared.Adoptions, placementOrder, expiredRows);
                 prepared.Committed = true;
             }
             else ImportSixelState(snapshot, placementOrder, expiredRows);
@@ -450,14 +454,30 @@ namespace Ntilde.VT
         }
 
         private void ImportNativeSixelPlacementsNoLock(List<TerminalSixelImageState> states, List<TerminalImage> images,
-            Dictionary<TerminalImage, int> placementOrder, int expiredRows)
+            NativeSixelAdoption?[]? adoptions, Dictionary<TerminalImage, int> placementOrder, int expiredRows)
         {
             for (int i = 0; i < images.Count; i++)
             {
                 var image = images[i];
-                if (DiscardExpiredNativePlacement(image, expiredRows)) continue;
+                bool adopted = adoptions?[i] is not null;
+                if (adopted && !image.IsAltScreenImage && expiredRows > 0)
+                {
+                    // An adopted owner is a live, admitted one: when its rows expired it retires as any placement does.
+                    image.CellY -= expiredRows;
+                    if (DiscardImageBeforeOrigin(image)) { RetireImage(image); continue; }
+                }
+                else if (!adopted && DiscardExpiredNativePlacement(image, expiredRows)) continue;
+
                 if (states[i].Order is int order) placementOrder.Add(image, order);
+                if (adopted)
+                {
+                    // Already admitted, claimed and its source committed, under the placement this one replaces.
+                    _images.Add(image);
+                    continue;
+                }
+
                 if (!TryAddSixelPlacement(image)) throw new InvalidOperationException("Staged native placement lost its admission.");
+                if (image.AwaitsNativeAdmission) _hasSixelsAwaitingAdmission = true;
             }
         }
 

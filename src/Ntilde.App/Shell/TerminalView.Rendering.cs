@@ -63,7 +63,18 @@ namespace Ntilde.Shell
                 }
             }
             _retiredImageHandleScratch.Clear();
+
+            // Disposal is what returns native SIXEL admission credit. A placement that a snapshot restore left without
+            // its raster, because the owners just disposed still held the credit, can have it now. Posted: this runs
+            // inside a render pass, and an admission asks for a repaint.
+            if (AwaitingSixelDecoder is { } decoder)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => buffer.AdmitAwaitingNativeSixels(decoder()));
+            }
         }
+
+        /// <summary>The decoder that gives such a placement its owner: the pane's parser's. Null where nothing restores snapshots.</summary>
+        internal Func<Ntilde.VT.IImageDecoder?>? AwaitingSixelDecoder { get; set; }
 
         // Once a view switches streams, there is no next frame for the old buffer.
         // In-flight snapshots still own their handles through the usual retirement gate.

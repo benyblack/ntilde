@@ -107,6 +107,11 @@ namespace Ntilde.VT
             }
 
             IReadOnlyList<Hyperlink> links = buffer.ImportPreparedState(snapshot, prepared);
+
+            // A native placement that found no credit while the owners this restore replaced still held it: a headless
+            // destination has disposed those by now, so it gets its owner here. A renderer disposes its own at a later
+            // frame, and calls this again then.
+            buffer.AdmitAwaitingNativeSixels(parser.ImageDecoder);
             if (buffer.NativeSixelBudget is null) buffer.DecodeTransferredSixels(parser.ImageDecoder);
             buffer.DecodeTransferredImages(parser.ImageDecoder);
 

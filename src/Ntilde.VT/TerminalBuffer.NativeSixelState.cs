@@ -10,6 +10,12 @@ public partial class TerminalBuffer
     {
         internal required ValidatedBufferState Validated { get; set; }
         internal List<TerminalImage>? NativeImages { get; init; }
+
+        /// <summary>
+        /// Index-aligned with <see cref="NativeImages"/>: non-null where the staged placement takes over an owner the
+        /// destination already holds instead of a newly reserved one. Such an owner is never this import's to dispose.
+        /// </summary>
+        internal NativeSixelAdoption?[]? Adoptions { get; init; }
         internal TerminalBuffer? Owner { get; init; }
         internal SixelCellSize? NativeMetrics { get; init; }
         internal bool Committed { get; set; }
@@ -24,8 +30,12 @@ public partial class TerminalBuffer
             Disposed = true;
             if (Committed || NativeImages is null || Owner is not { } owner) return;
             bool queued = false;
-            foreach (var image in NativeImages)
-                queued |= owner.DisposeStagedSixel(image.ImageHandle);
+            for (int i = 0; i < NativeImages.Count; i++)
+            {
+                // An adopted owner belongs to a placement the destination still shows: rollback leaves it alone.
+                if (Adoptions?[i] is { } adoption) adoption.Spare.Dispose();
+                else if (NativeImages[i] is { } staged) queued |= owner.DisposeStagedSixel(staged.ImageHandle); // null: staging stopped before it
+            }
             NativeImages.Clear();
             if (queued)
             {
@@ -34,6 +44,12 @@ public partial class TerminalBuffer
             }
         }
     }
+
+    /// <summary>
+    /// A live native owner of the destination that a staged placement takes over (<see cref="StageAdoptableNativeSixels"/>),
+    /// and a provisional source of the same data to fall back on if that owner has left the buffer by the commit.
+    /// </summary>
+    internal sealed record NativeSixelAdoption(INativeSixelImage Handle, SixelSource Source, SixelSource Spare);
 
     private bool DisposeStagedSixel(object handle)
     {
@@ -78,17 +94,50 @@ public partial class TerminalBuffer
         }).ToList();
         if (!SixelSources.FitsRetentionSet(states.Count, states.Sum(state => (long)state.Source.Length)))
             throw StateTransferValidation.Reject(NativeSixelImportContext, "source retention cannot preserve the complete placement set");
+
+        // The one refusal credit can cause: a set this budget could not hold with nothing else charged. A set that
+        // passes is never refused for the credit the destination's outgoing owners still hold (see below).
+        if (!budget.WouldAdmitAlone(states.Where(state => !state.SourceOnly).Select(state =>
+                (state.NativeRaster?.CanvasWidth ?? 0, state.NativeRaster?.CanvasHeight ?? 0, state.Source.Length))))
+            throw StateTransferValidation.Reject(NativeSixelImportContext, "the placement set exceeds the admission budget on its own");
+
         var images = new List<TerminalImage>(states.Count);
+        for (int i = 0; i < states.Count; i++) images.Add(null!); // filled newest first below; rollback skips what was not reached
+        var adoptions = new NativeSixelAdoption?[states.Count];
+        Dictionary<string, Queue<NativeSixelAdoption>>? adoptable = null;
         var prepared = new PreparedStateImport
         {
             Validated = validated,
             NativeImages = images,
+            Adoptions = adoptions,
             Owner = this,
             NativeMetrics = snapshot.NativeSixelCellMetrics,
         };
         try
         {
-            foreach (var state in states) images.Add(CreateNativeImportedPlacement(state, budget, decoder));
+            // The destination's own owners stay charged until they are actually disposed, which is after this
+            // import (a renderer's are disposed at a later frame). Reserving a second owner for an image the
+            // destination already shows would therefore need its credit twice, and a buffer showing more than
+            // half the budget could not restore a snapshot of the very images it shows. So such an image keeps
+            // the owner it has, and reserves nothing.
+            adoptable = StageAdoptableNativeSixels(states);
+
+            // Newest first: where the credit left does not reach every placement, the ones nearest the screen get it.
+            for (int i = states.Count - 1; i >= 0; i--)
+            {
+                TerminalSixelImageState state = states[i];
+                if (!state.SourceOnly && adoptable is not null && adoptable.TryGetValue(state.Source, out var queue) && queue.TryDequeue(out var adoption))
+                {
+                    adoptions[i] = adoption;
+                    images[i] = NewNativeImportedPlacement(state, adoption.Handle, adoption.Source,
+                        StateTransferValidation.RequirePresent(state.NativeRaster, "native SIXEL raster"));
+                    continue;
+                }
+
+                images[i] = CreateNativeImportedPlacement(state, budget, decoder);
+            }
+
+            DisposeUnusedAdoptionSpares(adoptable);
             // Host decoding is a synchronous yield. Refresh the complete envelope validation
             // afterwards, before Resize/clear/commit, and never mix changed native DTOs with
             // wrappers already admitted from the previous facts. Caller-concurrent mutation
@@ -100,27 +149,191 @@ public partial class TerminalBuffer
         }
         catch
         {
+            DisposeUnusedAdoptionSpares(adoptable);
             prepared.Dispose();
             throw;
         }
+    }
+
+    private static void DisposeUnusedAdoptionSpares(Dictionary<string, Queue<NativeSixelAdoption>>? adoptable)
+    {
+        if (adoptable is null) return;
+        foreach (var queue in adoptable.Values)
+            while (queue.TryDequeue(out var unused)) unused.Spare.Dispose();
+    }
+
+    /// <summary>
+    /// Write lock held, before the destination's placements are cleared: takes the placements whose owners the staged
+    /// import adopts out of the list, so that clearing neither retires those owners nor their sources. An owner that
+    /// has left the buffer since staging (a resize between staging and commit can retire one) is not adopted: its
+    /// staged placement falls back to its spare source and waits for admission like any other without credit.
+    /// </summary>
+    private void DetachAdoptedNativeSixelsNoLock(PreparedStateImport prepared)
+    {
+        if (prepared.NativeImages is not { } images || prepared.Adoptions is not { } adoptions) return;
+        for (int i = 0; i < adoptions.Length; i++)
+        {
+            if (adoptions[i] is not { } adoption) continue;
+            int index = _images.FindIndex(image => ReferenceEquals(image.ImageHandle, adoption.Handle));
+            if (index >= 0 && ReferenceEquals(_images[index].SixelSource, adoption.Source) && adoption.Source.Data is not null)
+            {
+                _images.RemoveAt(index);
+                adoption.Spare.Dispose();
+                continue;
+            }
+
+            adoptions[i] = null;
+            images[i].ImageHandle = adoption.Spare;
+            images[i].SixelSource = adoption.Spare;
+            images[i].AwaitsNativeAdmission = true;
+        }
+    }
+
+    private bool _hasSixelsAwaitingAdmission; // write lock to set, read racily as a hint
+
+    /// <summary>
+    /// Gives the placements a state import restored without their raster (<see cref="TerminalImage.AwaitsNativeAdmission"/>)
+    /// an owner, as far as admission credit has come back, newest first. Call outside VT locks, where the host's decoder
+    /// may run: a restore calls it once it has committed, when a headless destination's replaced owners are already
+    /// disposed, and a host whose owners are disposed later (a renderer, at a frame) calls it after each such disposal.
+    /// Reserves like a parse does, and never beyond the budget: with no credit it changes nothing and can be called again.
+    /// </summary>
+    /// <returns>How many placements were given an owner.</returns>
+    public int AdmitAwaitingNativeSixels(IImageDecoder? decoder)
+    {
+        if (NativeSixelBudget is not { } budget || !Volatile.Read(ref _hasSixelsAwaitingAdmission) || CurrentThreadHoldsBufferLock) return 0;
+        if (decoder is not null and not INativeSixelDecoder) return 0;
+
+        var waiting = new List<(TerminalImage Image, SixelSource Source, SixelRasterIntent Intent)>();
+        Lock.EnterWriteLock();
+        try
+        {
+            foreach (TerminalImage image in _images)
+            {
+                if (image.AwaitsNativeAdmission && image.NativeRaster is { } intent && image.ImageHandle is SixelSource source && ReferenceEquals(image.SixelSource, source))
+                    waiting.Add((image, source, intent));
+            }
+
+            if (waiting.Count == 0) Volatile.Write(ref _hasSixelsAwaitingAdmission, false);
+        }
+        finally { Lock.ExitWriteLock(); }
+
+        int admitted = 0;
+        for (int i = waiting.Count - 1; i >= 0; i--)
+        {
+            (TerminalImage image, SixelSource source, SixelRasterIntent intent) = waiting[i];
+            if (source.Data is not { } data) continue; // its source expired: there is nothing left to decode
+            if (budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, data.Length) is not { } allocation) break;
+
+            INativeSixelImage? owner;
+            try
+            {
+                owner = decoder is INativeSixelDecoder native ? native.DecodeNativeSixel(source, allocation) : new NativeSixelSourceOwner(source, allocation);
+            }
+            catch (Exception ex)
+            {
+                // A failed decoder may still own storage: its charge stays, as at parse time.
+                TerminalLogger.Debug($"[SIXEL] Native decoder contract failed on a deferred admission: {ex.Message}");
+                break;
+            }
+
+            if (owner is null)
+            {
+                budget.CompleteDisposal(allocation);
+                continue;
+            }
+
+            bool published = false;
+            if (ReferenceEquals(owner.Allocation, allocation) && ReferenceEquals(owner.Source, source))
+            {
+                Lock.EnterWriteLock();
+                try
+                {
+                    if (image.AwaitsNativeAdmission && ReferenceEquals(image.ImageHandle, source) && _images.Contains(image) && TryAdmitImageHandle(owner))
+                    {
+                        image.ImageHandle = owner;
+                        image.AwaitsNativeAdmission = false;
+                        published = true;
+                    }
+                }
+                finally { Lock.ExitWriteLock(); }
+            }
+
+            if (published) admitted++;
+            else RetireUnplacedNativeSixel(owner); // the placement left meanwhile: the owner is retired, still charged until disposed
+        }
+
+        if (admitted > 0)
+        {
+            DisposeRetiredHeadlessSixelSources();
+            Invalidate();
+        }
+
+        return admitted;
+    }
+
+    /// <summary>
+    /// The destination's live native owners an import may take over, by source data, each with a spare provisional
+    /// source; null when there are none. Read lock only, before any host callback. An owner qualifies when exactly one
+    /// placement shows it, its source is still retained, and it has neither failed nor been disposed.
+    /// </summary>
+    private Dictionary<string, Queue<NativeSixelAdoption>>? StageAdoptableNativeSixels(List<TerminalSixelImageState> states)
+    {
+        if (states.Count == 0) return null;
+        var wanted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var state in states) if (!state.SourceOnly) wanted.Add(state.Source);
+        if (wanted.Count == 0) return null;
+
+        Dictionary<string, Queue<NativeSixelAdoption>>? adoptable = null;
+        Lock.EnterReadLock();
+        try
+        {
+            var seen = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+            foreach (TerminalImage image in _images)
+                seen[image.ImageHandle] = seen.GetValueOrDefault(image.ImageHandle) + 1;
+            foreach (TerminalImage image in _images)
+            {
+                if (image.ImageHandle is not INativeSixelImage native || image.SixelSource is not { Data: { } data } source ||
+                    !ReferenceEquals(native.Source, source) || seen[native] != 1 || !wanted.Contains(data) ||
+                    !ReferenceEquals(native.Allocation.Owner, NativeSixelBudget) || !native.Allocation.Owner.IsActive(native.Allocation) ||
+                    native.DecodeState is NativeSixelDecodeState.Failed or NativeSixelDecodeState.Disposed) continue;
+                adoptable ??= new(StringComparer.Ordinal);
+                if (!adoptable.TryGetValue(data, out var queue)) adoptable[data] = queue = new();
+                queue.Enqueue(new NativeSixelAdoption(native, source, SixelSources.CreateProvisional(data)));
+            }
+        }
+        finally { Lock.ExitReadLock(); }
+        return adoptable;
     }
 
     /// <summary>Builds an unpublished placement from private facts and a bounded owner; it commits no retained source.</summary>
     private TerminalImage CreateNativeImportedPlacement(TerminalSixelImageState state, NativeSixelBudget budget, IImageDecoder? decoder)
     {
         var intent = StateTransferValidation.RequirePresent(state.NativeRaster, "native SIXEL raster");
-        SixelSource source;
-        object handle;
         if (state.SourceOnly)
         {
-            source = SixelSources.CreateProvisional(state.Source);
-            handle = source;
+            SixelSource sourceOnly = SixelSources.CreateProvisional(state.Source);
+            return NewNativeImportedPlacement(state, sourceOnly, sourceOnly, intent);
         }
-        else
+
+        // The set fits the budget on its own (PrepareStateImport), so no credit here means the destination's
+        // outgoing owners hold it. They return it when they are disposed, after this import: until then the
+        // placement is what one parsed under the same pressure is, its source and its layout, and it is given
+        // its raster as soon as the credit is back (AdmitAwaitingNativeSixels).
+        if (budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, state.Source.Length) is not { } allocation)
         {
-            handle = CreateNativeImportOwner(state.Source, intent, budget, decoder, out source);
+            SixelSource waiting = SixelSources.CreateProvisional(state.Source);
+            TerminalImage image = NewNativeImportedPlacement(state, waiting, waiting, intent);
+            image.AwaitsNativeAdmission = true;
+            return image;
         }
-        return new(handle, state.X, state.Y, state.Width, state.Height)
+
+        object handle = CreateNativeImportOwner(state.Source, allocation, budget, decoder, out SixelSource source);
+        return NewNativeImportedPlacement(state, handle, source, intent);
+    }
+
+    private static TerminalImage NewNativeImportedPlacement(TerminalSixelImageState state, object handle, SixelSource source, SixelRasterIntent intent) =>
+        new(handle, state.X, state.Y, state.Width, state.Height)
         {
             IsSixelImage = true,
             IsAltScreenImage = state.Alt,
@@ -130,14 +343,11 @@ public partial class TerminalBuffer
             ClipBottomRows = state.ClipBottom,
             ClipRightColumns = state.ClipRight,
         };
-    }
 
-    /// <summary>Reserves before invoking the host and retains unknown failed allocations rather than crediting unproved disposal.</summary>
-    private INativeSixelImage CreateNativeImportOwner(string data, SixelRasterIntent intent, NativeSixelBudget budget,
+    /// <summary>Invokes the host for a reserved owner and retains unknown failed allocations rather than crediting unproved disposal.</summary>
+    private INativeSixelImage CreateNativeImportOwner(string data, NativeSixelAllocation allocation, NativeSixelBudget budget,
         IImageDecoder? decoder, out SixelSource source)
     {
-        var allocation = budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, data.Length)
-            ?? throw StateTransferValidation.Reject(NativeSixelImportContext, "outstanding owners leave insufficient admission credit");
         source = SixelSources.CreateProvisional(data);
         if (decoder is null) return new NativeSixelSourceOwner(source, allocation);
         if (decoder is not INativeSixelDecoder native)

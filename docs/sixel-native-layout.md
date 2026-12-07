@@ -94,9 +94,36 @@ pre-admitted owners from the destination's existing budget; old retired/pinned
 owners retain their charges. A source-only placement keeps its encoded source
 and native layout across restore without reserving decoded raster storage.
 Other placements require admission for both their source and raster work.
-If the complete set does not fit its respective limits, import refuses before
-changing the destination. Direct native buffer import
-requires matching geometry; whole Restore stages first, then resizes.
+If the complete set does not fit its respective limits on its own, with nothing
+else charged, import refuses before changing the destination. Direct native
+buffer import requires matching geometry; whole Restore stages first, then
+resizes.
+
+A set that does fit on its own is never refused for the credit the
+destination's outgoing owners still hold (they keep it until they are actually
+disposed, which is after the import), and the import still never charges more
+than the budget:
+
+- **An image the destination already shows keeps its owner.** A staged
+  placement whose source is the source of a live native placement, shown by
+  exactly one placement and neither failed nor disposed, adopts that owner: no
+  second reservation and no second decode. At the commit the old placement
+  leaves the list without being retired and the new one takes its place. An
+  owner that has left the buffer by then (the resize between staging and
+  commit can retire one) is not adopted, and its placement waits as below. A
+  restore that is refused leaves an adopted owner with the placement that shows
+  it.
+- **A placement with no credit left waits for it.** Staging runs newest first,
+  so the placements nearest the screen take what credit there is. One that
+  finds none is restored with its source and layout and no raster, which is
+  what a placement parsed under the same pressure is, and is marked as
+  waiting. `TerminalBuffer.AdmitAwaitingNativeSixels` gives the waiting ones
+  their owners as far as credit has come back, outside VT locks: Restore calls
+  it once it has committed, when a headless destination's replaced owners are
+  already disposed, and a renderer calls it after each frame-boundary disposal.
+  Only what an import deferred is admitted this way. A placement the stream
+  itself could not get credit for, or one a snapshot reports as source-only,
+  stays as it is.
 
 A host decoder is a synchronous precommit yield. After the last callback,
 Restore revalidates the full buffer/parser envelope and canonical agreement,

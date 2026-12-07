@@ -59,6 +59,27 @@ internal sealed class NativeSixelBudget
     }
 
     /// <summary>
+    /// Whether <see cref="TryReserve"/> would admit every one of <paramref name="rasters"/> with nothing else charged:
+    /// the set fits this budget on its own. Charges nothing. A state import asks before it stages anything, since
+    /// a set that passes is never refused for the credit that the destination's outgoing owners still hold.
+    /// </summary>
+    internal bool WouldAdmitAlone(IEnumerable<(int Width, int Height, int SourceChars)> rasters)
+    {
+        int placements = 0;
+        long bytes = 0;
+        foreach ((int width, int height, int sourceChars) in rasters)
+        {
+            if (width is < 1 or > SixelGeometry.DefaultMaxPixelDimension ||
+                height is < 1 or > SixelGeometry.DefaultMaxPixelDimension ||
+                sourceChars is < 1 or > SixelSourceBudget.DefaultMaxChars) return false;
+            long pixels = (long)width * height;
+            bytes += pixels * sizeof(uint) + pixels * sizeof(ushort) + (SixelGeometry.DefaultMaxPaletteRegister + 1L) * sizeof(uint);
+            if (++placements > _maxPlacements || bytes > _maxBytes) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// Claims the reserved first placement or charges a live alias without charging its pixels twice.
     /// All alias charges remain until the shared owner is actually disposed.
     /// </summary>

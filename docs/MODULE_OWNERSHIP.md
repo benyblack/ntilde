@@ -367,7 +367,10 @@ invariant changes.
   images retain cell-envelope sizing. The 256-placement/64 MiB admission budget spans
   deferred, live, retired and pinned owners. Actual disposal returns credit after
   the snapshot gate. Import stages bounded owners and revalidates after the decoder
-  callback. Export refuses a partial native snapshot when retained source is missing.
+  callback. It refuses only a set that exceeds the budget on its own: an image the
+  destination already shows keeps its owner, and a placement whose credit the outgoing
+  owners still hold waits for it (`AdmitAwaitingNativeSixels`) instead of being reserved
+  over the budget. Export refuses a partial native snapshot when retained source is missing.
   See the [layout and transfer contract](sixel-native-layout.md).
 - All read access requires holding `TerminalBuffer.Lock`; reads without the lock throw via `AssertLockHeld`
   Exception: `RuntimeForeground` and `RuntimeBackground` each read one immutable,
