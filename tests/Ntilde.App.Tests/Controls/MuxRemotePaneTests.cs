@@ -571,6 +571,46 @@ public sealed class MuxRemotePaneTests : IDisposable
         Assert.DoesNotContain(Unwrapped(TerminalPane.RemoteAgentOpenedLine), Unwrapped(Text(pane)), StringComparison.Ordinal);
     }
 
+    /// <summary>Another client of a session, as far as the daemon can tell: it takes every frame.</summary>
+    private sealed class AcceptingSink : IMuxFrameSink
+    {
+        public bool TryEnqueue(MuxOutboundFrame frame) => true;
+    }
+
+    /// <summary>
+    /// A remote pane that cannot restore a resync lets go of its session with the link still up, and Enter takes that
+    /// same session back, although another client shares it: the reattach is the pane's own session after a drop
+    /// (joined Shared), not a first attach that a second client would turn into a fresh shell.
+    /// </summary>
+    [AvaloniaFact]
+    public void A_resync_a_remote_pane_cannot_restore_is_followed_by_a_reattach_of_its_own_session()
+    {
+        TerminalPane pane = ShowPane();
+        MuxClientSession session = Attached(pane);
+        Guid id = session.Id;
+        HeadlessTerminalSession onDaemon = OnDaemon(id);
+        Shell(id).Emit("before\r\n");
+        AssertPaneEqualsDaemon(pane, id, "before the resync");
+
+        // Another client shares the shell, as a second window on the same remote host would.
+        onDaemon.PostAttach(new AcceptingSink(), 1, 100, MuxTestHost.DefaultPresentation, MuxProtocol.MaxFrameBytes);
+        Ntilde.VT.TerminalStateSnapshot snapshot = Task.Run(() => onDaemon.InvokeAsync(() => onDaemon.CaptureSnapshot(100)), Ct).GetAwaiter().GetResult();
+        snapshot.Rows = 0; // no restore accepts it
+
+        pane.HandleMuxSnapshot(session, snapshot);
+
+        Assert.False(session.IsAttached);
+        ShowsBanner(pane, TerminalPane.RemoteAbandonedBanner(Host));
+        PumpUntil(() => onDaemon.AttachedClients == 1, "the pane's own subscription is gone; the other client's stays");
+
+        PressEnter(pane);
+
+        PumpUntil(() => pane.Session is MuxClientSession { IsAttached: true } again && !ReferenceEquals(again, session), "the pane attached again");
+        Assert.Equal(id, ((MuxClientSession)pane.Session!).Id); // its own shell, not a fresh one
+        PumpUntil(() => onDaemon.AttachedClients == 2, "both clients are on the session");
+        AssertPaneEqualsDaemon(pane, id, "after the reattach");
+    }
+
     /// <summary>
     /// #631 (Codex review of #633): an agent's tab that connected, lost its link, and whose automatic reconnect gave up
     /// because signing in needs the user, tells the agent so - as a tab that never connected does - and says an agent

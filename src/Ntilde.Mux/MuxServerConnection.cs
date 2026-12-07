@@ -228,14 +228,16 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// (<see cref="_resyncFrames"/>). Several panes of one window can catch up together, and a snapshot that does not
     /// fit beside the resync snapshots still queued is no reason to drop the client (as it is for an attach's,
     /// <see cref="TryEnqueue"/>): it is not taken, and the session is told when everything queued now has been written,
-    /// to take a new one then.
+    /// to take a new one then. The last snapshot of a session that is ending (<paramref name="final"/>) cannot wait,
+    /// and must not be what ends the connection for the window's other panes either: it is taken over the bound, on
+    /// this same account.
     /// </summary>
-    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
+    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token, bool final = false)
     {
         lock (_gate)
         {
             if (_closed || _closeAfterFlush) return MuxOfferResult.Refused;
-            if (_queuedResyncBytes == 0 || _queuedResyncBytes + frame.Length <= _server.Options.MaxQueuedSnapshotBytes)
+            if (final || _queuedResyncBytes == 0 || _queuedResyncBytes + frame.Length <= _server.Options.MaxQueuedSnapshotBytes)
             {
                 NoteWaitBeginsLocked();
                 _resyncFrames.Add(frame, observer); // before the enqueue: Account charges by it
@@ -330,7 +332,7 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         if (!bulk && ChargedAsOutputLocked(frame))
         {
             if (_queuedOutputBytes + frame.Length <= limit) return true;
-            if (!_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own)) return _queuedOutputBytes == 0 || _queuedOutputBytes <= 2 * limit;
+            if (!_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own)) return _queuedOutputBytes == 0 || _queuedOutputBytes + frame.Length <= 2 * limit;
             return own + frame.Length <= limit / QuietSessionShare && _queuedOutputBytes + frame.Length <= 2 * limit;
         }
 

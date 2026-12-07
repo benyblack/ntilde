@@ -167,6 +167,12 @@ public sealed class HeadlessResyncTests
             slow.CatchUp(); // the callback of the lag the exit already ended
             await mux.InvokeAsync(() => 0);
             Assert.Equal(["Snapshot@0", "Snapshot@10", "Exited:7"], slow.Recorded.Described);
+
+            // The subscription then ends with the session, while that snapshot may still be on its way: the sink is
+            // told nobody waits for it, although it had stopped lagging.
+            int cancelled = slow.CatchUpCancellations;
+            mux.Kill();
+            await TestWait.UntilAsync(() => slow.CatchUpCancellations == cancelled + 1, "the departing subscriber's wait was cancelled");
         }
     }
 
@@ -246,7 +252,7 @@ public sealed class HeadlessResyncTests
             mux.Kill(); // the session ends here: there is no later turn for a resync that found no room
             await TestWait.UntilAsync(() => slow.Recorded.Described.Any(d => d.StartsWith("Exited:", StringComparison.Ordinal)), "the exit was announced");
 
-            // The final screen first, offered as an attach's snapshot is, then the exit: nothing else, and each once.
+            // The final screen first, taken although the sink had no room for a resync, then the exit: nothing else, and each once.
             IReadOnlyList<string> frames = slow.Recorded.Described;
             Assert.Equal(3, frames.Count);
             Assert.Equal(["Snapshot@0", "Snapshot@2"], frames.Take(2));
