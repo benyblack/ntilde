@@ -34,9 +34,9 @@ internal sealed class LaggingFrameSink : IMuxFrameSink
         return MuxOfferResult.Lagging;
     }
 
-    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
+    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token, bool final = false)
     {
-        if (!NoRoomForResync) return TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
+        if (final || !NoRoomForResync) return TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
         lock (_gate) _waiting.Add((observer, token));
         return MuxOfferResult.Lagging;
     }

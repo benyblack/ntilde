@@ -59,6 +59,34 @@ replay parity prevents silent behavioral drift.
 
 ## Install
 
+**macOS and Linux**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/benyblack/ntilde/main/install.sh | sh
+```
+
+**Windows** (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/benyblack/ntilde/main/install.ps1 | iex
+```
+
+Both scripts download the latest release from GitHub and, when GitHub's API answers, check it
+against the SHA-256 GitHub recorded for it before they install anything. They install the
+self-updating builds:
+
+- **macOS (Apple silicon):** the `.pkg`, into `~/Applications` with no password. If Ntilde is
+  already in `/Applications`, or you set `NTILDE_SYSTEM=1`, it goes to `/Applications` and asks
+  for your password.
+- **Linux (x64 and arm64, glibc 2.35+):** the AppImage, as `~/Applications/Ntilde.AppImage`,
+  linked from `~/.local/bin/ntilde`, with an app-menu entry. The script tells you if FUSE 2 is
+  missing (see the AppImage notes below).
+- **Windows (x64):** the per-user installer. No admin prompt.
+
+Set `NTILDE_VERSION=v0.15.2` to install a given release, or `NTILDE_DRY_RUN=1` to download and
+verify without installing. Run the same command again to upgrade. To install by hand, or to use the
+`.deb`, Arch package or portable builds, read on.
+
 GitHub release assets are produced as Native AOT bundles for `win-x64`,
 `linux-x64`, `linux-arm64` and `osx-arm64`. Every release runs the gating unit-test
 lane on all three OSes before any bundle is published.

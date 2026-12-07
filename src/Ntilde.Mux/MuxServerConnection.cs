@@ -83,7 +83,7 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// brought back in step never uses up the room an attach's snapshot or a <c>readScreen</c> reply needs: those end
     /// the connection when they do not fit, and a resync must not be what makes them not fit.
     /// </summary>
-    private readonly HashSet<MuxOutboundFrame> _resyncFrames = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<MuxOutboundFrame, IMuxLagObserver?> _resyncFrames = new(ReferenceEqualityComparer.Instance); // the session each is for; null once that session no longer waits for it
     private long _queuedResyncBytes;
 
     /// <summary>
@@ -228,17 +228,19 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// (<see cref="_resyncFrames"/>). Several panes of one window can catch up together, and a snapshot that does not
     /// fit beside the resync snapshots still queued is no reason to drop the client (as it is for an attach's,
     /// <see cref="TryEnqueue"/>): it is not taken, and the session is told when everything queued now has been written,
-    /// to take a new one then.
+    /// to take a new one then. The last snapshot of a session that is ending (<paramref name="final"/>) cannot wait,
+    /// and must not be what ends the connection for the window's other panes either: it is taken over the bound, on
+    /// this same account.
     /// </summary>
-    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token)
+    public MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token, bool final = false)
     {
         lock (_gate)
         {
             if (_closed || _closeAfterFlush) return MuxOfferResult.Refused;
-            if (_queuedResyncBytes == 0 || _queuedResyncBytes + frame.Length <= _server.Options.MaxQueuedSnapshotBytes)
+            if (final || _queuedResyncBytes == 0 || _queuedResyncBytes + frame.Length <= _server.Options.MaxQueuedSnapshotBytes)
             {
                 NoteWaitBeginsLocked();
-                _resyncFrames.Add(frame); // before the enqueue: Account charges by it
+                _resyncFrames.Add(frame, observer); // before the enqueue: Account charges by it
                 EnqueueLocked(frame);
                 return MuxOfferResult.Accepted;
             }
@@ -254,7 +256,7 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// Caller holds <see cref="_gate"/>. A session waits on this connection while it has a catch-up entry or a resync
     /// snapshot that is not written yet: from the refused frame until the snapshot that answers it is on the wire.
     /// </summary>
-    private bool IsWaitedOnLocked => _caughtUp.Count > 0 || _resyncFrames.Count > 0;
+    private bool IsWaitedOnLocked => _caughtUp.Count > 0 || _resyncFrames.Values.Any(static observer => observer is not null);
 
     /// <summary>Caller holds <see cref="_gate"/>, before it adds what makes a session wait: a wait that begins now is timed from now, not from the last write of an idle connection.</summary>
     private void NoteWaitBeginsLocked()
@@ -294,13 +296,20 @@ internal sealed class MuxServerConnection : IMuxFrameSink
 
     /// <summary>
     /// A session no longer waits for this connection to catch up (<see cref="IMuxFrameSink.CancelCatchUp"/>): its entries
-    /// leave <see cref="_caughtUp"/>, so a pane that detached while lagging does not leave the connection looking
-    /// waited on, and open to the stall check, on behalf of nobody.
+    /// leave <see cref="_caughtUp"/>, and a resync snapshot of its that is not written yet no longer counts as waited
+    /// for, so a pane that detached does not leave the connection open to the stall check on behalf of nobody.
     /// </summary>
     public void CancelCatchUp(IMuxLagObserver observer)
     {
         lock (_gate)
         {
+            // A resync snapshot of that session still queued or in flight stays charged until it is written, but
+            // nobody waits for it any more.
+            foreach (MuxOutboundFrame frame in _resyncFrames.Where(entry => ReferenceEquals(entry.Value, observer)).Select(static entry => entry.Key).ToArray())
+            {
+                _resyncFrames[frame] = null;
+            }
+
             if (_caughtUp.Count == 0) return;
             (long After, IMuxLagObserver Observer, long Token)[] kept = _caughtUp.Where(wait => !ReferenceEquals(wait.Observer, observer)).ToArray();
             if (kept.Length == _caughtUp.Count) return;
@@ -323,7 +332,7 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         if (!bulk && ChargedAsOutputLocked(frame))
         {
             if (_queuedOutputBytes + frame.Length <= limit) return true;
-            if (!_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own)) return _queuedOutputBytes == 0 || _queuedOutputBytes <= 2 * limit;
+            if (!_queuedOutputBySession.TryGetValue(OutputSession(frame), out long own)) return _queuedOutputBytes == 0 || _queuedOutputBytes + frame.Length <= 2 * limit;
             return own + frame.Length <= limit / QuietSessionShare && _queuedOutputBytes + frame.Length <= 2 * limit;
         }
 
@@ -351,7 +360,7 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// </summary>
     private void Account(MuxOutboundFrame frame, long delta)
     {
-        if (_resyncFrames.Count > 0 && _resyncFrames.Contains(frame))
+        if (_resyncFrames.Count > 0 && _resyncFrames.ContainsKey(frame))
         {
             _queuedResyncBytes += delta;
             if (delta < 0) _resyncFrames.Remove(frame); // refunded once: written, or dropped with the queue

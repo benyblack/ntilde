@@ -1140,9 +1140,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
 
         if (terminal)
         {
-            // The session ends here, so nothing will send a still-lagging subscriber the exit it was not sent above
-            // (now, or when the child exited before it was killed). It goes without its final screen.
-            if (_laggingSinks.Count > 0) Broadcast(ExitedFrame(), sink => _laggingSinks.ContainsKey(sink));
+            // The session ends here, so a subscriber still lagging (its resync found no room, now or when the child
+            // exited before it was killed) has no later turn: it is given its final screen, room or not, and then the
+            // exit it was not sent above.
+            foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) Resync(sink, announceExit: true, last: true);
             ForgetAll();
             PublishAttachedCount();
 
@@ -1385,7 +1386,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _sixelLayoutSinks.Remove(sink);
         _attachRequestIds.Remove(sink);
         _snapshotLimits.Remove(sink);
-        EndLag(sink);
+        if (!EndLag(sink)) CancelCatchUp(sink); // not lagging, but a resync snapshot of this session may still be on its way to it
         if (_kittyBySink.Remove(sink)) RecomputeKitty();
         ReportSubscription(sink, subscribed: false, readOnly: false);
     }
@@ -1429,12 +1430,20 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// </summary>
     private void ForgetAll()
     {
-        foreach (IMuxFrameSink sink in _subscribers) ReportSubscription(sink, subscribed: false, readOnly: false);
+        foreach (IMuxFrameSink sink in _subscribers)
+        {
+            ReportSubscription(sink, subscribed: false, readOnly: false);
+
+            // Every one of them, not only the lagging: a resync snapshot already handed over may still be on its way to
+            // a subscriber that no longer lags, and nobody waits for it once the subscription is gone.
+            CancelCatchUp(sink);
+        }
+
         _subscribers.Clear();
         _readOnlySinks.Clear();
         _attachRequestIds.Clear();
         _snapshotLimits.Clear();
-        foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) EndLag(sink);
+        _laggingSinks.Clear();
         _kittyBySink.Clear();
         _keyboardCapabilitySinks.Clear();
         _sixelLayoutSinks.Clear();
@@ -1754,9 +1763,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// Parse thread only: the one way a subscriber stops lagging without its callback having been what ended it. The
     /// sink is told, so it does not go on counting this session among those waiting on it.
     /// </summary>
-    private void EndLag(IMuxFrameSink sink)
+    private bool EndLag(IMuxFrameSink sink)
     {
-        if (!_laggingSinks.Remove(sink)) return;
+        if (!_laggingSinks.Remove(sink)) return false;
+        CancelCatchUp(sink);
+        return true;
+    }
+
+    private void CancelCatchUp(IMuxFrameSink sink)
+    {
         try { sink.CancelCatchUp(this); }
         catch (Exception ex) { Log($"[Mux] session {Id}: cancelling a catch-up wait failed: {ex.Message}"); }
     }
@@ -1778,33 +1793,17 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// client did before resync existed; one that only has no room for it now (<see cref="IMuxFrameSink.OfferResync"/>)
     /// goes on lagging and is given a new one later. <paramref name="announceExit"/>: a subscriber whose resync waited
     /// past the child's exit was not sent <c>exited</c> then, and gets it here, after its final screen.
+    /// <paramref name="last"/>: the session is ending, so there is no later; the sink takes the snapshot whatever room
+    /// it has, on the resync account.
     /// </summary>
-    private void Resync(IMuxFrameSink sink, bool announceExit)
+    private void Resync(IMuxFrameSink sink, bool announceExit, bool last = false)
     {
         if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
         EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
-        MuxOutboundFrame frame;
-        long seq;
-        try
-        {
-            (int rows, int limit) = _snapshotLimits[sink];
-            TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
-            seq = snapshot.StreamSeq;
-            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
-            if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
-            frame = MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
-        }
-        catch (Exception ex)
-        {
-            Log($"[Mux] session {Id}: a client that fell behind the output could not be resynchronised ({ex.Message}); dropping it as too slow");
-            if (_subscribers.Remove(sink)) DropRefusingSink(sink);
-            try { sink.DropAsTooSlow(); }
-            catch (Exception drop) { Log($"[Mux] session {Id}: dropping a too-slow client failed: {drop.Message}"); }
-            return;
-        }
+        if (BuildResyncFrame(sink, out long seq) is not { } frame) return;
 
         MuxOfferResult result;
-        try { result = sink.OfferResync(frame, this, _lagToken + 1); }
+        try { result = OfferResyncFrame(sink, frame, last); }
         finally { frame.Release(); }
         if (result == MuxOfferResult.Lagging)
         {
@@ -1820,10 +1819,45 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         }
 
         if (announceExit && IsExited) Offer(sink, ExitedFrame());
+        ReportResync(seq, Math.Max(0, seq - lag.FromOffset));
+    }
 
-        // Reported, not silent: the client's window skipped output. Bounded, because a long flood resyncs several times a second.
+    /// <summary>
+    /// Parse thread only: the Snapshot frame a resync of <paramref name="sink"/> sends, at stream offset
+    /// <paramref name="seq"/>. Null when it cannot be built or is over the size its attach allowed: the sink has then been
+    /// dropped as too slow.
+    /// </summary>
+    private MuxOutboundFrame? BuildResyncFrame(IMuxFrameSink sink, out long seq)
+    {
+        seq = 0;
+        try
+        {
+            (int rows, int limit) = _snapshotLimits[sink];
+            TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
+            seq = snapshot.StreamSeq;
+            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+            if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
+            return MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
+        }
+        catch (Exception ex)
+        {
+            Log($"[Mux] session {Id}: a client that fell behind the output could not be resynchronised ({ex.Message}); dropping it as too slow");
+            if (_subscribers.Remove(sink)) DropRefusingSink(sink);
+            try { sink.DropAsTooSlow(); }
+            catch (Exception drop) { Log($"[Mux] session {Id}: dropping a too-slow client failed: {drop.Message}"); }
+            return null;
+        }
+    }
+
+    /// <summary>A resync snapshot waits for room (<see cref="IMuxFrameSink.OfferResync"/>); the last one of an ending session cannot, and is taken whatever the room.</summary>
+    private MuxOfferResult OfferResyncFrame(IMuxFrameSink sink, MuxOutboundFrame frame, bool last) =>
+        sink.OfferResync(frame, this, _lagToken + 1, final: last);
+
+    /// <summary>Reported, not silent: the client's window skipped output. Bounded, because a long flood resyncs several times a second.</summary>
+    private void ReportResync(long seq, long skippedBytes)
+    {
         _resyncsSinceLog++;
-        _resyncBytesSinceLog += Math.Max(0, seq - lag.FromOffset);
+        _resyncBytesSinceLog += skippedBytes;
         long now = Environment.TickCount64;
         if (now - _resyncLoggedAtMs < ResyncLogIntervalMs) return;
         Log($"[Mux] session {Id}: a client fell behind the output and was resynchronised by snapshot at stream offset {seq} ({_resyncsSinceLog} resync(s), {_resyncBytesSinceLog} stream bytes not sent to it, since the last report)");
