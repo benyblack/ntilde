@@ -67,6 +67,7 @@ namespace Ntilde.Shell
                     _selection.Start = (row, col);
                     _selection.End = (row, col);
                     _selection.IsActive = true;
+                    StampSelection();
                     _isSelecting = true;
                     if (_promptClicksEnabled && e.Pointer.Type == PointerType.Mouse && e.KeyModifiers == KeyModifiers.None
                         && point.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed

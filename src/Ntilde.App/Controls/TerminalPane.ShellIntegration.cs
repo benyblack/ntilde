@@ -181,6 +181,168 @@ namespace Ntilde.Controls
             ArmShellIntegrationTracker();
         }
 
+        // ── Stream state a restore must bring in step ────────────────────────────
+        //
+        // All parse thread (the mux delivery thread for a pane on a daemon), written by the parser's
+        // callbacks: what this pane's own parser has seen of the stream. A snapshot restore compares
+        // them with what the daemon's parser has seen (ReconcileStreamState).
+
+        /// <summary>The last OSC 133 lifecycle mark this pane's parser raised: a <c>TerminalShellIntegrationState.Phase*</c> value.</summary>
+        private int _shellPhase = TerminalShellIntegrationState.PhaseNone;
+
+        /// <summary>
+        /// How many <c>C</c> marks the session's stream has carried, as far as this pane has followed it: the daemon's
+        /// count at the last restore, plus every one parsed since.
+        /// </summary>
+        private long _shellCommands;
+
+        /// <summary>The directory this pane's parser last reported (OSC 7).</summary>
+        private string? _streamWorkingDirectory;
+
+        /// <summary>Set while <see cref="ReconcileShellIntegration"/> raises the mark callbacks itself.</summary>
+        private ShellMarkReplay _shellMarkReplay;
+
+        private enum ShellMarkReplay
+        {
+            /// <summary>The parser raised the mark: it is in the stream, at the cursor.</summary>
+            None,
+
+            /// <summary>Replayed for a command this pane saw accepted: its text and its start time are the pane's own.</summary>
+            SeenCommand,
+
+            /// <summary>Replayed for a command that started in output this pane never parsed.</summary>
+            UnseenCommand,
+        }
+
+        internal int ShellPhaseForTest => _shellPhase;
+
+        /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
+        private void ResetStreamState()
+        {
+            _shellPhase = TerminalShellIntegrationState.PhaseNone;
+            _shellCommands = 0;
+            _streamWorkingDirectory = null;
+        }
+
+        /// <summary>
+        /// Parse thread, right after a snapshot was restored into this pane's buffer and parser (an attach, or a resync
+        /// that stands in for output the daemon did not send): brings the state that only this pane's parser callbacks
+        /// set to where it would be had the pane parsed every byte up to the snapshot.
+        /// </summary>
+        /// <remarks>
+        /// The buffer and the parser are already there (<c>TerminalStateTransfer.Restore</c>), tracked OSC 133 marks
+        /// included. What is left is what the callbacks feed: the tab title, the working directory, and the command
+        /// cycle that Command Assist, the agent status and the exit code follow. The daemon's parser has seen the whole
+        /// stream, and its snapshot says where that left each of them.
+        /// </remarks>
+        private void ReconcileStreamState(AnsiParser parser, TerminalBuffer buffer, TerminalStateSnapshot snapshot)
+        {
+            // The title needs no parse-thread copy: the pane's own is UI-thread state, every title the parser raised
+            // before this restore was posted before this, and every later one is posted after.
+            if (snapshot.Parser?.WindowTitle is string title) // null: longer than the parser retains, so unknown here
+            {
+                this.Dispatcher.Post(() =>
+                {
+                    if (string.Equals(CurrentOscTitle ?? string.Empty, title, StringComparison.Ordinal)) return;
+                    CurrentOscTitle = title;
+                    TitleChanged?.Invoke(this, title);
+                });
+            }
+
+            // Through the parser's own callback, so the lifecycle tracker and the UI hear it as they hear an OSC 7.
+            if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
+            {
+                parser.OnWorkingDirectoryChanged?.Invoke(cwd);
+            }
+
+            ReconcileShellIntegration(parser, buffer, snapshot.Shell);
+        }
+
+        /// <summary>
+        /// Parse thread. Raises the OSC 133 mark callbacks this pane's parser would have raised for the output it did
+        /// not parse, as far as the daemon's state can say what they were, so that every consumer of those callbacks
+        /// ends where a pane that parsed everything would be.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The cases, from this pane's last mark and command count against the snapshot's:
+        /// </para>
+        /// <list type="bullet">
+        /// <item>A command the pane saw start is over: its <c>D</c> is raised, with the exit code and duration the
+        /// daemon recorded when no other command has started since (it is then that command's), and with none
+        /// otherwise.</item>
+        /// <item>Commands that started in the skipped output and ended there are not replayed one by one: their text
+        /// and times went with the output. One textless cycle stands for them, so the last exit code and the agent
+        /// status are the daemon's; it never patches a history entry or raises a failure insight.</item>
+        /// <item>A command that started in the skipped output and still runs gets its <c>C</c>, without text.</item>
+        /// <item>A prompt the shell has printed since gets its <c>A</c>, and at the line editor its <c>B</c> with the
+        /// mark the restore placed. A <c>B</c> is raised again for an unchanged prompt too: the restore replaced
+        /// every row, and the mark's coordinates with them.</item>
+        /// </list>
+        /// <para>
+        /// The marks in the buffer are not touched here: they came with the snapshot.
+        /// </para>
+        /// </remarks>
+        private void ReconcileShellIntegration(AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell)
+        {
+            // A daemon that reports no cycle (an older one, or a shell that emits no marks) leaves nothing to bring
+            // in step: this pane's parser has seen no mark the daemon's has not.
+            if (shell is null || shell.Phase == TerminalShellIntegrationState.PhaseNone) return;
+
+            bool wasRunning = _shellPhase == TerminalShellIntegrationState.PhaseRunning;
+            bool wasAtPrompt = _shellPhase is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput;
+            bool running = shell.Phase == TerminalShellIntegrationState.PhaseRunning;
+            long unseen = Math.Max(0, shell.Commands - _shellCommands); // C marks in output this pane did not parse
+
+            try
+            {
+                if (wasRunning && (unseen > 0 || !running))
+                {
+                    _shellMarkReplay = ShellMarkReplay.SeenCommand;
+                    bool latest = unseen == 0; // no command since: the D the daemon recorded is this command's
+                    RaiseCommandFinished(parser, latest ? shell.ExitCode : null, latest ? shell.DurationMs : null);
+                }
+
+                _shellMarkReplay = ShellMarkReplay.UnseenCommand;
+                if (unseen - (running ? 1 : 0) > 0)
+                {
+                    RaiseCommandAccepted(parser);
+                    RaiseCommandFinished(parser, running ? null : shell.ExitCode, durationMs: null);
+                }
+
+                if (running && (unseen > 0 || !wasRunning)) RaiseCommandAccepted(parser);
+
+                _shellMarkReplay = ShellMarkReplay.SeenCommand;
+                if (shell.Phase is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput)
+                {
+                    if (!wasAtPrompt || unseen > 0) parser.OnPromptReady?.Invoke();
+                    if (shell.Phase == TerminalShellIntegrationState.PhaseInput && buffer.CommandStartMark is ShellIntegrationMark mark)
+                    {
+                        parser.OnCommandStarted?.Invoke(mark);
+                    }
+                }
+            }
+            finally
+            {
+                _shellMarkReplay = ShellMarkReplay.None;
+            }
+
+            _shellPhase = shell.Phase;
+            _shellCommands = shell.Commands;
+        }
+
+        private static void RaiseCommandAccepted(AnsiParser parser)
+        {
+            parser.OnCommandAccepted?.Invoke(null);
+            parser.OnCommandAcceptedWithMetadata?.Invoke(null, null);
+        }
+
+        private static void RaiseCommandFinished(AnsiParser parser, int? exitCode, long? durationMs)
+        {
+            parser.OnCommandFinished?.Invoke(exitCode);
+            parser.OnCommandFinishedDetailed?.Invoke(exitCode, durationMs);
+        }
+
         private void OnShellIntegrationEventObserved(ShellIntegrationEvent shellEvent)
         {
             if (shellEvent.Type == ShellIntegrationEventType.CommandAccepted &&

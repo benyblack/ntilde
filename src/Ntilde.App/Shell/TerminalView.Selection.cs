@@ -19,7 +19,16 @@ namespace Ntilde.Shell
             _selection.Start = (startRow, startCol);
             _selection.End = (endRow, endCol);
             _selection.IsActive = true;
+            StampSelection();
         }
+
+        /// <summary>
+        /// UI thread, wherever a selection is begun: ties it to the rows the buffer holds now. A restore of the
+        /// buffer (a mux snapshot, on another thread) replaces every row and clears the selection in a posted
+        /// callback; a copy that runs before that callback finds the stamp out of date under the read lock and
+        /// copies nothing, where it used to read the old coordinates out of the new rows.
+        /// </summary>
+        private void StampSelection() => _selection.ContentEpoch = _buffer?.ContentEpoch ?? 0;
 
         // Selection state
         private readonly SelectionState _selection = new SelectionState();
@@ -108,9 +117,10 @@ namespace Ntilde.Shell
         }
 
         /// <summary>
-        /// Checks if there's an active selection.
+        /// Checks if there's an active selection. One made on rows the buffer no longer holds is not one: its
+        /// clear is already on its way (see <see cref="StampSelection"/>), and a copy of it yields nothing.
         /// </summary>
-        public bool HasSelection() => _selection.IsActive;
+        public bool HasSelection() => _selection.IsActive && (_buffer is null || _selection.IsCurrentFor(_buffer));
 
         /// <summary>
         /// Selects a word at the given position (double-click behavior).
@@ -142,6 +152,7 @@ namespace Ntilde.Shell
             _selection.Start = (row, startCol);
             _selection.End = (row, endCol);
             _selection.IsActive = true;
+            StampSelection();
         }
 
         /// <summary>
@@ -154,6 +165,7 @@ namespace Ntilde.Shell
             _selection.Start = (row, 0);
             _selection.End = (row, _buffer.Cols - 1);
             _selection.IsActive = true;
+            StampSelection();
         }
 
         /// <summary>

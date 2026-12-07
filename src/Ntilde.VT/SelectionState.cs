@@ -13,6 +13,20 @@ namespace Ntilde.VT
         public (int Row, int Col) Start { get; set; }
         public (int Row, int Col) End { get; set; }
 
+        /// <summary>
+        /// <see cref="TerminalBuffer.ContentEpoch"/> of the buffer when the selection was begun. The rows it names
+        /// are positions, and a wholesale replacement of the buffer's rows (a state import) puts other text at
+        /// them; <see cref="GetSelectedText"/> and <see cref="IsCurrentFor"/> compare this, so such a selection
+        /// yields nothing. Zero, a new buffer's epoch, unless the holder stamps it.
+        /// </summary>
+        public long ContentEpoch { get; set; }
+
+        /// <summary>
+        /// Whether the selection was made on the rows <paramref name="buffer"/> holds now. Read under the buffer's
+        /// read lock when the answer guards a read of the rows.
+        /// </summary>
+        public bool IsCurrentFor(TerminalBuffer buffer) => ContentEpoch == buffer.ContentEpoch;
+
         public SelectionState()
         {
             Clear();
@@ -75,11 +89,12 @@ namespace Ntilde.VT
         }
 
         /// <summary>
-        /// Extracts the selected text from the buffer.
+        /// Extracts the selected text from the buffer; empty when the selection was made on rows the buffer no
+        /// longer holds (<see cref="ContentEpoch"/>). The caller holds the buffer's read lock.
         /// </summary>
         public string GetSelectedText(TerminalBuffer buffer)
         {
-            if (!IsActive) return string.Empty;
+            if (!IsActive || !IsCurrentFor(buffer)) return string.Empty;
 
             var (startRow, startCol, endRow, endCol) = Normalize();
             var sb = new StringBuilder();

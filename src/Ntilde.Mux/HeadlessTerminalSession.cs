@@ -225,6 +225,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             Volatile.Write(ref _cwd, cwd);
             MarkSessionChanged();
         };
+        TrackShellIntegration();
         _queues = [_control, _data];
         _onRawOutput = OnRawOutput;
         _onExit = code => TryEnqueue(_data, WorkItem.ForExit(code));
@@ -651,7 +652,61 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         snapshot.Parser = _parser.ExportState();
         snapshot.DecoderTail = _parser.PendingOutputBytes.ToArray();
         snapshot.StreamSeq = Interlocked.Read(ref _rawOffset) - snapshot.DecoderTail.Length;
+
+        // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes
+        // (an attach, and a resync above all): the directory the shell last reported, and where the shell is in its
+        // command cycle. Taken with the rest, between two chunks, so all of it describes one stream position.
+        snapshot.WorkingDirectory = Cwd;
+        if (_shellPhase != TerminalShellIntegrationState.PhaseNone)
+        {
+            TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
+            shell.Phase = _shellPhase;
+            shell.Commands = _shellCommands;
+            shell.ExitCode = _shellExitCode;
+            shell.DurationMs = _shellDurationMs;
+        }
+
         return snapshot;
+    }
+
+    // The OSC 133 command cycle, parse thread only (the parser's mark callbacks): see TrackShellIntegration.
+    private int _shellPhase = TerminalShellIntegrationState.PhaseNone;
+    private long _shellCommands;
+    private int? _shellExitCode;
+    private long? _shellDurationMs;
+
+    /// <summary>
+    /// Follows the OSC 133 marks of the stream, for snapshots (<see cref="TerminalStateSnapshot.Shell"/>). A client that
+    /// parses the stream keeps this itself; one that is given a snapshot in place of a stretch of it (a resync, or an
+    /// attach to a shell already at its prompt) has no other way to learn that a command ended, or where the prompt it
+    /// now shows begins.
+    /// <para>
+    /// The buffer's tracked marks are kept as a window's pane keeps them from the same callbacks, so that the snapshot
+    /// carries what that pane's buffer would hold had it parsed the same bytes: the output region is taken at
+    /// <c>C</c>, and both marks go at <c>D</c> (the parser itself sets the command-start mark at <c>B</c> and never
+    /// clears it). Nothing else in this process reads them.
+    /// </para>
+    /// </summary>
+    private void TrackShellIntegration()
+    {
+        _parser.OnPromptReady = () => _shellPhase = TerminalShellIntegrationState.PhasePrompt;
+        _parser.OnCommandStarted = _ => _shellPhase = TerminalShellIntegrationState.PhaseInput;
+        _parser.OnCommandAccepted = _ =>
+        {
+            _shellPhase = TerminalShellIntegrationState.PhaseRunning;
+            _shellCommands++;
+            _shellExitCode = null;
+            _shellDurationMs = null;
+            _buffer.CommandOutputStartMark =
+                CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
+        };
+        _parser.OnCommandFinishedDetailed = (exitCode, durationMs) =>
+        {
+            _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+            _shellExitCode = exitCode;
+            _shellDurationMs = durationMs;
+            _buffer.ClearTrackedShellMarks();
+        };
     }
 
     private readonly object _flightOwnersGate = new();

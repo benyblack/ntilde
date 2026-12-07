@@ -321,6 +321,7 @@ namespace Ntilde.Controls
             };
             Parser.OnWorkingDirectoryChanged += cwd =>
             {
+                _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
                 this.Dispatcher.Post(() =>
                 {
@@ -374,12 +375,15 @@ namespace Ntilde.Controls
             };
             Parser.OnPromptReady += () =>
             {
+                _shellPhase = TerminalShellIntegrationState.PhasePrompt;
                 NoteShellIntegrationMarkObserved();
                 _shellLifecycleTracker?.HandlePromptReady();
                 _agentRegistration?.StatusMachine.NotifyPromptReady();
             };
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
+                _shellPhase = TerminalShellIntegrationState.PhaseRunning;
+                _shellCommands++;
                 NoteShellIntegrationMarkObserved();
 
 
@@ -389,7 +393,22 @@ namespace Ntilde.Controls
                 // shell has echoed a newline and started printing, and nothing on the grid says
                 // where that began. Runs here on the parse thread, synchronously, for the same
                 // reason - a UI-thread hop would read a grid the parser has moved on from.
-                CaptureCommandOutputRegionStart();
+                //
+                // Not for a mark replayed after a restore (ReconcileShellIntegration): that C is long
+                // past, the cursor is nowhere near the input line, and the restore has already put
+                // the region's start where the daemon took it at the real C.
+                if (_shellMarkReplay == ShellMarkReplay.None)
+                {
+                    CaptureCommandOutputRegionStart();
+                }
+                else
+                {
+                    _agentOutputTracker?.NotifyCommandAccepted();
+
+                    // The text of a command this pane never saw accepted is not known, and what is
+                    // remembered is some earlier command's: it must not be reported as this one.
+                    if (_shellMarkReplay == ShellMarkReplay.UnseenCommand) _lastRelevantCommandText = null;
+                }
 
                 // Only overwritten when the mark carried text. A bare `133;C` (legal FinalTerm, and
                 // what several third-party remote snippets emit) arrives with null, and clearing
@@ -427,6 +446,7 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandStarted += mark =>
             {
+                _shellPhase = TerminalShellIntegrationState.PhaseInput;
                 // OSC 133;B == prompt end / start of user input. The mark position is the
                 // anchor Command Assist uses to read the live command line out of the grid.
                 // B rides inside the prompt string, so it is re-emitted on every prompt the
@@ -469,6 +489,12 @@ namespace Ntilde.Controls
                 string? outputTail = TryCaptureFailureOutputTail(exitCode);
                 _lastFailureOutputTailForTest = outputTail;
 
+                // A command replayed after a restore that this pane never saw accepted
+                // (ReconcileShellIntegration) ended with this code, and the pane says so; but the
+                // history entry and the failure insight are about a command whose text it knows,
+                // and for this one it knows none.
+                int? assistExitCode = _shellMarkReplay == ShellMarkReplay.UnseenCommand ? null : exitCode;
+
                 this.Dispatcher.Post(() =>
                 {
                     if (exitCode.HasValue)
@@ -477,7 +503,7 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    _ = HandleCommandAssistCompletionAsync(exitCode, outputTail);
+                    _ = HandleCommandAssistCompletionAsync(assistExitCode, outputTail);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
@@ -494,14 +520,23 @@ namespace Ntilde.Controls
                 // the whole run of the command, including the submission edge that Phase 1c reads
                 // the final command text on. GridQueryReader.MaxSpanRows stays as a backstop for
                 // shells that emit B without a matching D, but it is no longer the only guard.
+                _shellPhase = TerminalShellIntegrationState.PhaseFinished;
                 NoteShellIntegrationMarkObserved();
 
                 // The output region ends here too. OnCommandFinished (above, same OSC 133;D)
                 // has already read it; holding the mark past this point would let the *next*
                 // failure read a region that starts inside this command's output.
-                Buffer?.ClearTrackedShellMarks();
+                //
+                // Not for a mark replayed after a restore (ReconcileShellIntegration): the marks the
+                // buffer holds then are the restored ones, which already say what followed this D -
+                // the next prompt's B mark, when the shell is back at its prompt.
+                if (_shellMarkReplay == ShellMarkReplay.None)
+                {
+                    Buffer?.ClearTrackedShellMarks();
+                }
 
-                _shellLifecycleTracker?.HandleCommandFinished(exitCode, durationMs);
+                _shellLifecycleTracker?.HandleCommandFinished(
+                    _shellMarkReplay == ShellMarkReplay.UnseenCommand ? null : exitCode, durationMs);
 
                 // Long-command completion (A2 PR4): the pane only applies the
                 // mechanical threshold; opt-in + focus policy lives in the window.
@@ -538,6 +573,7 @@ namespace Ntilde.Controls
         internal void InitializeSessionCore(string effectiveShell, string args, TerminalProfile? profile, int cols, int rows)
         {
             _shellLifecycleTracker = null;
+            ResetStreamState();
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;

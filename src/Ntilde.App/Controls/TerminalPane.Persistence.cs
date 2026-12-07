@@ -555,11 +555,25 @@ namespace Ntilde.Controls
             }
 
             Volatile.Write(ref _muxRestoredSession, source);
+
+            // The snapshot stands in for bytes this pane's parser did not see (all of them on an attach, the skipped
+            // stretch on a resync): what its callbacks would have set is brought to where the daemon's parser is.
+            // Guarded like every stream handler: a fault here must not reach the mux delivery thread.
+            try
+            {
+                ReconcileStreamState(parser, buffer, snapshot);
+            }
+            catch (Exception ex)
+            {
+                TerminalLogger.Log($"[TerminalPane] bringing the pane's state in step with the snapshot for {source.Id} failed: {ex.Message}");
+            }
+
             this.Dispatcher.Post(() =>
             {
                 if (!IsCurrentMux(source)) return;
                 // The restore replaced every row, scrollback included: a selection made before it names rows by
-                // position, and those positions now hold other text.
+                // position, and those positions now hold other text. A copy that runs before this callback is
+                // refused under the buffer's read lock (TerminalBuffer.ContentEpoch).
                 TermView.ClearSelection();
                 TermView.NotifySessionResizedBuffer();
             });
