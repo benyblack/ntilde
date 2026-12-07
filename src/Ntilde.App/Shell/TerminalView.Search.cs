@@ -55,7 +55,12 @@ namespace Ntilde.Shell
             if (_buffer is not { } buffer || _activeSearchIndex < 0 ||
                 _metrics.CellWidth <= 0 || _metrics.CellHeight <= 0) yield break;
 
-            int first = Math.Max(0, buffer.TotalLines - buffer.Rows - ScrollOffset);
+            // Use the same viewport and snapped cell edges as the painted search highlight.
+            int rows = Rows;
+            int cols = Cols;
+            int first = Math.Max(0, buffer.TotalLines - rows - ScrollOffset);
+            double renderScale = EffectiveRenderScaling;
+            var grid = TerminalDrawOperation.CreatePixelGrid(_metrics, renderScale);
             var match = _searchMatches[_activeSearchIndex];
             if (match.LastAbsRow < first) yield break;
             for (int i = 0; i < match.SpanCount; i++)
@@ -63,15 +68,16 @@ namespace Ntilde.Shell
                 var span = match.GetSpan(i);
                 int row = span.AbsRow - first;
                 if (row < 0) continue;
-                if (row >= Rows) break;
-                var lineSize = buffer.LineSizeAtAbsoluteRow(span.AbsRow);
-                double cellWidth = _metrics.CellWidth * (lineSize == LineSize.SingleWidth ? 1 : 2);
+                if (row >= rows) break;
                 int start = Math.Max(0, span.StartCol);
-                int end = Math.Min(TerminalBuffer.ColumnsForLineSize(lineSize, Cols) - 1, span.EndCol);
+                int end = Math.Min(cols - 1, span.EndCol);
                 if (end < start) continue;
 
-                yield return new Rect(start * cellWidth, row * _metrics.CellHeight,
-                    (end - start + 1) * cellWidth, _metrics.CellHeight);
+                int columnScale = buffer.LineSizeAtAbsoluteRow(span.AbsRow) == LineSize.SingleWidth ? 1 : 2;
+                int leftPx = grid.XForCol(start * columnScale);
+                int rightPx = grid.XForCol((end + 1) * columnScale);
+                yield return new Rect(leftPx / renderScale, grid.YForRowTop(row) / renderScale,
+                    (rightPx - leftPx) / renderScale, grid.CellHeightPx / renderScale);
             }
         }
 
