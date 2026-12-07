@@ -392,6 +392,46 @@ public sealed class ResyncTests
     }
 
     [Fact]
+    public async Task A_pane_that_detaches_while_its_resync_snapshot_is_being_written_is_no_longer_waited_for()
+    {
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = StallTimeout, ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        string? closed = null;
+        MuxClient healthy = await host.ConnectClientAsync();
+        Guid id = await MuxTestHost.SpawnAsync(healthy);
+        RawMuxConnection raw = await AttachRawResyncClientAsync(host, id);
+        host.Server.ConnectionClosed += c => closed = c.CloseReason ?? "closed";
+
+        EmitLines(host, id, 0, 4000);
+        await host.Mux(id).FlushAsync();
+        Assert.Equal(1, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+        // Read the backlog and the header of the resync snapshot only: the snapshot is in flight, and stays so.
+        byte[] header = new byte[MuxProtocol.FrameHeaderBytes];
+        while (true)
+        {
+            await raw.Stream.ReadExactlyAsync(header, Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            (MuxFrameKind kind, int length) = MuxFrameCodec.ReadHeader(header, MuxProtocol.MaxFrameBytes);
+            if (kind == MuxFrameKind.Snapshot) break;
+            await raw.Stream.ReadExactlyAsync(new byte[length], Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+
+        Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+        // The window closes that pane now. Its other panes share the connection, and must not be dropped for a
+        // snapshot nobody is waiting for.
+        raw.Request(MuxMethods.Detach, new DetachParams { SessionId = id }, MuxJsonContext.Default.DetachParams);
+        await TestWait.UntilAsync(() => host.Mux(id).AttachedClients == 0, "the detach was handled");
+        await host.Mux(id).LaggingSubscribersForTestAsync(); // a control item behind the detach: its cancellation has run
+
+        long later = PastTheStallTimeout();
+        Assert.Equal(0, host.Server.DropStalledClients(later));
+        Assert.Equal(0, host.Server.DropStalledClients(later));
+        Assert.Null(closed);
+    }
+
+    [Fact]
     public async Task The_stall_timeout_counts_from_the_start_of_the_wait_not_from_an_idle_connections_last_write()
     {
         TimeSpan timeout = TimeSpan.FromSeconds(1);

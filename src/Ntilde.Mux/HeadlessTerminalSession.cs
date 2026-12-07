@@ -1085,9 +1085,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
 
         if (terminal)
         {
-            // The session ends here, so nothing will send a still-lagging subscriber the exit it was not sent above
-            // (now, or when the child exited before it was killed). It goes without its final screen.
-            if (_laggingSinks.Count > 0) Broadcast(ExitedFrame(), sink => _laggingSinks.ContainsKey(sink));
+            // The session ends here, so a subscriber still lagging (its resync found no room, now or when the child
+            // exited before it was killed) has no later turn: it is given its final screen as an attach is given a
+            // snapshot, room or not, and then the exit it was not sent above.
+            foreach (IMuxFrameSink sink in _laggingSinks.Keys.ToArray()) Resync(sink, announceExit: true, last: true);
             ForgetAll();
             PublishAttachedCount();
 
@@ -1330,7 +1331,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _sixelLayoutSinks.Remove(sink);
         _attachRequestIds.Remove(sink);
         _snapshotLimits.Remove(sink);
-        EndLag(sink);
+        if (!EndLag(sink)) CancelCatchUp(sink); // not lagging, but a resync snapshot of this session may still be on its way to it
         if (_kittyBySink.Remove(sink)) RecomputeKitty();
         ReportSubscription(sink, subscribed: false, readOnly: false);
     }
@@ -1699,9 +1700,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// Parse thread only: the one way a subscriber stops lagging without its callback having been what ended it. The
     /// sink is told, so it does not go on counting this session among those waiting on it.
     /// </summary>
-    private void EndLag(IMuxFrameSink sink)
+    private bool EndLag(IMuxFrameSink sink)
     {
-        if (!_laggingSinks.Remove(sink)) return;
+        if (!_laggingSinks.Remove(sink)) return false;
+        CancelCatchUp(sink);
+        return true;
+    }
+
+    private void CancelCatchUp(IMuxFrameSink sink)
+    {
         try { sink.CancelCatchUp(this); }
         catch (Exception ex) { Log($"[Mux] session {Id}: cancelling a catch-up wait failed: {ex.Message}"); }
     }
@@ -1723,8 +1730,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// client did before resync existed; one that only has no room for it now (<see cref="IMuxFrameSink.OfferResync"/>)
     /// goes on lagging and is given a new one later. <paramref name="announceExit"/>: a subscriber whose resync waited
     /// past the child's exit was not sent <c>exited</c> then, and gets it here, after its final screen.
+    /// <paramref name="last"/>: the session is ending, so there is no later; the snapshot is offered as an attach's is
+    /// (<see cref="IMuxFrameSink.TryEnqueue"/>), which takes it or ends the sink.
     /// </summary>
-    private void Resync(IMuxFrameSink sink, bool announceExit)
+    private void Resync(IMuxFrameSink sink, bool announceExit, bool last = false)
     {
         if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
         EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
@@ -1749,7 +1758,12 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         }
 
         MuxOfferResult result;
-        try { result = sink.OfferResync(frame, this, _lagToken + 1); }
+        try
+        {
+            result = last
+                ? (sink.TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused)
+                : sink.OfferResync(frame, this, _lagToken + 1);
+        }
         finally { frame.Release(); }
         if (result == MuxOfferResult.Lagging)
         {

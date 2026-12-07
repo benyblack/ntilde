@@ -59,9 +59,10 @@ internal interface IMuxFrameSink
         TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;
 
     /// <summary>
-    /// The lag this sink answered <see cref="MuxOfferResult.Lagging"/> for is over without its callback (the sink left
-    /// the session, re-attached, or was resynchronised at the child's exit): <paramref name="observer"/> no longer
-    /// waits to hear from it. Parse thread; must not block or throw. Default: ignored.
+    /// The lag this sink answered <see cref="MuxOfferResult.Lagging"/> for is over without its callback (the sink
+    /// re-attached, or was resynchronised at the child's exit), or the sink has left the session: <paramref name="observer"/>
+    /// no longer waits to hear from it, nor for a resync snapshot it was given to be written. Parse thread; must not
+    /// block or throw. Default: ignored.
     /// </summary>
     void CancelCatchUp(IMuxLagObserver observer)
     {
