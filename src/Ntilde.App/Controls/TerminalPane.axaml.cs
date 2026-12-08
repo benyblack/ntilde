@@ -1469,5 +1469,6 @@ namespace Ntilde.Controls
         /// by the tests that pin what a <c>133;C</c> payload is and is not allowed to overwrite.
         /// </summary>
         internal string? LastRelevantCommandTextForTest => _lastRelevantCommandText;
+        internal void SetLastRelevantCommandTextForTest(string? text) => _lastRelevantCommandText = text;
     }
 }

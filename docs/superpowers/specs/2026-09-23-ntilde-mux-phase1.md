@@ -239,8 +239,9 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   Whether a title was requested at all (`title_set`) travels with it, since the parser's title is empty both
   for no request and for an explicitly empty one.
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
-  directory, applied when it differs from what the pane's parser last reported (nothing, after a
-  reconnect). `sessionChanged` reports the same value but is coalesced and not positioned in the
+  directory the stream reported (a restored session's seed is not a report, so a snapshot carries none until
+  the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
+  reconnect) and dropped if the pane has let go of that session by the time the UI thread runs it. `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
   *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the
   `B` mark, the output region's start, the input-window flag) as rows of the snapshot, counted from
@@ -253,7 +254,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   buffer's mark and input window (the window is the buffer's flag), so a restored prompt reads as it
   did before; what the buffer cannot carry is the `B` event, by which Command Assist learns that the
   session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
-  callback once after a restore that ends at the input window, with the mark the restore placed.
+  callback once after a restore that ends at the input window, with the mark the restore placed. A restore whose
+  buffer holds an output region (a command runs at the snapshot, which the pane may never have heard start)
+  also forgets the pane's remembered command text, so that a failure insight never pairs an earlier
+  command's text with that region's output.
   *What the pane does not replay:* the other lifecycle marks in skipped output (a prompt's `A`, a
   command's `C` and `D`). A command whose end fell in skipped output still shows as running in the
   agent status and its output panel, and the pane's last exit code stays stale, until the next command

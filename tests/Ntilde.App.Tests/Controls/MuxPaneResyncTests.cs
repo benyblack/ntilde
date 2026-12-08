@@ -135,6 +135,8 @@ public sealed class MuxPaneResyncTests : IDisposable
         Settle(session.Id);
         // The catch-up resync is posted to the control queue, which the settle does not fence: wait for it.
         PumpUntil(() => session.ResyncCount >= 1, "the requested resync was applied");
+        // The count goes up before the snapshot handler runs: a further settle waits out the delivery that is applying it.
+        Settle(session.Id);
         Assert.Equal(1, session.ResyncCount);
     }
 
@@ -220,6 +222,49 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.False(_pane.Buffer!.IsAcceptingCommandInput);
         Assert.NotNull(_pane.Buffer.CommandOutputStartMark);
         Assert.Equal(0, commandStarts);
+    }
+
+    [AvaloniaFact]
+    public void A_restore_while_a_command_runs_does_not_pair_the_regions_output_with_an_earlier_commands_text()
+    {
+        MuxClientSession s = StartPane();
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "first" + Accepted + "\r\nout\r\n\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+        _pane!.SetLastRelevantCommandTextForTest("first");
+
+        // The next command's start falls in skipped output and it runs at the snapshot: its text is not the pane's.
+        FloodThenEmitUnseen(s.Id, "second" + Accepted + "\r\nbuilding\r\n");
+        ReleaseAndSettle(s);
+
+        Assert.NotNull(_pane.Buffer!.CommandOutputStartMark);
+        Assert.Null(_pane.LastRelevantCommandTextForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_restore_at_a_prompt_keeps_the_text_of_the_last_command()
+    {
+        MuxClientSession s = StartPane();
+        Emit(s.Id, PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+        _pane!.SetLastRelevantCommandTextForTest("first");
+
+        FloodThenEmitUnseen(s.Id, "\r" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+
+        Assert.Equal("first", _pane.LastRelevantCommandTextForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_directory_the_working_directory_callback_posts_is_dropped_when_the_pane_let_go_of_that_session()
+    {
+        MuxClientSession s = StartPane();
+        string? before = _pane!.CurrentWorkingDirectory;
+
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/the-old-session" });
+        _pane.Dispose(); // the pane lets go of the session before the UI thread gets to the queued update
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(before, _pane.CurrentWorkingDirectory);
     }
 
     [AvaloniaFact]

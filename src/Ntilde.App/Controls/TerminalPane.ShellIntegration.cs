@@ -291,6 +291,11 @@ namespace Ntilde.Controls
                 parser.OnWorkingDirectoryChanged?.Invoke(cwd);
             }
 
+            // A command that runs at the snapshot has the output region the daemon took at its C, which this pane may never
+            // have heard (its C fell in skipped output): the text the pane remembers is then some earlier command's, and
+            // must not be paired with that region's output by a failure insight. Whose it is cannot be told here.
+            if (buffer.CommandOutputStartMark is not null) _lastRelevantCommandText = null;
+
             if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
             {
                 parser.OnCommandStarted?.Invoke(commandStart);

@@ -323,8 +323,11 @@ namespace Ntilde.Controls
             {
                 _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                ITerminalSession? reportedBy = Session;
                 this.Dispatcher.Post(() =>
                 {
+                    // Not after the pane let go of the session that reported it (a reconnect): the next one says its own.
+                    if (!ReferenceEquals(reportedBy, Session)) return;
                     HandleWorkingDirectoryChanged(cwd);
                 });
             };

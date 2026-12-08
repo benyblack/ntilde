@@ -1,3 +1,4 @@
+using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Tests.Support;
 using Ntilde.Pty;
 using Ntilde.VT;
@@ -71,6 +72,31 @@ public sealed class HeadlessShellStateSnapshotTests
             Assert.Equal(mux.Cwd, snapshot.WorkingDirectory);
             Assert.EndsWith("two", snapshot.WorkingDirectory, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task A_restored_sessions_starting_directory_is_not_a_reported_directory()
+    {
+        var fake = new ScriptedTerminalSession(new TerminalSessionRequest("scripted", string.Empty, string.Empty, 80, 24, null, false, null));
+        using var mux = new HeadlessTerminalSession(Guid.NewGuid(), fake, new HeadlessSessionOptions
+        {
+            Command = "scripted",
+            Title = "t",
+            Cols = 80,
+            Rows = 24,
+            ForceConPtyFiltering = false,
+            StartingDirectory = "/srv/seed",
+            RestoreState = MuxSessionRestoreState.ShellRestored,
+        });
+
+        // The session list falls back to the seed; the snapshot says only what the stream reported.
+        TerminalStateSnapshot none = await SnapshotAfterAsync(mux, fake, "output\r\n");
+        Assert.Equal("/srv/seed", mux.Cwd);
+        Assert.Null(none.WorkingDirectory);
+
+        // A report equal to the seed is still a report.
+        TerminalStateSnapshot reported = await SnapshotAfterAsync(mux, fake, "\u001b]7;file://localhost/srv/seed\u0007");
+        Assert.Equal(mux.Cwd, reported.WorkingDirectory);
     }
 
     [Fact]

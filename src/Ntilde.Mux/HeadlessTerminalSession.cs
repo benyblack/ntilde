@@ -228,6 +228,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         };
         _parser.OnWorkingDirectoryChanged = cwd =>
         {
+            _cwdReported = true; // even a report equal to the directory the session was seeded with
             if (cwd == _cwd) return;
             Volatile.Write(ref _cwd, cwd);
             MarkSessionChanged();
@@ -674,12 +675,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes
         // (an attach, and a resync above all): the directory the shell last reported, and whether it asked for a title.
         // Taken with the rest, between two chunks, so all of it describes one stream position.
-        snapshot.WorkingDirectory = Cwd;
+        // Only a directory the stream reported: a restored session's is seeded with its starting directory, which a
+        // pane that parsed the stream would never have been told.
+        snapshot.WorkingDirectory = _cwdReported ? Cwd : null;
         snapshot.TitleRequested = _titleRequested;
 
         return snapshot;
     }
 
+    private bool _cwdReported;   // parse thread: the stream has reported a working directory (OSC 7) at least once
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
 
     /// <summary>
