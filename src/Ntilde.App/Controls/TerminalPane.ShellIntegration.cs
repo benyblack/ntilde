@@ -275,6 +275,15 @@ namespace Ntilde.Controls
             ReconcileStreamState(source, Parser!, Buffer!, snapshot);
 
         internal bool RestoredCommandTextUnknownForTest => _restoredCommandTextUnknown;
+
+        /// <summary>Runs <paramref name="action"/> holding the gate a restore writes under.</summary>
+        internal void HoldRestoreGateForTest(Action action)
+        {
+            lock (_restoreWriteGate)
+            {
+                action();
+            }
+        }
         internal string? StreamWorkingDirectoryForTest => _streamWorkingDirectory;
         internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
         internal void ResetRestoreStateForTest() => ResetRestoreState();

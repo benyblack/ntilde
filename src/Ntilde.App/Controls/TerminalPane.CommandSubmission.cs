@@ -107,31 +107,44 @@ namespace Ntilde.Controls
             string? submitted = _pendingEnterSubmission;
             _pendingEnterSubmission = null;
 
-            _ = HandleCommandAssistEnterObservedAsync(submitted, ConsumePendingEnterFromShellPrompt());
+            _ = HandleCommandAssistEnterObservedAsync(submitted, TakePendingEnterCapture());
         }
 
         /// <summary>
-        /// Whether the line read before the carriage return came from a shell's open input window of the content that is
-        /// still on screen: a resync that landed between the read and now replaced the content (and with it the prompt the
-        /// line was read at), so the flag no longer describes the buffer the restored command runs in.
+        /// What the grid read before an Enter's carriage return knew: the buffer and its content epoch when it began, and
+        /// whether it was of a shell's open command-input window.
         /// </summary>
-        internal bool ConsumePendingEnterFromShellPrompt()
+        internal readonly record struct EnterCapture(TerminalBuffer? Buffer, long Epoch, bool FromShellPrompt);
+
+        internal EnterCapture TakePendingEnterCapture()
         {
-            TerminalBuffer? buffer = Buffer;
-            bool fromShellPrompt = _pendingEnterFromShellPrompt
-                && buffer is not null
-                && ReferenceEquals(buffer, _pendingEnterBuffer)
-                && buffer.ContentEpoch == _pendingEnterEpoch;
+            var capture = new EnterCapture(_pendingEnterBuffer, _pendingEnterEpoch, _pendingEnterFromShellPrompt);
             _pendingEnterFromShellPrompt = false;
             _pendingEnterBuffer = null;
-            return fromShellPrompt;
+            return capture;
         }
 
-        internal void SetPendingEnterForTest(TerminalBuffer? readBuffer, long readEpoch, bool fromShellPrompt)
+        /// <summary>
+        /// Marks the restored command's text as known after an Enter read at a shell prompt, unless a restore replaced the
+        /// content since: the read then describes a prompt that is no longer there, and the command that runs in the
+        /// restored buffer is not the one it read. Judged under the gate the restore's import and its flag are written
+        /// under, so no restore falls between the judgement and the write.
+        /// </summary>
+        internal void CommitEnterTextKnown(EnterCapture capture)
         {
-            _pendingEnterBuffer = readBuffer;
-            _pendingEnterEpoch = readEpoch;
-            _pendingEnterFromShellPrompt = fromShellPrompt;
+            if (!capture.FromShellPrompt)
+            {
+                return;
+            }
+
+            lock (_restoreWriteGate)
+            {
+                TerminalBuffer? buffer = Buffer;
+                if (buffer is not null && ReferenceEquals(buffer, capture.Buffer) && buffer.ContentEpoch == capture.Epoch)
+                {
+                    _restoredCommandTextUnknown = false; // a command the pane saw submitted at a shell prompt has the text it captured
+                }
+            }
         }
 
         /// <summary>
@@ -265,12 +278,12 @@ namespace Ntilde.Controls
         public void ScrollToInputLine() => TermView.ScrollToInputLine();
 
         /// <param name="submittedText">The line the pane read at Enter.</param>
-        /// <param name="fromShellPrompt">
-        /// Whether it was read from a shell's open command-input window. Without one (a command running at a resync that
+        /// <param name="capture">
+        /// What the read knew, including whether it was from a shell's open command-input window. Without one (a command running at a resync that
         /// waits for input, a markless session) the line may be a reply to that command, which says nothing about whose
         /// text the restored output region is, so it does not make the text known.
         /// </param>
-        internal async Task HandleCommandAssistEnterObservedAsync(string? submittedText, bool fromShellPrompt)
+        internal async Task HandleCommandAssistEnterObservedAsync(string? submittedText, EnterCapture capture)
         {
             if (!EnsureCommandAssistInitialized())
             {
@@ -282,10 +295,7 @@ namespace Ntilde.Controls
                 if (!string.IsNullOrWhiteSpace(submittedText))
                 {
                     _lastRelevantCommandText = submittedText.Trim();
-                    if (fromShellPrompt)
-                    {
-                        _restoredCommandTextUnknown = false; // a command the pane saw submitted at a shell prompt has the text it captured
-                    }
+                    CommitEnterTextKnown(capture);
                 }
 
                 await _commandAssistController.HandleEnterAsync(submittedText);

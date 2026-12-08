@@ -273,7 +273,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   also marks the command's text as unknown after every restore (until the pane hears a command start or captures a submission at a shell prompt's open input window, not a reply typed to a command that is running;
   the output mark cannot say which commands it holds for, since it is dropped when its rows are gone):
   the next `D` hands its failure insight and its long-command notice no text, so that another command's
-  remembered text is never paired with that command's output. Command Assist's grid read is refused when a restore closed the input window or replaced the buffer's content while it ran, and an Enter capture read before a restore is not taken as the shell's line afterwards (both compare the buffer's content epoch). A directory report and the `B` the restore
+  remembered text is never paired with that command's output. Command Assist's grid read is refused when a restore closed the input window or replaced the buffer's content while it ran, and an Enter capture read before a restore is not taken as the shell's line afterwards (both compare the buffer's content epoch; the Enter's is judged and written under the restore's gate). A directory report and the `B` the restore
   raises are bound to the session it is for, including the events the lifecycle tracker queues for
   Command Assist. The remembered text
   itself stays, for a failure the pane already saw.

@@ -458,7 +458,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
         Assert.True(_pane.RestoredCommandTextUnknownForTest);
 
-        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("git status", fromShellPrompt: true));
+        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("git status", AtPrompt(_pane.Buffer!)));
         PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
 
         Assert.False(_pane.RestoredCommandTextUnknownForTest);
@@ -473,11 +473,13 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.True(_pane.RestoredCommandTextUnknownForTest);
 
         // No open input window: what was read at Enter is an answer to the running command, not a command.
-        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("yes", fromShellPrompt: false));
+        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("yes", default));
         PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
 
         Assert.True(_pane.RestoredCommandTextUnknownForTest);
     }
+
+    private static TerminalPane.EnterCapture AtPrompt(TerminalBuffer buffer) => new(buffer, buffer.ContentEpoch, FromShellPrompt: true);
 
     [AvaloniaFact]
     public void An_enter_read_before_a_resync_does_not_describe_the_restored_buffer()
@@ -488,16 +490,39 @@ public sealed class MuxPaneResyncTests : IDisposable
         TerminalBuffer buffer = _pane!.Buffer!;
 
         // The pane read the line at the prompt, then a resync replaced the content before the Enter's second half ran.
-        _pane.SetPendingEnterForTest(buffer, buffer.ContentEpoch, fromShellPrompt: true);
-        Assert.True(_pane.ConsumePendingEnterFromShellPrompt()); // nothing intervened: it is the shell's line
-
-        long epoch = buffer.ContentEpoch;
-        _pane.SetPendingEnterForTest(buffer, epoch, fromShellPrompt: true);
+        TerminalPane.EnterCapture read = AtPrompt(buffer);
         FloodThenEmitUnseen(s.Id, "ls" + Accepted + "\r\nbuilding\r\n");
         ReleaseAndSettle(s);
-        Assert.NotEqual(epoch, _pane.Buffer!.ContentEpoch);
+        Assert.NotEqual(read.Epoch, _pane.Buffer!.ContentEpoch);
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
 
-        Assert.False(_pane.ConsumePendingEnterFromShellPrompt());
+        _pane.CommitEnterTextKnown(read);
+
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
+    public void An_enter_that_is_committed_while_a_restore_holds_the_gate_is_judged_after_it()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+        TerminalPane.EnterCapture read = AtPrompt(_pane.Buffer!);
+
+        // A restore is under way (it holds the gate): the commit must wait for it, not be judged against the content
+        // that is about to be replaced and then write over what the restore set.
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        Task restore = Task.Run(() => _pane.HoldRestoreGateForTest(() => { held.Set(); release.Wait(); }));
+        Assert.True(held.Wait(TimeSpan.FromSeconds(30)));
+        Task commit = Task.Run(() => _pane.CommitEnterTextKnown(read));
+        // Short on purpose: nothing is awaited here, the test asserts the commit does not finish while the gate is held.
+        Assert.False(commit.Wait(TimeSpan.FromMilliseconds(300)), "the commit did not wait for the gate");
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        release.Set();
+        Assert.True(Task.WhenAll(restore, commit).Wait(TimeSpan.FromSeconds(30)));
+        Assert.False(_pane.RestoredCommandTextUnknownForTest); // nothing replaced the content: it is the shell's line
     }
 
     [AvaloniaFact]
