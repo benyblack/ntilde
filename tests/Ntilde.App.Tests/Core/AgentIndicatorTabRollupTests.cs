@@ -261,7 +261,7 @@ public sealed class AgentIndicatorTabRollupTests : IDisposable
             window.UpdateTabVisuals();
 
             var labels = tabs.Items.Cast<TabItem>()
-                .Select(t => ((TextBlock)((Border)t.Header!).Child!).Text ?? string.Empty)
+                .Select(window.GetTabHeaderText)
                 .ToArray();
             Assert.Equal(2, labels.Length);
             Assert.NotEqual(labels[0], labels[1]);
@@ -329,8 +329,7 @@ public sealed class AgentIndicatorTabRollupTests : IDisposable
     {
         var tabs = window.FindControl<TabControl>("Tabs")!;
         var tab = tabs.Items.Cast<TabItem>().First();
-        var host = (Border)tab.Header!;
-        return ((TextBlock)host.Child!).Text ?? string.Empty;
+        return window.GetTabHeaderText(tab);
     }
 
     private static void SetRollupPolicy(MainWindow window, string policy)
@@ -361,8 +360,7 @@ public sealed class AgentIndicatorTabRollupTests : IDisposable
     /// <summary>
     /// A second TabItem with no backing pane, wired only well enough for
     /// BuildTabDisplayLabels/UpdateTabVisuals to render it: a header built by
-    /// the real ConfigureTabHeader (so it has the Border/TextBlock structure
-    /// FirstTabLabel reads) and added to the live TabControl. Used only for
+    /// the real ConfigureTabHeader and added to the live TabControl. Used only for
     /// the collision test, where a second colliding label is all that is
     /// needed — no real terminal session behind it.
     /// </summary>

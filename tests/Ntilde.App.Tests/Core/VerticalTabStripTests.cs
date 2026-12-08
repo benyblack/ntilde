@@ -3,13 +3,17 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Ntilde.Shell;
+using Ntilde.Tests.Infra;
 using Xunit;
 
 namespace Ntilde.Tests.Core;
@@ -431,8 +435,8 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
             Assert.NotNull(selectedBorder);
             Assert.Equal(new Avalonia.Thickness(3, 0, 0, 0), selectedBorder!.BorderThickness);
 
-            // Round-trip to horizontal: the local value must be cleared (not Thickness(0)),
-            // so the App.axaml selected style (0 0 0 2) keeps driving the underline.
+            // Round-trip to horizontal: clear the local left border thickness so the
+            // horizontal template owns the spacing for the shared underline.
             settings.TabStripOrientation = "Horizontal";
             window.ApplyTabLayout();
             Dispatcher.UIThread.RunJobs();
@@ -904,6 +908,109 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
     private static Ntilde.MainWindow CreateShownVerticalWindowWithPlainTabs(int plainTabCount)
         => CreateShownStripWindowWithPlainTabs(plainTabCount, "Vertical");
 
+    [AvaloniaTheory]
+    [InlineData("Horizontal", true)]
+    [InlineData("Horizontal", false)]
+    [InlineData("Vertical", true)]
+    [InlineData("Vertical", false)]
+    public void Background_attention_pulses_only_once_per_notification(string orientation, bool reduceMotion)
+    {
+        var window = CreateShownStripWindowWithPlainTabs(plainTabCount: 1, orientation);
+        var tabs = window.FindControl<TabControl>("Tabs")!;
+        var tab = tabs.Items.Cast<TabItem>().Last();
+        Assert.False(tab.IsSelected);
+        var pulse = Ntilde.MainWindow.FindTabHeaderDescendant<Border>(tab.Header, "TabAttentionPulse")!;
+        int preferenceReads = 0;
+        window.ShouldReduceMotion = () => { preferenceReads++; return reduceMotion; };
+
+        window.SetTabMarkerStateForTest(tab, hasBell: true, hasActivity: false, agentTier: default);
+        window.UpdateTabVisuals();
+        Assert.Equal(!reduceMotion, pulse.Classes.Contains("animate-attention"));
+        Assert.Equal(1, preferenceReads);
+
+        window.UpdateTabVisuals();
+        Assert.Equal(1, preferenceReads);
+        if (orientation == "Vertical")
+            Assert.True(Ntilde.MainWindow.FindTabHeaderDescendant<TextBlock>(tab.Header, "TabBellChip")!.IsVisible);
+
+        tabs.SelectedItem = tab;
+        Assert.DoesNotContain("animate-attention", pulse.Classes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Horizontal", true)]
+    [InlineData("Horizontal", false)]
+    [InlineData("Vertical", true)]
+    [InlineData("Vertical", false)]
+    public async Task Keyboard_navigation_reveals_overflowed_tabs(string orientation, bool reduceMotion)
+    {
+        var window = CreateShownStripWindowWithPlainTabs(plainTabCount: 24, orientation);
+        window.ShouldReduceMotion = () => reduceMotion;
+        var tabs = window.FindControl<TabControl>("Tabs")!;
+        var first = (TabItem)tabs.Items[0]!;
+        var last = (TabItem)tabs.Items[^1]!;
+        bool vertical = orientation == "Vertical";
+        if (!vertical)
+        {
+            // Keep the viewport and extent independent of changes to the title bar and tab labels.
+            window.FindControl<Grid>("TitleBar")!.Width = 300;
+            foreach (var tab in tabs.Items.Cast<TabItem>()) tab.Width = 120;
+        }
+
+        tabs.SelectedItem = last;
+        tabs.SelectedItem = first;
+        Dispatcher.UIThread.RunJobs();
+
+        var scroll = InvokeFindTabHeaderScrollViewer(window)!;
+        var viewport = Assert.Single(scroll.GetVisualDescendants().OfType<ScrollContentPresenter>(),
+            presenter => ReferenceEquals(presenter.TemplatedParent, scroll));
+        scroll.Offset = default;
+        window.UpdateLayout();
+
+        double ViewportLength() => vertical ? viewport.Bounds.Height : viewport.Bounds.Width;
+
+        (double Start, double End) HeaderEdges()
+        {
+            var origin = last.TranslatePoint(default, viewport)!.Value;
+            double start = vertical ? origin.Y : origin.X;
+            return (start, start + (vertical ? last.Bounds.Height : last.Bounds.Width));
+        }
+
+        Assert.True(HeaderEdges().Start >= ViewportLength(), "The target tab must start outside the viewport.");
+
+        // Offset changes precede arrangement. Wait for the laid-out header to enter the viewport.
+        var revealed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnLayoutUpdated(object? sender, EventArgs e)
+        {
+            var (start, end) = HeaderEdges();
+            if (start >= -1 && end <= ViewportLength() + 1) revealed.TrySetResult();
+        }
+
+        viewport.LayoutUpdated += OnLayoutUpdated;
+        try
+        {
+            // macOS cycles by strip order. Other platforms cycle by recency, with the
+            // last tab still second in the MRU list after selecting the first tab.
+            if (OperatingSystem.IsMacOS())
+                window.PressShortcut("prev_tab", "Ctrl+Shift+Tab");
+            else
+                window.PressShortcut("next_tab", "Ctrl+Tab");
+            Assert.Same(last, tabs.SelectedItem);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            if (!reduceMotion) await revealed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var (start, end) = HeaderEdges();
+            Assert.InRange(start, -1, ViewportLength());
+            Assert.InRange(end, 0, ViewportLength() + 1);
+        }
+        finally
+        {
+            viewport.LayoutUpdated -= OnLayoutUpdated;
+        }
+    }
+
     private static Point HeaderCenterInWindow(Control headerHost, Window window)
     {
         var center = headerHost.TranslatePoint(
@@ -920,14 +1027,91 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
     }
 
     private static Border? FindInsertIndicator(Ntilde.MainWindow window)
-        => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
+        => window.GetVisualDescendants()
             .OfType<Border>()
             .FirstOrDefault(b => b.Name == "PART_TabInsertIndicator");
+
+    [AvaloniaTheory]
+    [InlineData("Horizontal", true)]
+    [InlineData("Horizontal", false)]
+    [InlineData("Vertical", true)]
+    [InlineData("Vertical", false)]
+    public void DragReorder_SlidesNeighborsInBothDirections_AndClearsPreview(string orientation, bool commit)
+    {
+        var window = CreateShownStripWindowWithPlainTabs(plainTabCount: 3, orientation);
+        window.ShouldReduceMotion = static () => false;
+        var tabs = window.FindControl<TabControl>("Tabs")!;
+        var before = tabs.Items.Cast<TabItem>().ToArray();
+        var dragged = before[1];
+        var host = HeaderHostOf(dragged);
+        var first = before[0];
+        var third = before[2];
+        var fourth = before[3];
+        bool vertical = orientation == "Vertical";
+        var size = vertical ? dragged.Bounds.Height : dragged.Bounds.Width;
+        var axis = vertical ? new Vector(0, 1) : new Vector(1, 0);
+        var pressPos = HeaderCenterInWindow(host, window);
+        var pastThird = HeaderCenterInWindow(before[2], window) + 4 * axis;
+        var beforeFirst = HeaderCenterInWindow(before[0], window) - 4 * axis;
+
+        var driver = new PointerDriver();
+        driver.Press(host, window, pressPos);
+        driver.Move(host, window, pressPos + 6 * axis);
+        Assert.True(window.IsTabReorderDraggingForTest);
+        Assert.Same(host, driver.Pointer.Captured);
+        Assert.False(FindInsertIndicator(window)!.IsVisible);
+
+        var sourceTransform = Assert.IsType<TranslateTransform>(dragged.RenderTransform);
+        var sourceMatrix = sourceTransform.Value;
+        Assert.Equal(6 * axis, new Vector(sourceMatrix.M31, sourceMatrix.M32));
+        var underline = tabs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_TabSelectionUnderline");
+        var underlineLayer = Assert.IsAssignableFrom<Control>(underline.GetVisualParent());
+        if (!vertical) Assert.Same(sourceTransform, underlineLayer.RenderTransform);
+
+        driver.Move(host, window, pastThird);
+        var transition = Assert.IsType<TransformOperationsTransition>(Assert.Single(third.Transitions!));
+        Assert.Equal(TimeSpan.FromMilliseconds(140), transition.Duration);
+        Assert.Equal(-size * axis, TranslationTarget(third));
+        Assert.Null(first.RenderTransform);
+        Assert.Null(fourth.RenderTransform);
+
+        // Reverse across the original slot. Use the same layout positions even while
+        // the headers are in flight so the drop target cannot drift with the preview.
+        driver.Move(host, window, beforeFirst);
+        Assert.Equal(size * axis, TranslationTarget(first));
+        Assert.Equal(default, TranslationTarget(third));
+        Assert.Equal(before, tabs.Items.Cast<TabItem>());
+        Assert.Same(dragged, tabs.SelectedItem);
+
+        if (commit)
+            driver.Release(host, window, beforeFirst);
+        else
+            driver.Pointer.Capture(null);
+
+        Assert.False(window.IsTabReorderDraggingForTest);
+        Assert.Null(driver.Pointer.Captured);
+        Assert.Null(dragged.RenderTransform);
+        Assert.Null(underlineLayer.RenderTransform);
+        Assert.Null(first.RenderTransform);
+        Assert.Null(first.Transitions);
+        Assert.Null(third.RenderTransform);
+        Assert.Null(third.Transitions);
+        if (commit) (before[0], before[1]) = (before[1], before[0]);
+        Assert.Equal(before, tabs.Items.Cast<TabItem>());
+        Assert.Same(dragged, tabs.SelectedItem);
+    }
+
+    private static Vector TranslationTarget(TabItem tab)
+    {
+        var target = tab.GetBaseValue(Visual.RenderTransformProperty).Value!.Value;
+        return new Vector(target.M31, target.M32);
+    }
 
     [AvaloniaFact]
     public void DragReorder_Commit_MovesDraggedTabLast_AndRestoresSelection()
     {
         var window = CreateShownVerticalWindowWithPlainTabs(plainTabCount: 2);
+        window.ShouldReduceMotion = static () => true;
         var tabs = window.FindControl<TabControl>("Tabs")!;
         var before = tabs.Items.Cast<TabItem>().ToList();
         Assert.True(before.Count >= 3, "reorder needs at least three tabs");
@@ -947,6 +1131,8 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
         // Drop below tab 2's center: insert index = count, so the dragged tab lands last.
         var belowTab2 = new Point(pressPos.X, HeaderCenterInWindow(host2, window).Y + 4);
         driver.Move(host0, window, belowTab2);
+        Assert.True(FindInsertIndicator(window)!.IsVisible);
+        Assert.All(before, tab => Assert.Null(tab.RenderTransform));
         driver.Release(host0, window, belowTab2);
 
         Assert.False(window.IsTabReorderDraggingForTest);
@@ -973,6 +1159,7 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
     public void DragReorder_Commit_HorizontalStrip_ReordersAlongX_AndRestoresSelection()
     {
         var window = CreateShownStripWindowWithPlainTabs(plainTabCount: 2, orientation: "Horizontal");
+        window.ShouldReduceMotion = static () => true;
         var tabs = window.FindControl<TabControl>("Tabs")!;
         var before = tabs.Items.Cast<TabItem>().ToList();
         Assert.True(before.Count >= 3, "reorder needs at least three tabs");
@@ -999,6 +1186,7 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
         // Drop past tab 2's center: insert index = count, so the dragged tab lands last.
         var pastTab2 = new Point(HeaderCenterInWindow(host2, window).X + 4, pressPos.Y);
         driver.Move(host0, window, pastTab2);
+        Assert.All(before, tab => Assert.Null(tab.RenderTransform));
         driver.Release(host0, window, pastTab2);
 
         Assert.False(window.IsTabReorderDraggingForTest);
@@ -1042,6 +1230,7 @@ public sealed class VerticalTabStripTests : IDisposable, IClassFixture<TestAppDa
     public void DragReorder_Indicator_VisibleMidDrag_HiddenAfterRelease()
     {
         var window = CreateShownVerticalWindowWithPlainTabs(plainTabCount: 2);
+        window.ShouldReduceMotion = static () => true;
         var tabs = window.FindControl<TabControl>("Tabs")!;
         var before = tabs.Items.Cast<TabItem>().ToList();
         var indicator = FindInsertIndicator(window);

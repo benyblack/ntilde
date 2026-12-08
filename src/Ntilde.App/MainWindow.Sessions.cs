@@ -524,6 +524,7 @@ namespace Ntilde
 
             tabs.Items.Add(tabItem);
             InitializeTabsFromSessions(new[] { tabItem });
+            AnimateTabEntrance(tabItem);
             tabs.SelectedItem = tabItem;
             RefreshAfterTabsFromSessions(tabs);
             pane = ResolvePaneForTab(tabItem);

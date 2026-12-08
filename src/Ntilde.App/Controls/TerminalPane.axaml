@@ -11,6 +11,40 @@
              Background="Transparent">
     
     <UserControl.Styles>
+        <Style Selector="Border#FocusPulse.animate-focus">
+            <Style.Animations>
+                <Animation Duration="0:0:0.21" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0.46" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="0" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Canvas#SearchMatchPulseLayer Border">
+            <!-- The terminal grid already snaps these bounds at the effective render scale. -->
+            <Setter Property="UseLayoutRounding" Value="False" />
+            <Setter Property="BorderBrush" Value="{DynamicResource NtAccentBorder}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Canvas#SearchMatchPulseLayer.animate-match">
+            <Style.Animations>
+                <Animation Duration="0:0:0.23" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="Border#BroadcastPulse.animate-broadcast">
+            <Style.Animations>
+                <Animation Duration="0:0:0.23" Easing="CubicEaseOut">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.95" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
         <Style Selector="ScrollBar">
             <Setter Property="Opacity" Value="0.6"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -82,6 +116,10 @@
                 </ContextMenu>
             </Grid.ContextMenu>
 
+            <Panel Name="BroadcastTargetOutline" Grid.RowSpan="2" Margin="1" ZIndex="110" IsVisible="False" IsHitTestVisible="False">
+                <Border BorderBrush="{DynamicResource NtTabAttention}" BorderThickness="1" Opacity="0.55" />
+                <Border Name="BroadcastPulse" BorderBrush="{DynamicResource NtTabAttention}" BorderThickness="3" Opacity="0" />
+            </Panel>
             <Grid x:Name="PaneContentGrid"
                   Grid.Row="0"
                   ColumnDefinitions="*,Auto,Auto">
@@ -89,6 +127,7 @@
                       Grid.Column="0">
                     <!-- Terminal View Layer -->
                     <core:TerminalView x:Name="TermView" Grid.Row="0" />
+                    <Canvas Name="SearchMatchPulseLayer" Opacity="0" ClipToBounds="True" IsHitTestVisible="False" />
                     <Border Name="InactiveOverlay"
                             Background="{DynamicResource NtPaneDim}"
                             IsVisible="False"
@@ -274,8 +313,10 @@
             </Border>
 
 
-            <!-- Focus Indicator Border -->
-            <Border Name="FocusBorder" BorderThickness="1" BorderBrush="Transparent" IsHitTestVisible="False" ZIndex="300" Grid.RowSpan="2" />
+            <Grid Name="FocusBorder" IsVisible="False" IsHitTestVisible="False" ZIndex="300" Grid.RowSpan="2">
+                <Border BorderThickness="1" BorderBrush="{DynamicResource NtAccentBorder}" />
+                <Border Name="FocusPulse" BorderThickness="3" BorderBrush="{DynamicResource NtAccent}" Opacity="0" />
+            </Grid>
         </Grid>
     </Border>
     </ThemeVariantScope>

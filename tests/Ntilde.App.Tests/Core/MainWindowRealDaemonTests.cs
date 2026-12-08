@@ -99,7 +99,13 @@ public sealed class MainWindowRealDaemonTests : IDisposable
 
         Assert.Equal([2], _asked);
         Assert.All(pids.Values, pid => Assert.True(MuxDaemonSmokeTests.IsAlive(pid), $"shell {pid} ended with the window"));
-        IReadOnlyList<SessionSummary> left = Sessions();
+        // The window closes before background session disposal detaches its daemon clients.
+        IReadOnlyList<SessionSummary> left = [];
+        PumpUntil(() =>
+        {
+            left = Sessions();
+            return left.Count == ids.Length && left.All(s => s.AttachedClients == 0);
+        }, "the closed window's clients detached from the daemon");
         Assert.Equal(ids, left.Select(s => s.SessionId).Order());
         Assert.All(left, s => Assert.True(s.Running && s.AttachedClients == 0, $"{s.SessionId}: running {s.Running}, {s.AttachedClients} attached"));
         Assert.Equal(daemon, DaemonPid());

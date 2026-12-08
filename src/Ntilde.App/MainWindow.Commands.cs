@@ -19,6 +19,7 @@ namespace Ntilde
     {
         private readonly CommandPaletteUsageStore _commandPaletteUsageStore;
         private Dictionary<string, CommandPaletteUsageEntry> _commandPaletteUsage = new(StringComparer.OrdinalIgnoreCase);
+        internal Func<bool> ShouldReduceMotion { get; set; } = DesktopMotion.ShouldReduceMotion;
 
         private bool IsShortcut(KeyEventArgs e, string id, string fallback)
         {
@@ -141,8 +142,12 @@ namespace Ntilde
 
             CommandRegistry.Register("Close Tab", "General", () => CloseActiveTab(), GetEffectiveShortcutBinding("close_tab", "Ctrl+W"), "close_tab");
             CommandRegistry.Register("Close Pane", "General", () => CloseActivePane(), GetEffectiveShortcutBinding("close_pane", "Ctrl+Shift+W"), "close_pane");
-            CommandRegistry.Register("Tab: Next (MRU)", "General", () => SwitchTabByMru(reverse: false), GetEffectiveShortcutBinding("next_tab", "Ctrl+Tab"), "next_tab");
-            CommandRegistry.Register("Tab: Previous (MRU)", "General", () => SwitchTabByMru(reverse: true), GetEffectiveShortcutBinding("prev_tab", "Ctrl+Shift+Tab"), "prev_tab");
+            foreach (var entry in ShortcutCatalog.GetEntries().Where(entry => entry.CommandId is "next_tab" or "prev_tab"))
+            {
+                bool reverse = entry.CommandId == "prev_tab";
+                CommandRegistry.Register(entry.Title, entry.Category, () => CycleTab(reverse),
+                    GetEffectiveShortcutBinding(entry.CommandId, entry.DefaultBinding), entry.CommandId);
+            }
             CommandRegistry.Register("Tab: Move Previous", "General", () => MoveSelectedTab(-1), GetEffectiveShortcutBinding(MoveTabPrevCommandId, "Ctrl+Shift+PageUp"), MoveTabPrevCommandId);
             CommandRegistry.Register("Tab: Move Next", "General", () => MoveSelectedTab(1), GetEffectiveShortcutBinding(MoveTabNextCommandId, "Ctrl+Shift+PageDown"), MoveTabNextCommandId);
             CommandRegistry.Register("Tab: Open Tab List", "General", () => PopulateTabListMenu(showFlyout: true), GetEffectiveShortcutBinding(TitleBarCatalog.OpenTabListId, "Ctrl+Shift+O"), TitleBarCatalog.OpenTabListId);
@@ -172,6 +177,11 @@ namespace Ntilde
             CommandRegistry.Register("Focus Pane Right", "View", () => NavigatePane(MoveDirection.Right), "Alt+Right");
             CommandRegistry.Register("Focus Pane Up", "View", () => NavigatePane(MoveDirection.Up), "Alt+Up");
             CommandRegistry.Register("Focus Pane Down", "View", () => NavigatePane(MoveDirection.Down), "Alt+Down");
+            foreach (var direction in Enum.GetValues<MoveDirection>())
+            {
+                CommandRegistry.Register($"Pane: Move {direction}", "View", () => _ = MovePaneAsync(direction),
+                    id: $"move_pane_{direction.ToString().ToLowerInvariant()}");
+            }
             CommandRegistry.Register("Find in Terminal", "Edit", () => _currentPane?.ToggleSearch(), GetEffectiveShortcutBinding("find", "Ctrl+F"), "find");
             CommandRegistry.Register("Pane: Export Snapshot (Plain Text)", "View", () => _currentPane?.ExportSnapshotAsync("txt"), "");
             CommandRegistry.Register("Pane: Export Snapshot (ANSI)", "View", () => _currentPane?.ExportSnapshotAsync("ansi"), "");
@@ -384,6 +394,7 @@ namespace Ntilde
         private void ToggleCommandPalette()
         {
             var overlay = this.FindControl<Grid>("CommandPaletteOverlay");
+            var panel = this.FindControl<Border>("CommandPalettePanel");
             var box = this.FindControl<TextBox>("CommandSearchBox");
             var list = this.FindControl<ListBox>("CommandList");
 
@@ -403,9 +414,13 @@ namespace Ntilde
                     list.SelectedIndex = 0;
                     box.Focus();
                 }
+
+                // Keyboard input belongs to the search box as soon as the palette opens.
+                panel?.Classes.Set("animate-entrance", !ShouldReduceMotion());
             }
             else
             {
+                panel?.Classes.Remove("animate-entrance");
                 // Closing - return focus to terminal
                 _currentPane?.ActiveControl.Focus();
             }
@@ -708,15 +723,10 @@ namespace Ntilde
             }
             bool nextTabShortcut = IsShortcut(e, "next_tab", "Ctrl+Tab");
             bool prevTabShortcut = IsShortcut(e, "prev_tab", "Ctrl+Shift+Tab");
-            if (nextTabShortcut || prevTabShortcut)
+            if ((nextTabShortcut || prevTabShortcut) && RunTabCycleShortcut(reverse: prevTabShortcut))
             {
-                RecordCommandUsage(prevTabShortcut ? "prev_tab" : "next_tab");
-                bool switched = SwitchTabByMru(reverse: prevTabShortcut);
-                if (switched)
-                {
-                    e.Handled = true;
-                    return;
-                }
+                e.Handled = true;
+                return;
             }
             bool moveTabPrevShortcut = IsShortcut(e, MoveTabPrevCommandId, "Ctrl+Shift+PageUp");
             bool moveTabNextShortcut = IsShortcut(e, MoveTabNextCommandId, "Ctrl+Shift+PageDown");

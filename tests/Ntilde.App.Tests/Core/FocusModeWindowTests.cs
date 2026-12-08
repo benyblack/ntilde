@@ -69,6 +69,32 @@ public sealed class FocusModeWindowTests : IClassFixture<TestAppDataRoot>, IDisp
         Assert.False(window.IsFocusMode);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Focus_mode_changes_layout_and_keeps_keyboard_focus_while_chrome_fades(bool reduceMotion)
+    {
+        var window = NewShownWindow();
+        window.ShouldReduceMotion = () => reduceMotion;
+        var sidebar = TemplatePart<Grid>(window, "PART_TabSidebar");
+        var layer = window.FindControl<Canvas>("FocusModeMotionLayer")!;
+        var focused = window.FocusManager!.GetFocusedElement();
+        Assert.NotNull(focused);
+
+        window.EnterFocusMode();
+
+        Assert.False(sidebar.IsVisible);
+        Assert.Same(focused, window.FocusManager.GetFocusedElement());
+        Assert.Equal(!reduceMotion, layer.Children.Count > 0);
+        Assert.False(layer.IsHitTestVisible);
+
+        // A rapid reversal should remove the old images before revealing the live chrome.
+        window.LeaveFocusMode();
+        Assert.True(sidebar.IsVisible);
+        Assert.Empty(layer.Children);
+        Assert.Same(focused, window.FocusManager.GetFocusedElement());
+    }
+
     [AvaloniaFact]
     public void The_palette_lists_toggle_focus_mode_with_its_binding()
     {

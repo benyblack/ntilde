@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.LogicalTree;
@@ -19,6 +20,7 @@ namespace Ntilde
     public partial class MainWindow
     {
         private readonly Dictionary<TerminalPane, TabItem> _paneOwnerTab = new();
+        private (Guid TabId, Guid PaneId)? _lastPaneFocus;
 
         private static IEnumerable<TerminalPane> EnumeratePanes(Control? control)
         {
@@ -139,10 +141,17 @@ namespace Ntilde
         }
 
         private enum MoveDirection { Left, Right, Up, Down }
-        private bool NavigatePane(MoveDirection dir) => NavigatePaneRecursive(_currentPane, dir);
-        private bool NavigatePaneRecursive(Control? start, MoveDirection dir)
+        private bool NavigatePane(MoveDirection dir)
         {
-            if (start == null || start.Parent is not Grid parentGrid) return false;
+            var before = _currentPane;
+            if (FindAdjacentPane(before, dir) is not { } target) return false;
+            FocusFirstPane(target);
+            return _currentPane != null && _currentPane != before;
+        }
+
+        private static TerminalPane? FindAdjacentPane(Control? start, MoveDirection dir)
+        {
+            if (start?.Parent is not Grid parentGrid) return null;
             int r = Grid.GetRow(start);
             int c = Grid.GetColumn(start);
 
@@ -171,13 +180,11 @@ namespace Ntilde
                     continue;
                 }
 
-                var before = _currentPane;
-                FocusFirstPane(sibling);
-                return _currentPane != null && _currentPane != before;
+                return FindFirstPane(sibling);
             }
             if (parentGrid.Parent is Control grandParent && (grandParent is Grid || grandParent is ContentPresenter || grandParent is TabItem))
-                return NavigatePaneRecursive(parentGrid, dir);
-            return false;
+                return FindAdjacentPane(parentGrid, dir);
+            return null;
         }
 
         private void FocusFirstPane(Control control)
@@ -255,6 +262,27 @@ namespace Ntilde
             }
 
             return null;
+        }
+
+        private void OnWindowPaneGotFocus(object? sender, FocusChangedEventArgs e)
+        {
+            if ((e.Source as Control)?.FindAncestorOfType<TerminalPane>() is not { } pane) return;
+
+            UpdateActivePane(pane);
+            if (!_paneOwnerTab.TryGetValue(pane, out var ownerTab))
+            {
+                _lastPaneFocus = null;
+                return;
+            }
+
+            var focus = (TabId: GetPersistentTabId(ownerTab), pane.PaneId);
+            bool movedWithinTab = _lastPaneFocus is { } previous &&
+                previous.TabId == focus.TabId && previous.PaneId != focus.PaneId;
+            _lastPaneFocus = focus;
+            if (movedWithinTab)
+            {
+                pane.PulseSplitFocus(ShouldReduceMotion);
+            }
         }
 
         private void UpdateActivePane(TerminalPane pane)

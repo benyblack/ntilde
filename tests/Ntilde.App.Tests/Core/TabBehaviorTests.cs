@@ -28,7 +28,7 @@ public sealed class TabBehaviorTests
     }
 
     [Fact]
-    public void GetNextMruIndex_Forward_CyclesAcrossAllTabs()
+    public void GetNextTabIndex_Forward_CyclesAcrossAllTabs()
     {
         const int count = 6;
         int current = 0;
@@ -36,15 +36,15 @@ public sealed class TabBehaviorTests
         int[] expected = { 1, 2, 3, 4, 5, 0 };
         foreach (int next in expected)
         {
-            current = Ntilde.MainWindow.GetNextMruIndex(current, count, reverse: false);
+            current = Ntilde.MainWindow.GetNextTabIndex(current, count, reverse: false);
             Assert.Equal(next, current);
         }
     }
 
     [Fact]
-    public void GetNextMruIndex_Reverse_WrapsToTail()
+    public void GetNextTabIndex_Reverse_WrapsToTail()
     {
-        int next = Ntilde.MainWindow.GetNextMruIndex(0, 4, reverse: true);
+        int next = Ntilde.MainWindow.GetNextTabIndex(0, 4, reverse: true);
         Assert.Equal(3, next);
     }
 
@@ -53,9 +53,9 @@ public sealed class TabBehaviorTests
     [InlineData(4, 4)]
     [InlineData(0, 1)]
     [InlineData(0, 0)]
-    public void GetNextMruIndex_InvalidInputs_ReturnMinusOne(int selectedIndex, int count)
+    public void GetNextTabIndex_InvalidInputs_ReturnMinusOne(int selectedIndex, int count)
     {
-        int next = Ntilde.MainWindow.GetNextMruIndex(selectedIndex, count, reverse: false);
+        int next = Ntilde.MainWindow.GetNextTabIndex(selectedIndex, count, reverse: false);
         Assert.Equal(-1, next);
     }
 

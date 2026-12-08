@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.Controls.Presenters;
+using Avalonia.VisualTree;
 using Ntilde.Shell;
 using Ntilde.VT;
 using System.Runtime.InteropServices;
@@ -87,6 +88,7 @@ namespace Ntilde
 
         private void RefreshLayoutModelForTab(TabItem tabItem)
         {
+            if (IsBroadcastEnabledForTab(tabItem)) UpdateBroadcastOutlines(tabItem, enabled: true);
             var root = GetLayoutRootForTab(tabItem);
             if (root == null)
             {
@@ -203,6 +205,14 @@ namespace Ntilde
 
             tabItem.Content = state.OriginalRoot;
 
+            // A tab switch can still be fading out this pane. Release its old presenter
+            // before restoring the pane to the split.
+            if (zoomedPane.GetVisualParent() is ContentPresenter { TemplatedParent: TerminalTabControl } presenterHost &&
+                ReferenceEquals(presenterHost.Content, zoomedPane))
+            {
+                presenterHost.Content = null;
+            }
+
             var placeholder = state.Placeholder;
             if (placeholder.Parent is Panel panel)
             {
@@ -267,16 +277,15 @@ namespace Ntilde
         {
             if (!TryGetSelectedTab(out var tabItem)) return;
 
-            if (_paneZoomStateByTab.ContainsKey(tabItem))
+            bool restoring = _paneZoomStateByTab.ContainsKey(tabItem);
+            var pane = restoring ? tabItem.Content as TerminalPane : ResolvePaneForTab(tabItem);
+            if (pane == null) return;
+            var previousBounds = IsVisible && !ShouldReduceMotion() ? GetPaneBoundsInWindow(pane) : null;
+            bool changed = restoring ? ExitPaneZoom(tabItem, publishEvent: true) : EnterPaneZoom(tabItem, pane, publishEvent: true);
+            if (changed && previousBounds is { } bounds)
             {
-                ExitPaneZoom(tabItem, publishEvent: true);
-                return;
-            }
-
-            var pane = ResolvePaneForTab(tabItem);
-            if (pane != null)
-            {
-                EnterPaneZoom(tabItem, pane, publishEvent: true);
+                UpdateLayout();
+                AnimatePaneBounds(pane, tabItem.Content as Control, bounds);
             }
         }
 
@@ -409,7 +418,7 @@ namespace Ntilde
         private List<BroadcastReceiver> SiblingReceivers(TabItem tabItem, bool keyboardText = false)
         {
             var receivers = new List<BroadcastReceiver>();
-            foreach (var pane in EnumeratePanes(tabItem.Content as Control))
+            foreach (var pane in BroadcastPanes(tabItem))
             {
                 if (pane == _currentPane) continue;
                 var target = pane;
@@ -428,6 +437,8 @@ namespace Ntilde
             }
             return receivers;
         }
+
+        private static IEnumerable<TerminalPane> BroadcastPanes(TabItem tab) => EnumeratePanes(tab.Content as Control);
 
         /// <summary>
         /// Sends each receiver the keydown bytes its own modes request. For a text-capable
@@ -480,8 +491,18 @@ namespace Ntilde
             }
 
             UpdateBroadcastIndicator();
+            UpdateBroadcastOutlines(tabItem, enabled, pulse: enabled && IsVisible && !ShouldReduceMotion());
             RefreshLayoutModelForTab(tabItem);
             PublishPaneEvent(tabItem, ResolvePaneForTab(tabItem), PaneAuditEventKind.BroadcastToggled, enabled ? "on" : "off");
+        }
+
+        private void UpdateBroadcastOutlines(TabItem tab, bool enabled, bool pulse = false)
+        {
+            // Zoom uses only its live pane for input. Its stashed siblings need their
+            // outlines cleared until the split becomes the tab's content again.
+            var targets = enabled ? BroadcastPanes(tab).ToHashSet() : [];
+            foreach (var pane in PanesInTab(tab))
+                pane.UpdateBroadcastOutline(targets.Count > 1 && targets.Contains(pane), pulse);
         }
 
         private void UpdateBroadcastIndicator()
@@ -837,6 +858,7 @@ namespace Ntilde
             originalPane.MinWidth = Math.Max(originalPane.MinWidth, minPaneWidth);
             originalPane.MinHeight = Math.Max(originalPane.MinHeight, minPaneHeight);
             var grid = new Grid { Background = Brushes.Transparent, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
+            GridSplitter splitter;
 
             if (orientation == Avalonia.Layout.Orientation.Horizontal)
             {
@@ -844,7 +866,7 @@ namespace Ntilde
                 grid.ColumnDefinitions.Add(new ColumnDefinition(3, GridUnitType.Pixel)); // 3px hit area
                 grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MinWidth = minPaneWidth });
 
-                var splitter = new GridSplitter
+                splitter = new GridSplitter
                 {
                     Width = 3,
                     ResizeDirection = GridResizeDirection.Columns,
@@ -864,7 +886,7 @@ namespace Ntilde
                 grid.RowDefinitions.Add(new RowDefinition(3, GridUnitType.Pixel)); // 3px hit area
                 grid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star) { MinHeight = minPaneHeight });
 
-                var splitter = new GridSplitter
+                splitter = new GridSplitter
                 {
                     Height = 3,
                     ResizeDirection = GridResizeDirection.Rows,
@@ -902,6 +924,10 @@ namespace Ntilde
                 grid.Children.Add(newPane);
             }
             _currentPane = newPane;
+            if (ReferenceEquals(newPane.Parent, grid) && !ShouldReduceMotion())
+            {
+                newPane.RevealFromSplitter(splitter, orientation);
+            }
             Dispatcher.UIThread.Post(() => { newPane.ActiveControl.Focus(); this.InvalidateMeasure(); this.InvalidateArrange(); }, DispatcherPriority.Loaded);
             UpdatePaneAutomationLabels();
             if (TryGetSelectedTab(out selectedTab))
