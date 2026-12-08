@@ -340,9 +340,9 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
             Assert.NotEqual(daemonPid, newDaemonPid);
             int newShellPid = Assert.IsType<int>((await afterEnter.GetSessionInfoAsync(sessionId, Ct)).Pid);
             Assert.NotEqual(shellPid, newShellPid);
-            DockerExecResult directory = await Fixture.ExecAsync($"readlink /proc/{newShellPid}/cwd");
-            Assert.True(directory.ExitCode == 0, directory.Stderr);
-            Assert.Equal(RestartWorkingDirectory, directory.Stdout.Trim());
+            tab.Session.SendInput("pwd -P\r");
+            await tab.WaitForAsync(screen => screen.Split('\n').Any(line => line.Trim() == RestartWorkingDirectory),
+                "the restored shell starts in the checkpointed directory");
             await WaitUntilAsync(async () => (await Fixture.ExecAsync("pgrep -u nova -x top")).ExitCode == 1, "the old top has gone with its daemon", ScreenWithin);
             await host.EventsForTest.WaitAsync(KillNoticedWithin, Ct);
             events.AssertNone(stopped.Index + 1, Reconnected);
