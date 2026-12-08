@@ -423,6 +423,35 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_snapshot_of_a_session_the_pane_is_letting_go_of_is_not_imported_after_the_reset_cleared_the_marks()
+    {
+        MuxClientSession s = StartPane();
+        var source = new TerminalBuffer(80, 24);
+        var sourceParser = new AnsiParser(source, forceConPtyFiltering: false) { ImageDecoder = null };
+        sourceParser.Process(PromptStart + "$ " + PromptEnd + "typed");
+        TerminalStateSnapshot snapshot = source.ExportState(int.MaxValue);
+        snapshot.Parser = sourceParser.ExportState();
+        Assert.NotNull(snapshot.Shell);
+
+        using var inside = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _pane!.Buffer!.OnInvalidate += () => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
+
+        // The delivery is importing (held there, under the gate) when the pane resets for a new session: the reset waits
+        // for the import and then clears the marks it installed.
+        Task delivery = Task.Run(() => _pane.HandleMuxSnapshot(s, snapshot));
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the import is under way");
+        Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
+        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
+        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the import");
+
+        release.Set();
+        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
+        Assert.Null(_pane.Buffer.CommandStartMark);
+        Assert.False(_pane.Buffer.IsAcceptingCommandInput);
+    }
+
+    [AvaloniaFact]
     public void A_submission_captured_after_a_restore_has_its_own_text()
     {
         MuxClientSession s = StartPane(commandAssist: true);
@@ -525,7 +554,11 @@ public sealed class MuxPaneResyncTests : IDisposable
         // A pane with a title that finds a shell which never asked for one has none (unset, not empty).
         _pane.Parser!.Process("\u001b]2;a title\u0007");
         PumpUntil(() => _pane.CurrentOscTitle == "a title", "the pane's own title");
-        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
+        // (A snapshot that does not say whether a title was requested, with an empty one, is ambiguous: the pane's stays.)
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, WorkingDirectory = "/srv/legacy" });
+        PumpUntil(() => _pane.CurrentWorkingDirectory is { } legacy && legacy.EndsWith("legacy", StringComparison.Ordinal), "the rest of the restore still applied");
+        Assert.Equal("a title", _pane.CurrentOscTitle);
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = false });
         PumpUntil(() => _pane.CurrentOscTitle is null, "the unset title was restored as unset");
     }
 }

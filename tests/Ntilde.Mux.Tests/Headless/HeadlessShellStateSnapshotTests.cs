@@ -56,8 +56,8 @@ public sealed class HeadlessShellStateSnapshotTests
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
         using (mux)
         {
-            Assert.False((await SnapshotAfterAsync(mux, fake, "plain output\r\n")).TitleRequested);
-            Assert.True((await SnapshotAfterAsync(mux, fake, "\u001b]2;\u0007")).TitleRequested);
+            Assert.Equal(false, (await SnapshotAfterAsync(mux, fake, "plain output\r\n")).TitleRequested);
+            Assert.Equal(true, (await SnapshotAfterAsync(mux, fake, "\u001b]2;\u0007")).TitleRequested);
         }
     }
 
@@ -129,6 +129,73 @@ public sealed class HeadlessShellStateSnapshotTests
             byte[] kept = HeadlessTerminalSession.SerializeWithinLimit(snapshot, fits + 100_000);
             Assert.NotNull(snapshot.WorkingDirectory);
             Assert.Contains("/srv/ok", System.Text.Encoding.UTF8.GetString(kept), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task A_snapshot_that_only_just_fits_sheds_its_optional_metadata_one_piece_at_a_time_and_never_rows()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            TerminalStateSnapshot Fresh()
+            {
+                TerminalStateSnapshot snapshot = mux.InvokeAsync(() => mux.CaptureSnapshot(1000)).GetAwaiter().GetResult();
+                snapshot.WorkingDirectory = "/srv/here";
+                return snapshot;
+            }
+
+            fake.Emit("\u001b]2;t\u0007\u001b]7;file://localhost/srv/here\u0007" + PromptStart + "$ " + PromptEnd + "typed");
+            await mux.FlushAsync();
+            TerminalStateSnapshot full = Fresh();
+            Assert.NotNull(full.Shell);
+            int fullSize = TerminalStateSerializer.ToBytes(full).Length;
+
+            // Room for everything: nothing is shed.
+            TerminalStateSnapshot roomy = Fresh();
+            HeadlessTerminalSession.SerializeWithinLimit(roomy, fullSize);
+            Assert.NotNull(roomy.WorkingDirectory);
+            Assert.NotNull(roomy.TitleRequested);
+            Assert.NotNull(roomy.Shell);
+
+            // One byte less: the directory goes first.
+            TerminalStateSnapshot noDirectory = Fresh();
+            HeadlessTerminalSession.SerializeWithinLimit(noDirectory, fullSize - 1);
+            Assert.Null(noDirectory.WorkingDirectory);
+            Assert.NotNull(noDirectory.Shell);
+
+            // Barely room for the screen: every optional piece goes, the rows stay.
+            TerminalStateSnapshot bare = Fresh();
+            int rowsOnly = TerminalStateSerializer.ToBytes(new Func<TerminalStateSnapshot>(() =>
+            {
+                TerminalStateSnapshot copy = Fresh();
+                copy.WorkingDirectory = null;
+                copy.TitleRequested = null;
+                copy.Shell = null;
+                return copy;
+            })()).Length;
+            byte[] json = HeadlessTerminalSession.SerializeWithinLimit(bare, rowsOnly);
+            Assert.True(json.Length <= rowsOnly);
+            Assert.Null(bare.Shell);
+            Assert.Equal(full.ScrollbackRowCount, bare.ScrollbackRowCount);
+        }
+    }
+
+    [Fact]
+    public async Task A_readScreen_capture_carries_no_marks_which_its_readers_do_not_use()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            fake.Emit(PromptStart + "$ " + PromptEnd + "typed");
+            await mux.FlushAsync();
+
+            TerminalStateSnapshot attach = await mux.InvokeAsync(() => mux.CaptureSnapshot(1000));
+            TerminalStateSnapshot screen = await mux.InvokeAsync(() => mux.CaptureSnapshot(1000, includeImages: false, includeStreamState: false));
+
+            Assert.NotNull(attach.Shell);
+            Assert.Null(screen.Shell);
+            Assert.Null(screen.TitleRequested);
         }
     }
 

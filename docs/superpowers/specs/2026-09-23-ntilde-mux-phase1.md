@@ -241,7 +241,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   than the parser retains (8 Ki characters) is not in it, and the tab keeps its old one until the next title.
   Whether a title was requested at all (`title_set`) travels with it, since the parser's title is empty both
   for no request and for an explicitly empty one; a pane that finds a shell which never asked for a title
-  has none (unset), not an empty one. A command-input (`B`) mark one row past the buffer is refused on
+  has none (unset), not an empty one; a snapshot from a daemon that does not say (no `title_set`) with an empty title
+  is ambiguous, and the pane's stays. A command-input (`B`) mark one row past the buffer is refused on
   import, since there is no prompt cell there (only an output region's start may be), and so is a negative
   row (the exporter sends an aged-out region's start as row zero).
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
@@ -249,10 +250,11 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
   reconnect) and bound to the session the restore is for: a report for a session the pane has let go of reaches neither
   the cache it is compared with, the lifecycle tracker nor the UI (the check and everything the restore
-  writes, the prompt and command state included, are one step against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot, and one that tips a snapshot over its
-  limit is left out by serializing again without it (it is optional; a long OSC 7 must not make an attach
-  fail or a resync drop the client). A `readScreen` capture does not carry it
-  (its reply does, and counts the snapshot against a size cap). `sessionChanged` reports the same value but is coalesced and not positioned in the
+  writes, the prompt and command state included, are one step against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot, and, when a snapshot is over its limit,
+  the optional metadata is shed one piece at a time by serializing again (the directory, then the title flag,
+  then the tracked marks; never rows). A `readScreen` capture carries none of it (its reply carries the directory itself, its readers have no
+  use for the marks, and it counts the snapshot against a size cap), and a long OSC 7 therefore cannot make
+  an attach fail or a resync drop the client. `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
   *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the
   `B` mark, the output region's start, the input-window flag) as rows of the snapshot, counted from
@@ -295,7 +297,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   that are events, not state:* a bell, a desktop notification (OSC 9/99/777), an OSC 52 clipboard
   write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
   failure insight is not raised for a command the window never saw accepted (its text is not known),
-  and a long-command notice for one is raised without the command's name. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  and a long-command notice for one is raised without the command's name. An event the restore queued for
+  Command Assist is checked against its session when the dispatcher runs it, not atomically with the
+  controller's write: a reconnect that lands between the two is not excluded (a session-owned assist context
+  would close it). (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
   charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
   reserves a second owner for every image in the snapshot first. A pane showing more than half the

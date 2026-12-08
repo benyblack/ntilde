@@ -536,7 +536,15 @@ namespace Ntilde.Controls
             {
                 buffer.Modes.KittyKeyboard.SetSupportedFlags(source.KittyKeyboardSupportedFlags);
                 buffer.Modes.ModifyOtherKeys.SetSupported(source.ModifyOtherKeysSupported);
-                TerminalStateTransfer.Restore(buffer, parser, snapshot);
+
+                // Under the gate the pane's reset for a new session takes, and checked again there: a snapshot of a
+                // session the pane has let go of must not install its marks and input window after the reset cleared them
+                // (the reset clears them under the same gate). Nothing under it waits for the UI thread.
+                lock (_restoreWriteGate)
+                {
+                    if (!IsCurrentMux(source)) return;
+                    TerminalStateTransfer.Restore(buffer, parser, snapshot);
+                }
             }
             catch (Exception ex)
             {

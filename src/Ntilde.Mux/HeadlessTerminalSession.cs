@@ -680,7 +680,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // (Not in a readScreen capture, whose reply carries the directory itself and counts the snapshot against a size cap.)
         // Bounded: it is optional, and a long OSC 7 must not push an otherwise valid snapshot over the frame cap.
         if (includeStreamState && _cwdReported && Cwd is { Length: <= MaxSnapshotDirectoryChars } reportedDirectory) snapshot.WorkingDirectory = reportedDirectory;
-        snapshot.TitleRequested = _titleRequested;
+        if (includeStreamState) snapshot.TitleRequested = _titleRequested;
+        else snapshot.Shell = null; // a readScreen reader has no use for the marks either
 
         return snapshot;
     }
@@ -689,15 +690,30 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     internal const int MaxSnapshotDirectoryChars = 4096;
 
     /// <summary>
-    /// The snapshot as bytes. The working directory is optional: when it is what pushes the snapshot over
-    /// <paramref name="limit"/>, the snapshot is serialized again without it, rather than refusing a screen that fits.
+    /// The snapshot as bytes. The working directory, the title flag and the tracked marks are optional: when they are
+    /// what pushes the snapshot over <paramref name="limit"/>, it is serialized again without them (one at a time),
+    /// rather than refusing a screen that fits.
     /// </summary>
     internal static byte[] SerializeWithinLimit(TerminalStateSnapshot snapshot, int limit)
     {
         byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+
+        // The metadata a client can do without, the least valuable first; never rows.
         if (json.Length > limit && snapshot.WorkingDirectory is not null)
         {
             snapshot.WorkingDirectory = null;
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        if (json.Length > limit && snapshot.TitleRequested is not null)
+        {
+            snapshot.TitleRequested = null;
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        if (json.Length > limit && snapshot.Shell is not null)
+        {
+            snapshot.Shell = null; // an import then clears the marks, as before they were carried
             json = TerminalStateSerializer.ToBytes(snapshot);
         }
 

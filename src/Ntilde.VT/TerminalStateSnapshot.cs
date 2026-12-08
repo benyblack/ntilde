@@ -193,10 +193,11 @@ namespace Ntilde.VT
         /// <summary>
         /// Whether the stream has requested a window title at all (OSC 0/2), which <see cref="AnsiParserState.WindowTitle"/>
         /// cannot say: it is empty both for no request and for an explicitly empty one. Left for the caller to fill, as
-        /// <see cref="WorkingDirectory"/> is. False when none was requested, or the exporter does not carry it.
+        /// <see cref="WorkingDirectory"/> is. Null when the exporter does not say (one from before it was carried), which
+        /// leaves an empty title ambiguous; false when none was requested.
         /// </summary>
-        [JsonPropertyName("title_set"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool TitleRequested { get; set; }
+        [JsonPropertyName("title_set"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? TitleRequested { get; set; }
     }
 
     /// <summary>

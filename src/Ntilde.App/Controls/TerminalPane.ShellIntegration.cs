@@ -294,6 +294,7 @@ namespace Ntilde.Controls
                 _shellLifecycleTracker = null;
                 _streamWorkingDirectory = null; // the next stream has reported none yet
                 _restoredCommandTextUnknown = false;
+                Buffer?.ClearTrackedShellMarks(); // what the last stream's snapshot installed: the next one's prompt is not that
             }
         }
 
@@ -334,11 +335,13 @@ namespace Ntilde.Controls
 
             // The title needs no parse-thread copy: the pane's own is UI-thread state, every title the parser raised
             // before this restore was posted before this, and every later one is posted after.
-            if (snapshot.Parser?.WindowTitle is string title) // null: longer than the parser retains, so unknown here
+            // A snapshot from a daemon that does not say whether a title was requested (no `title_set`), with an empty title,
+            // is ambiguous: the pane's title stays.
+            bool? requested = snapshot.TitleRequested;
+            if (snapshot.Parser?.WindowTitle is string title && (requested is not null || title.Length > 0)) // null: longer than the parser retains, so unknown here
             {
-                // A stream that asked for a title (even an empty one) has one, which an unset title is not: it differs from "".
                 // The pane's title is unset (null) when none was requested, and an explicitly empty one is "".
-                string? target = snapshot.TitleRequested || title.Length > 0 ? title : null;
+                string? target = requested == true || title.Length > 0 ? title : null;
                 this.Dispatcher.Post(() =>
                 {
                     if (!IsCurrentMux(source) || string.Equals(CurrentOscTitle, target, StringComparison.Ordinal)) return;
