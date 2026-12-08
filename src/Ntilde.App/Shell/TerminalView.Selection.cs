@@ -19,7 +19,7 @@ namespace Ntilde.Shell
             _selection.Start = (startRow, startCol);
             _selection.End = (endRow, endCol);
             _selection.IsActive = true;
-            StampSelection();
+            StampSelection(_buffer?.ContentEpoch ?? 0);
         }
 
         /// <summary>
@@ -28,7 +28,12 @@ namespace Ntilde.Shell
         /// callback; a copy that runs before that callback finds the stamp out of date under the read lock and
         /// copies nothing, where it used to read the old coordinates out of the new rows.
         /// </summary>
-        private void StampSelection() => _selection.ContentEpoch = _buffer?.ContentEpoch ?? 0;
+        /// <remarks>
+        /// The epoch is read no later than the coordinates are: before them, or under the same hold of the read lock.
+        /// A restore that lands between the two then leaves coordinates of the new rows with the old epoch, which reads
+        /// as stale and copies nothing; the other order would give old coordinates the new epoch.
+        /// </remarks>
+        private void StampSelection(long epoch) => _selection.ContentEpoch = epoch;
 
         // Selection state
         private readonly SelectionState _selection = new SelectionState();
@@ -123,9 +128,10 @@ namespace Ntilde.Shell
         public bool HasSelection() => _selection.IsActive && (_buffer is null || _selection.IsCurrentFor(_buffer));
 
         /// <summary>
-        /// Selects a word at the given position (double-click behavior).
+        /// Selects a word at the given position (double-click behavior). <paramref name="epoch"/> is the buffer's
+        /// content epoch read before <paramref name="row"/> was worked out (see <see cref="StampSelection"/>).
         /// </summary>
-        private void SelectWord(int row, int col)
+        private void SelectWord(int row, int col, long epoch)
         {
             if (_buffer == null) return;
 
@@ -152,20 +158,20 @@ namespace Ntilde.Shell
             _selection.Start = (row, startCol);
             _selection.End = (row, endCol);
             _selection.IsActive = true;
-            StampSelection();
+            StampSelection(epoch);
         }
 
         /// <summary>
         /// Selects an entire line (triple-click behavior).
         /// </summary>
-        private void SelectLine(int row)
+        private void SelectLine(int row, long epoch)
         {
             if (_buffer == null) return;
 
             _selection.Start = (row, 0);
             _selection.End = (row, _buffer.Cols - 1);
             _selection.IsActive = true;
-            StampSelection();
+            StampSelection(epoch);
         }
 
         /// <summary>

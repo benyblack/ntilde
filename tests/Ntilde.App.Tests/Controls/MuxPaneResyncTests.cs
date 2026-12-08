@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Ntilde.CommandAssist.ShellIntegration.Contracts;
 using Ntilde.Controls;
 using Ntilde.Mux;
 using Ntilde.Mux.Tests.Support;
@@ -91,6 +92,29 @@ public sealed class MuxPaneResyncTests : IDisposable
         HoldDeliveryAtTheGate(session);
         return session;
     }
+
+    /// <summary>
+    /// A pane on a session with the native SIXEL policy: the client has to offer it, and a session gets it only from a
+    /// pane with real cell metrics, so the pane is hosted in a window.
+    /// </summary>
+    private MuxClientSession StartNativeSixelPane()
+    {
+        _nativeHost = new MuxConnectionHost(ct => MuxClient.ConnectAsync(_mux.Listener.Connect(),
+            new MuxClientOptions { MaxSixelRasterPolicy = SixelRasterPolicy.PresenterNativeVersion }, ct), "test", null);
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = new MuxTerminalSessionFactory(_nativeHost, new RecordingSessionFactory(new FakeTerminalSession()), null);
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var session = (MuxClientSession)_pane.Session!;
+        Assert.Equal(SixelRasterPolicy.PresenterNativeVersion, _pane.Buffer!.SixelRasterPolicyVersion);
+        HoldDeliveryAtTheGate(session);
+        return session;
+    }
+
+    private static string Sixels(int first, int count) =>
+        string.Concat(Enumerable.Range(first, count).Select(i => $"\u001bPq#1;2;100;0;0#1!{i}~\u001b\\\r\n"));
 
     /// <summary>After the pane's own handler: the delivery thread parses a chunk, then waits here while the gate is closed.</summary>
     private void HoldDeliveryAtTheGate(MuxClientSession session) =>
@@ -199,6 +223,15 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane!.CommandFinished += (_, code) => finished.Add(code);
         _pane.CommandStarted += _ => started++;
 
+        // What the lifecycle tracker hears is what reaches command history (an exit code and a duration on the
+        // pending entry), so it is recorded too.
+        _pane.ArmShellIntegrationTracker();
+        var tracked = new List<ShellIntegrationEvent>();
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += shellEvent =>
+        {
+            if (shellEvent.Type is ShellIntegrationEventType.CommandAccepted or ShellIntegrationEventType.CommandFinished) tracked.Add(shellEvent);
+        };
+
         Emit(s.Id, PromptStart + "$ " + PromptEnd);
         Settle(s.Id);
         Assert.Equal(TerminalShellIntegrationState.PhaseInput, _pane.ShellPhaseForTest);
@@ -216,11 +249,17 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.False(_pane.Buffer!.IsAcceptingCommandInput);
         Assert.NotNull(_pane.Buffer.CommandOutputStartMark); // where the daemon took the running command's output to begin
 
+        // The cycle that stands for the command that ended never reaches the tracker: it would close the pending
+        // history entry with a duration measured between two marks raised in the same instant. The running one does.
+        Assert.Equal([ShellIntegrationEventType.CommandAccepted], tracked.Select(shellEvent => shellEvent.Type));
+
         // Its end is parsed by the pane itself, as any command's is.
         Emit(s.Id, "\u001b]133;D;7\u0007");
         Settle(s.Id);
         Assert.Equal([null, 7], finished);
         Assert.Equal(7, _pane.LastExitCode);
+        Assert.Equal([ShellIntegrationEventType.CommandAccepted, ShellIntegrationEventType.CommandFinished], tracked.Select(shellEvent => shellEvent.Type));
+        Assert.Equal(7, tracked[^1].ExitCode);
         Assert.Null(_pane.Buffer.CommandStartMark);
     }
 
@@ -286,23 +325,12 @@ public sealed class MuxPaneResyncTests : IDisposable
     {
         // The pane's own image owners stay charged to the 256-placement budget until a later frame disposes them, so a
         // restore that reserved a second owner for each of 129 images was refused, and the pane let go of its session.
-        // Native SIXEL is a session policy the client offers, and a session gets it only from a pane with real cell
-        // metrics: a hosted one.
-        _nativeHost = new MuxConnectionHost(ct => MuxClient.ConnectAsync(_mux.Listener.Connect(),
-            new MuxClientOptions { MaxSixelRasterPolicy = SixelRasterPolicy.PresenterNativeVersion }, ct), "test", null);
-        _pane = new TerminalPane();
-        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
-        _pane.SessionFactory = new MuxTerminalSessionFactory(_nativeHost, new RecordingSessionFactory(new FakeTerminalSession()), null);
-        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
-        _window.Show();
-        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
-        var s = (MuxClientSession)_pane.Session!;
+        MuxClientSession s = StartNativeSixelPane();
         HeadlessTerminalSession m = _mux.Mux(s.Id);
         const int count = 129;
-        Emit(s.Id, string.Concat(Enumerable.Range(1, count).Select(i => $"\u001bPq#1;2;100;0;0#1!{i}~\u001b\\\r\n")));
+        Emit(s.Id, Sixels(1, count));
         Settle(s.Id);
         TerminalBuffer buffer = _pane!.Buffer!;
-        Assert.Equal(SixelRasterPolicy.PresenterNativeVersion, buffer.SixelRasterPolicyVersion);
         Assert.Equal(count, buffer.Images.Count);
         object[] owners = buffer.Images.Select(image => image.ImageHandle).ToArray();
         Assert.All(owners, owner => Assert.IsNotType<SixelSource>(owner));
@@ -320,6 +348,59 @@ public sealed class MuxPaneResyncTests : IDisposable
         Emit(s.Id, "after the resync\r\n");
         Settle(s.Id);
         Assert.Contains("after the resync", MuxTestText.VisibleText(buffer));
+    }
+
+    [AvaloniaFact]
+    public void Images_a_resync_left_waiting_for_credit_get_their_raster_without_another_frame_being_asked_for()
+    {
+        // The pane shows 200 images. In output it never parses, the screen and the scrollback are cleared and 100 other
+        // images follow. The 200 owners the restore replaces stay charged until a frame disposes them, so only 56 of
+        // the 256 placements of credit are free: the rest of the new images wait.
+        MuxClientSession s = StartNativeSixelPane();
+        Emit(s.Id, Sixels(1, 200));
+        Settle(s.Id);
+        TerminalBuffer buffer = _pane!.Buffer!;
+        Assert.Equal(200, buffer.Images.Count);
+
+        // In two chunks: the daemon's own replaced owners are disposed between them, so all 100 get credit there.
+        FloodThenEmitUnseen(s.Id, "\u001b[3J\u001b[2J\u001b[H");
+        Emit(s.Id, Sixels(1000, 100));
+        ReleaseAndSettle(s);
+
+        Assert.True(s.IsAttached);
+        Assert.Equal(100, buffer.Images.Count);
+        Assert.True(buffer.HasNativeSixelsAwaitingAdmission);
+        Assert.Equal(44, buffer.Images.Count(image => image.ImageHandle is SixelSource));
+
+        // An idle pane draws no further frame, and disposal runs only in one: the restore armed its own drain.
+        Assert.True(_pane.TermView.AwaitingSixelDrainArmed);
+        _pane.TermView.RunAwaitingSixelDrain(long.MaxValue); // what the timer runs, with the grace already over
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(buffer.HasNativeSixelsAwaitingAdmission);
+        Assert.DoesNotContain(buffer.Images, image => image.ImageHandle is SixelSource);
+        Assert.Equal(100, buffer.Images.Count);
+        Assert.False(_pane.TermView.AwaitingSixelDrainArmed); // nothing waits, so nothing is armed again
+    }
+
+    [AvaloniaFact]
+    public void A_replayed_finish_does_not_show_the_running_commands_output_as_the_finished_commands()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.SetAgentOutputPanelOpen(true);
+        var panel = _pane.AgentOutputForTest!;
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "first" + Accepted + "\r\nFIRST-OUTPUT\r\n");
+        Settle(s.Id);
+        PumpUntil(() => panel.MarkdownText.Contains("FIRST-OUTPUT", StringComparison.Ordinal) && panel.IsStreaming, "the panel streams the first command's output");
+
+        // Skipped: the first command's end, and a second command that is still running at the snapshot. The output
+        // region the restored buffer marks is the second command's.
+        FloodThenEmitUnseen(s.Id,
+            "\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd + "second" + Accepted + "\r\nSECOND-PARTIAL\r\n");
+        ReleaseAndSettle(s);
+
+        // The first command's replayed finish read nothing: the running command's output is never shown as a final result.
+        Assert.False(panel.MarkdownText.Contains("SECOND-PARTIAL", StringComparison.Ordinal) && !panel.IsStreaming);
     }
 
     [AvaloniaFact]

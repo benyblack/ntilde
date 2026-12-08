@@ -266,6 +266,12 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// </summary>
     private bool IsWaitedOnLocked => _caughtUp.Count > 0 || _resyncFrames.Values.Any(static observer => observer is not null);
 
+    /// <summary>Tests: when the wait a session has on this connection began (<see cref="Environment.TickCount64"/> units), or null when nobody waits on it.</summary>
+    internal long? WaitingSinceTicksForTest
+    {
+        get { lock (_gate) return IsWaitedOnLocked ? _waitingSinceTicks : null; }
+    }
+
     /// <summary>Caller holds <see cref="_gate"/>, before it adds what makes a session wait: a wait that begins now is timed from now, not from the last write of an idle connection.</summary>
     private void NoteWaitBeginsLocked()
     {

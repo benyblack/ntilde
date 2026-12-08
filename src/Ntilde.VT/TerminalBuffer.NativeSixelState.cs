@@ -190,6 +190,11 @@ public partial class TerminalBuffer
     }
 
     private bool _hasSixelsAwaitingAdmission; // write lock to set, read racily as a hint
+    private readonly object _sixelAdmissionGate = new(); // one admission pass at a time; never taken under a VT lock
+    private int _sixelAdmissionAgain;                    // a caller that found a pass running asks it for one more
+
+    /// <summary>Whether a state import left native SIXEL placements waiting for admission credit (a hint, read without the lock).</summary>
+    public bool HasNativeSixelsAwaitingAdmission => Volatile.Read(ref _hasSixelsAwaitingAdmission);
 
     /// <summary>
     /// Gives the placements a state import restored without their raster (<see cref="TerminalImage.AwaitsNativeAdmission"/>)
@@ -198,20 +203,63 @@ public partial class TerminalBuffer
     /// disposed, and a host whose owners are disposed later (a renderer, at a frame) calls it after each such disposal.
     /// Reserves like a parse does, and never beyond the budget: with no credit it changes nothing and can be called again.
     /// </summary>
-    /// <returns>How many placements were given an owner.</returns>
+    /// <remarks>
+    /// One pass runs at a time. A restore on a stream thread and a renderer's call can arrive together, and two passes
+    /// over the same waiting placement would each wrap its one <see cref="SixelSource"/> in an owner: the loser's
+    /// disposal would then release the source the winner's placement still shows. A caller that finds a pass running
+    /// does not wait for it (the pass may be inside the host's decoder): it asks that pass to look once more, since the
+    /// credit it came with may have arrived after the pass last looked.
+    /// </remarks>
+    /// <returns>How many placements this call gave an owner.</returns>
     public int AdmitAwaitingNativeSixels(IImageDecoder? decoder)
     {
-        if (NativeSixelBudget is not { } budget || !Volatile.Read(ref _hasSixelsAwaitingAdmission) || CurrentThreadHoldsBufferLock) return 0;
+        if (NativeSixelBudget is not { } budget || !HasNativeSixelsAwaitingAdmission || CurrentThreadHoldsBufferLock) return 0;
         if (decoder is not null and not INativeSixelDecoder) return 0;
 
+        int admitted = 0;
+        while (true)
+        {
+            if (!Monitor.TryEnter(_sixelAdmissionGate))
+            {
+                // The running pass reads this after it lets go of the gate, so a request made while it still holds
+                // the gate (the second attempt below failing proves it does) is always seen.
+                Volatile.Write(ref _sixelAdmissionAgain, 1);
+                if (!Monitor.TryEnter(_sixelAdmissionGate)) break;
+            }
+
+            try
+            {
+                Volatile.Write(ref _sixelAdmissionAgain, 0);
+                admitted += AdmitAwaitingNativeSixelsPass(budget, decoder);
+            }
+            finally { Monitor.Exit(_sixelAdmissionGate); }
+
+            if (Volatile.Read(ref _sixelAdmissionAgain) == 0) break;
+        }
+
+        if (admitted > 0)
+        {
+            DisposeRetiredHeadlessSixelSources();
+            Invalidate();
+        }
+
+        return admitted;
+    }
+
+    /// <summary>One pass, under <see cref="_sixelAdmissionGate"/> and outside VT locks.</summary>
+    private int AdmitAwaitingNativeSixelsPass(NativeSixelBudget budget, IImageDecoder? decoder)
+    {
         var waiting = new List<(TerminalImage Image, SixelSource Source, SixelRasterIntent Intent)>();
-        Lock.EnterWriteLock();
+        AcquireWriteLock();
         try
         {
             foreach (TerminalImage image in _images)
             {
-                if (image.AwaitsNativeAdmission && image.NativeRaster is { } intent && image.ImageHandle is SixelSource source && ReferenceEquals(image.SixelSource, source))
+                if (!image.AwaitsNativeAdmission) continue;
+                if (image.NativeRaster is { } intent && image.ImageHandle is SixelSource source && ReferenceEquals(image.SixelSource, source) && source.Data is not null)
                     waiting.Add((image, source, intent));
+                else
+                    image.AwaitsNativeAdmission = false; // its source expired: there is nothing left to decode, now or later
             }
 
             if (waiting.Count == 0) Volatile.Write(ref _hasSixelsAwaitingAdmission, false);
@@ -219,11 +267,16 @@ public partial class TerminalBuffer
         finally { Lock.ExitWriteLock(); }
 
         int admitted = 0;
+        bool reachedEveryOne = true;
         for (int i = waiting.Count - 1; i >= 0; i--)
         {
             (TerminalImage image, SixelSource source, SixelRasterIntent intent) = waiting[i];
-            if (source.Data is not { } data) continue; // its source expired: there is nothing left to decode
-            if (budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, data.Length) is not { } allocation) break;
+            if (source.Data is not { } data) continue; // expired since it was listed; the recount below stops waiting for it
+            if (budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, data.Length) is not { } allocation)
+            {
+                reachedEveryOne = false;
+                break;
+            }
 
             INativeSixelImage? owner;
             try
@@ -234,39 +287,45 @@ public partial class TerminalBuffer
             {
                 // A failed decoder may still own storage: its charge stays, as at parse time.
                 TerminalLogger.Debug($"[SIXEL] Native decoder contract failed on a deferred admission: {ex.Message}");
+                reachedEveryOne = false;
                 break;
             }
 
-            if (owner is null)
-            {
-                budget.CompleteDisposal(allocation);
-                continue;
-            }
-
             bool published = false;
-            if (ReferenceEquals(owner.Allocation, allocation) && ReferenceEquals(owner.Source, source))
+            bool placementHolds;
+            bool usable = owner is not null && ReferenceEquals(owner.Allocation, allocation) && ReferenceEquals(owner.Source, source);
+            AcquireWriteLock();
+            try
             {
-                Lock.EnterWriteLock();
-                try
+                placementHolds = image.AwaitsNativeAdmission && ReferenceEquals(image.ImageHandle, source) && _images.Contains(image);
+                if (usable && placementHolds && TryAdmitImageHandle(owner!))
                 {
-                    if (image.AwaitsNativeAdmission && ReferenceEquals(image.ImageHandle, source) && _images.Contains(image) && TryAdmitImageHandle(owner))
-                    {
-                        image.ImageHandle = owner;
-                        image.AwaitsNativeAdmission = false;
-                        published = true;
-                    }
+                    image.ImageHandle = owner!;
+                    published = true;
                 }
-                finally { Lock.ExitWriteLock(); }
+
+                // Admitted, or it cannot be (the host refused it, or broke its contract): either way it no longer waits.
+                if (placementHolds) image.AwaitsNativeAdmission = false;
             }
+            finally { Lock.ExitWriteLock(); }
 
             if (published) admitted++;
-            else RetireUnplacedNativeSixel(owner); // the placement left meanwhile: the owner is retired, still charged until disposed
+            else if (owner is null) budget.CompleteDisposal(allocation);
+            else if (usable && !placementHolds) RetireUnplacedNativeSixel(owner); // the placement left while the host decoded: nothing shows this source now
+            // Otherwise the owner stays charged and unplaced, as a parse leaves one whose decoder broke its contract. It
+            // wraps the source its placement still holds, so disposing it here would release that.
         }
 
-        if (admitted > 0)
+        // Nothing is left waiting once every listed placement was dealt with, unless an import has added more since.
+        if (reachedEveryOne && waiting.Count > 0)
         {
-            DisposeRetiredHeadlessSixelSources();
-            Invalidate();
+            AcquireWriteLock();
+            try
+            {
+                if (!_images.Exists(static image => image.AwaitsNativeAdmission && image.SixelSource?.Data is not null))
+                    Volatile.Write(ref _hasSixelsAwaitingAdmission, false);
+            }
+            finally { Lock.ExitWriteLock(); }
         }
 
         return admitted;

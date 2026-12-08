@@ -103,7 +103,9 @@ public sealed class NativeSixelRestoreOverImagesTests
         // The renderer's next frame disposes the old owners, and the waiting placements get theirs.
         Assert.Equal(2, DisposeRetired(buffer));
         Assert.Equal(0, budget.Usage.Placements);
+        Assert.True(buffer.HasNativeSixelsAwaitingAdmission);
         Assert.Equal(2, buffer.AdmitAwaitingNativeSixels(decoder));
+        Assert.False(buffer.HasNativeSixelsAwaitingAdmission); // a host that re-arms a drain while this holds stops here
         Assert.All(buffer.Images, image =>
         {
             Assert.False(image.AwaitsNativeAdmission);
@@ -217,15 +219,54 @@ public sealed class NativeSixelRestoreOverImagesTests
         Assert.Equal(1, decoder!.Calls);
     }
 
+    [Fact]
+    public void A_second_admission_arriving_while_one_runs_does_not_wrap_the_same_source_twice()
+    {
+        // A restore on a stream thread and a renderer's call can ask together. Two passes over one waiting placement
+        // would each wrap its source in an owner, and disposing the loser's would release the source the winner shows.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n" + Image(2) + "\r\n");
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(3, 4));
+        Assert.Equal(2, DisposeRetired(buffer));
+        Assert.Equal(2, decoder!.Calls);
+
+        // The other caller arrives while the first is inside the host's decoder, and has returned before it leaves.
+        int fromTheOther = -1;
+        decoder.DuringDecode = () =>
+        {
+            decoder.DuringDecode = null;
+            var other = new Thread(() => fromTheOther = buffer.AdmitAwaitingNativeSixels(decoder));
+            other.Start();
+            other.Join();
+        };
+
+        Assert.Equal(2, buffer.AdmitAwaitingNativeSixels(decoder));
+
+        Assert.Equal(0, fromTheOther);                       // it did not wait, and decoded nothing itself
+        Assert.Equal(4, decoder.Calls);                      // one owner per waiting placement, no more
+        Assert.Equal(2, budget.Usage.Placements);
+        Assert.Equal(0, DisposeRetired(buffer));             // no losing owner was retired
+        Assert.All(buffer.Images, image =>
+        {
+            Assert.IsType<ProbeImage>(image.ImageHandle);
+            Assert.NotNull(image.SixelSource!.Data);         // every shown image still has its source
+        });
+        Assert.Equal(2, buffer.ExportState(1000).Sixels!.Count);
+        buffer.ClearImages();
+    }
+
     private sealed class ProbeDecoder : IImageDecoder, INativeSixelDecoder
     {
         internal int Calls;
         internal bool Throw;
+        internal Action? DuringDecode;
 
         public INativeSixelImage? DecodeNativeSixel(SixelSource source, NativeSixelAllocation allocation)
         {
             if (Throw) throw new InvalidOperationException("unknown native resources");
             Calls++;
+            DuringDecode?.Invoke();
             return new ProbeImage(source, allocation);
         }
 

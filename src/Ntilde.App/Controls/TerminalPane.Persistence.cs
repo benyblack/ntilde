@@ -576,6 +576,7 @@ namespace Ntilde.Controls
                 // refused under the buffer's read lock (TerminalBuffer.ContentEpoch).
                 TermView.ClearSelection();
                 TermView.NotifySessionResizedBuffer();
+                TermView.ScheduleAwaitingSixelDrain(); // images the restore left waiting for credit must not depend on a later frame
             });
             QueueOutputUiRefresh();
         }

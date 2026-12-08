@@ -323,21 +323,23 @@ public sealed class ResyncTests
             await host.Mux(id).FlushAsync();
             Assert.Equal(1, await host.Mux(id).LaggingSubscribersForTestAsync());
 
-            // The wait has begun and the pipe is full, so nothing has moved since some tick before this one...
-            await ClockAdvancesAsync();
-            long standingStillBy = Environment.TickCount64;
+            // The wait has begun: the one connection a session waits on says when.
+            MuxServerConnection waitedOn = Assert.Single(host.Server.ConnectionsForTest, connection => connection.WaitingSinceTicksForTest is not null);
+            long began = waitedOn.WaitingSinceTicksForTest!.Value;
 
-            // ...and the shell ends at a later one. Its exit resynchronises the subscriber at once, before the catch-up
-            // callback of that wait has come: the snapshot takes the wait's place, it does not begin a new one.
+            // The shell ends at a later tick. Its exit resynchronises the subscriber at once, before the catch-up
+            // callback of that wait has come: the snapshot takes the wait's place, it does not begin a new one. Read
+            // from the connection's own record of the wait, so nothing here depends on when its sender last wrote.
             await ClockAdvancesAsync();
             host.Fake(id).Exit(0);
             await host.Mux(id).FlushAsync();
             Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync());
+            Assert.Equal(began, waitedOn.WaitingSinceTicksForTest); // still waited on, since the same tick
 
-            // A whole timeout after the first tick, which is short of one after the exit.
-            long deadline = standingStillBy + (long)StallTimeout.TotalMilliseconds;
-            Assert.Equal(0, host.Server.DropStalledClients(deadline)); // noted
-            Assert.Equal(1, host.Server.DropStalledClients(deadline)); // dropped: timed from when the wait began
+            // And the stalled client is dropped on that clock, as before the exit.
+            long later = PastTheStallTimeout();
+            Assert.Equal(0, host.Server.DropStalledClients(later)); // noted
+            Assert.Equal(1, host.Server.DropStalledClients(later)); // dropped
             Assert.True(idle.IsConnected);
         }
         finally

@@ -210,11 +210,21 @@ namespace Ntilde.Controls
             /// <summary>Replayed for a command this pane saw accepted: its text and its start time are the pane's own.</summary>
             SeenCommand,
 
-            /// <summary>Replayed for a command that started in output this pane never parsed.</summary>
+            /// <summary>Replayed for a command that started in output this pane never parsed, and is running.</summary>
             UnseenCommand,
+
+            /// <summary>
+            /// Replayed for commands that started and ended in output this pane never parsed: one cycle standing for
+            /// all of them. Its two marks are raised in the same instant, so nothing may take a time from them.
+            /// </summary>
+            UnseenFinishedCommand,
         }
 
+        /// <summary>A replayed mark of a command whose text and times this pane does not have.</summary>
+        private bool ReplayingUnseenCommand => _shellMarkReplay is ShellMarkReplay.UnseenCommand or ShellMarkReplay.UnseenFinishedCommand;
+
         internal int ShellPhaseForTest => _shellPhase;
+        internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
 
         /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
         private void ResetStreamState()
@@ -273,14 +283,18 @@ namespace Ntilde.Controls
         /// otherwise.</item>
         /// <item>Commands that started in the skipped output and ended there are not replayed one by one: their text
         /// and times went with the output. One textless cycle stands for them, so the last exit code and the agent
-        /// status are the daemon's; it never patches a history entry or raises a failure insight.</item>
+        /// status are the daemon's; it never reaches the lifecycle tracker, so it patches no history entry (not with an
+        /// exit code, and not with a duration measured between two marks raised in the same instant) and raises no
+        /// failure insight.</item>
         /// <item>A command that started in the skipped output and still runs gets its <c>C</c>, without text.</item>
         /// <item>A prompt the shell has printed since gets its <c>A</c>, and at the line editor its <c>B</c> with the
         /// mark the restore placed. A <c>B</c> is raised again for an unchanged prompt too: the restore replaced
         /// every row, and the mark's coordinates with them.</item>
         /// </list>
         /// <para>
-        /// The marks in the buffer are not touched here: they came with the snapshot.
+        /// The marks in the buffer are not touched here: they came with the snapshot. For the same reason no replayed
+        /// <c>D</c> reads the Agent Output region: the output-region mark in the buffer is the snapshot's, which is the
+        /// running command's when there is one and not the finished command's.
         /// </para>
         /// </remarks>
         private void ReconcileShellIntegration(AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell)
@@ -303,13 +317,14 @@ namespace Ntilde.Controls
                     RaiseCommandFinished(parser, latest ? shell.ExitCode : null, latest ? shell.DurationMs : null);
                 }
 
-                _shellMarkReplay = ShellMarkReplay.UnseenCommand;
                 if (unseen - (running ? 1 : 0) > 0)
                 {
+                    _shellMarkReplay = ShellMarkReplay.UnseenFinishedCommand;
                     RaiseCommandAccepted(parser);
                     RaiseCommandFinished(parser, running ? null : shell.ExitCode, durationMs: null);
                 }
 
+                _shellMarkReplay = ShellMarkReplay.UnseenCommand;
                 if (running && (unseen > 0 || !wasRunning)) RaiseCommandAccepted(parser);
 
                 _shellMarkReplay = ShellMarkReplay.SeenCommand;

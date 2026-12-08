@@ -407,7 +407,7 @@ namespace Ntilde.Controls
 
                     // The text of a command this pane never saw accepted is not known, and what is
                     // remembered is some earlier command's: it must not be reported as this one.
-                    if (_shellMarkReplay == ShellMarkReplay.UnseenCommand) _lastRelevantCommandText = null;
+                    if (ReplayingUnseenCommand) _lastRelevantCommandText = null;
                 }
 
                 // Only overwritten when the mark carried text. A bare `133;C` (legal FinalTerm, and
@@ -424,7 +424,14 @@ namespace Ntilde.Controls
                     _lastRelevantCommandText = commandText.Trim();
                 }
 
-                _shellLifecycleTracker?.HandleCommandAccepted(commandText);
+                // Not the cycle that stands for commands which ran wholly inside skipped output: the tracker would
+                // start its duration clock here and stop it at the D raised right after, and write that to whatever
+                // history entry is pending.
+                if (_shellMarkReplay != ShellMarkReplay.UnseenFinishedCommand)
+                {
+                    _shellLifecycleTracker?.HandleCommandAccepted(commandText);
+                }
+
                 // OSC 133;C is the execution-start edge: the line editor is closed and the
                 // shell is about to run the command. (OSC 133;B, below, only says the prompt
                 // finished printing -- the shell is idle waiting for input at that point, so
@@ -479,7 +486,12 @@ namespace Ntilde.Controls
                 // background read would race the next prompt painting over the tail. Bounded by
                 // the same budget as every other read. OnCommandFinishedDetailed (below) clears
                 // the tracked marks after this.
-                _agentOutputTracker?.NotifyCommandFinished();
+                //
+                // A D replayed after a restore (ReconcileShellIntegration) reads nothing: the region the buffer
+                // marks then is the snapshot's - the running command's, if one runs - and never this command's.
+                // The region just ends.
+                if (_shellMarkReplay == ShellMarkReplay.None) _agentOutputTracker?.NotifyCommandFinished();
+                else _agentOutputTracker?.Reset();
 
                 // Captured here, on the parse thread, and only for a failure. By the time the UI
                 // post below runs, the shell has painted the next prompt over the last rows of the
@@ -493,7 +505,7 @@ namespace Ntilde.Controls
                 // (ReconcileShellIntegration) ended with this code, and the pane says so; but the
                 // history entry and the failure insight are about a command whose text it knows,
                 // and for this one it knows none.
-                int? assistExitCode = _shellMarkReplay == ShellMarkReplay.UnseenCommand ? null : exitCode;
+                int? assistExitCode = ReplayingUnseenCommand ? null : exitCode;
 
                 this.Dispatcher.Post(() =>
                 {
@@ -535,8 +547,10 @@ namespace Ntilde.Controls
                     Buffer?.ClearTrackedShellMarks();
                 }
 
-                _shellLifecycleTracker?.HandleCommandFinished(
-                    _shellMarkReplay == ShellMarkReplay.UnseenCommand ? null : exitCode, durationMs);
+                if (_shellMarkReplay != ShellMarkReplay.UnseenFinishedCommand)
+                {
+                    _shellLifecycleTracker?.HandleCommandFinished(ReplayingUnseenCommand ? null : exitCode, durationMs);
+                }
 
                 // Long-command completion (A2 PR4): the pane only applies the
                 // mechanical threshold; opt-in + focus policy lives in the window.
