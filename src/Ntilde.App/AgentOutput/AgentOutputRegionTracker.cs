@@ -145,6 +145,20 @@ public sealed class AgentOutputRegionTracker : IDisposable
     }
 
     /// <summary>
+    /// A restore found the command this tracker already follows still running (a resync), or one the pane saw start after
+    /// a reconnect reset the tracker: it must be reading that command's region, and a read that is already pending keeps
+    /// its deadline. A resync per few hundred milliseconds during a flood would otherwise push every read back.
+    /// </summary>
+    public void NotifyCommandResumed()
+    {
+        if (_regionActive) return;
+        NotifyCommandAccepted();
+    }
+
+    /// <summary>Tests: the tracker's generation, which every new command and every cancelled read advances.</summary>
+    internal int GenerationForTest => Volatile.Read(ref _generation);
+
+    /// <summary>
     /// The command finished (<c>OSC 133;D</c>). Called on the parse thread while the grid still
     /// holds the output: the final read happens here, synchronously, and not on a debounce tick.
     /// </summary>
@@ -184,6 +198,7 @@ public sealed class AgentOutputRegionTracker : IDisposable
             return;
         }
 
+        Interlocked.Increment(ref _finalReads);
         if (!CommandOutputReader.TryReadOutputTail(buffer, mark, RegionBudget, out string text))
         {
             return;
@@ -311,6 +326,11 @@ public sealed class AgentOutputRegionTracker : IDisposable
 
     /// <summary>Session restart: drop the heuristic mark and the streaming flag. The pane calls
     /// this when its shell goes away, since both belong to the shell that is gone.</summary>
+    private int _finalReads;
+
+    /// <summary>Tests: how many times a command's end read its output region off the grid (<see cref="NotifyCommandFinished"/>).</summary>
+    internal int FinalReadsForTest => Volatile.Read(ref _finalReads);
+
     public void Reset()
     {
         _regionActive = false;

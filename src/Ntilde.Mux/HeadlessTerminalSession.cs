@@ -672,28 +672,111 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         snapshot.StreamSeq = Interlocked.Read(ref _rawOffset) - snapshot.DecoderTail.Length;
 
         // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes
-        // (an attach, and a resync above all): the directory the shell last reported, and whether it asked for a title.
-        // Taken with the rest, between two chunks, so all of it describes one stream position.
+        // (an attach, and a resync above all): the directory the shell last reported, and where the shell is in its
+        // command cycle. Taken with the rest, between two chunks, so all of it describes one stream position.
         snapshot.WorkingDirectory = Cwd;
         snapshot.TitleRequested = _titleRequested;
+        // The stream's id goes out before its first mark, so that a client attached to a shell that has not yet sent one
+        // can still tell it from the fresh shell a daemon restart starts under the same session id.
+        TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
+        shell.Stream = _shellStreamId;
+        if (_shellSeq > 0)
+        {
+            shell.Sequence = _shellSeq;
+            shell.Marks = _shellMarks.ConvertAll(static mark => new TerminalShellLifecycleMark
+            {
+                Sequence = mark.Sequence,
+                Kind = mark.Kind,
+                ExitCode = mark.ExitCode,
+                DurationMs = mark.DurationMs,
+            });
+            shell.LostThrough = _shellMarksLostThrough;
+            shell.ExitCode = _shellExitCode;
+        }
 
         return snapshot;
     }
 
+    // The OSC 133 lifecycle marks the stream carried, parse thread only (the parser's mark callbacks): see TrackShellIntegration.
+    private const int MaxShellMarks = 32;
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
+    private readonly Guid _shellStreamId = Guid.NewGuid(); // this shell's stream: a session id can outlive it
+    private long _shellSeq;
+    private readonly List<TerminalShellLifecycleMark> _shellMarks = new();
+    private long _shellMarksLostThrough; // the newest C or D that no longer fits _shellMarks
+    private int? _shellExitCode;         // the last code a D carried since the latest C
+    private long? _shellAcceptedAtMs;    // TickCount64 at the C of the open command, for a D that reports no duration
 
     /// <summary>
-    /// Keeps the buffer's tracked OSC 133 marks as a window's pane keeps them from the same callbacks, so that a
-    /// snapshot carries what that pane's buffer would hold had it parsed the same bytes (parse thread, the parser's
-    /// mark callbacks): the output region is taken at <c>C</c>, and both marks go at <c>D</c> (the parser itself sets
-    /// the command-start mark at <c>B</c> and never clears it). Nothing else in this process reads them.
+    /// Follows the OSC 133 marks of the stream, for snapshots (<see cref="TerminalStateSnapshot.Shell"/>): a short list
+    /// of the newest marks, in order. A client that parses the stream hears each mark itself; one that is given a
+    /// snapshot in place of a stretch of it (a resync, or an attach to a shell already at its prompt) raises the ones
+    /// it has not heard from this list, so that it ends where a client that parsed everything would. It does not infer
+    /// them from counts.
+    /// <para>
+    /// The buffer's tracked marks are kept as a window's pane keeps them from the same callbacks, so that the snapshot
+    /// carries what that pane's buffer would hold had it parsed the same bytes: the output region is taken at
+    /// <c>C</c>, and both marks go at <c>D</c> (the parser itself sets the command-start mark at <c>B</c> and never
+    /// clears it). Nothing else in this process reads them.
+    /// </para>
     /// </summary>
     private void TrackShellIntegration()
     {
+        _parser.OnPromptReady = () => AddShellMark(TerminalShellIntegrationState.PhasePrompt);
+        _parser.OnCommandStarted = _ => AddShellMark(TerminalShellIntegrationState.PhaseInput);
         _parser.OnCommandAccepted = _ =>
+        {
+            AddShellMark(TerminalShellIntegrationState.PhaseRunning);
+            _shellExitCode = null;
+            _shellAcceptedAtMs = Environment.TickCount64;
             _buffer.CommandOutputStartMark =
                 CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
-        _parser.OnCommandFinishedDetailed = (_, _) => _buffer.ClearTrackedShellMarks();
+        };
+        _parser.OnCommandFinishedDetailed = (exitCode, durationMs) =>
+        {
+            // A D without a code (a shell may send a bare one) leaves the code a pane shows as it is, so it must not
+            // blank it here either.
+            _shellExitCode = exitCode ?? _shellExitCode;
+
+            // The first D after a C ends that command. A client that is handed this mark in place of the D has no clock
+            // for it (its own would run on to whenever it was resynchronised), so the duration is measured here when the
+            // D does not report one. A further D with no C before it (a shell may send one at every prompt) has none.
+            long? duration = durationMs;
+            if (_shellAcceptedAtMs is long acceptedAt)
+            {
+                duration ??= Math.Max(0, Environment.TickCount64 - acceptedAt);
+                _shellAcceptedAtMs = null;
+            }
+
+            AddShellMark(TerminalShellIntegrationState.PhaseFinished, exitCode, duration);
+            _buffer.ClearTrackedShellMarks();
+        };
+    }
+
+    private void AddShellMark(int kind, int? exitCode = null, long? durationMs = null)
+    {
+        // A prompt mark that a newer one of the same prompt replaces tells a client nothing more: an A starts the
+        // prompt over, and a B is printed again at every repaint. Without this a prompt that repaints (a clock, a
+        // reset-prompt) would push the commands out of the list.
+        if (kind == TerminalShellIntegrationState.PhasePrompt)
+        {
+            while (_shellMarks.Count > 0 && _shellMarks[^1].Kind is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput)
+            {
+                _shellMarks.RemoveAt(_shellMarks.Count - 1);
+            }
+        }
+        else if (kind == TerminalShellIntegrationState.PhaseInput && _shellMarks.Count > 0 && _shellMarks[^1].Kind == TerminalShellIntegrationState.PhaseInput)
+        {
+            _shellMarks.RemoveAt(_shellMarks.Count - 1);
+        }
+
+        _shellMarks.Add(new TerminalShellLifecycleMark { Sequence = ++_shellSeq, Kind = kind, ExitCode = exitCode, DurationMs = durationMs });
+        while (_shellMarks.Count > MaxShellMarks)
+        {
+            TerminalShellLifecycleMark dropped = _shellMarks[0];
+            _shellMarks.RemoveAt(0);
+            if (dropped.Kind is TerminalShellIntegrationState.PhaseRunning or TerminalShellIntegrationState.PhaseFinished) _shellMarksLostThrough = dropped.Sequence;
+        }
     }
 
     private readonly object _flightOwnersGate = new();

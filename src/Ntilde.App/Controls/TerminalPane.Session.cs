@@ -323,8 +323,10 @@ namespace Ntilde.Controls
             {
                 _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                Guid? cwdStream = _shellStreamId;
                 this.Dispatcher.Post(() =>
                 {
+                    if (IsStaleStream(cwdStream)) return; // the pane follows another shell now
                     HandleWorkingDirectoryChanged(cwd);
                 });
             };
@@ -375,12 +377,24 @@ namespace Ntilde.Controls
             };
             Parser.OnPromptReady += () =>
             {
+                // A retired session's parser may still be parsing when the pane reconnects: its marks are neither counted nor
+                // delivered (the reconnect's snapshot says where that stream stands, and replays whatever it holds above the
+                // count), so no mark is delivered that the next snapshot would raise again.
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhasePrompt;
+                _shellSeq++;
                 NoteShellIntegrationMarkObserved();
                 _shellLifecycleTracker?.HandlePromptReady();
                 _agentRegistration?.StatusMachine.NotifyPromptReady();
             };
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhaseRunning;
+                _shellSeq++;
+                _commandOpen = true;
+                _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
+
                 NoteShellIntegrationMarkObserved();
 
 
@@ -390,7 +404,22 @@ namespace Ntilde.Controls
                 // shell has echoed a newline and started printing, and nothing on the grid says
                 // where that began. Runs here on the parse thread, synchronously, for the same
                 // reason - a UI-thread hop would read a grid the parser has moved on from.
-                CaptureCommandOutputRegionStart();
+                //
+                // Not for a mark replayed after a restore (ReconcileShellIntegration): that C is long
+                // past, the cursor is nowhere near the input line, and the restore has already put
+                // the region's start where the daemon took it at the real C.
+                if (_shellMarkReplay == ShellMarkReplay.None)
+                {
+                    CaptureCommandOutputRegionStart();
+                }
+                else
+                {
+                    _agentOutputTracker?.NotifyCommandAccepted();
+
+                    // The text of a command this pane never saw accepted is not known, and what is
+                    // remembered is some earlier command's: it must not be reported as this one.
+                    if (ReplayingUnseenCommand) _lastRelevantCommandText = null;
+                }
 
                 // Only overwritten when the mark carried text. A bare `133;C` (legal FinalTerm, and
                 // what several third-party remote snippets emit) arrives with null, and clearing
@@ -406,7 +435,14 @@ namespace Ntilde.Controls
                     _lastRelevantCommandText = commandText.Trim();
                 }
 
+                // The tracker hears every C, replayed ones too: a submission is what clears the Command Assist surface,
+                // and one made from another window, in output this pane skipped, is still a submission. For the cycle
+                // A command this pane never saw accepted (the cycle that stands for skipped ones, or one a restore
+                // found running) gets no D from here (below), so the clock this starts is dropped again: nothing may
+                // be timed from a mark raised at the moment of a resync.
                 _shellLifecycleTracker?.HandleCommandAccepted(commandText);
+                if (ReplayingUnseenCommand) _shellLifecycleTracker?.ForgetCommandStart();
+
                 // OSC 133;C is the execution-start edge: the line editor is closed and the
                 // shell is about to run the command. (OSC 133;B, below, only says the prompt
                 // finished printing -- the shell is idle waiting for input at that point, so
@@ -420,14 +456,20 @@ namespace Ntilde.Controls
                 _agentRegistration?.StatusMachine.NotifyCommandAccepted(commandText, reportedCommandLine);
                 _agentRegistration?.StatusMachine.NotifyCommandStarted();
                 _lastCommandStartedAtUtc = DateTimeOffset.UtcNow;
+                Guid? startedStream = _shellStreamId;
                 this.Dispatcher.Post(() =>
                 {
+                    if (IsStaleStream(startedStream)) return; // the pane follows another shell now
                     LastExitCode = null;
                     CommandStarted?.Invoke(this);
                 });
             };
             Parser.OnCommandStarted += mark =>
             {
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhaseInput;
+                _shellSeq++;
+
                 // OSC 133;B == prompt end / start of user input. The mark position is the
                 // anchor Command Assist uses to read the live command line out of the grid.
                 // B rides inside the prompt string, so it is re-emitted on every prompt the
@@ -453,32 +495,80 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandFinished += exitCode =>
             {
-                _agentRegistration?.StatusMachine.NotifyCommandFinished(exitCode);
+                if (CallbackIsFromRetiredSession) return;
+                // A replayed D, or the real D of a command a restore found running, is not timed from this pane's
+                // clock: the agent status carries the daemon's duration for that command when there is one.
+                // The real D of a command a restore found running may report its own duration, which only the detailed
+                // callback carries: the agent status hears that one there (below), right after this.
+                if (_shellMarkReplay == ShellMarkReplay.None && !_runningCommandIsUnseen)
+                {
+                    _agentRegistration?.StatusMachine.NotifyCommandFinished(exitCode);
+                }
+                else if (_shellMarkReplay != ShellMarkReplay.None)
+                {
+                    _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(exitCode, _replayedCommandDuration);
+                }
 
                 // The Agent Output panel's final read must happen here, on the parse thread: D is
                 // the last instant the grid still holds the command's output, and a debounced
                 // background read would race the next prompt painting over the tail. Bounded by
                 // the same budget as every other read. OnCommandFinishedDetailed (below) clears
                 // the tracked marks after this.
-                _agentOutputTracker?.NotifyCommandFinished();
+                //
+                // A D replayed after a restore (ReconcileShellIntegration) reads nothing: the region the buffer
+                // marks then is the snapshot's - the running command's, if one runs - and never this command's.
+                // The region just ends.
+                if (_shellMarkReplay == ShellMarkReplay.None)
+                {
+                    _agentOutputTracker?.NotifyCommandFinished();
+                }
+                else
+                {
+                    _agentOutputTracker?.Reset();
+                    this.Dispatcher.Post(() => _agentOutput?.ClearStreaming()); // the panel must not go on saying "streaming"
+                }
 
                 // Captured here, on the parse thread, and only for a failure. By the time the UI
                 // post below runs, the shell has painted the next prompt over the last rows of the
                 // output and may already be running the next command; D is the last instant at
                 // which the region is still on the grid. The success path pays nothing - no read,
                 // no redaction - because there is nothing for Fix mode to say about it.
-                string? outputTail = TryCaptureFailureOutputTail(exitCode);
+                //
+                // Not for a D replayed after a restore: the grid no longer holds that command's output, and the region the
+                // buffer marks is the snapshot's, which may be a later command's.
+                string? outputTail = _shellMarkReplay == ShellMarkReplay.None ? TryCaptureFailureOutputTail(exitCode) : null;
+                // A replayed D's text is read now: a replayed C after it clears the field before the post below runs. A live D's
+                // is read when the post runs (commandTextKnown false), since the UI records the text a textless C leaves
+                // to Enter's own handling, which can be later than a fast failing D.
+                bool replaying = _shellMarkReplay != ShellMarkReplay.None;
+                string? failedCommandText = replaying ? _lastRelevantCommandText : null;
                 _lastFailureOutputTailForTest = outputTail;
 
+                // A command replayed after a restore that this pane never saw accepted
+                // (ReconcileShellIntegration) ended with this code, and the pane says so; but the
+                // history entry and the failure insight are about a command whose text it knows,
+                // and for this one it knows none.
+                //
+                // The same goes for the real D of a command a restore found running. What is passed on for these is the
+                // end alone, with no result: with no tracker armed that closes the pending history entry, which is the
+                // command the user submitted here, so that no later command's D can patch it.
+                bool unknownCommand = ReplayingUnseenCommand || _runningCommandIsUnseen;
+
+                Guid? finishedStream = _shellStreamId;
                 this.Dispatcher.Post(() =>
                 {
+                    if (IsStaleStream(finishedStream)) return; // the pane follows another shell now
                     if (exitCode.HasValue)
                     {
                         LastExitCode = exitCode.Value;
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    _ = HandleCommandAssistCompletionAsync(exitCode, outputTail);
+                    // For a command this pane never saw accepted only the end is passed on (no result: see the tracker's
+                    // completion in OnCommandFinishedDetailed), which closes the pending history entry when no tracker is armed.
+                    _ = HandleCommandAssistCompletionAsync(
+                        unknownCommand ? null : exitCode, unknownCommand ? null : outputTail, failedCommandText, commandTextKnown: replaying,
+                        workingDirectoryKnown: replaying);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
@@ -495,26 +585,64 @@ namespace Ntilde.Controls
                 // the whole run of the command, including the submission edge that Phase 1c reads
                 // the final command text on. GridQueryReader.MaxSpanRows stays as a backstop for
                 // shells that emit B without a matching D, but it is no longer the only guard.
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+                _shellSeq++;
+                _commandOpen = false;
                 NoteShellIntegrationMarkObserved();
 
                 // The output region ends here too. OnCommandFinished (above, same OSC 133;D)
                 // has already read it; holding the mark past this point would let the *next*
                 // failure read a region that starts inside this command's output.
-                Buffer?.ClearTrackedShellMarks();
+                //
+                // Not for a mark replayed after a restore (ReconcileShellIntegration): the marks the
+                // buffer holds then are the restored ones, which already say what followed this D -
+                // the next prompt's B mark, when the shell is back at its prompt.
+                if (_shellMarkReplay == ShellMarkReplay.None)
+                {
+                    Buffer?.ClearTrackedShellMarks();
+                }
 
-                _shellLifecycleTracker?.HandleCommandFinished(exitCode, durationMs);
+                // Not for a command this pane never saw accepted (the cycle that stands for skipped ones, or the real D
+                // of one a restore found running): the tracker's completion closes the pending history entry, and
+                // that entry is whatever the user last submitted here.
+                if (!ReplayingUnseenCommand && !_runningCommandIsUnseen)
+                {
+                    // A replayed D is not happening now: with no duration from the daemon, none is measured to now.
+                    _shellLifecycleTracker?.HandleCommandFinished(exitCode, durationMs, measureIfUnreported: _shellMarkReplay == ShellMarkReplay.None);
+                }
+                else
+                {
+                    // Its end is still an end: whatever history entry is pending is the command the user submitted here (a
+                    // command whose C fell in skipped output), and it must not wait for a later command's D to patch it. It
+                    // is closed with no result: the exit code is for a command whose text this pane does not have.
+                    _shellLifecycleTracker?.HandleCommandFinished(exitCode: null, durationMs: null, measureIfUnreported: false);
+                }
 
                 // Long-command completion (A2 PR4): the pane only applies the
                 // mechanical threshold; opt-in + focus policy lives in the window.
                 var startedAt = _lastCommandStartedAtUtc;
                 _lastCommandStartedAtUtc = null;
+                bool unseenCommand = _runningCommandIsUnseen || ReplayingUnseenCommand; // not one the user started in this pane
+                if (_runningCommandIsUnseen && _shellMarkReplay == ShellMarkReplay.None)
+                {
+                    // Its real D: the duration the shell reports, if any, and never one measured from the restore.
+                    _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(
+                        exitCode, DurationOf(durationMs));
+                }
+
+                _runningCommandIsUnseen = false;
                 TimeSpan? duration = durationMs.HasValue
-                    ? TimeSpan.FromMilliseconds(durationMs.Value)
-                    : startedAt.HasValue ? DateTimeOffset.UtcNow - startedAt.Value : null;
-                if (duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
+                    ? DurationOf(durationMs)
+                    : startedAt.HasValue && _shellMarkReplay == ShellMarkReplay.None ? DateTimeOffset.UtcNow - startedAt.Value : null;
+                if (!unseenCommand && duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
                     var commandText = _lastRelevantCommandText;
-                    this.Dispatcher.Post(() => LongCommandCompleted?.Invoke(this, commandText, exitCode, d));
+                    Guid? longStream = _shellStreamId;
+                    this.Dispatcher.Post(() =>
+                    {
+                        if (!IsStaleStream(longStream)) LongCommandCompleted?.Invoke(this, commandText, exitCode, d);
+                    });
                 }
             };
         }
@@ -538,8 +666,9 @@ namespace Ntilde.Controls
         /// <c>InitializeSession</c> alongside <see cref="CreateAndWireParser"/>; no behaviour change.
         internal void InitializeSessionCore(string effectiveShell, string args, TerminalProfile? profile, int cols, int rows)
         {
+            // The reset first: it waits for a restore still in progress, which goes on with the tracker it started with.
+            ResetStreamState();
             _shellLifecycleTracker = null;
-            _streamWorkingDirectory = null; // the next stream has reported none yet
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;
@@ -791,6 +920,7 @@ namespace Ntilde.Controls
                 {
                     if (!ReferenceEquals(Session, session) || Parser is not { } parser) return;
                     if (chunk.ResetDecoder) parser.RestoreOutputTail(default);
+                    t_parsingSession = session;
                     try
                     {
                         if (chunk.RecordAtHost && session is RustPtySession { RecordsOutput: true } localRecorder &&
@@ -815,6 +945,10 @@ namespace Ntilde.Controls
                         // A reconnect or exit may retire the source while a column request
                         // yields the output batch to the dispatcher. Drop its remaining bytes.
                         return;
+                    }
+                    finally
+                    {
+                        t_parsingSession = null;
                     }
                 }
                 NoteSessionOutputApplied();
