@@ -379,6 +379,41 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_reset_for_a_new_session_waits_for_a_restore_that_is_writing_the_directory()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        using var inside = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        // The tracker's event is raised inside the directory callback's gated section: the delivery is held there.
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
+
+        Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/the-old-session" }));
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the restore is writing the directory");
+        Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
+        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
+        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the restore");
+
+        release.Set();
+        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
+        Assert.Null(_pane.StreamWorkingDirectoryForTest); // the new stream starts with none, not the old restore's
+    }
+
+    [AvaloniaFact]
+    public void A_submission_captured_after_a_restore_has_its_own_text()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("git status"));
+        PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
+
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+        Assert.Equal("git status", _pane.LastRelevantCommandTextForTest);
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();

@@ -92,6 +92,22 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
+    public async Task A_directory_too_long_to_be_worth_the_frame_is_left_out_of_the_snapshot()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            TerminalStateSnapshot ordinary = await SnapshotAfterAsync(mux, fake, "\u001b]7;file://localhost/srv/ok\u0007");
+            Assert.NotNull(ordinary.WorkingDirectory);
+
+            string longPath = "/" + new string('d', HeadlessTerminalSession.MaxSnapshotDirectoryChars + 100);
+            TerminalStateSnapshot tooLong = await SnapshotAfterAsync(mux, fake, "\u001b]7;file://localhost" + longPath + "\u0007");
+            Assert.Equal(longPath, mux.Cwd);        // the session list still has it
+            Assert.Null(tooLong.WorkingDirectory);  // the snapshot does not
+        }
+    }
+
+    [Fact]
     public async Task A_restored_sessions_starting_directory_is_not_a_reported_directory()
     {
         var fake = new ScriptedTerminalSession(new TerminalSessionRequest("scripted", string.Empty, string.Empty, 80, 24, null, false, null));

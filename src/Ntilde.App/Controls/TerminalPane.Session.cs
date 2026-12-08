@@ -323,10 +323,16 @@ namespace Ntilde.Controls
             {
                 // A restore's report for a session the pane has let go of is nobody's: neither the cache the next snapshot is
                 // compared with, nor the tracker, nor the UI hears it.
-                if (t_restoringSession is { } restoring && !ReferenceEquals(restoring, Session)) return;
-                _streamWorkingDirectory = cwd;
-                _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
-                ITerminalSession? reportedBy = t_restoringSession ?? Session;
+                ITerminalSession? reportedBy;
+                lock (_restoreWriteGate)
+                {
+                    // The check and the writes are one step against the reset for a new session (ResetRestoreState).
+                    if (t_restoringSession is { } restoring && !ReferenceEquals(restoring, Session)) return;
+                    _streamWorkingDirectory = cwd;
+                    _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                    reportedBy = t_restoringSession ?? Session;
+                }
+
                 this.Dispatcher.Post(() =>
                 {
                     // Not after the pane let go of the session that reported it (a reconnect): the next one says its own.
@@ -551,9 +557,7 @@ namespace Ntilde.Controls
         /// <c>InitializeSession</c> alongside <see cref="CreateAndWireParser"/>; no behaviour change.
         internal void InitializeSessionCore(string effectiveShell, string args, TerminalProfile? profile, int cols, int rows)
         {
-            _shellLifecycleTracker = null;
-            _streamWorkingDirectory = null; // the next stream has reported none yet
-            _restoredCommandTextUnknown = false;
+            ResetRestoreState();
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;

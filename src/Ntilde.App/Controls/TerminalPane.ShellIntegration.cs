@@ -275,6 +275,27 @@ namespace Ntilde.Controls
             ReconcileStreamState(source, Parser!, Buffer!, snapshot);
 
         internal bool RestoredCommandTextUnknownForTest => _restoredCommandTextUnknown;
+        internal string? StreamWorkingDirectoryForTest => _streamWorkingDirectory;
+        internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
+        internal void ResetRestoreStateForTest() => ResetRestoreState();
+
+        /// <summary>
+        /// Held by the directory callback for its session check and the writes after it, and by <see cref="ResetRestoreState"/>:
+        /// a restore for a session the pane let go of finishes before the reset, or finds its session no longer the pane's.
+        /// Nothing under it waits for the UI thread.
+        /// </summary>
+        private readonly object _restoreWriteGate = new();
+
+        /// <summary>UI thread, with every new session: what the last stream left (tracker, directory, text) goes.</summary>
+        private void ResetRestoreState()
+        {
+            lock (_restoreWriteGate)
+            {
+                _shellLifecycleTracker = null;
+                _streamWorkingDirectory = null; // the next stream has reported none yet
+                _restoredCommandTextUnknown = false;
+            }
+        }
 
         private int _restoredEventsDropped;
         internal int RestoredEventsDroppedForTest => Volatile.Read(ref _restoredEventsDropped);

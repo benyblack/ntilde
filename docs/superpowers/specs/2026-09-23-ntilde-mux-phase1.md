@@ -248,7 +248,9 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   directory the stream reported (a restored session's seed is not a report, so a snapshot carries none until
   the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
   reconnect) and bound to the session the restore is for: a report for a session the pane has let go of reaches neither
-  the cache it is compared with, the lifecycle tracker nor the UI. A `readScreen` capture does not carry it
+  the cache it is compared with, the lifecycle tracker nor the UI (the check and those writes are one step
+  against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot (it is optional; a long OSC 7 must not
+  push the snapshot over the frame cap). A `readScreen` capture does not carry it
   (its reply does, and counts the snapshot against a size cap). `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
   *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the
@@ -264,7 +266,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
   callback once after a restore that ends at the input window, with the mark the restore placed. A restore whose
   buffer holds an output region (a command runs at the snapshot, which the pane may never have heard start)
-  also marks the command's text as unknown after every restore (until the pane hears a command start;
+  also marks the command's text as unknown after every restore (until the pane hears a command start or captures a submission at Enter;
   the output mark cannot say which commands it holds for, since it is dropped when its rows are gone):
   the next `D` hands its failure insight and its long-command notice no text, so that another command's
   remembered text is never paired with that command's output. A directory report and the `B` the restore

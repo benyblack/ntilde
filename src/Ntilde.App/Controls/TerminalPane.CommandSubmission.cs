@@ -230,7 +230,7 @@ namespace Ntilde.Controls
         /// </summary>
         public void ScrollToInputLine() => TermView.ScrollToInputLine();
 
-        private async Task HandleCommandAssistEnterObservedAsync(string? submittedText)
+        internal async Task HandleCommandAssistEnterObservedAsync(string? submittedText)
         {
             if (!EnsureCommandAssistInitialized())
             {
@@ -242,6 +242,7 @@ namespace Ntilde.Controls
                 if (!string.IsNullOrWhiteSpace(submittedText))
                 {
                     _lastRelevantCommandText = submittedText.Trim();
+                    _restoredCommandTextUnknown = false; // a submission the pane captured at Enter is a text it knows
                 }
 
                 await _commandAssistController.HandleEnterAsync(submittedText);

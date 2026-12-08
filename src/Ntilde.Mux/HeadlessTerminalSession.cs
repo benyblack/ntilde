@@ -678,11 +678,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // Only a directory the stream reported: a restored session's is seeded with its starting directory, which a
         // pane that parsed the stream would never have been told.
         // (Not in a readScreen capture, whose reply carries the directory itself and counts the snapshot against a size cap.)
-        if (includeStreamState) snapshot.WorkingDirectory = _cwdReported ? Cwd : null;
+        // Bounded: it is optional, and a long OSC 7 must not push an otherwise valid snapshot over the frame cap.
+        if (includeStreamState && _cwdReported && Cwd is { Length: <= MaxSnapshotDirectoryChars } reportedDirectory) snapshot.WorkingDirectory = reportedDirectory;
         snapshot.TitleRequested = _titleRequested;
 
         return snapshot;
     }
+
+    /// <summary>The longest working directory a snapshot carries.</summary>
+    internal const int MaxSnapshotDirectoryChars = 4096;
 
     private bool _cwdReported;   // parse thread: the stream has reported a working directory (OSC 7) at least once
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
