@@ -249,7 +249,16 @@ public sealed class MuxPaneResyncTests : IDisposable
         ReleaseAndSettle(s);
 
         Assert.NotNull(_pane.Buffer!.CommandOutputStartMark);
-        Assert.Null(_pane.LastRelevantCommandTextForTest);
+        Assert.True(_pane.RestoredCommandTextUnknownForTest); // its end is told so
+        Assert.Equal("first", _pane.LastRelevantCommandTextForTest); // what the pane remembers stays, for a failure it already saw
+
+        // The command ends in output the pane skips too, and the next restore is at a prompt: nothing runs at it.
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
+        _gate.Set();
+        Settle(s.Id);
+        PumpUntil(() => s.ResyncCount >= 2, "the second resync was applied");
+        Settle(s.Id);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
     }
 
     [AvaloniaFact]
@@ -290,6 +299,10 @@ public sealed class MuxPaneResyncTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(before, _pane.CurrentWorkingDirectory);
 
+        // And what was dropped is not remembered as reported: a snapshot of the pane's own session with that directory applies.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/the-old-session" });
+        PumpUntil(() => _pane.CurrentWorkingDirectory is { } same && same.EndsWith("the-old-session", StringComparison.Ordinal), "the same directory from the pane's own session applied");
+
         _pane.RaiseDirectoryAsRestoreForTest(s, "/srv/the-new-session");
         PumpUntil(() => _pane.CurrentWorkingDirectory is { } cwd && cwd.EndsWith("the-new-session", StringComparison.Ordinal), "the pane's own session's directory applied");
     }
@@ -327,6 +340,19 @@ public sealed class MuxPaneResyncTests : IDisposable
         // buffer's mark and input window are what it reads the command line from.
         PumpUntil(() => _pane.HasObservedShellIntegrationMarkForTest, "Command Assist learned the session is instrumented");
         PumpUntil(() => _pane.TryReadGatedAssistQuerySnapshotForTest() is { } query && query.Text == "next", "the gated query reads the restored command line");
+    }
+
+    [AvaloniaFact]
+    public void A_selection_does_not_follow_the_view_to_another_buffer()
+    {
+        StartPane();
+        _pane!.TermView.SetSelectionForTest(0, 0, 0, 3);
+        Assert.True(_pane.TermView.HasSelection());
+
+        // A reconnect that changes the SIXEL policy replaces the buffer, whose epoch is not this one's identity.
+        _pane.TermView.SetBuffer(new TerminalBuffer(80, 24));
+
+        Assert.False(_pane.TermView.HasSelection());
     }
 
     [AvaloniaFact]

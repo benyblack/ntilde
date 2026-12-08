@@ -321,6 +321,9 @@ namespace Ntilde.Controls
             };
             Parser.OnWorkingDirectoryChanged += cwd =>
             {
+                // A restore's report for a session the pane has let go of is nobody's: neither the cache the next snapshot is
+                // compared with, nor the tracker, nor the UI hears it.
+                if (t_restoringSession is { } restoring && !ReferenceEquals(restoring, Session)) return;
                 _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
                 ITerminalSession? reportedBy = t_restoringSession ?? Session;
@@ -384,6 +387,7 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
+                _restoredCommandTextUnknown = false; // a command this pane hears start has the text it remembers
                 NoteShellIntegrationMarkObserved();
 
 
@@ -476,7 +480,6 @@ namespace Ntilde.Controls
                 // The command that ran at a restore has no text this pane knows (_restoredCommandTextUnknown): its failure
                 // insight is told so, and is not left to read whatever text the pane holds when the post below runs.
                 bool textUnknown = _restoredCommandTextUnknown;
-                _restoredCommandTextUnknown = false;
 
                 this.Dispatcher.Post(() =>
                 {
@@ -521,9 +524,11 @@ namespace Ntilde.Controls
                     : startedAt.HasValue ? DateTimeOffset.UtcNow - startedAt.Value : null;
                 if (duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
-                    var commandText = _lastRelevantCommandText;
+                    var commandText = _restoredCommandTextUnknown ? null : _lastRelevantCommandText;
                     this.Dispatcher.Post(() => LongCommandCompleted?.Invoke(this, commandText, exitCode, d));
                 }
+
+                _restoredCommandTextUnknown = false; // that command is over
             };
         }
 
@@ -548,6 +553,7 @@ namespace Ntilde.Controls
         {
             _shellLifecycleTracker = null;
             _streamWorkingDirectory = null; // the next stream has reported none yet
+            _restoredCommandTextUnknown = false;
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;

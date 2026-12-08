@@ -660,7 +660,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         TryEnqueue(_data, WorkItem.ForExit(null, terminal: true));
     }
 
-    internal TerminalStateSnapshot CaptureSnapshot(int maxScrollbackRows, bool includeImages = true)
+    internal TerminalStateSnapshot CaptureSnapshot(int maxScrollbackRows, bool includeImages = true, bool includeStreamState = true)
     {
         if (Thread.CurrentThread != _parseThread)
         {
@@ -677,7 +677,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // Taken with the rest, between two chunks, so all of it describes one stream position.
         // Only a directory the stream reported: a restored session's is seeded with its starting directory, which a
         // pane that parsed the stream would never have been told.
-        snapshot.WorkingDirectory = _cwdReported ? Cwd : null;
+        // (Not in a readScreen capture, whose reply carries the directory itself and counts the snapshot against a size cap.)
+        if (includeStreamState) snapshot.WorkingDirectory = _cwdReported ? Cwd : null;
         snapshot.TitleRequested = _titleRequested;
 
         return snapshot;
@@ -1315,7 +1316,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             // No Kitty or iTerm2 images: readScreen's readers (the agent host, the CLI) read text and have no renderer for
             // them. Left out of the export, their bytes are never copied on this thread, and cannot push the read toward its
             // size limit. SIXEL stays, as before #838.
-            json = TerminalStateSerializer.ToBytes(CaptureSnapshot(maxScrollbackRows, includeImages: false));
+            json = TerminalStateSerializer.ToBytes(CaptureSnapshot(maxScrollbackRows, includeImages: false, includeStreamState: false));
         }
         catch (Exception ex)
         {

@@ -318,12 +318,10 @@ namespace Ntilde.Controls
 
             // A command that runs at the snapshot has the output region the daemon took at its C, which this pane may never
             // have heard (its C fell in skipped output): the text the pane remembers is then some earlier command's, and
-            // must not be paired with that region's output by a failure insight. Whose it is cannot be told here.
-            if (buffer.CommandOutputStartMark is not null)
-            {
-                _lastRelevantCommandText = null;
-                _restoredCommandTextUnknown = true;
-            }
+            // must not be paired with that region's output by a failure insight or a long-command notice. Whose it is cannot
+            // be told here, so its end is told so (the remembered text itself stays, for a failure the pane already saw).
+            // Recomputed at every restore: it holds for the command that runs at this snapshot, and for none else.
+            _restoredCommandTextUnknown = buffer.CommandOutputStartMark is not null;
 
             if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
             {

@@ -322,4 +322,16 @@ public class ShellMarkStateTransferTests
         Assert.Null(target.CommandStartMark);            // no prompt cell there
         Assert.NotNull(target.CommandOutputStartMark);   // an output region may start below the bottom row
     }
+
+    [Fact]
+    public void A_selection_copy_keeps_its_epoch_and_does_not_follow_the_original()
+    {
+        var selection = new SelectionState { Start = (0, 1), End = (2, 3), IsActive = true, ContentEpoch = 4 };
+
+        SelectionState copy = selection.Copy();
+        selection.Clear();
+
+        Assert.True(copy.IsActive);
+        Assert.Equal(((0, 1), (2, 3), (long?)4), (copy.Start, copy.End, copy.ContentEpoch));
+    }
 }

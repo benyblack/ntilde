@@ -225,7 +225,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   restore in the window clears a selection made on the rows it replaced; the selection is tied to
   the buffer contents it was made on (`TerminalBuffer.ContentEpoch`, changed under the write lock by
   every state import), and a copy compares that under the read lock, so one that runs before the
-  clear copies nothing instead of reading the old coordinates out of the new rows.
+  clear copies nothing instead of reading the old coordinates out of the new rows. The epoch identifies an
+  import within one buffer, so the view clears its selection when it is given another buffer (a reconnect that
+  changes the SIXEL policy), and a frame is drawn from a copy of the selection, so the epoch it is checked
+  against and the coordinates it draws are one moment's.
   **What a restore brings in step (added 2026-12-07).** A pane's parser callbacks set state the
   buffer does not hold: the tab title, the working directory, and Command Assist's knowledge that a
   prompt is up. A snapshot stands in for bytes the pane's parser never saw (all of them on an attach,
@@ -243,7 +246,9 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
   directory the stream reported (a restored session's seed is not a report, so a snapshot carries none until
   the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
-  reconnect) and bound to the session the restore is for: dropped if the pane has let go of it by the time the UI thread runs it. `sessionChanged` reports the same value but is coalesced and not positioned in the
+  reconnect) and bound to the session the restore is for: a report for a session the pane has let go of reaches neither
+  the cache it is compared with, the lifecycle tracker nor the UI. A `readScreen` capture does not carry it
+  (its reply does, and counts the snapshot against a size cap). `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
   *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the
   `B` mark, the output region's start, the input-window flag) as rows of the snapshot, counted from
@@ -258,9 +263,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
   callback once after a restore that ends at the input window, with the mark the restore placed. A restore whose
   buffer holds an output region (a command runs at the snapshot, which the pane may never have heard start)
-  also forgets the pane's remembered command text, and the next `D` hands its failure insight no text (not
-  whatever the pane holds by then), so that a failure insight never pairs another command's text with
-  that region's output.
+  also marks the command's text as unknown (recomputed at every restore, cleared when the pane hears a
+  command start): the next `D` hands its failure insight and its long-command notice no text, so that
+  another command's remembered text is never paired with that region's output. The remembered text
+  itself stays, for a failure the pane already saw.
   *What the pane does not replay:* the other lifecycle marks in skipped output (a prompt's `A`, a
   command's `C` and `D`). A command whose end fell in skipped output still shows as running in the
   agent status and its output panel, and the pane's last exit code stays stale, until the next command

@@ -75,6 +75,23 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
+    public async Task A_readScreen_capture_does_not_carry_the_directory_its_reply_carries_itself()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            fake.Emit("\u001b]7;file://localhost/srv/here\u0007");
+            await mux.FlushAsync();
+
+            TerminalStateSnapshot attach = await mux.InvokeAsync(() => mux.CaptureSnapshot(1000));
+            TerminalStateSnapshot screen = await mux.InvokeAsync(() => mux.CaptureSnapshot(1000, includeImages: false, includeStreamState: false));
+
+            Assert.NotNull(attach.WorkingDirectory);
+            Assert.Null(screen.WorkingDirectory);
+        }
+    }
+
+    [Fact]
     public async Task A_restored_sessions_starting_directory_is_not_a_reported_directory()
     {
         var fake = new ScriptedTerminalSession(new TerminalSessionRequest("scripted", string.Empty, string.Empty, 80, 24, null, false, null));

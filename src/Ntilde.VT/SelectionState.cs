@@ -23,6 +23,12 @@ namespace Ntilde.VT
         public long? ContentEpoch { get; set; }
 
         /// <summary>
+        /// A copy of the selection as it is now, for a reader that must see one state (a draw operation: the view goes on
+        /// changing its own, and the epoch check and the coordinates a frame uses must be those of the same moment).
+        /// </summary>
+        public SelectionState Copy() => new() { IsActive = IsActive, Start = Start, End = End, ContentEpoch = ContentEpoch };
+
+        /// <summary>
         /// Whether the selection was made on the rows <paramref name="buffer"/> holds now. Read under the buffer's
         /// read lock when the answer guards a read of the rows.
         /// </summary>
