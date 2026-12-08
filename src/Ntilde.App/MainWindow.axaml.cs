@@ -524,6 +524,9 @@ namespace Ntilde
             if (this.FindControl<MenuItem>("MenuTerminalSessions") is { } menuTerminalSessions)
                 menuTerminalSessions.Click += async (_, _) => await AttachToMuxSessionAsync(showWhenDisabled: true);
 
+            if (this.FindControl<MenuItem>("MenuContinueWork") is { } menuContinueWork)
+                menuContinueWork.Click += async (_, _) => await ShowContinueWorkAsync();
+
             var menuNewSsh = this.FindControl<MenuItem>("MenuNewSshConnection");
             if (menuNewSsh != null) menuNewSsh.Click += async (s, e) =>
             {

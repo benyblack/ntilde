@@ -13,6 +13,8 @@ namespace Ntilde.Controls
     /// </summary>
     public partial class TerminalPane
     {
+        private bool _continueWorkReattach;
+
         /// <summary>
         /// UI thread. No session from the remote daemon (Phase 4 spec §7.5): the id the request named is kept
         /// (none for a new tab whose SSH connect failed - the Task 19 ruling), and Enter retries. A reattach after
@@ -67,6 +69,7 @@ namespace Ntilde.Controls
         private void BeginRemoteSession(MuxTerminalSessionFactory factory, TerminalSessionRequest request, TerminalProfile profile)
         {
             int generation = _remoteGen;
+            bool keepPaneIfMissing = _continueWorkReattach;
             _remoteHostName = factory.RemoteHostDisplayName(request) ?? profile.Name;
             _remoteConnecting = true;
             // Until the result is back the id is still this pane's: a save meanwhile writes it, with its endpoint - and a
@@ -88,7 +91,7 @@ namespace Ntilde.Controls
             }
 
             work.ContinueWith(
-                done => this.Dispatcher.Post(() => CompleteRemoteSession(generation, factory, request, profile, done)),
+                done => this.Dispatcher.Post(() => CompleteRemoteSession(generation, factory, request, profile, done, keepPaneIfMissing)),
                 CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
 
@@ -97,7 +100,8 @@ namespace Ntilde.Controls
         /// otherwise its result goes through the same handling as a local one (<see cref="ApplyPersistentResult"/>),
         /// and its session is wired as <see cref="InitializeSessionCore"/> wires one.
         /// </summary>
-        private void CompleteRemoteSession(int generation, MuxTerminalSessionFactory factory, TerminalSessionRequest request, TerminalProfile profile, Task<PersistentSessionResult> work)
+        private void CompleteRemoteSession(int generation, MuxTerminalSessionFactory factory, TerminalSessionRequest request,
+            TerminalProfile profile, Task<PersistentSessionResult> work, bool keepPaneIfMissing)
         {
             PersistentSessionResult? result = work.IsCompletedSuccessfully ? work.Result : null;
             if (generation != _remoteGen || Volatile.Read(ref _disposed))
@@ -121,6 +125,11 @@ namespace Ntilde.Controls
             MuxAttachSharedToRestore = false;
             MuxEndpointId endpoint = MuxEndpointId.Parse(result.Endpoint);
             FollowRemoteHost(endpoint.IsLocal ? null : factory.Hosts.TryGet(endpoint));
+            if (keepPaneIfMissing && result.Outcome == PersistentSessionOutcome.ShareEnded)
+            {
+                EnterMuxShareEnded(request.ExistingMuxSessionId, closePane: false);
+                return;
+            }
 
             ITerminalSession? session;
             bool previousLost;
@@ -345,6 +354,38 @@ namespace Ntilde.Controls
         {
             TerminalLogger.Log($"[TerminalPane] {_remoteHostName} is back; reattaching {_muxReattachId ?? MuxSessionIdToRestore}");
             Reconnect();
+        }
+
+        /// <summary>The current or pending mux id, excluding panes that now run plain SSH.</summary>
+        internal Guid? ContinueWorkSessionId => Session switch
+        {
+            MuxClientSession mux => mux.Id,
+            null => _muxReattachId ?? MuxSessionIdToRestore,
+            _ => null,
+        };
+
+        /// <summary>A user reopening a listed session may take it back into an already open disconnected pane.</summary>
+        internal void ReattachForContinueWork(Guid sessionId)
+        {
+            if (Volatile.Read(ref _disposed) || _remoteConnecting || _muxRestartHold ||
+                MuxEndpointId.Parse(MuxEndpoint).IsLocal || ContinueWorkSessionId != sessionId ||
+                Session is MuxClientSession { IsConnected: true } ||
+                (!_muxConnectionLost && !_muxReconnecting && Session is null))
+                return;
+
+            // Use the ordinary shared attach path. A listed session that ends before attach
+            // follows the share-ended path instead of starting another shell.
+            _muxReattachId = sessionId;
+            _muxReattachShared = true;
+            _continueWorkReattach = true;
+            try
+            {
+                ReconnectByUser();
+            }
+            finally
+            {
+                _continueWorkReattach = false;
+            }
         }
 
         /// <summary>

@@ -76,6 +76,32 @@ public sealed class ProgramResumeTests
     }
 
     [Fact]
+    public void Restored_program_confirms_only_with_a_fresh_local_report_for_the_same_saved_session()
+    {
+        string cwd = Path.GetTempPath();
+        string executable = Path.Combine(cwd, "pi");
+        var policy = Policy(executable);
+        var restored = policy.Match(["pi", "--session", ProgramId.ToString("D")], cwd);
+        Assert.NotNull(restored);
+        var tracker = new ProgramResumeTracker(policy, (pid, leader) => pid == 10 && leader == 9 ? 100 : null, restored);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string Report(int pid, Guid id, long timestamp) =>
+            $"pid={pid}:time={timestamp}:argv={Encode("pi")},{Encode("--session")},{Encode(id.ToString("D"))}:cwd={Encode(cwd)}";
+
+        tracker.Receive(Sign(Report(10, ProgramId, now), Token));
+        tracker.Receive(Sign(Report(11, ProgramId, now), tracker.Token));
+        tracker.Receive(Sign(Report(10, ProgramId, now - 61), tracker.Token));
+        Guid other = Guid.NewGuid();
+        tracker.Receive(Sign(Report(10, other, now), tracker.Token));
+        Assert.Equal(other, tracker.Capture(9, null)?.SessionId);
+        Assert.False(tracker.RestoreConfirmed);
+
+        tracker.Receive(Sign(Report(10, ProgramId, now), tracker.Token));
+        Assert.Equal(ProgramId, tracker.Capture(9, null)?.SessionId);
+        Assert.True(tracker.RestoreConfirmed);
+    }
+
+    [Fact]
     public void Policy_requires_exact_argv_and_resolves_using_only_configured_executable()
     {
         string executable = Environment.ProcessPath!;

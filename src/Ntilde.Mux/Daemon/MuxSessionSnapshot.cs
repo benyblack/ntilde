@@ -56,7 +56,8 @@ internal sealed class MuxSessionSnapshot(string descriptorPath, int ownerPid, Ac
                             Command = launch.Executable,
                             Arguments = launch.Arguments,
                             StartingDirectory = launch.WorkingDirectory,
-                        }, restored: true, detachedByUser: saved.DetachedByUser);
+                        }, MuxSessionRestoreState.ProgramRestarted, detachedByUser: saved.DetachedByUser,
+                            restoredProgram: saved.ProgramResume);
                         continue;
                     }
                     catch (MuxRequestException ex) when (ex.Code == MuxErrorCodes.SpawnFailed)
@@ -64,7 +65,10 @@ internal sealed class MuxSessionSnapshot(string descriptorPath, int ownerPid, Ac
                         log($"[MuxDaemon] could not resume program for session {saved.Id}; opening a login shell");
                     }
                 }
-                server.Spawn(shell, restored: true, detachedByUser: saved.DetachedByUser);
+                var restoreState = saved.ProgramResume is null
+                    ? MuxSessionRestoreState.ShellRestored
+                    : MuxSessionRestoreState.ShellFallback;
+                server.Spawn(shell, restoreState, detachedByUser: saved.DetachedByUser);
             }
             catch (MuxRequestException ex)
             {

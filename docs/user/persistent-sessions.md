@@ -177,9 +177,31 @@ has no default shortcut; bind `quit_close_all_shells` under Settings → Shortcu
   shells: its panes start new ones.
 - **One pane per shell:** if a saved session names the same shell in two panes (for example a
   hand-edited session file), only the first reattaches; the others start new shells.
-- **Workspaces, templates and bundles** save a layout, not live shells. Loading one starts new
-  shells in its panes, and exported bundles contain no session ids. Only Ntilde's own saved session
-  reattaches to running shells.
+- **Workspaces, templates and bundles** normally reopen as new shells. Saving a workspace locally
+  also keeps its persistent SSH session references for [Continue Work](#continue-work-on-an-ssh-project).
+  Templates, exported bundles, and configuration backups carry the layout. SSH recovery references
+  stay with this installation's saved sessions.
+
+## Continue Work on an SSH project
+
+1. Enable **Keep remote sessions running (ntilde-mux)** on the project's SSH profile and open its
+   panes.
+2. Run **Workspace: Save Current** in the command palette. Save again if the workspace was created
+   before Continue Work.
+3. After the remote multiplexer restarts, run **Continue Work…** in the command palette, select the saved
+   workspace and host, then choose **Check sessions**. The report shows the current working
+   directory and recovery status for each saved session on that host.
+
+**Program resumed** means the program confirmed the same saved session after relaunch. While that
+confirmation is pending, the report shows **Program launched · awaiting confirmation**. Use
+**Refresh** to check again. **Fresh shell restored** means the daemon opened a login shell.
+If a saved program was unavailable, the report distinguishes that fallback. Older daemons can list
+running sessions without supplying a recovery status.
+
+**Open Workspace** reattaches the running sessions in the saved layout and reuses their panes
+if they are already open in this window. A missing or exited session is shown in the report so you can see
+which part of the layout could be recovered. Programs such as Pi can use the standalone daemon's
+[program resume rules](../PROGRAM_RESUME.md).
 
 ## Detach, close, and Attach to session…
 
@@ -593,6 +615,10 @@ multiplexed sessions will be closed by the update.") and stops it, and while any
 running a downloaded update is not applied automatically when Ntilde starts.
 
 ## Agents and windowless sessions
+
+**Agent Inbox…** in the command palette lists SSH panes in this window where an agent-opened
+connection needs your sign-in or host-key review. Enable **Agent access (observe)** to see them.
+**Focus Pane** takes you to the matching pane. **Refresh** checks for changes after you respond.
 
 With **Agent access (observe)** on ([Agents](agents.md)), an agent sees more than the panes of the window:
 `ntilde.list_sessions` also lists the shells the multiplexer keeps that no pane of this window

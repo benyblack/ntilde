@@ -12,15 +12,21 @@ internal sealed class ProgramResumeTracker
     private const int MaxOwners = 16;
     private readonly ProgramResumePolicy _policy;
     private readonly Func<int, int, long?> _readProcessToken;
+    private readonly SavedProgramResume? _restoredProgram;
     private readonly Queue<ProgramResumeReport> _pending = new();
     private readonly Dictionary<int, Owner> _owners = new();
     private long _sequence;
+    private int _restoreConfirmed;
 
-    internal ProgramResumeTracker(ProgramResumePolicy policy, Func<int, int, long?>? readProcessToken = null)
+    internal ProgramResumeTracker(ProgramResumePolicy policy, Func<int, int, long?>? readProcessToken = null,
+        SavedProgramResume? restoredProgram = null)
     {
         _policy = policy;
         _readProcessToken = readProcessToken ?? ReadProcessToken;
+        _restoredProgram = restoredProgram;
     }
+
+    internal bool RestoreConfirmed => Volatile.Read(ref _restoreConfirmed) != 0;
 
     // Guid.NewGuid draws on the OS CSPRNG on the supported platforms. Two GUIDs leave 244 random bits.
     internal string Token { get; } = $"{Guid.NewGuid():N}{Guid.NewGuid():N}";
@@ -78,6 +84,9 @@ internal sealed class ProgramResumeTracker
                 string? cwd = report.WorkingDirectory ?? SessionWorkingDirectory.ReadProcessDirectory(report.Pid) ?? startingDirectory;
                 if (cwd is not null) saved = _policy.Match(argv, cwd);
             }
+            if (saved is not null && _restoredProgram is { } restored &&
+                saved.RuleId == restored.RuleId && saved.SessionId == restored.SessionId)
+                Volatile.Write(ref _restoreConfirmed, 1);
             _owners[report.Pid] = new Owner(token, report.Timestamp, ++_sequence, saved);
         }
 
