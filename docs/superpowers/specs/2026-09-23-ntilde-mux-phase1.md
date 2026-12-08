@@ -237,7 +237,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   *Title:* from the parser state the snapshot already had (`AnsiParserState.WindowTitle`); a title longer
   than the parser retains (8 Ki characters) is not in it, and the tab keeps its old one until the next title.
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
-  directory. `sessionChanged` reports the same value but is coalesced and not positioned in the
+  directory, applied to the new stream after every reconnect (what the parser last reported before the
+  pane let go may never have reached the UI). `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
   *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the
   `B` mark, the output region's start, the input-window flag) as rows of the snapshot, counted from
@@ -259,8 +260,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   it saw as that command's own end, with the exit code and duration its mark carried (so its history
   entry is completed however many restores came between); any other `D` (of a command it never saw
   accepted, or with no command before it, with no exit code when it carried none) as an update of
-  the exit code and the agent status that reaches neither command history nor the long-command
-  notice; of the prompt marks only the newest prompt's, its `A` when unseen and its `B` with the
+  the exit code and the agent status that reaches command history only as an end with no result (it
+  closes the pending entry) and never the long-command notice; of the prompt marks only the newest prompt's, its `A` when unseen and its `B` with the
   mark the restore placed. A command the pane had open when the list no longer reaches back to it
   (`lost` above its count) is closed with no result. The list names the stream it counts (`stream`, one
   id per shell the daemon hosted), because a session id can outlive its shell (a daemon restart
@@ -269,7 +270,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   down. A reconciliation holds a gate that the pane's reset for a new session also takes, so a
   delivery still in progress when the pane lets go of its session cannot write the next stream's state,
   and what the replay queued for the UI thread (the exit code, the command events) carries the stream it
-  was raised under and is dropped there if the pane has moved on. A command the pane followed in
+  was raised under and is dropped there if the pane has moved on (so are the events the lifecycle
+  tracker hands to Command Assist's dispatcher). A command the pane followed in
   another shell (a different `stream`) ends in the agent status when the new stream is seen. The id goes out before the shell's first mark too, so a
   snapshot of any session carries a `shell` member with at least `stream`. A replayed `D` reads no output for the failure insight
   (the grid no longer holds it) and uses the command text read at that `D`, not a later replayed
@@ -293,7 +295,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
   long-command notice and the failure insight are not raised for a command the window never saw
   accepted: this includes a command submitted from this pane whose `C` falls in skipped output, which
-  is replayed as one the pane never saw accepted, so its history entry is not completed; and a replayed `D` completes whichever history entry is pending when the dispatcher handles it, exactly as a live `D` does, so an Enter at the prompt within that window is taken for the command's; and the restored prompt's `B` is raised again for a prompt the pane already showed (its coordinates changed with every row), which for Command Assist is a prompt repaint: it begins the command line again, as a live repaint's `B` does. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  is replayed as one the pane never saw accepted: its end closes the pending history entry with no result (never a later command's), so the entry stays incomplete; and a replayed `D` completes whichever history entry is pending when the dispatcher handles it, exactly as a live `D` does, so an Enter at the prompt within that window is taken for the command's; and the restored prompt's `B` is raised again for a prompt the pane already showed (its coordinates changed with every row), which for Command Assist is a prompt repaint: it begins the command line again, as a live repaint's `B` does. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
   charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
   reserves a second owner for every image in the snapshot first. A pane showing more than half the

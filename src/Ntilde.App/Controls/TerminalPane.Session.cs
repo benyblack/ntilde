@@ -540,9 +540,9 @@ namespace Ntilde.Controls
                 // history entry and the failure insight are about a command whose text it knows,
                 // and for this one it knows none.
                 //
-                // The same goes for the real D of a command a restore found running. Not even a completion without an
-                // exit code is passed on for these: with no tracker armed, that alone closes the pending history
-                // entry, which belongs to whatever the user last submitted here.
+                // The same goes for the real D of a command a restore found running. What is passed on for these is the
+                // end alone, with no result: with no tracker armed that closes the pending history entry, which is the
+                // command the user submitted here, so that no later command's D can patch it.
                 bool unknownCommand = ReplayingUnseenCommand || _runningCommandIsUnseen;
 
                 object finishedStream = Volatile.Read(ref _streamToken);
@@ -555,7 +555,10 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    if (!unknownCommand) _ = HandleCommandAssistCompletionAsync(exitCode, outputTail, failedCommandText, commandTextKnown: replaying);
+                    // For a command this pane never saw accepted only the end is passed on (no result: see the tracker's
+                    // completion in OnCommandFinishedDetailed), which closes the pending history entry when no tracker is armed.
+                    _ = HandleCommandAssistCompletionAsync(
+                        unknownCommand ? null : exitCode, unknownCommand ? null : outputTail, failedCommandText, commandTextKnown: replaying);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
@@ -596,6 +599,13 @@ namespace Ntilde.Controls
                 {
                     // A replayed D is not happening now: with no duration from the daemon, none is measured to now.
                     _shellLifecycleTracker?.HandleCommandFinished(exitCode, durationMs, measureIfUnreported: _shellMarkReplay == ShellMarkReplay.None);
+                }
+                else
+                {
+                    // Its end is still an end: whatever history entry is pending is the command the user submitted here (a
+                    // command whose C fell in skipped output), and it must not wait for a later command's D to patch it. It
+                    // is closed with no result: the exit code is for a command whose text this pane does not have.
+                    _shellLifecycleTracker?.HandleCommandFinished(exitCode: null, durationMs: null, measureIfUnreported: false);
                 }
 
                 // Long-command completion (A2 PR4): the pane only applies the

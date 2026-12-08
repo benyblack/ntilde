@@ -225,19 +225,25 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.False(_pane.Buffer!.IsAcceptingCommandInput);
         Assert.NotNull(_pane.Buffer.CommandOutputStartMark); // where the daemon took the running command's output to begin
 
-        // The tracker hears both submissions (a submission is what clears the Command Assist surface), and no
-        // completion: one for the cycle that stands for the command that ended would close the pending history entry
-        // with a duration measured between two marks raised in the same instant.
-        Assert.Equal([ShellIntegrationEventType.CommandAccepted, ShellIntegrationEventType.CommandAccepted], tracked.Select(shellEvent => shellEvent.Type));
+        // The tracker hears both submissions (a submission is what clears the Command Assist surface), and the end of the
+        // one that ended with no result: it closes the pending history entry (a command submitted here whose C was
+        // skipped) without giving it an exit code of a command whose text is not known, or a duration measured between
+        // two marks raised in the same instant.
+        Assert.Equal(
+            [ShellIntegrationEventType.CommandAccepted, ShellIntegrationEventType.CommandFinished, ShellIntegrationEventType.CommandAccepted],
+            tracked.Select(shellEvent => shellEvent.Type));
+        Assert.Equal((null, null), (tracked[1].ExitCode, tracked[1].Duration));
 
         // Its end is parsed by the pane itself, as any command's is.
         Emit(s.Id, "\u001b]133;D;7\u0007");
         Settle(s.Id);
         Assert.Equal([5, 7], finished);
         Assert.Equal(7, _pane.LastExitCode);
-        // Its exit code is the pane's (above), but not command history's: the pane never saw this command accepted,
-        // and the entry a completion would close is whatever the user last submitted here.
-        Assert.DoesNotContain(tracked, shellEvent => shellEvent.Type == ShellIntegrationEventType.CommandFinished);
+        // Its exit code is the pane's (above), but not command history's: the pane never saw this command accepted. Its end
+        // is passed on with no result, which closes the entry of a command submitted here without letting a later one patch it.
+        Assert.DoesNotContain(tracked, shellEvent => shellEvent.ExitCode == 7);
+        Assert.Equal(4, tracked.Count);
+        Assert.Equal((ShellIntegrationEventType.CommandFinished, (int?)null, (TimeSpan?)null), (tracked[3].Type, tracked[3].ExitCode, tracked[3].Duration));
         Assert.Null(_pane.Buffer.CommandStartMark);
     }
 
@@ -260,11 +266,13 @@ public sealed class MuxPaneResyncTests : IDisposable
         FloodThenEmitUnseen(s.Id, "\u001b]133;D;7;100\u0007" + PromptStart + "$ " + PromptEnd + "\r\n\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
         ReleaseAndSettle(s);
 
-        // The pane hears both, in order, and holds the latest; command history hears only the command's own result.
+        // The pane hears both, in order, and holds the latest; command history hears the command's own result, and the D
+        // with no command before it only as an end with no result (it never replaces that result).
         Assert.Equal([7, 0], finished);
         Assert.Equal(0, _pane.LastExitCode);
-        ShellIntegrationEvent own = Assert.Single(tracked);
-        Assert.Equal((7, TimeSpan.FromMilliseconds(100)), (own.ExitCode, own.Duration));
+        Assert.Equal(2, tracked.Count);
+        Assert.Equal((7, TimeSpan.FromMilliseconds(100)), (tracked[0].ExitCode, tracked[0].Duration));
+        Assert.Equal((null, null), (tracked[1].ExitCode, tracked[1].Duration));
     }
 
     [AvaloniaFact]
@@ -822,6 +830,52 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.Empty(finished);
         Assert.Equal(0, started);
         Assert.Null(_pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
+    public void The_directory_the_parser_reported_before_a_reconnect_is_applied_again_by_the_snapshot()
+    {
+        MuxClientSession s = StartPane();
+        string? reported = null;
+        _pane!.Parser!.OnWorkingDirectoryChanged += cwd => reported = cwd;
+        _pane.Parser.Process("\u001b]7;file://localhost/srv/before\u0007"); // set by the parser; its post may be dropped with the stream
+        Assert.NotNull(reported);
+        _pane.ResetStreamStateForTest();
+
+        // The reattach's snapshot says the same directory: it is applied to the new stream, not taken for already applied.
+        string? applied = null;
+        _pane.Parser.OnWorkingDirectoryChanged += cwd => applied = cwd;
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = reported });
+
+        Assert.Equal(reported, applied);
+    }
+
+    [AvaloniaFact]
+    public void A_completion_queued_for_Command_Assist_is_dropped_when_the_pane_moved_on_to_another_stream_first()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        using var held = new ManualResetEventSlim();
+        Task barrier = _pane.EnqueueShellEventBarrierForTest(() => Task.Run(() => held.Wait(TimeSpan.FromSeconds(30))));
+
+        // The replay's events queue behind the barrier; the pane then moves on to another stream.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = Guid.NewGuid(),
+                Sequence = 2,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhaseRunning },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseFinished, ExitCode = 7 },
+                ],
+            },
+        });
+        _pane.ResetStreamStateForTest();
+        held.Set();
+        barrier.GetAwaiter().GetResult();
+        PumpUntil(() => _pane.StaleShellEventsDroppedForTest == 2, "the replay's two events were dropped by the dispatcher");
     }
 
     [AvaloniaFact]

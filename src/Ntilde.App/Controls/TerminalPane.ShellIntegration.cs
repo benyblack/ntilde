@@ -247,7 +247,7 @@ namespace Ntilde.Controls
         /// delivery thread takes it): a reattach to that same session goes on from there. Without it the pane would
         /// forget it saw the running command start, and that command's real end would no longer reach command history.
         /// </summary>
-        private sealed record FollowedStream(Guid SessionId, Guid? StreamId, long Sequence, bool CommandOpen, bool RunningCommandIsUnseen, string? WorkingDirectory);
+        private sealed record FollowedStream(Guid SessionId, Guid? StreamId, long Sequence, bool CommandOpen, bool RunningCommandIsUnseen);
         private FollowedStream? _followedBeforeReset;
 
         internal void ResetStreamStateForTest() => ResetStreamState();
@@ -290,7 +290,7 @@ namespace Ntilde.Controls
                 && !(followedNothing && Volatile.Read(ref _followedBeforeReset)?.SessionId == followedId))
             {
                 Volatile.Write(ref _followedBeforeReset,
-                    new FollowedStream(followedId, _shellStreamId, _shellSeq, _commandOpen, _runningCommandIsUnseen, _streamWorkingDirectory));
+                    new FollowedStream(followedId, _shellStreamId, _shellSeq, _commandOpen, _runningCommandIsUnseen));
             }
 
             _shellPhase = TerminalShellIntegrationState.PhaseNone;
@@ -330,7 +330,8 @@ namespace Ntilde.Controls
             // for the marks to say: see ReconcileShellIntegration.
             FollowedStream? followed = Interlocked.Exchange(ref _followedBeforeReset, null);
             if (followed is not null && followed.SessionId != source.Id) followed = null;
-            if (followed is not null) _streamWorkingDirectory = followed.WorkingDirectory;
+            // The directory is not carried over: what the parser last reported before the pane let go may never have reached
+            // the UI (its post is dropped with the stream), so the snapshot's is applied to the new stream, always.
 
             // The title needs no parse-thread copy: the pane's own is UI-thread state, every title the parser raised
             // before this restore was posted before this, and every later one is posted after.
@@ -548,8 +549,22 @@ namespace Ntilde.Controls
             // cross-thread Avalonia write inside Command Assist initialization could break the assist
             // overlay's content with no error anywhere (the post-3a blank-overlay regression, fixed in
             // BindCommandAssistViews). One log line is the difference between that and a mystery.
+            //
+            // Fenced by stream: raised on the parse thread, under the stream it belongs to, and dropped when the dispatcher
+            // gets to it if the pane has moved on (a reconnect to another shell): an old shell's completion must not patch
+            // the new shell's pending history entry.
+            object eventStream = Volatile.Read(ref _streamToken);
             _ = _shellIntegrationEventDispatcher
-                .EnqueueAsync(() => HandleShellIntegrationEventAsync(shellEvent))
+                .EnqueueAsync(() =>
+                {
+                    if (!ReferenceEquals(eventStream, Volatile.Read(ref _streamToken)))
+                    {
+                        Interlocked.Increment(ref _staleShellEventsDropped);
+                        return Task.CompletedTask;
+                    }
+
+                    return HandleShellIntegrationEventAsync(shellEvent);
+                })
                 .ContinueWith(
                     static task => TerminalLogger.Log(
                         LogLevel.Error,
@@ -558,6 +573,12 @@ namespace Ntilde.Controls
                     TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                     TaskScheduler.Default);
         }
+
+        private int _staleShellEventsDropped;
+        internal int StaleShellEventsDroppedForTest => Volatile.Read(ref _staleShellEventsDropped);
+
+        /// <summary>Tests: queues <paramref name="work"/> on the dispatcher Command Assist's events go through, to hold it.</summary>
+        internal Task EnqueueShellEventBarrierForTest(Func<Task> work) => _shellIntegrationEventDispatcher.EnqueueAsync(work);
 
         private async Task HandleShellIntegrationEventAsync(ShellIntegrationEvent shellEvent)
         {
