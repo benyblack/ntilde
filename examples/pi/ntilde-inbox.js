@@ -35,6 +35,11 @@ function launchAllowsDemo() {
         (args.length === 0 || (args.length === 2 && args[0] === "--session" && uuid.test(args[1])));
 }
 
+function keepDraft(ctx, text, error) {
+    ctx.ui.setEditorText(text);
+    ctx.ui.notify(error, "warning");
+}
+
 export function createInboxExtension({
     sign = globalThis[Symbol.for("ntilde.pi.inbox.sign-resume")],
     write = data => process.stdout.write(data),
@@ -44,38 +49,38 @@ export function createInboxExtension({
     pid = process.pid,
     now = () => Math.floor(Date.now() / 1000),
 } = {}) {
+    function canReport(ctx) {
+        return ctx.mode === "tui" && hasTerminal && typeof sign === "function";
+    }
+
+    function resumeCommand(ctx) {
+        const session = ctx.sessionManager;
+        const id = session.getSessionId();
+        const file = session.getSessionFile();
+        const cwd = session.getCwd();
+        if (!uuid.test(id) || !file || !fileExists(file) || !isAbsolute(cwd)
+            || invalidQuestionCharacter.test(cwd) || cwd !== ctx.cwd) return null;
+
+        return `pid=${pid}:time=${now()}:argv=${["pi", "--session", id].map(encode).join(",")}:cwd=${encode(cwd)}`;
+    }
+
+    function report(ctx, pending) {
+        const command = canReport(ctx) ? resumeCommand(ctx) : null;
+        if (!command) return;
+
+        const questionFields = pending
+            ? `qstate=pending:qid=${pending.id}:question=${encode(pending.question)}`
+            : "qstate=clear";
+        const body = `${command}:${questionFields}`;
+        write(`\x1b]7577;${body}:mac=${sign(body)}\x1b\\`);
+        ctx.ui.setStatus(statusKey, pending ? "Inbox question pending · type your answer" : undefined);
+    }
+
+    function restore(ctx) {
+        if (canReport(ctx)) report(ctx, readPendingQuestion(ctx.sessionManager));
+    }
+
     return pi => {
-        function canReport(ctx) {
-            return ctx.mode === "tui" && hasTerminal && typeof sign === "function";
-        }
-
-        function resumeCommand(ctx) {
-            const session = ctx.sessionManager;
-            const id = session.getSessionId();
-            const file = session.getSessionFile();
-            const cwd = session.getCwd();
-            if (!uuid.test(id) || !file || !fileExists(file) || !isAbsolute(cwd)
-                || invalidQuestionCharacter.test(cwd) || cwd !== ctx.cwd) return null;
-
-            return `pid=${pid}:time=${now()}:argv=${["pi", "--session", id].map(encode).join(",")}:cwd=${encode(cwd)}`;
-        }
-
-        function report(ctx, pending) {
-            const command = canReport(ctx) ? resumeCommand(ctx) : null;
-            if (!command) return;
-
-            const questionFields = pending
-                ? `qstate=pending:qid=${pending.id}:question=${encode(pending.question)}`
-                : "qstate=clear";
-            const body = `${command}:${questionFields}`;
-            write(`\x1b]7577;${body}:mac=${sign(body)}\x1b\\`);
-            ctx.ui.setStatus(statusKey, pending ? "Inbox question pending · type your answer" : undefined);
-        }
-
-        function restore(ctx) {
-            if (canReport(ctx)) report(ctx, readPendingQuestion(ctx.sessionManager));
-        }
-
         pi.on("session_start", (_, ctx) => restore(ctx));
         pi.on("session_tree", (_, ctx) => restore(ctx));
 
@@ -130,11 +135,6 @@ export function createInboxExtension({
 
             if (readPendingQuestion(ctx.sessionManager)) return failed;
             report(ctx, null);
-        }
-
-        function keepDraft(ctx, text, error) {
-            ctx.ui.setEditorText(text);
-            ctx.ui.notify(error, "warning");
         }
 
         pi.registerCommand("ntilde-answer", {

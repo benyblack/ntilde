@@ -60,7 +60,8 @@ public partial class MainWindow
         InboxRow[] displayed = [];
         Task? refreshTask = null;
         bool checkingQuestion = false;
-        bool closed = false;
+        using var dialogLifetime = new CancellationTokenSource();
+        CancellationToken dialogClosed = dialogLifetime.Token;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
 
         void Render()
@@ -100,13 +101,17 @@ public partial class MainWindow
             ScheduleRemoteMuxHostRelease();
         }
 
-        Task RefreshAsync() => refreshTask is { IsCompleted: false } inFlight
-            ? inFlight
-            : refreshTask = ReadRowsAsync();
+        Task RefreshAsync()
+        {
+            if (refreshTask is { IsCompleted: false } inFlight) return inFlight;
+
+            refreshTask = ReadRowsAsync();
+            return refreshTask;
+        }
 
         async Task ReadRowsAsync()
         {
-            if (closed || _teardownDone) return;
+            if (dialogClosed.IsCancellationRequested || _teardownDone) return;
             if (!_settings.AgentAccessObserveEnabled || !IsMuxPersistenceActive || _muxHosts is not { } hosts)
             {
                 timer.Stop();
@@ -123,7 +128,7 @@ public partial class MainWindow
                 {
                     MuxEndpointId preferred = ActiveInboxEndpoint();
                     IReadOnlyList<ContinueWorkChoice> saved = await Task.Run(ReadContinueWorkChoices);
-                    if (closed || _teardownDone) return;
+                    if (dialogClosed.IsCancellationRequested || _teardownDone) return;
 
                     var endpoints = saved.Where(workspace => CanOpenContinueWorkWorkspace(workspace.Endpoint))
                         .GroupBy(workspace => workspace.Endpoint).ToArray();
@@ -145,12 +150,13 @@ public partial class MainWindow
                 }
 
                 MuxPickerHostListing listing = await CheckContinueWorkAsync(hosts, workspace, interactive: false);
-                if (closed || _teardownDone) return;
+                if (dialogClosed.IsCancellationRequested || _teardownDone) return;
 
                 questions = [.. workspaces.SelectMany(choice => ContinueWorkWorkspace.BuildRows(choice.Sessions, listing)
-                    .Where(row => row.PendingQuestion is not null)
-                    .Select(row => new WorkspaceQuestionInboxRow(choice, row, row.PendingQuestion!)))
-                    .DistinctBy(item => item.Session.Id)];
+                    .Select(row => row.PendingQuestion is { } question
+                        ? new WorkspaceQuestionInboxRow(choice, row, question)
+                        : null))
+                    .OfType<WorkspaceQuestionInboxRow>().DistinctBy(item => item.Session.Id)];
                 SetRemoteStatus(listing.Error is { } error
                     ? $"Could not check the saved SSH workspace. {MuxSessionPicker.Reason(error)}"
                     : null);
@@ -159,7 +165,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                if (closed || _teardownDone) return;
+                if (dialogClosed.IsCancellationRequested || _teardownDone) return;
                 AppLogger.Log($"[MainWindow] Agent Inbox could not check the saved SSH workspace: {ex.Message}");
                 questions = [];
                 SetRemoteStatus("Could not check the saved SSH workspace.");
@@ -167,7 +173,7 @@ public partial class MainWindow
             }
             finally
             {
-                if (closed) ReleaseEndpoint();
+                if (dialogClosed.IsCancellationRequested) ReleaseEndpoint();
                 else if (!_teardownDone)
                 {
                     refresh.IsEnabled = true;
@@ -178,16 +184,16 @@ public partial class MainWindow
 
         async Task AcceptAsync(InboxRow? item)
         {
-            if (item is null || closed || checkingQuestion) return;
+            if (item is null || dialogClosed.IsCancellationRequested || checkingQuestion) return;
             if (item is WorkspaceQuestionInboxRow question)
             {
                 checkingQuestion = true;
                 try
                 {
                     if (refreshTask is { IsCompleted: false } inFlight) await inFlight;
-                    if (closed || _teardownDone) return;
+                    if (dialogClosed.IsCancellationRequested || _teardownDone) return;
                     await RefreshAsync();
-                    if (closed || _teardownDone || !_settings.AgentAccessObserveEnabled) return;
+                    if (dialogClosed.IsCancellationRequested || _teardownDone || !_settings.AgentAccessObserveEnabled) return;
 
                     item = questions.FirstOrDefault(current => current.Workspace.Endpoint == question.Workspace.Endpoint &&
                         current.Session.Id == question.Session.Id && current.Question == question.Question);
@@ -279,7 +285,7 @@ public partial class MainWindow
         }
         finally
         {
-            closed = true;
+            dialogLifetime.Cancel();
             timer.Stop();
             if (refreshTask is not { IsCompleted: false }) ReleaseEndpoint();
             _agentInboxDialog = null;
