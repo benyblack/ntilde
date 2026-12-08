@@ -264,6 +264,13 @@ namespace Ntilde.Controls
         /// </summary>
         private readonly object _streamStateGate = new();
 
+        /// <summary>
+        /// Names the stream the pane is following: replaced by every reset. What a mark callback posts to the UI thread
+        /// carries the one it was raised under and is dropped there if the pane has moved on, so a delivery of the old
+        /// session cannot set the new one's exit code or raise its events.
+        /// </summary>
+        private object _streamToken = new();
+
         /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
         private void ResetStreamState()
         {
@@ -272,6 +279,7 @@ namespace Ntilde.Controls
 
         private void ResetStreamStateCore()
         {
+            Volatile.Write(ref _streamToken, new object());
             // The session it followed: still set, or already let go of with its id kept for the reattach (a dropped
             // connection). With neither there is nothing to say whose stream this was, and what an earlier call kept stays.
             //
@@ -378,6 +386,13 @@ namespace Ntilde.Controls
         /// </remarks>
         private void ReconcileShellIntegration(MuxClientSession source, AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell, FollowedStream? followed = null)
         {
+            // A command the pane followed in another shell (a daemon restart started a fresh one under this session id) is over:
+            // the agent status must not go on reporting it, whatever the new shell has sent.
+            if (followed is { CommandOpen: true, StreamId: { } before } && shell?.Stream is Guid after && before != after)
+            {
+                _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(exitCode: null, duration: null);
+            }
+
             // Which shell this stream is, as soon as the daemon says (before it has sent a mark too).
             if (shell?.Stream is Guid stream) _shellStreamId = stream;
 
@@ -466,10 +481,11 @@ namespace Ntilde.Controls
             // What the pane shows as the last exit code is the daemon's, whatever the marks above set on the way (and
             // whatever a reconnect cleared before the snapshot came).
             int? lastExitCode = shell.ExitCode;
+            object restoredStream = Volatile.Read(ref _streamToken);
             this.Dispatcher.Post(() =>
             {
                 // Not after the pane let go of this session: a reconnect clears the code, and the next stream sets its own.
-                if (IsCurrentMux(source)) LastExitCode = lastExitCode;
+                if (IsCurrentMux(source) && ReferenceEquals(restoredStream, Volatile.Read(ref _streamToken))) LastExitCode = lastExitCode;
             });
 
             // The import's own invalidation came before any of the above: a region that is running now, and prints

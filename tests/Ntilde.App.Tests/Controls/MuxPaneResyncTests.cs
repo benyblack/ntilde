@@ -788,6 +788,40 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_events_a_replay_queued_for_the_UI_are_dropped_when_the_pane_moved_on_to_another_stream_first()
+    {
+        MuxClientSession s = StartPane();
+        var finished = new List<int?>();
+        int started = 0;
+        _pane!.CommandFinished += (_, code) => finished.Add(code);
+        _pane.CommandStarted += _ => started++;
+
+        // A snapshot whose marks replay a command's start and end: queued for the UI thread, which has not run them.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = Guid.NewGuid(),
+                Sequence = 2,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhaseRunning },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseFinished, ExitCode = 7 },
+                ],
+                ExitCode = 7,
+            },
+        });
+
+        // The reconnect comes first: a new stream, whose exit code and events these are not.
+        _pane.ResetStreamStateForTest();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(finished);
+        Assert.Equal(0, started);
+        Assert.Null(_pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();

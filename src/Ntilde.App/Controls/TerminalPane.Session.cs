@@ -448,8 +448,10 @@ namespace Ntilde.Controls
                 _agentRegistration?.StatusMachine.NotifyCommandAccepted(commandText, reportedCommandLine);
                 _agentRegistration?.StatusMachine.NotifyCommandStarted();
                 _lastCommandStartedAtUtc = DateTimeOffset.UtcNow;
+                object startedStream = Volatile.Read(ref _streamToken);
                 this.Dispatcher.Post(() =>
                 {
+                    if (!ReferenceEquals(startedStream, Volatile.Read(ref _streamToken))) return; // the pane has moved on to another stream
                     LastExitCode = null;
                     CommandStarted?.Invoke(this);
                 });
@@ -541,8 +543,10 @@ namespace Ntilde.Controls
                 // entry, which belongs to whatever the user last submitted here.
                 bool unknownCommand = ReplayingUnseenCommand || _runningCommandIsUnseen;
 
+                object finishedStream = Volatile.Read(ref _streamToken);
                 this.Dispatcher.Post(() =>
                 {
+                    if (!ReferenceEquals(finishedStream, Volatile.Read(ref _streamToken))) return; // the pane has moved on to another stream
                     if (exitCode.HasValue)
                     {
                         LastExitCode = exitCode.Value;

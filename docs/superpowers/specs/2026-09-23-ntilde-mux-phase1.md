@@ -267,7 +267,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   starts a fresh one under the saved id): a pane that reconnects carries its count over only when both name the
   same stream (one that never learned its stream's id starts from nothing), and a count never goes
   down. A reconciliation holds a gate that the pane's reset for a new session also takes, so a
-  delivery still in progress when the pane lets go of its session cannot write the next stream's state. The id goes out before the shell's first mark too, so a
+  delivery still in progress when the pane lets go of its session cannot write the next stream's state,
+  and what the replay queued for the UI thread (the exit code, the command events) carries the stream it
+  was raised under and is dropped there if the pane has moved on. A command the pane followed in
+  another shell (a different `stream`) ends in the agent status when the new stream is seen. The id goes out before the shell's first mark too, so a
   snapshot of any session carries a `shell` member with at least `stream`. A replayed `D` reads no output for the failure insight
   (the grid no longer holds it) and uses the command text read at that `D`, not a later replayed
   `C`'s. A `D` whose duration does not fit a time span is replayed with none, to every consumer. The pane's last exit code is the daemon's
@@ -290,7 +293,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
   long-command notice and the failure insight are not raised for a command the window never saw
   accepted: this includes a command submitted from this pane whose `C` falls in skipped output, which
-  is replayed as one the pane never saw accepted, so its history entry is not completed; and a replayed `D` completes whichever history entry is pending when the dispatcher handles it, exactly as a live `D` does, so an Enter at the prompt within that window is taken for the command's. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  is replayed as one the pane never saw accepted, so its history entry is not completed; and a replayed `D` completes whichever history entry is pending when the dispatcher handles it, exactly as a live `D` does, so an Enter at the prompt within that window is taken for the command's; and the restored prompt's `B` is raised again for a prompt the pane already showed (its coordinates changed with every row), which for Command Assist is a prompt repaint: it begins the command line again, as a live repaint's `B` does. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
   charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
   reserves a second owner for every image in the snapshot first. A pane showing more than half the
