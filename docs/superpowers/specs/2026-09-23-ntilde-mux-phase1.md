@@ -269,9 +269,12 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   same stream (one that never learned its stream's id starts from nothing), and a count never goes
   down. A reconciliation holds a gate that the pane's reset for a new session also takes, so a
   delivery still in progress when the pane lets go of its session cannot write the next stream's state,
-  and what the replay queued for the UI thread (the exit code, the command events) carries the stream it
-  was raised under and is dropped there if the pane has moved on (so are the events the lifecycle
-  tracker hands to Command Assist's dispatcher). A command the pane followed in
+  and what the replay queued for the UI thread (the exit code, the command events, the directory) and
+  the events the lifecycle tracker hands to Command Assist's dispatcher carry the stream id they were
+  raised under, and are dropped when they run only if the pane has learned another shell's id by then:
+  a reconnect to the same shell keeps what was queued, whose marks the pane has already counted. A
+  mark callback of a parser that is still parsing for a session the pane has let go of does not advance
+  the count. A command the pane followed in
   another shell (a different `stream`) ends in the agent status when the new stream is seen. The id goes out before the shell's first mark too, so a
   snapshot of any session carries a `shell` member with at least `stream`. A replayed `D` reads no output for the failure insight
   (the grid no longer holds it) and uses the command text read at that `D`, not a later replayed

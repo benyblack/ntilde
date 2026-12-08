@@ -1,4 +1,5 @@
 using Ntilde.Mux;
+using Ntilde.Pty;
 using Ntilde.Shell;
 using Ntilde.VT;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
@@ -206,7 +207,36 @@ namespace Ntilde.Controls
         private bool _commandOpen;
 
         /// <summary>Which stream <see cref="_shellSeq"/> counts (the daemon's <c>Stream</c>), once a snapshot has said.</summary>
-        private Guid? _shellStreamId;
+        private Guid? _shellStreamId
+        {
+            get => Volatile.Read(ref _shellStreamBox) is Guid id ? id : null;
+            set => Volatile.Write(ref _shellStreamBox, value is Guid id ? id : null);
+        }
+
+        private object? _shellStreamBox; // the boxed id: written on the parse thread, read by the UI thread's queued work
+
+        /// <summary>
+        /// Whether work raised under the stream <paramref name="eventStream"/> belongs to a shell the pane has since left:
+        /// the pane now follows another one. Work queued before the new stream's id is known (the pane has let go of the
+        /// session and its snapshot has not come) is not stale: a reconnect to the same shell goes on with it.
+        /// </summary>
+        private bool IsStaleStream(Guid? eventStream) => eventStream is Guid raised && _shellStreamId is Guid current && raised != current;
+
+        /// <summary>
+        /// The session whose output this thread is parsing, while it is parsing (the delivery thread of a mux session, the
+        /// read thread of a local one). A mark callback that finds it is no longer the pane's session is a retiring parser's
+        /// late one: it must not advance the next stream's count.
+        /// </summary>
+        [ThreadStatic] private static ITerminalSession? t_parsingSession;
+
+        private bool CallbackIsFromRetiredSession => t_parsingSession is { } parsing && !ReferenceEquals(Session, parsing);
+
+        internal void ProcessAsSessionForTest(ITerminalSession session, string text)
+        {
+            t_parsingSession = session;
+            try { Parser!.Process(text); }
+            finally { t_parsingSession = null; }
+        }
 
         /// <summary>The directory this pane's parser last reported (OSC 7).</summary>
         private string? _streamWorkingDirectory;
@@ -264,13 +294,6 @@ namespace Ntilde.Controls
         /// </summary>
         private readonly object _streamStateGate = new();
 
-        /// <summary>
-        /// Names the stream the pane is following: replaced by every reset. What a mark callback posts to the UI thread
-        /// carries the one it was raised under and is dropped there if the pane has moved on, so a delivery of the old
-        /// session cannot set the new one's exit code or raise its events.
-        /// </summary>
-        private object _streamToken = new();
-
         /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
         private void ResetStreamState()
         {
@@ -279,7 +302,6 @@ namespace Ntilde.Controls
 
         private void ResetStreamStateCore()
         {
-            Volatile.Write(ref _streamToken, new object());
             // The session it followed: still set, or already let go of with its id kept for the reattach (a dropped
             // connection). With neither there is nothing to say whose stream this was, and what an earlier call kept stays.
             //
@@ -482,11 +504,12 @@ namespace Ntilde.Controls
             // What the pane shows as the last exit code is the daemon's, whatever the marks above set on the way (and
             // whatever a reconnect cleared before the snapshot came).
             int? lastExitCode = shell.ExitCode;
-            object restoredStream = Volatile.Read(ref _streamToken);
+            Guid? restoredStream = shell.Stream;
             this.Dispatcher.Post(() =>
             {
-                // Not after the pane let go of this session: a reconnect clears the code, and the next stream sets its own.
-                if (IsCurrentMux(source) && ReferenceEquals(restoredStream, Volatile.Read(ref _streamToken))) LastExitCode = lastExitCode;
+                // Not after the pane let go of this session, nor once it follows another shell: a reconnect clears the code,
+                // and the next stream sets its own.
+                if (IsCurrentMux(source) && !IsStaleStream(restoredStream)) LastExitCode = lastExitCode;
             });
 
             // The import's own invalidation came before any of the above: a region that is running now, and prints
@@ -551,13 +574,13 @@ namespace Ntilde.Controls
             // BindCommandAssistViews). One log line is the difference between that and a mystery.
             //
             // Fenced by stream: raised on the parse thread, under the stream it belongs to, and dropped when the dispatcher
-            // gets to it if the pane has moved on (a reconnect to another shell): an old shell's completion must not patch
-            // the new shell's pending history entry.
-            object eventStream = Volatile.Read(ref _streamToken);
+            // gets to it if the pane follows another shell by then: an old shell's completion must not patch the new
+            // shell's pending history entry. (A reconnect to the same shell keeps it: the pane has already counted its mark.)
+            Guid? eventStream = _shellStreamId;
             _ = _shellIntegrationEventDispatcher
                 .EnqueueAsync(() =>
                 {
-                    if (!ReferenceEquals(eventStream, Volatile.Read(ref _streamToken)))
+                    if (IsStaleStream(eventStream))
                     {
                         Interlocked.Increment(ref _staleShellEventsDropped);
                         return Task.CompletedTask;

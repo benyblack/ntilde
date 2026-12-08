@@ -323,10 +323,10 @@ namespace Ntilde.Controls
             {
                 _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
-                object cwdStream = Volatile.Read(ref _streamToken);
+                Guid? cwdStream = _shellStreamId;
                 this.Dispatcher.Post(() =>
                 {
-                    if (!ReferenceEquals(cwdStream, Volatile.Read(ref _streamToken))) return; // the pane has moved on to another stream
+                    if (IsStaleStream(cwdStream)) return; // the pane follows another shell now
                     HandleWorkingDirectoryChanged(cwd);
                 });
             };
@@ -377,18 +377,26 @@ namespace Ntilde.Controls
             };
             Parser.OnPromptReady += () =>
             {
-                _shellPhase = TerminalShellIntegrationState.PhasePrompt;
-                _shellSeq++;
+                if (!CallbackIsFromRetiredSession)
+                {
+                    _shellPhase = TerminalShellIntegrationState.PhasePrompt;
+                    _shellSeq++;
+                }
+
                 NoteShellIntegrationMarkObserved();
                 _shellLifecycleTracker?.HandlePromptReady();
                 _agentRegistration?.StatusMachine.NotifyPromptReady();
             };
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
-                _shellPhase = TerminalShellIntegrationState.PhaseRunning;
-                _shellSeq++;
-                _commandOpen = true;
-                _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
+                if (!CallbackIsFromRetiredSession)
+                {
+                    _shellPhase = TerminalShellIntegrationState.PhaseRunning;
+                    _shellSeq++;
+                    _commandOpen = true;
+                    _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
+                }
+
                 NoteShellIntegrationMarkObserved();
 
 
@@ -450,18 +458,22 @@ namespace Ntilde.Controls
                 _agentRegistration?.StatusMachine.NotifyCommandAccepted(commandText, reportedCommandLine);
                 _agentRegistration?.StatusMachine.NotifyCommandStarted();
                 _lastCommandStartedAtUtc = DateTimeOffset.UtcNow;
-                object startedStream = Volatile.Read(ref _streamToken);
+                Guid? startedStream = _shellStreamId;
                 this.Dispatcher.Post(() =>
                 {
-                    if (!ReferenceEquals(startedStream, Volatile.Read(ref _streamToken))) return; // the pane has moved on to another stream
+                    if (IsStaleStream(startedStream)) return; // the pane follows another shell now
                     LastExitCode = null;
                     CommandStarted?.Invoke(this);
                 });
             };
             Parser.OnCommandStarted += mark =>
             {
-                _shellPhase = TerminalShellIntegrationState.PhaseInput;
-                _shellSeq++;
+                if (!CallbackIsFromRetiredSession)
+                {
+                    _shellPhase = TerminalShellIntegrationState.PhaseInput;
+                    _shellSeq++;
+                }
+
                 // OSC 133;B == prompt end / start of user input. The mark position is the
                 // anchor Command Assist uses to read the live command line out of the grid.
                 // B rides inside the prompt string, so it is re-emitted on every prompt the
@@ -545,10 +557,10 @@ namespace Ntilde.Controls
                 // command the user submitted here, so that no later command's D can patch it.
                 bool unknownCommand = ReplayingUnseenCommand || _runningCommandIsUnseen;
 
-                object finishedStream = Volatile.Read(ref _streamToken);
+                Guid? finishedStream = _shellStreamId;
                 this.Dispatcher.Post(() =>
                 {
-                    if (!ReferenceEquals(finishedStream, Volatile.Read(ref _streamToken))) return; // the pane has moved on to another stream
+                    if (IsStaleStream(finishedStream)) return; // the pane follows another shell now
                     if (exitCode.HasValue)
                     {
                         LastExitCode = exitCode.Value;
@@ -575,9 +587,12 @@ namespace Ntilde.Controls
                 // the whole run of the command, including the submission edge that Phase 1c reads
                 // the final command text on. GridQueryReader.MaxSpanRows stays as a backstop for
                 // shells that emit B without a matching D, but it is no longer the only guard.
-                _shellPhase = TerminalShellIntegrationState.PhaseFinished;
-                _shellSeq++;
-                _commandOpen = false;
+                if (!CallbackIsFromRetiredSession)
+                {
+                    _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+                    _shellSeq++;
+                    _commandOpen = false;
+                }
                 NoteShellIntegrationMarkObserved();
 
                 // The output region ends here too. OnCommandFinished (above, same OSC 133;D)
@@ -627,10 +642,10 @@ namespace Ntilde.Controls
                 if (!unseenCommand && duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
                     var commandText = _lastRelevantCommandText;
-                    object longStream = Volatile.Read(ref _streamToken);
+                    Guid? longStream = _shellStreamId;
                     this.Dispatcher.Post(() =>
                     {
-                        if (ReferenceEquals(longStream, Volatile.Read(ref _streamToken))) LongCommandCompleted?.Invoke(this, commandText, exitCode, d);
+                        if (!IsStaleStream(longStream)) LongCommandCompleted?.Invoke(this, commandText, exitCode, d);
                     });
                 }
             };
@@ -909,6 +924,7 @@ namespace Ntilde.Controls
                 {
                     if (!ReferenceEquals(Session, session) || Parser is not { } parser) return;
                     if (chunk.ResetDecoder) parser.RestoreOutputTail(default);
+                    t_parsingSession = session;
                     try
                     {
                         if (chunk.RecordAtHost && session is RustPtySession { RecordsOutput: true } localRecorder &&
@@ -933,6 +949,10 @@ namespace Ntilde.Controls
                         // A reconnect or exit may retire the source while a column request
                         // yields the output batch to the dispatcher. Drop its remaining bytes.
                         return;
+                    }
+                    finally
+                    {
+                        t_parsingSession = null;
                     }
                 }
                 NoteSessionOutputApplied();

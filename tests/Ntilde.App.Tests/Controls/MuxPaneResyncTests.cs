@@ -88,6 +88,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.InitializeSessionCore("scripted", string.Empty, profile: null, cols: 80, rows: 24);
         var session = Assert.IsType<MuxClientSession>(_pane.Session);
         PumpUntil(() => session.IsAttached, "the pane attached");
+        Settle(session.Id); // the attach's own snapshot has been delivered: a test that injects one does not race it
         HoldDeliveryAtTheGate(session);
         return session;
     }
@@ -132,6 +133,8 @@ public sealed class MuxPaneResyncTests : IDisposable
     {
         _gate.Set();
         Settle(session.Id);
+        // The catch-up resync is posted to the control queue, which the settle does not fence: wait for it.
+        PumpUntil(() => session.ResyncCount >= 1, "the requested resync was applied");
         Assert.Equal(1, session.ResyncCount);
     }
 
@@ -795,41 +798,91 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.Equal(generation, tracker.GenerationForTest);
     }
 
+    private static TerminalStateSnapshot ReplaySnapshot(Guid stream, string? directory = null, int? exitCode = null) => new()
+    {
+        WorkingDirectory = directory,
+        Shell = new TerminalShellIntegrationState
+        {
+            Stream = stream,
+            Sequence = 2,
+            Marks =
+            [
+                new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhaseRunning },
+                new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseFinished, ExitCode = 7 },
+            ],
+            ExitCode = exitCode,
+        },
+    };
+
     [AvaloniaFact]
-    public void The_events_a_replay_queued_for_the_UI_are_dropped_when_the_pane_moved_on_to_another_stream_first()
+    public void The_events_a_replay_queued_for_the_UI_are_dropped_once_the_pane_follows_another_shell()
     {
         MuxClientSession s = StartPane();
         var finished = new List<int?>();
         int started = 0;
         _pane!.CommandFinished += (_, code) => finished.Add(code);
         _pane.CommandStarted += _ => started++;
-
-        // A snapshot whose marks replay a command's start and end: queued for the UI thread, which has not run them.
         string? directoryBefore = _pane.CurrentWorkingDirectory;
-        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
-        {
-            WorkingDirectory = "/srv/the-old-shell",
-            Shell = new TerminalShellIntegrationState
-            {
-                Stream = Guid.NewGuid(),
-                Sequence = 2,
-                Marks =
-                [
-                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhaseRunning },
-                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseFinished, ExitCode = 7 },
-                ],
-                ExitCode = 7,
-            },
-        });
+        Guid oldShell = Guid.NewGuid(), newShell = Guid.NewGuid();
 
-        // The reconnect comes first: a new stream, whose exit code, directory and events these are not.
+        // A snapshot whose marks replay a command's start and end, queued for the UI thread, which has not run them.
+        _pane.ReconcileStreamStateForTest(s, ReplaySnapshot(oldShell, "/srv/the-old-shell", exitCode: 7));
+
+        // The reconnect finds another shell behind the session id: its exit code, directory and events these are not.
         _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Shell = new TerminalShellIntegrationState { Stream = newShell } });
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(directoryBefore, _pane.CurrentWorkingDirectory);
         Assert.Empty(finished);
         Assert.Equal(0, started);
         Assert.Null(_pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
+    public void A_completion_queued_for_Command_Assist_is_dropped_when_the_pane_follows_another_shell_and_kept_for_the_same_one()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        Guid oldShell = Guid.NewGuid(), newShell = Guid.NewGuid();
+        using var held = new ManualResetEventSlim();
+        Task barrier = _pane.EnqueueShellEventBarrierForTest(() => Task.Run(() => held.Wait(TimeSpan.FromSeconds(30))));
+
+        // The replay's events queue behind the barrier, and the pane reconnects to the same shell: they are still its own.
+        _pane.ReconcileStreamStateForTest(s, ReplaySnapshot(oldShell));
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, ReplaySnapshot(oldShell));
+        held.Set();
+        barrier.GetAwaiter().GetResult();
+        _pane.EnqueueShellEventBarrierForTest(() => Task.CompletedTask).GetAwaiter().GetResult(); // everything queued has run
+        Assert.Equal(0, _pane.StaleShellEventsDroppedForTest);
+
+        // The same again, and this time another shell is behind the session id: the old shell's events are dropped.
+        using var held2 = new ManualResetEventSlim();
+        Task barrier2 = _pane.EnqueueShellEventBarrierForTest(() => Task.Run(() => held2.Wait(TimeSpan.FromSeconds(30))));
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, ReplaySnapshot(newShell));
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Shell = new TerminalShellIntegrationState { Stream = Guid.NewGuid() } });
+        held2.Set();
+        barrier2.GetAwaiter().GetResult();
+        _pane.EnqueueShellEventBarrierForTest(() => Task.CompletedTask).GetAwaiter().GetResult();
+        PumpUntil(() => _pane.StaleShellEventsDroppedForTest > 0, "the old shell's queued events were dropped by the dispatcher");
+    }
+
+    [AvaloniaFact]
+    public void A_late_mark_of_a_retired_session_does_not_advance_the_next_streams_count()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ResetStreamStateForTest();
+
+        // Output of another session than the pane's, still being parsed when the pane moved on.
+        _pane.ProcessAsSessionForTest(new FakeTerminalSession(), PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n");
+        Assert.Equal(0, _pane.ShellSeqForTest);
+
+        // The pane's own session's marks count.
+        _pane.ProcessAsSessionForTest(s, PromptStart + "$ " + PromptEnd);
+        Assert.Equal(2, _pane.ShellSeqForTest);
     }
 
     [AvaloniaFact]
@@ -848,34 +901,6 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = reported });
 
         Assert.Equal(reported, applied);
-    }
-
-    [AvaloniaFact]
-    public void A_completion_queued_for_Command_Assist_is_dropped_when_the_pane_moved_on_to_another_stream_first()
-    {
-        MuxClientSession s = StartPane();
-        _pane!.ArmShellIntegrationTracker();
-        using var held = new ManualResetEventSlim();
-        Task barrier = _pane.EnqueueShellEventBarrierForTest(() => Task.Run(() => held.Wait(TimeSpan.FromSeconds(30))));
-
-        // The replay's events queue behind the barrier; the pane then moves on to another stream.
-        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
-        {
-            Shell = new TerminalShellIntegrationState
-            {
-                Stream = Guid.NewGuid(),
-                Sequence = 2,
-                Marks =
-                [
-                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhaseRunning },
-                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseFinished, ExitCode = 7 },
-                ],
-            },
-        });
-        _pane.ResetStreamStateForTest();
-        held.Set();
-        barrier.GetAwaiter().GetResult();
-        PumpUntil(() => _pane.StaleShellEventsDroppedForTest == 2, "the replay's two events were dropped by the dispatcher");
     }
 
     [AvaloniaFact]
