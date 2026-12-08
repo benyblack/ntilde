@@ -1080,6 +1080,10 @@ authentication beyond SSH's: the remote socket is current-user only, exactly as 
 `docs/superpowers/specs/2026-10-05-ntilde-mux-phase4.md` (its §15 lists where the build departs from
 it).
 
+The standalone daemon snapshots live session identities and working directories across restarts.
+[Program resume](PROGRAM_RESUME.md) adds an opt-in way for applications that support OSC 7577 to
+reopen their saved state within the restored session.
+
 ```
  GUI (Ntilde.exe)                                 remote host
  MuxConnectionHost "ssh:<profileId>"

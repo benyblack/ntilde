@@ -10,7 +10,7 @@ namespace Ntilde.Mux.Contracts;
 /// a host without libssl.so - a dependency <c>ldd</c> does not show. With this, the remote binary
 /// needs libc and nothing else (Phase 4 spec §2 decision 1). The output is byte-identical to
 /// <c>SHA256.HashData</c>, so an endpoint name still matches what the App computes for the same root.
-/// It hashes a directory path, not a secret: nothing here needs to be constant-time, and nothing is.
+/// Callers verifying a digest must compare it separately from computing it.
 /// </summary>
 internal static class Sha256
 {

@@ -22,10 +22,10 @@ internal static class SessionWorkingDirectory
         return IsAbsolute(reported) ? reported : session.StartingDirectory;
     }
 
-    private static bool IsAbsolute(string? path) =>
+    internal static bool IsAbsolute(string? path) =>
         !string.IsNullOrEmpty(path) && path.IndexOf('\0') < 0 && Path.IsPathFullyQualified(path);
 
-    private static string? ReadProcessDirectory(int pid)
+    internal static string? ReadProcessDirectory(int pid)
     {
         if (OperatingSystem.IsLinux())
         {

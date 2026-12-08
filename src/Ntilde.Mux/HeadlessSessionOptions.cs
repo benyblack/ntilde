@@ -15,6 +15,7 @@ public sealed class HeadlessSessionOptions
     internal string? StartingDirectory { get; init; }
     internal bool Restored { get; init; }
     internal bool DetachedByUser { get; init; }
+    internal Daemon.ProgramResumeTracker? ProgramResume { get; init; }
     public int Cols { get; init; } = 80;
     public int Rows { get; init; } = 24;
     public int MaxHistory { get; init; } = MuxHistoryLimits.DefaultRows;

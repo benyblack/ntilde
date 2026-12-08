@@ -264,6 +264,8 @@ public sealed class MuxServer : IDisposable
         if (rows < 0) throw new MuxRequestException(MuxErrorCodes.ProtocolError, "MaxHistory cannot be negative.");
     }
 
+    internal Daemon.ProgramResumePolicy? ProgramResumePolicy { get; set; }
+
     internal Guid Spawn(SpawnParams p, bool restored = false, bool detachedByUser = false)
     {
         SixelPolicyAdmission.Require(p.RequiredSixelRasterPolicy, Ntilde.VT.SixelRasterPolicy.EnabledVersion);
@@ -283,6 +285,12 @@ public sealed class MuxServer : IDisposable
             ? new Dictionary<string, string>()
             : new Dictionary<string, string>(p.EnvironmentOverrides);
         environment[SessionEnvironmentVariable] = id.ToString("D");
+        Daemon.ProgramResumeTracker? resume = null;
+        if (ProgramResumePolicy is { } policy)
+        {
+            resume = new Daemon.ProgramResumeTracker(policy);
+            environment[Daemon.ProgramResumeReport.TokenVariable] = resume.Token;
+        }
 
         var request = new TerminalSessionRequest(
             p.Command, p.Arguments, p.StartingDirectory, p.Cols, p.Rows,
@@ -322,12 +330,13 @@ public sealed class MuxServer : IDisposable
         {
             session = new HeadlessTerminalSession(id, inner, new HeadlessSessionOptions
             {
-                Title = string.IsNullOrEmpty(p.Title) ? p.Command : p.Title,
+                Title = !restored && string.IsNullOrEmpty(p.Title) ? p.Command : p.Title,
                 Command = p.Command,
                 Arguments = p.Arguments,
                 StartingDirectory = p.StartingDirectory,
                 Restored = restored,
                 DetachedByUser = detachedByUser,
+                ProgramResume = resume,
                 Cols = p.Cols,
                 Rows = p.Rows,
                 KittyKeyboardSupportedFlags = p.KittyKeyboardSupportedFlags,

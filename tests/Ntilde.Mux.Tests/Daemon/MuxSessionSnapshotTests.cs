@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Daemon;
 using Ntilde.Mux.Tests.Support;
@@ -79,6 +80,69 @@ public sealed class MuxSessionSnapshotTests : IDisposable
         Assert.Equal(new[] { changed, start }.Order(), secondFactory.Requests.Select(r => r.StartingDirectory).Order());
         ClientPaneModel reattached = await MuxTestHost.AttachPaneAsync(reconnected, detached);
         Assert.NotNull(reattached.LastSnapshot);
+    }
+
+    [Fact]
+    public async Task Restart_consumes_the_program_record_and_restores_the_detached_session()
+    {
+        string cwd = NewDirectory("workspace");
+        string programCwd = NewDirectory("program dir");
+        string executable = Environment.ProcessPath!;
+        var policy = ProgramResumeTests.Policy(executable);
+        Guid muxId = Guid.NewGuid();
+        Guid programId = Guid.NewGuid();
+        SavedProgramResume record = policy.Match([executable, "--session", programId.ToString("D")], programCwd)!;
+        WriteSnapshot(new(muxId, cwd, "workspace", 80, 24, 0, Ntilde.VT.SixelRasterPolicy.EnabledVersion, 0,
+            DetachedByUser: true, record));
+
+        var factory = new ScriptedSessionFactory();
+        using var host = NewHost(factory, out MuxServer server);
+        server.ProgramResumePolicy = policy;
+        host.Start();
+
+        var launch = Assert.Single(factory.Requests);
+        Assert.Equal((executable, $"--session {programId:D}", programCwd), (launch.Command, launch.Arguments, launch.StartingDirectory));
+        Assert.DoesNotContain(programId.ToString("D"), File.ReadAllText(Snapshot), StringComparison.OrdinalIgnoreCase);
+        using MuxClient client = await ConnectAsync();
+        SessionSummary session = Assert.Single(await client.ListSessionsAsync(Ct));
+        Assert.Equal((muxId, programCwd, true), (session.SessionId, session.Cwd, session.DetachedByUser));
+        Guid other = await MuxTestHost.SpawnAsync(client);
+        Assert.NotEqual(muxId, other);
+        Assert.NotEqual(launch.EnvironmentOverrides![ProgramResumeReport.TokenVariable],
+            factory.LastScriptedSession!.Request.EnvironmentOverrides![ProgramResumeReport.TokenVariable]);
+
+        host.RequestStop("test");
+        var later = new ScriptedSessionFactory();
+        using var next = NewHost(later, out MuxServer nextServer);
+        nextServer.ProgramResumePolicy = policy;
+        next.Start();
+        Assert.Equal(2, later.Requests.Count);
+        Assert.All(later.Requests, request => Assert.Empty(request.Command));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restart_falls_back_to_the_saved_shell_if_the_program_is_unavailable(bool launchFails)
+    {
+        string cwd = NewDirectory("workspace");
+        string programCwd = NewDirectory("program");
+        string executable = Environment.ProcessPath!;
+        var policy = ProgramResumeTests.Policy(executable);
+        Guid id = Guid.NewGuid();
+        var record = policy.Match([executable, "--session", Guid.NewGuid().ToString("D")], programCwd);
+        WriteSnapshot(new(id, cwd, "", 80, 24, 0, 0, 0, DetachedByUser: true, record));
+        if (!launchFails) Directory.Delete(programCwd);
+
+        var factory = new ScriptedSessionFactory { FailNext = launchFails };
+        using var host = NewHost(factory, out MuxServer server);
+        server.ProgramResumePolicy = policy;
+        host.Start();
+        Assert.Equal(launchFails ? 2 : 1, factory.Requests.Count);
+        Assert.Empty(factory.Requests.Last().Command);
+        using MuxClient client = await ConnectAsync();
+        SessionSummary session = Assert.Single(await client.ListSessionsAsync(Ct));
+        Assert.Equal((id, cwd, true), (session.SessionId, session.Cwd, session.DetachedByUser));
     }
 
     [Fact]
@@ -194,6 +258,15 @@ public sealed class MuxSessionSnapshotTests : IDisposable
     }
 
     private string NewDirectory(string name) => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
+
+    private void WriteSnapshot(MuxSavedSession session)
+    {
+        string directory = Path.GetDirectoryName(Snapshot)!;
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(directory);
+        else Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.WriteAllText(Snapshot, JsonSerializer.Serialize(new MuxSavedSessions(1, [session]),
+            MuxSnapshotJsonContext.Default.MuxSavedSessions));
+    }
 
     private Task<MuxClient> ConnectAsync() =>
         MuxClient.ConnectAsync(MuxEndpointConnector.Connect(Endpoint, TimeSpan.FromSeconds(5)), null, Ct);
