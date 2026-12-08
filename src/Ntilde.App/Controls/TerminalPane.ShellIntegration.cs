@@ -250,13 +250,27 @@ namespace Ntilde.Controls
         private sealed record FollowedStream(Guid SessionId, Guid? StreamId, long Sequence, bool CommandOpen, bool RunningCommandIsUnseen, string? WorkingDirectory);
         private FollowedStream? _followedBeforeReset;
 
-        /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
         internal void ResetStreamStateForTest() => ResetStreamState();
+        internal long ShellSeqForTest => _shellSeq;
 
         internal void ReconcileStreamStateForTest(MuxClientSession source, TerminalStateSnapshot snapshot) =>
             ReconcileStreamState(source, Parser!, Buffer!, snapshot);
 
+        /// <summary>
+        /// Held by a restore's reconciliation for as long as it runs, and by <see cref="ResetStreamState"/>: a delivery that
+        /// was still in progress when the pane let go of its session (a session's disposal does not wait for one) finishes
+        /// before the reset, and one that starts after finds its session no longer the pane's. Neither writes the state of
+        /// a stream it does not belong to. Nothing under it waits for the UI thread (the callbacks only post to it).
+        /// </summary>
+        private readonly object _streamStateGate = new();
+
+        /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
         private void ResetStreamState()
+        {
+            lock (_streamStateGate) ResetStreamStateCore();
+        }
+
+        private void ResetStreamStateCore()
         {
             // The session it followed: still set, or already let go of with its id kept for the reattach (a dropped
             // connection). With neither there is nothing to say whose stream this was, and what an earlier call kept stays.
@@ -292,10 +306,18 @@ namespace Ntilde.Controls
         /// </remarks>
         private void ReconcileStreamState(MuxClientSession source, AnsiParser parser, TerminalBuffer buffer, TerminalStateSnapshot snapshot)
         {
-            // A reconnect can replace the pane's session while this snapshot was still being restored (a session's
-            // disposal does not wait for a delivery in progress): what it says is then not about what the pane shows.
-            if (!IsCurrentMux(source)) return;
+            lock (_streamStateGate)
+            {
+                // A reconnect can replace the pane's session while this snapshot was still being restored (a session's
+                // disposal does not wait for a delivery in progress): what it says is then not about what the pane shows.
+                // Checked under the gate the reset takes, so that no reset comes between this and the writes below.
+                if (!IsCurrentMux(source)) return;
+                ReconcileStreamStateLocked(source, parser, buffer, snapshot);
+            }
+        }
 
+        private void ReconcileStreamStateLocked(MuxClientSession source, AnsiParser parser, TerminalBuffer buffer, TerminalStateSnapshot snapshot)
+        {
             // The same session as before a reconnect. Whether it is the same shell (the stream this pane followed) is
             // for the marks to say: see ReconcileShellIntegration.
             FollowedStream? followed = Interlocked.Exchange(ref _followedBeforeReset, null);
@@ -363,9 +385,10 @@ namespace Ntilde.Controls
             // this pane's parser has seen no mark the daemon's has not.
             if (shell?.Marks is not { Count: > 0 } marks) return;
 
-            // What a reconnect let go of is this stream's only when the shell is the same one: a session id can outlive its
-            // shell (a daemon restart starts a fresh one under the saved id), and a count only ever grows.
-            if (followed is not null && shell.Sequence >= followed.Sequence && (followed.StreamId is null || followed.StreamId == shell.Stream))
+            // What a reconnect let go of is this stream's only when both name the same shell: a session id can outlive its
+            // shell (a daemon restart starts a fresh one under the saved id), and a count only ever grows. A pane that never
+            // learned its stream's id has no count it can vouch for, and starts from nothing.
+            if (followed is { StreamId: { } followedStream } && followedStream == shell.Stream && shell.Sequence >= followed.Sequence)
             {
                 _shellSeq = followed.Sequence;
                 _commandOpen = followed.CommandOpen;

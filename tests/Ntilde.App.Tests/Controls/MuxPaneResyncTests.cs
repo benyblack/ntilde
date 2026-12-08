@@ -675,6 +675,71 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_restore_still_in_progress_when_the_pane_lets_go_of_its_session_does_not_write_the_next_streams_state()
+    {
+        MuxClientSession s = StartPane();
+        using var inside = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _pane!.Parser!.OnWorkingDirectoryChanged += _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
+        var snapshot = new TerminalStateSnapshot
+        {
+            WorkingDirectory = "/srv/elsewhere",
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = Guid.NewGuid(),
+                Sequence = 3,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhasePrompt },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseInput },
+                    new TerminalShellLifecycleMark { Sequence = 3, Kind = TerminalShellIntegrationState.PhaseRunning },
+                ],
+            },
+        };
+
+        // The delivery thread is inside the reconciliation (held in the directory callback) when the pane resets for a
+        // new session: the reset waits for it, and what the reconciliation wrote belongs to the stream being let go of.
+        Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, snapshot));
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the reconciliation started");
+        Task reset = Task.Run(() => _pane.ResetStreamStateForTest());
+        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the reconciliation");
+
+        release.Set();
+        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
+        Assert.Equal(0, _pane.ShellSeqForTest); // the next stream starts with nothing seen
+    }
+
+    [AvaloniaFact]
+    public void A_count_the_pane_cannot_tie_to_a_stream_is_not_carried_over_a_reconnect()
+    {
+        // The pane parsed three marks but never learned which shell sent them (a daemon that names no stream): it cannot
+        // say that a snapshot's third mark is one it has seen.
+        MuxClientSession s = StartPane();
+        _pane!.ResetStreamStateForTest(); // what the attach told it of its stream is gone
+        int commandsStarted = 0;
+        _pane.CommandStarted += _ => commandsStarted++;
+        _pane.Parser!.Process(PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n");
+        PumpUntil(() => commandsStarted == 1, "the pane heard the command start");
+
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = Guid.NewGuid(),
+                Sequence = 3,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhasePrompt },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseInput },
+                    new TerminalShellLifecycleMark { Sequence = 3, Kind = TerminalShellIntegrationState.PhaseRunning },
+                ],
+            },
+        });
+        PumpUntil(() => commandsStarted == 2, "the command start was raised again");
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();
@@ -693,7 +758,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         PumpUntil(() => buffer.ContentEpoch != epoch, "the resync was restored", runJobs: false);
 
         Assert.True(string.IsNullOrEmpty(_pane.TermView.GetSelectedText()));
-        Assert.False(_pane.TermView.HasSelection());
+        Assert.True(_pane.TermView.HasSelection()); // still on screen until the clear runs: Ctrl+C still means copy, not interrupt
 
         Settle(s.Id);
         Assert.Equal(1, s.ResyncCount);

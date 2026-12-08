@@ -122,10 +122,12 @@ namespace Ntilde.Shell
         }
 
         /// <summary>
-        /// Checks if there's an active selection. One made on rows the buffer no longer holds is not one: its
-        /// clear is already on its way (see <see cref="StampSelection"/>), and a copy of it yields nothing.
+        /// Checks if there's an active selection. One made on rows a state import has since replaced still is one until
+        /// its clear (already on its way, see <see cref="StampSelection"/>) runs: it is still on screen, and Ctrl+C
+        /// still means "copy" to the user (off macOS), not the interrupt byte. What it copies is nothing
+        /// (<see cref="SelectionState.GetSelectedText"/> compares the epoch), so the stale rows are never read.
         /// </summary>
-        public bool HasSelection() => _selection.IsActive && (_buffer is null || _selection.IsCurrentFor(_buffer));
+        public bool HasSelection() => _selection.IsActive;
 
         /// <summary>
         /// Selects a word at the given position (double-click behavior). <paramref name="epoch"/> is the buffer's
