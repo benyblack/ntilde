@@ -182,6 +182,32 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
+    public async Task A_snapshot_the_optional_metadata_cannot_bring_under_its_limit_is_not_serialized_again()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            fake.Emit("\u001b]2;t\u0007\u001b]7;file://localhost/srv/here\u0007" + PromptStart + "$ " + PromptEnd + "typed");
+            await mux.FlushAsync();
+            TerminalStateSnapshot snapshot = await mux.InvokeAsync(() => mux.CaptureSnapshot(1000));
+            snapshot.WorkingDirectory = "/srv/here";
+            int size = TerminalStateSerializer.ToBytes(snapshot).Length;
+
+            // Over by more than the metadata could weigh (rows and images alone are too big): the answer cannot change by
+            // shedding it, so nothing is shed and the payload is serialized once, rather than up to four times on the parse
+            // thread. The caller refuses an over-limit snapshot either way.
+            int limit = size - HeadlessTerminalSession.MaxOptionalMetadataBytes - 1;
+            Assert.True(limit > 0, "the test needs a screen larger than the metadata bound");
+            byte[] json = HeadlessTerminalSession.SerializeWithinLimit(snapshot, limit);
+
+            Assert.True(json.Length > limit);
+            Assert.NotNull(snapshot.WorkingDirectory);
+            Assert.NotNull(snapshot.TitleRequested);
+            Assert.NotNull(snapshot.Shell);
+        }
+    }
+
+    [Fact]
     public async Task A_readScreen_capture_carries_no_marks_which_its_readers_do_not_use()
     {
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();

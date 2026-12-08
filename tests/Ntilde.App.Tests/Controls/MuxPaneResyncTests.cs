@@ -458,11 +458,25 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
         Assert.True(_pane.RestoredCommandTextUnknownForTest);
 
-        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("git status"));
+        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("git status", fromShellPrompt: true));
         PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
 
         Assert.False(_pane.RestoredCommandTextUnknownForTest);
         Assert.Equal("git status", _pane.LastRelevantCommandTextForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_reply_typed_to_a_command_that_runs_at_a_restore_does_not_make_its_text_known()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        // No open input window: what was read at Enter is an answer to the running command, not a command.
+        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("yes", fromShellPrompt: false));
+        PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
+
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
     }
 
     [AvaloniaFact]

@@ -252,7 +252,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   the cache it is compared with, the lifecycle tracker nor the UI (the check and everything the restore
   writes, the prompt and command state included, are one step against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot, and, when a snapshot is over its limit,
   the optional metadata is shed one piece at a time by serializing again (the directory, then the title flag,
-  then the tracked marks; never rows). A `readScreen` capture carries none of it (its reply carries the directory itself, its readers have no
+  then the tracked marks; never rows), and only when that can bring it under: a snapshot over its limit by more than the
+  metadata could weigh is not serialized again (that runs on the parse thread). A `readScreen` capture carries none of it (its reply carries the directory itself, its readers have no
   use for the marks, and it counts the snapshot against a size cap), and a long OSC 7 therefore cannot make
   an attach fail or a resync drop the client. `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
@@ -269,7 +270,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
   callback once after a restore that ends at the input window, with the mark the restore placed. A restore whose
   buffer holds an output region (a command runs at the snapshot, which the pane may never have heard start)
-  also marks the command's text as unknown after every restore (until the pane hears a command start or captures a submission at Enter;
+  also marks the command's text as unknown after every restore (until the pane hears a command start or captures a submission at a shell prompt's open input window, not a reply typed to a command that is running;
   the output mark cannot say which commands it holds for, since it is dropped when its rows are gone):
   the next `D` hands its failure insight and its long-command notice no text, so that another command's
   remembered text is never paired with that command's output. A directory report and the `B` the restore

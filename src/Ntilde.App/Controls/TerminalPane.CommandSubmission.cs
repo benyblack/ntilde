@@ -33,6 +33,7 @@ namespace Ntilde.Controls
         // first should reach the pipeline.
         private string? _pendingEnterSubmission;
         private bool _hasPendingEnterSubmission;
+        private bool _pendingEnterFromShellPrompt; // the read above was of a shell's open input window, not of a screen
 
         /// <summary>
         /// Enter's grid read, before the carriage return goes to the PTY.
@@ -55,6 +56,7 @@ namespace Ntilde.Controls
         {
             _pendingEnterSubmission = null;
             _hasPendingEnterSubmission = false;
+            _pendingEnterFromShellPrompt = false;
 
             // The reset is owed even when Command Assist is off or uninitialized: the accumulator
             // is fed from TermView events that fire regardless, and a line left in it would be
@@ -80,6 +82,7 @@ namespace Ntilde.Controls
 
             _pendingEnterSubmission = submitted;
             _hasPendingEnterSubmission = true;
+            _pendingEnterFromShellPrompt = snapshot is not null; // only an open command-input window says a shell took the line
         }
 
         /// <summary>
@@ -97,7 +100,10 @@ namespace Ntilde.Controls
             string? submitted = _pendingEnterSubmission;
             _pendingEnterSubmission = null;
 
-            _ = HandleCommandAssistEnterObservedAsync(submitted);
+            bool fromShellPrompt = _pendingEnterFromShellPrompt;
+            _pendingEnterFromShellPrompt = false;
+
+            _ = HandleCommandAssistEnterObservedAsync(submitted, fromShellPrompt);
         }
 
         /// <summary>
@@ -230,7 +236,13 @@ namespace Ntilde.Controls
         /// </summary>
         public void ScrollToInputLine() => TermView.ScrollToInputLine();
 
-        internal async Task HandleCommandAssistEnterObservedAsync(string? submittedText)
+        /// <param name="submittedText">The line the pane read at Enter.</param>
+        /// <param name="fromShellPrompt">
+        /// Whether it was read from a shell's open command-input window. Without one (a command running at a resync that
+        /// waits for input, a markless session) the line may be a reply to that command, which says nothing about whose
+        /// text the restored output region is, so it does not make the text known.
+        /// </param>
+        internal async Task HandleCommandAssistEnterObservedAsync(string? submittedText, bool fromShellPrompt)
         {
             if (!EnsureCommandAssistInitialized())
             {
@@ -242,7 +254,10 @@ namespace Ntilde.Controls
                 if (!string.IsNullOrWhiteSpace(submittedText))
                 {
                     _lastRelevantCommandText = submittedText.Trim();
-                    _restoredCommandTextUnknown = false; // a submission the pane captured at Enter is a text it knows
+                    if (fromShellPrompt)
+                    {
+                        _restoredCommandTextUnknown = false; // a command the pane saw submitted at a shell prompt has the text it captured
+                    }
                 }
 
                 await _commandAssistController.HandleEnterAsync(submittedText);

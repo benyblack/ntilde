@@ -689,6 +689,9 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// <summary>The longest working directory a snapshot carries.</summary>
     internal const int MaxSnapshotDirectoryChars = 4096;
 
+    /// <summary>More than the directory, the title flag and the marks can add to a serialized snapshot.</summary>
+    internal const int MaxOptionalMetadataBytes = MaxSnapshotDirectoryChars * 6 + 1024;
+
     /// <summary>
     /// The snapshot as bytes. The working directory, the title flag and the tracked marks are optional: when they are
     /// what pushes the snapshot over <paramref name="limit"/>, it is serialized again without them (one at a time),
@@ -697,6 +700,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     internal static byte[] SerializeWithinLimit(TerminalStateSnapshot snapshot, int limit)
     {
         byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+
+        // Shedding the metadata can only help when it is what pushes the snapshot over: when the rows and images alone
+        // are over by more than all of it could weigh, the answer is the same however often it is serialized again, and
+        // this runs on the session's parse thread. (A directory is at most MaxSnapshotDirectoryChars characters, each at
+        // worst a six-byte JSON escape; the flag and the marks are a few hundred bytes.)
+        if (json.Length - MaxOptionalMetadataBytes > limit)
+        {
+            return json;
+        }
 
         // The metadata a client can do without, the least valuable first; never rows.
         if (json.Length > limit && snapshot.WorkingDirectory is not null)
