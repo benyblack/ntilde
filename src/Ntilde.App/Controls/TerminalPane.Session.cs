@@ -323,8 +323,10 @@ namespace Ntilde.Controls
             {
                 _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                object cwdStream = Volatile.Read(ref _streamToken);
                 this.Dispatcher.Post(() =>
                 {
+                    if (!ReferenceEquals(cwdStream, Volatile.Read(ref _streamToken))) return; // the pane has moved on to another stream
                     HandleWorkingDirectoryChanged(cwd);
                 });
             };
@@ -615,7 +617,11 @@ namespace Ntilde.Controls
                 if (!unseenCommand && duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
                     var commandText = _lastRelevantCommandText;
-                    this.Dispatcher.Post(() => LongCommandCompleted?.Invoke(this, commandText, exitCode, d));
+                    object longStream = Volatile.Read(ref _streamToken);
+                    this.Dispatcher.Post(() =>
+                    {
+                        if (ReferenceEquals(longStream, Volatile.Read(ref _streamToken))) LongCommandCompleted?.Invoke(this, commandText, exitCode, d);
+                    });
                 }
             };
         }
@@ -639,8 +645,9 @@ namespace Ntilde.Controls
         /// <c>InitializeSession</c> alongside <see cref="CreateAndWireParser"/>; no behaviour change.
         internal void InitializeSessionCore(string effectiveShell, string args, TerminalProfile? profile, int cols, int rows)
         {
-            _shellLifecycleTracker = null;
+            // The reset first: it waits for a restore still in progress, which goes on with the tracker it started with.
             ResetStreamState();
+            _shellLifecycleTracker = null;
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;

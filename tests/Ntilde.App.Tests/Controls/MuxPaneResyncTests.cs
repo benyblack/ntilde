@@ -797,8 +797,10 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.CommandStarted += _ => started++;
 
         // A snapshot whose marks replay a command's start and end: queued for the UI thread, which has not run them.
+        string? directoryBefore = _pane.CurrentWorkingDirectory;
         _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
         {
+            WorkingDirectory = "/srv/the-old-shell",
             Shell = new TerminalShellIntegrationState
             {
                 Stream = Guid.NewGuid(),
@@ -812,10 +814,11 @@ public sealed class MuxPaneResyncTests : IDisposable
             },
         });
 
-        // The reconnect comes first: a new stream, whose exit code and events these are not.
+        // The reconnect comes first: a new stream, whose exit code, directory and events these are not.
         _pane.ResetStreamStateForTest();
         Dispatcher.UIThread.RunJobs();
 
+        Assert.Equal(directoryBefore, _pane.CurrentWorkingDirectory);
         Assert.Empty(finished);
         Assert.Equal(0, started);
         Assert.Null(_pane.LastExitCode);
