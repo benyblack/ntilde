@@ -252,16 +252,11 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.True(_pane.RestoredCommandTextUnknownForTest); // its end is told so
         Assert.Equal("first", _pane.LastRelevantCommandTextForTest); // what the pane remembers stays, for a failure it already saw
 
-        // Until the pane hears a command start, whatever the next restore is: the output mark cannot say what runs.
+        // The command ends and a restore lands at the next prompt: nothing runs at the snapshot, so nothing is unknown.
         FloodThenEmitUnseen(s.Id, "\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
         _gate.Set();
         Settle(s.Id);
         PumpUntil(() => s.ResyncCount >= 2, "the second resync was applied");
-        Settle(s.Id);
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-
-        // A command the pane hears start has the text it remembers.
-        Emit(s.Id, "third" + Accepted + "\r\n");
         Settle(s.Id);
         Assert.False(_pane.RestoredCommandTextUnknownForTest);
     }
@@ -278,6 +273,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         ReleaseAndSettle(s);
 
         Assert.Equal("first", _pane.LastRelevantCommandTextForTest);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest); // nothing runs at a prompt: what starts next is heard starting
     }
 
     [AvaloniaFact]
@@ -409,17 +405,15 @@ public sealed class MuxPaneResyncTests : IDisposable
         using var release = new ManualResetEventSlim();
         _pane!.Parser!.OnCommandStarted += _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
 
-        // The restore raises the prompt's B (held here), after it marked the command text unknown.
+        // The restore raises the prompt's B (held here).
         Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot()));
         Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the restore is raising the prompt");
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
         Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
         // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
         Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the restore");
 
         release.Set();
         Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
-        Assert.False(_pane.RestoredCommandTextUnknownForTest); // the new stream's, not the old restore's
     }
 
     [AvaloniaFact]
@@ -449,80 +443,6 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
         Assert.Null(_pane.Buffer.CommandStartMark);
         Assert.False(_pane.Buffer.IsAcceptingCommandInput);
-    }
-
-    [AvaloniaFact]
-    public void A_submission_captured_after_a_restore_has_its_own_text()
-    {
-        MuxClientSession s = StartPane(commandAssist: true);
-        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-
-        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("git status", AtPrompt(_pane.Buffer!)));
-        PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
-
-        Assert.False(_pane.RestoredCommandTextUnknownForTest);
-        Assert.Equal("git status", _pane.LastRelevantCommandTextForTest);
-    }
-
-    [AvaloniaFact]
-    public void A_reply_typed_to_a_command_that_runs_at_a_restore_does_not_make_its_text_known()
-    {
-        MuxClientSession s = StartPane(commandAssist: true);
-        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-
-        // No open input window: what was read at Enter is an answer to the running command, not a command.
-        Task enter = Task.Run(() => _pane.HandleCommandAssistEnterObservedAsync("yes", default));
-        PumpUntil(() => enter.IsCompleted, "Command Assist handled the Enter");
-
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-    }
-
-    private static TerminalPane.EnterCapture AtPrompt(TerminalBuffer buffer) => new(buffer, buffer.ContentEpoch, FromShellPrompt: true);
-
-    [AvaloniaFact]
-    public void An_enter_read_before_a_resync_does_not_describe_the_restored_buffer()
-    {
-        MuxClientSession s = StartPane(commandAssist: true);
-        Emit(s.Id, PromptStart + "$ " + PromptEnd + "ls");
-        Settle(s.Id);
-        TerminalBuffer buffer = _pane!.Buffer!;
-
-        // The pane read the line at the prompt, then a resync replaced the content before the Enter's second half ran.
-        TerminalPane.EnterCapture read = AtPrompt(buffer);
-        FloodThenEmitUnseen(s.Id, "ls" + Accepted + "\r\nbuilding\r\n");
-        ReleaseAndSettle(s);
-        Assert.NotEqual(read.Epoch, _pane.Buffer!.ContentEpoch);
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-
-        _pane.CommitEnterTextKnown(read);
-
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-    }
-
-    [AvaloniaFact]
-    public void An_enter_that_is_committed_while_a_restore_holds_the_gate_is_judged_after_it()
-    {
-        MuxClientSession s = StartPane(commandAssist: true);
-        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-        TerminalPane.EnterCapture read = AtPrompt(_pane.Buffer!);
-
-        // A restore is under way (it holds the gate): the commit must wait for it, not be judged against the content
-        // that is about to be replaced and then write over what the restore set.
-        using var held = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        Task restore = Task.Run(() => _pane.HoldRestoreGateForTest(() => { held.Set(); release.Wait(); }));
-        Assert.True(held.Wait(TimeSpan.FromSeconds(30)));
-        Task commit = Task.Run(() => _pane.CommitEnterTextKnown(read));
-        // Short on purpose: nothing is awaited here, the test asserts the commit does not finish while the gate is held.
-        Assert.False(commit.Wait(TimeSpan.FromMilliseconds(300)), "the commit did not wait for the gate");
-        Assert.True(_pane.RestoredCommandTextUnknownForTest);
-
-        release.Set();
-        Assert.True(Task.WhenAll(restore, commit).Wait(TimeSpan.FromSeconds(30)));
-        Assert.False(_pane.RestoredCommandTextUnknownForTest); // nothing replaced the content: it is the shell's line
     }
 
     [AvaloniaFact]

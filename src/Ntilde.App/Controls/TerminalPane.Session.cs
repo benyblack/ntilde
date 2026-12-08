@@ -393,7 +393,6 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
-                _restoredCommandTextUnknown = false; // a command this pane hears start has the text it remembers
                 NoteShellIntegrationMarkObserved();
 
 

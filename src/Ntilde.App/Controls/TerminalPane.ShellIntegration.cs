@@ -265,9 +265,10 @@ namespace Ntilde.Controls
         [ThreadStatic] private static ITerminalSession? t_restoringSession;
 
         /// <summary>
-        /// The command that runs at a restore is one the pane may never have heard start: its text is not known, and its
-        /// failure insight must not take the text of whatever command the pane remembers or hears next. Consumed at the
-        /// next <c>D</c> (parse thread).
+        /// Set by a restore that leaves a command running: the pane may never have heard it start, so its text is not the
+        /// one the pane remembers, and its failure insight and long-command notice are told so. Nothing but the command's
+        /// own <c>D</c> clears it (parse thread), which is why no Enter or <c>C</c> handling has to judge whose text a line
+        /// is.
         /// </summary>
         private bool _restoredCommandTextUnknown;
 
@@ -276,14 +277,6 @@ namespace Ntilde.Controls
 
         internal bool RestoredCommandTextUnknownForTest => _restoredCommandTextUnknown;
 
-        /// <summary>Runs <paramref name="action"/> holding the gate a restore writes under.</summary>
-        internal void HoldRestoreGateForTest(Action action)
-        {
-            lock (_restoreWriteGate)
-            {
-                action();
-            }
-        }
         internal string? StreamWorkingDirectoryForTest => _streamWorkingDirectory;
         internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
         internal void ResetRestoreStateForTest() => ResetRestoreState();
@@ -388,12 +381,12 @@ namespace Ntilde.Controls
 
         private void RaiseRestoredPromptAndCommandState(AnsiParser parser, TerminalBuffer buffer)
         {
-            // A command that runs at the snapshot may be one the pane never heard start (its C fell in skipped output): the
-            // text the pane remembers is then some earlier command's, and must not be paired with that command's output by
-            // a failure insight or a long-command notice. So after every restore the text is unknown until the pane hears a
-            // command start (the output mark cannot say which commands this holds for: it is dropped when its rows are
-            // gone). Its end is told so; the remembered text itself stays, for a failure the pane already saw.
-            _restoredCommandTextUnknown = true;
+            // A command that runs at the snapshot (the input window is closed) may be one the pane never heard start, its C
+            // having fallen in skipped output: the text the pane remembers is then some earlier command's, and must not be
+            // paired with that command's output by a failure insight or a long-command notice. Its end is told so, and the
+            // remembered text itself stays, for a failure the pane already saw. A restore at a prompt has no such command:
+            // whatever starts after it is heard starting.
+            _restoredCommandTextUnknown = !buffer.IsAcceptingCommandInput;
 
             if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
             {

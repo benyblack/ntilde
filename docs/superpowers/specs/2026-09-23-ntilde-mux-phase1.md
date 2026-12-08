@@ -268,15 +268,14 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   buffer's mark and input window (the window is the buffer's flag), so a restored prompt reads as it
   did before; what the buffer cannot carry is the `B` event, by which Command Assist learns that the
   session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
-  callback once after a restore that ends at the input window, with the mark the restore placed. A restore whose
-  buffer holds an output region (a command runs at the snapshot, which the pane may never have heard start)
-  also marks the command's text as unknown after every restore (until the pane hears a command start or captures a submission at a shell prompt's open input window, not a reply typed to a command that is running;
-  the output mark cannot say which commands it holds for, since it is dropped when its rows are gone):
-  the next `D` hands its failure insight and its long-command notice no text, so that another command's
-  remembered text is never paired with that command's output. Command Assist's grid read is refused when a restore closed the input window or replaced the buffer's content while it ran, and an Enter capture read before a restore is not taken as the shell's line afterwards (both compare the buffer's content epoch; the Enter's is judged and written under the restore's gate). A directory report and the `B` the restore
+  callback once after a restore that ends at the input window, with the mark the restore placed. A restore that leaves a command running (the input window is closed: a command the pane may never
+  have heard start) marks that command's text as unknown, and nothing but the command's own `D` clears it: the `D` hands
+  its failure insight and its long-command notice no text, so that another command's remembered text is never
+  paired with that command's output. The remembered text itself stays, for a failure the pane already saw. A restore at a prompt marks nothing: whatever starts
+  after it is heard starting. (There is no Enter or `C` handling that judges whose text a line is: it cost more races than it was worth, and the price is the failure hint of one
+  command after a resync that landed mid-command.) Command Assist's grid read is refused when a restore closed the input window or replaced the buffer's content while it ran (both are compared against the buffer's content epoch). A directory report and the `B` the restore
   raises are bound to the session it is for, including the events the lifecycle tracker queues for
-  Command Assist. The remembered text
-  itself stays, for a failure the pane already saw.
+  Command Assist.
   *What the pane does not replay:* the other lifecycle marks in skipped output (a prompt's `A`, a
   command's `C` and `D`). A command whose end fell in skipped output still shows as running in the
   agent status and its output panel, and the pane's last exit code stays stale, until the next command
