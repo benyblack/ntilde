@@ -714,7 +714,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         {
             _shellPhase = TerminalShellIntegrationState.PhaseFinished;
             _shellFinishes++;
-            _shellExitCode = exitCode;
+
+            // The last code a D carried since the latest C: a D without one (a shell may send a bare one) leaves the
+            // code a pane shows as it is, so it must not blank it here either.
+            _shellExitCode = exitCode ?? _shellExitCode;
 
             // The first D after a C is that command's. A shell may send further ones with no C before them (one at
             // every prompt): those are the latest completion, but not the command's result.

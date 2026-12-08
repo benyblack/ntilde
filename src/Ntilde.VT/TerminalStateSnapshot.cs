@@ -269,7 +269,7 @@ namespace Ntilde.VT
         [JsonPropertyName("cmd_exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? CommandExitCode { get; set; }
 
-        /// <summary>The exit code of the latest <c>D</c> of any kind; null while a command runs, or when that <c>D</c> carried none.</summary>
+        /// <summary>The last exit code a <c>D</c> of any kind has carried since the latest <c>C</c>; null while a command runs, or when none carried one.</summary>
         [JsonPropertyName("exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? ExitCode { get; set; }
 

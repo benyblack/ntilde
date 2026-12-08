@@ -88,9 +88,12 @@ namespace Ntilde.Shell
         /// </summary>
         internal void ScheduleAwaitingSixelDrain()
         {
-            if (_buffer is not { HasNativeSixelsAwaitingAdmission: true }) return;
+            if (_retired || _buffer is not { HasNativeSixelsAwaitingAdmission: true }) return;
             ArmAwaitingSixelDrain();
         }
+
+        /// <summary>The view is going away: nothing may keep it, its pane and its buffer alive to poll for credit.</summary>
+        private void CancelAwaitingSixelDrain() => _awaitingSixelDrainTimer?.Stop();
 
         private void ArmAwaitingSixelDrain()
         {
@@ -113,12 +116,15 @@ namespace Ntilde.Shell
             _awaitingSixelDrainTimer?.Stop(); // one shot: armed again below only while placements still wait
             TerminalBuffer? buffer = _buffer;
             if (buffer is null) return;
-            DisposeRetiredImageBitmaps(drainTick); // posts the admission when it disposed anything
+            DisposeRetiredImageBitmaps(drainTick);
 
-            // After that admission (posted first, same priority): still waiting means an owner was not disposable yet.
+            // Admission is tried whether or not that drained anything: credit also comes back when an image decodes and
+            // returns its scratch, with nothing left to retire. Still waiting afterwards means it has not come back yet.
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (ReferenceEquals(buffer, _buffer) && buffer.HasNativeSixelsAwaitingAdmission) ArmAwaitingSixelDrain();
+                if (_retired || !ReferenceEquals(buffer, _buffer)) return;
+                if (AwaitingSixelDecoder is { } decoder) buffer.AdmitAwaitingNativeSixels(decoder());
+                if (buffer.HasNativeSixelsAwaitingAdmission) ArmAwaitingSixelDrain();
             });
         }
 

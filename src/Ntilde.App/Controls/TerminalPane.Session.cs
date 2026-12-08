@@ -480,7 +480,16 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandFinished += exitCode =>
             {
-                _agentRegistration?.StatusMachine.NotifyCommandFinished(exitCode);
+                // A replayed D, or the real D of a command a restore found running, is not timed from this pane's
+                // clock: the agent status carries the daemon's duration for that command when there is one.
+                if (_shellMarkReplay == ShellMarkReplay.None && !_runningCommandIsUnseen)
+                {
+                    _agentRegistration?.StatusMachine.NotifyCommandFinished(exitCode);
+                }
+                else
+                {
+                    _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(exitCode, _replayedCommandDuration);
+                }
 
                 // The Agent Output panel's final read must happen here, on the parse thread: D is
                 // the last instant the grid still holds the command's output, and a debounced

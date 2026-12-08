@@ -386,11 +386,22 @@ namespace Ntilde.Controls
             parser.OnCommandAcceptedWithMetadata?.Invoke(null, null);
         }
 
-        private static void RaiseCommandFinished(AnsiParser parser, int? exitCode, long? durationMs)
+        private void RaiseCommandFinished(AnsiParser parser, int? exitCode, long? durationMs)
         {
-            parser.OnCommandFinished?.Invoke(exitCode);
-            parser.OnCommandFinishedDetailed?.Invoke(exitCode, durationMs);
+            _replayedCommandDuration = durationMs is long ms ? TimeSpan.FromMilliseconds(ms) : null;
+            try
+            {
+                parser.OnCommandFinished?.Invoke(exitCode);
+                parser.OnCommandFinishedDetailed?.Invoke(exitCode, durationMs);
+            }
+            finally
+            {
+                _replayedCommandDuration = null;
+            }
         }
+
+        /// <summary>The duration a replayed <c>D</c> carries, for the handler that is raised without one (parse thread).</summary>
+        private TimeSpan? _replayedCommandDuration;
 
         private void OnShellIntegrationEventObserved(ShellIntegrationEvent shellEvent)
         {

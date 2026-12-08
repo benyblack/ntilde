@@ -128,19 +128,21 @@ public partial class TerminalBuffer
             // the owner it has, and reserves nothing.
             adoptable = StageAdoptableNativeSixels(states);
 
+            // Owners are matched in placement order, whatever order the rest reserves in: of several placements of one
+            // image, the oldest takes the oldest owner and source, so retention goes on evicting the oldest first.
+            for (int i = 0; adoptable is not null && i < states.Count; i++)
+            {
+                TerminalSixelImageState state = states[i];
+                if (state.SourceOnly || !adoptable.TryGetValue(state.Source, out var queue) || !queue.TryDequeue(out var adoption)) continue;
+                adoptions[i] = adoption;
+                images[i] = NewNativeImportedPlacement(state, adoption.Handle, adoption.Source,
+                    StateTransferValidation.RequirePresent(state.NativeRaster, "native SIXEL raster"));
+            }
+
             for (int step = 0; step < states.Count; step++)
             {
                 int i = newestFirst ? states.Count - 1 - step : step;
-                TerminalSixelImageState state = states[i];
-                if (!state.SourceOnly && adoptable is not null && adoptable.TryGetValue(state.Source, out var queue) && queue.TryDequeue(out var adoption))
-                {
-                    adoptions[i] = adoption;
-                    images[i] = NewNativeImportedPlacement(state, adoption.Handle, adoption.Source,
-                        StateTransferValidation.RequirePresent(state.NativeRaster, "native SIXEL raster"));
-                    continue;
-                }
-
-                images[i] = CreateNativeImportedPlacement(state, budget, decoder);
+                if (adoptions[i] is null) images[i] = CreateNativeImportedPlacement(states[i], budget, decoder);
             }
 
             DisposeUnusedAdoptionSpares(adoptable);
@@ -282,9 +284,12 @@ public partial class TerminalBuffer
         }
         finally { Lock.ExitWriteLock(); }
 
+        // In the order the import reserved in (PrepareStateImport): newest first for a renderer's owners, the stream's
+        // own for headless ones, whose scratch comes back at once and makes the peak depend on the order.
+        if (decoder is not null) waiting.Reverse();
         int admitted = 0;
         bool reachedEveryOne = true;
-        for (int i = waiting.Count - 1; i >= 0; i--)
+        for (int i = 0; i < waiting.Count; i++)
         {
             (TerminalImage image, SixelSource source, SixelRasterIntent intent) = waiting[i];
             if (source.Data is not { } data) continue; // expired since it was listed; the recount below stops waiting for it
