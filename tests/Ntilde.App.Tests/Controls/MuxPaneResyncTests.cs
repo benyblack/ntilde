@@ -550,6 +550,12 @@ public sealed class MuxPaneResyncTests : IDisposable
         MuxClientSession s = StartPane();
         var finished = new List<int?>();
         _pane!.CommandFinished += (_, code) => finished.Add(code);
+        _pane.ArmShellIntegrationTracker();
+        var finishes = new List<ShellIntegrationEvent>();
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += shellEvent =>
+        {
+            if (shellEvent.Type == ShellIntegrationEventType.CommandFinished) finishes.Add(shellEvent);
+        };
         Emit(s.Id, PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n");
         Settle(s.Id);
 
@@ -557,6 +563,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         ReleaseAndSettle(s);
 
         Assert.Equal([1], finished);
+        Assert.Equal((1, null), (Assert.Single(finishes).ExitCode, Assert.Single(finishes).Duration)); // history hears it, with no duration
         Assert.Equal(1, _pane.LastExitCode);
         Assert.Equal(TerminalShellIntegrationState.PhaseInput, _pane.ShellPhaseForTest);
         Assert.NotNull(_pane.Buffer!.CommandStartMark);
@@ -633,6 +640,38 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.ResetStreamStateForTest();
         _pane.ReconcileStreamStateForTest(s, Snapshot(newShell));
         PumpUntil(() => commandsStarted == 2, "the new shell's command start was raised");
+    }
+
+    [AvaloniaFact]
+    public void A_pane_attached_before_the_first_mark_still_tells_a_replacement_shell_from_its_own()
+    {
+        MuxClientSession s = StartPane();
+        int commandsStarted = 0;
+        _pane!.CommandStarted += _ => commandsStarted++;
+        Guid oldShell = Guid.NewGuid(), newShell = Guid.NewGuid();
+
+        // The attach's snapshot names the stream and carries no mark yet; the shell then sends three, which the pane parses.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Shell = new TerminalShellIntegrationState { Stream = oldShell } });
+        _pane.Parser!.Process(PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n");
+        PumpUntil(() => commandsStarted == 1, "the pane heard the command start");
+
+        // A fresh shell under the same id, whose third mark is a command start: the pane's count says nothing of it.
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = newShell,
+                Sequence = 3,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhasePrompt },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseInput },
+                    new TerminalShellLifecycleMark { Sequence = 3, Kind = TerminalShellIntegrationState.PhaseRunning },
+                ],
+            },
+        });
+        PumpUntil(() => commandsStarted == 2, "the replacement shell's command start was raised");
     }
 
     [AvaloniaFact]

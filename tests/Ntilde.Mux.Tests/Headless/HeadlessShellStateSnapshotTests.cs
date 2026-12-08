@@ -44,7 +44,10 @@ public sealed class HeadlessShellStateSnapshotTests
         {
             TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake, "plain output\r\n");
 
-            Assert.Null(snapshot.Shell);
+            // No marks and no buffer marks: only the id of the stream, for a client that attaches before the first mark.
+            Assert.NotNull(snapshot.Shell!.Stream);
+            Assert.Null(snapshot.Shell.Marks);
+            Assert.Equal(0L, snapshot.Shell.Sequence);
             Assert.Null(snapshot.WorkingDirectory);
         }
     }

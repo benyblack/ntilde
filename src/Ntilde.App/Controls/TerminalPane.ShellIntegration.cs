@@ -356,6 +356,9 @@ namespace Ntilde.Controls
         /// </remarks>
         private void ReconcileShellIntegration(AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell, FollowedStream? followed = null)
         {
+            // Which shell this stream is, as soon as the daemon says (before it has sent a mark too).
+            if (shell?.Stream is Guid stream) _shellStreamId = stream;
+
             // A daemon that reports no marks (an older one, or a shell that emits none) leaves nothing to bring in step:
             // this pane's parser has seen no mark the daemon's has not.
             if (shell?.Marks is not { Count: > 0 } marks) return;
@@ -455,6 +458,7 @@ namespace Ntilde.Controls
         private void RaiseCommandFinished(AnsiParser parser, int? exitCode, long? durationMs)
         {
             _replayedCommandDuration = DurationOf(durationMs);
+            if (_replayedCommandDuration is null) durationMs = null; // every consumer gets the same answer, and none a value it cannot hold
             try
             {
                 parser.OnCommandFinished?.Invoke(exitCode);

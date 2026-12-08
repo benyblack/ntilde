@@ -661,10 +661,12 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // (an attach, and a resync above all): the directory the shell last reported, and where the shell is in its
         // command cycle. Taken with the rest, between two chunks, so all of it describes one stream position.
         snapshot.WorkingDirectory = Cwd;
+        // The stream's id goes out before its first mark, so that a client attached to a shell that has not yet sent one
+        // can still tell it from the fresh shell a daemon restart starts under the same session id.
+        TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
+        shell.Stream = _shellStreamId;
         if (_shellSeq > 0)
         {
-            TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
-            shell.Stream = _shellStreamId;
             shell.Sequence = _shellSeq;
             shell.Marks = _shellMarks.ConvertAll(static mark => new TerminalShellLifecycleMark
             {

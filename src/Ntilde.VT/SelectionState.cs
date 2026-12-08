@@ -26,7 +26,10 @@ namespace Ntilde.VT
         /// Whether the selection was made on the rows <paramref name="buffer"/> holds now. Read under the buffer's
         /// read lock when the answer guards a read of the rows.
         /// </summary>
-        public bool IsCurrentFor(TerminalBuffer buffer) => ContentEpoch is not long epoch || epoch == buffer.ContentEpoch;
+        public bool IsCurrentFor(TerminalBuffer buffer) => IsCurrentFor(buffer.ContentEpoch);
+
+        /// <summary>Whether the selection was made on the rows of a buffer at <paramref name="contentEpoch"/>.</summary>
+        public bool IsCurrentFor(long contentEpoch) => ContentEpoch is not long epoch || epoch == contentEpoch;
 
         public SelectionState()
         {

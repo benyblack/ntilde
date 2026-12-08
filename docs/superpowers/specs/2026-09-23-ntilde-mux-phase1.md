@@ -264,9 +264,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   (`lost` above its count) is closed with no result. The list names the stream it counts (`stream`, one
   id per shell the daemon hosted), because a session id can outlive its shell (a daemon restart
   starts a fresh one under the saved id): a pane that reconnects carries its count over only for the
-  same stream, and a count never goes down. A replayed `D` reads no output for the failure insight
+  same stream, and a count never goes down. The id goes out before the shell's first mark too, so a
+  snapshot of any session carries a `shell` member with at least `stream`. A replayed `D` reads no output for the failure insight
   (the grid no longer holds it) and uses the command text read at that `D`, not a later replayed
-  `C`'s. A `D` whose duration does not fit a time span is replayed with none. The pane's last exit code is the daemon's
+  `C`'s. A `D` whose duration does not fit a time span is replayed with none, to every consumer. The pane's last exit code is the daemon's
   `exit`. No replayed completion is timed to the moment of the restore. The shape is additive and
   bounded (32 marks), and a list the pane has already followed to the end raises nothing but the
   prompt's `B`.

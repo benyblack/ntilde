@@ -359,12 +359,14 @@ namespace Ntilde.VT
             IDisposable? imageSourceLease = null;
             PooledArray<SelectionRowSnapshot> selectionRows = PooledArray<SelectionRowSnapshot>.Empty;
             PooledArray<SearchHighlightSnapshot> searchHighlights = PooledArray<SearchHighlightSnapshot>.Empty;
+            long rowsEpoch;
             try
             {
                 var lockSw = Stopwatch.StartNew();
                 Lock.EnterReadLock();
                 try
                 {
+                    rowsEpoch = ContentEpoch; // of the rows captured below: an import needs the write lock
                     bufferRows = Rows;
                     bufferCols = Cols;
                     totalLines = InternalTotalLines;
@@ -411,8 +413,9 @@ namespace Ntilde.VT
                 }
 
                 // A selection made on rows a state import has since replaced names other text now: it is not drawn,
-                // as it is not copied (SelectionState.ContentEpoch). Read here, under the lock the rows are captured under.
-                SelectionState? selection = req.Selection is { } made && made.IsCurrentFor(this) ? made : null;
+                // as it is not copied (SelectionState.ContentEpoch). Judged against the epoch the rows were captured at, not
+                // the buffer's now: an import may have come since, and a selection made after it is for the new rows.
+                SelectionState? selection = req.Selection is { } made && made.IsCurrentFor(rowsEpoch) ? made : null;
                 selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, req.SelectionRelativeToViewport);
                 searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols);
 

@@ -290,4 +290,31 @@ public class ShellMarkStateTransferTests
         var fresh = new SelectionState { Start = (0, 0), End = (0, 20), IsActive = true, ContentEpoch = target.ContentEpoch };
         Assert.Equal("what the daemon holds", SelectedText(fresh, target));
     }
+
+    [Fact]
+    public void A_selection_is_drawn_only_on_the_rows_it_was_made_on()
+    {
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process("what the daemon holds\r\n");
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        targetParser.Process("what was selected\r\n");
+        var made = new SelectionState { Start = (0, 0), End = (0, 16), IsActive = true, ContentEpoch = target.ContentEpoch };
+
+        RenderSnapshotRequest Request(SelectionState selection) => new()
+        {
+            ViewportRows = target.Rows,
+            ViewportCols = target.Cols,
+            Selection = selection,
+            SelectionRelativeToViewport = true,
+        };
+
+        using (var drawn = target.CaptureRenderSnapshot(Request(made), out _)) Assert.True(drawn.SelectionRows.Length > 0);
+
+        TerminalStateTransfer.Restore(target, targetParser, SnapshotOf(source, parser));
+
+        // The restored rows are not the ones it named: not drawn. One made on the restored rows is.
+        using (var stale = target.CaptureRenderSnapshot(Request(made), out _)) Assert.Equal(0, stale.SelectionRows.Length);
+        var fresh = new SelectionState { Start = (0, 0), End = (0, 16), IsActive = true, ContentEpoch = target.ContentEpoch };
+        using (var current = target.CaptureRenderSnapshot(Request(fresh), out _)) Assert.True(current.SelectionRows.Length > 0);
+    }
 }
