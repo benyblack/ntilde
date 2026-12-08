@@ -342,7 +342,7 @@ namespace Ntilde.Controls
                 parser.OnWorkingDirectoryChanged?.Invoke(cwd);
             }
 
-            ReconcileShellIntegration(parser, buffer, snapshot.Shell, followed);
+            ReconcileShellIntegration(source, parser, buffer, snapshot.Shell, followed);
         }
 
         /// <summary>
@@ -376,7 +376,7 @@ namespace Ntilde.Controls
         /// running command's when there is one and not the finished command's.
         /// </para>
         /// </remarks>
-        private void ReconcileShellIntegration(AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell, FollowedStream? followed = null)
+        private void ReconcileShellIntegration(MuxClientSession source, AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell, FollowedStream? followed = null)
         {
             // Which shell this stream is, as soon as the daemon says (before it has sent a mark too).
             if (shell?.Stream is Guid stream) _shellStreamId = stream;
@@ -459,13 +459,18 @@ namespace Ntilde.Controls
             _shellStreamId = shell.Stream;
 
             // A command the pane saw start and that still runs was not raised again, and a reconnect has reset the
-            // Agent Output tracker: it must go on reading that command's region, which the snapshot placed.
-            if (latest == TerminalShellIntegrationState.PhaseRunning && !acceptedRaised) _agentOutputTracker?.NotifyCommandAccepted();
+            // Agent Output tracker: it must go on reading that command's region, which the snapshot placed. A tracker that
+            // already follows it keeps the read it has pending.
+            if (latest == TerminalShellIntegrationState.PhaseRunning && !acceptedRaised) _agentOutputTracker?.NotifyCommandResumed();
 
             // What the pane shows as the last exit code is the daemon's, whatever the marks above set on the way (and
             // whatever a reconnect cleared before the snapshot came).
             int? lastExitCode = shell.ExitCode;
-            this.Dispatcher.Post(() => LastExitCode = lastExitCode);
+            this.Dispatcher.Post(() =>
+            {
+                // Not after the pane let go of this session: a reconnect clears the code, and the next stream sets its own.
+                if (IsCurrentMux(source)) LastExitCode = lastExitCode;
+            });
 
             // The import's own invalidation came before any of the above: a region that is running now, and prints
             // nothing further, would otherwise never be read into the Agent Output panel.

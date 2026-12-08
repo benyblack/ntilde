@@ -234,7 +234,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   pane applies it right after the restore, on the delivery thread and in stream order
   (`TerminalPane.ReconcileStreamState`). All of it is additive JSON in the snapshot payload: a peer
   that does not know a member skips it, and a payload without it restores as before.
-  *Title:* from the parser state the snapshot already had (`AnsiParserState.WindowTitle`).
+  *Title:* from the parser state the snapshot already had (`AnsiParserState.WindowTitle`); a title longer
+  than the parser retains (8 Ki characters) is not in it, and the tab keeps its old one until the next title.
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
   directory. `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.

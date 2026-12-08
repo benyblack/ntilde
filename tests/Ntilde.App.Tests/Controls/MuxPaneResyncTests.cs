@@ -740,6 +740,54 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_exit_code_of_a_restore_queued_for_the_UI_is_not_applied_after_the_pane_let_go_of_that_session()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = Guid.NewGuid(),
+                Sequence = 1,
+                Marks = [new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhasePrompt }],
+                ExitCode = 5,
+            },
+        });
+
+        // The reconnect that clears the code comes before the UI thread gets to the queued update.
+        _pane.Dispose();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(_pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
+    public void A_resync_during_a_command_the_tracker_already_follows_keeps_its_pending_read()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.SetAgentOutputPanelOpen(true);
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "job" + Accepted + "\r\nOUTPUT\r\n");
+        Settle(s.Id);
+        var tracker = _pane.AgentOutputTrackerForTest!;
+        int generation = tracker.GenerationForTest;
+
+        // A snapshot whose newest mark is that same C (seen): the tracker is not told of a new command.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Sequence = 3,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhasePrompt },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseInput },
+                    new TerminalShellLifecycleMark { Sequence = 3, Kind = TerminalShellIntegrationState.PhaseRunning },
+                ],
+            },
+        });
+        Assert.Equal(generation, tracker.GenerationForTest);
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();

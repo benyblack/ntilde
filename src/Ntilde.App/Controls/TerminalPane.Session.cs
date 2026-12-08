@@ -524,7 +524,11 @@ namespace Ntilde.Controls
                 // Not for a D replayed after a restore: the grid no longer holds that command's output, and the region the
                 // buffer marks is the snapshot's, which may be a later command's.
                 string? outputTail = _shellMarkReplay == ShellMarkReplay.None ? TryCaptureFailureOutputTail(exitCode) : null;
-                string? failedCommandText = _lastRelevantCommandText; // read now: a replayed C after this D clears it before the post below runs
+                // A replayed D's text is read now: a replayed C after it clears the field before the post below runs. A live D's
+                // is read when the post runs (commandTextKnown false), since the UI records the text a textless C leaves
+                // to Enter's own handling, which can be later than a fast failing D.
+                bool replaying = _shellMarkReplay != ShellMarkReplay.None;
+                string? failedCommandText = replaying ? _lastRelevantCommandText : null;
                 _lastFailureOutputTailForTest = outputTail;
 
                 // A command replayed after a restore that this pane never saw accepted
@@ -545,7 +549,7 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    if (!unknownCommand) _ = HandleCommandAssistCompletionAsync(exitCode, outputTail, failedCommandText, commandTextKnown: true);
+                    if (!unknownCommand) _ = HandleCommandAssistCompletionAsync(exitCode, outputTail, failedCommandText, commandTextKnown: replaying);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
