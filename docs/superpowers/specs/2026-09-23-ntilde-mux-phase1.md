@@ -248,9 +248,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   directory the stream reported (a restored session's seed is not a report, so a snapshot carries none until
   the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
   reconnect) and bound to the session the restore is for: a report for a session the pane has let go of reaches neither
-  the cache it is compared with, the lifecycle tracker nor the UI (the check and those writes are one step
-  against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot (it is optional; a long OSC 7 must not
-  push the snapshot over the frame cap). A `readScreen` capture does not carry it
+  the cache it is compared with, the lifecycle tracker nor the UI (the check and everything the restore
+  writes, the prompt and command state included, are one step against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot, and one that tips a snapshot over its
+  limit is left out by serializing again without it (it is optional; a long OSC 7 must not make an attach
+  fail or a resync drop the client). A `readScreen` capture does not carry it
   (its reply does, and counts the snapshot against a size cap). `sessionChanged` reports the same value but is coalesced and not positioned in the
   stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
   *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the

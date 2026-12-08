@@ -352,19 +352,25 @@ namespace Ntilde.Controls
             //
             // Everything the restore raises is bound to the session it is for (t_restoringSession): the UI update, and the
             // events the lifecycle tracker queues for Command Assist, are dropped if the pane has let go of that session.
-            t_restoringSession = source;
-            try
+            lock (_restoreWriteGate)
             {
-                if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
+                // Rechecked under the gate the reset for a new session takes: the check and everything the restore writes
+                // below are one step against it.
+                if (!IsCurrentMux(source)) return;
+                t_restoringSession = source;
+                try
                 {
-                    parser.OnWorkingDirectoryChanged?.Invoke(cwd);
-                }
+                    if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
+                    {
+                        parser.OnWorkingDirectoryChanged?.Invoke(cwd);
+                    }
 
-                RaiseRestoredPromptAndCommandState(parser, buffer);
-            }
-            finally
-            {
-                t_restoringSession = null;
+                    RaiseRestoredPromptAndCommandState(parser, buffer);
+                }
+                finally
+                {
+                    t_restoringSession = null;
+                }
             }
         }
 

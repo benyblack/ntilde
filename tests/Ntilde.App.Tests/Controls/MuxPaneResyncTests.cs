@@ -400,6 +400,29 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_reset_for_a_new_session_waits_for_a_restore_that_is_raising_the_prompt()
+    {
+        MuxClientSession s = StartPane();
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "typed"); // the pane's buffer is at its input window
+        Settle(s.Id);
+        using var inside = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _pane!.Parser!.OnCommandStarted += _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
+
+        // The restore raises the prompt's B (held here), after it marked the command text unknown.
+        Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot()));
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the restore is raising the prompt");
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+        Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
+        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
+        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the restore");
+
+        release.Set();
+        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
+        Assert.False(_pane.RestoredCommandTextUnknownForTest); // the new stream's, not the old restore's
+    }
+
+    [AvaloniaFact]
     public void A_submission_captured_after_a_restore_has_its_own_text()
     {
         MuxClientSession s = StartPane(commandAssist: true);

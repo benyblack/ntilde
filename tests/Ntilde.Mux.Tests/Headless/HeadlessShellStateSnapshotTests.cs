@@ -108,6 +108,31 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
+    public async Task A_directory_that_tips_a_snapshot_over_its_limit_is_dropped_not_the_screen()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake, "output\r\n");
+            snapshot.WorkingDirectory = "/" + new string('d', 3000);
+            snapshot.WorkingDirectory = null;
+            int fits = TerminalStateSerializer.ToBytes(snapshot).Length;
+            snapshot.WorkingDirectory = "/" + new string('d', 3000);
+
+            // The limit leaves room for the screen but not for the directory too.
+            byte[] json = HeadlessTerminalSession.SerializeWithinLimit(snapshot, fits + 100);
+            Assert.True(json.Length <= fits + 100);
+            Assert.Null(snapshot.WorkingDirectory);
+
+            // Room for both: the directory stays.
+            snapshot.WorkingDirectory = "/srv/ok";
+            byte[] kept = HeadlessTerminalSession.SerializeWithinLimit(snapshot, fits + 100_000);
+            Assert.NotNull(snapshot.WorkingDirectory);
+            Assert.Contains("/srv/ok", System.Text.Encoding.UTF8.GetString(kept), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task A_restored_sessions_starting_directory_is_not_a_reported_directory()
     {
         var fake = new ScriptedTerminalSession(new TerminalSessionRequest("scripted", string.Empty, string.Empty, 80, 24, null, false, null));

@@ -688,6 +688,22 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// <summary>The longest working directory a snapshot carries.</summary>
     internal const int MaxSnapshotDirectoryChars = 4096;
 
+    /// <summary>
+    /// The snapshot as bytes. The working directory is optional: when it is what pushes the snapshot over
+    /// <paramref name="limit"/>, the snapshot is serialized again without it, rather than refusing a screen that fits.
+    /// </summary>
+    internal static byte[] SerializeWithinLimit(TerminalStateSnapshot snapshot, int limit)
+    {
+        byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+        if (json.Length > limit && snapshot.WorkingDirectory is not null)
+        {
+            snapshot.WorkingDirectory = null;
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        return json;
+    }
+
     private bool _cwdReported;   // parse thread: the stream has reported a working directory (OSC 7) at least once
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
 
@@ -1213,13 +1229,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             }
         }
 
+        // No caller can allow more than one frame carries: past that, MuxFrames.Snapshot throws.
+        int limit = Math.Min(maxSnapshotBytes, MuxProtocol.MaxFrameBytes - MuxFrames.SnapshotHeaderBytes);
         byte[] json;
         long seq;
         try
         {
             TerminalStateSnapshot snapshot = CaptureSnapshot(maxScrollbackRows);
             seq = snapshot.StreamSeq;
-            json = TerminalStateSerializer.ToBytes(snapshot);
+            json = SerializeWithinLimit(snapshot, limit);
         }
         catch (Exception ex)
         {
@@ -1227,8 +1245,6 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             return;
         }
 
-        // No caller can allow more than one frame carries: past that, MuxFrames.Snapshot throws.
-        int limit = Math.Min(maxSnapshotBytes, MuxProtocol.MaxFrameBytes - MuxFrames.SnapshotHeaderBytes);
         if (json.Length > limit)
         {
             Reply(sink, requestId, MuxErrorCodes.SnapshotTooLarge,
@@ -1834,7 +1850,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             (int rows, int limit) = _snapshotLimits[sink];
             TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
             seq = snapshot.StreamSeq;
-            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+            byte[] json = SerializeWithinLimit(snapshot, limit);
             if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
             return MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
         }
