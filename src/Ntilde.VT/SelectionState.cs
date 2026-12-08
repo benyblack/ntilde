@@ -14,18 +14,19 @@ namespace Ntilde.VT
         public (int Row, int Col) End { get; set; }
 
         /// <summary>
-        /// <see cref="TerminalBuffer.ContentEpoch"/> of the buffer when the selection was begun. The rows it names
-        /// are positions, and a wholesale replacement of the buffer's rows (a state import) puts other text at
-        /// them; <see cref="GetSelectedText"/> and <see cref="IsCurrentFor"/> compare this, so such a selection
-        /// yields nothing. Zero, a new buffer's epoch, unless the holder stamps it.
+        /// <see cref="TerminalBuffer.ContentEpoch"/> of the buffer when the selection was begun, for a holder that ties
+        /// it to those rows (a view does, for what the user selects). The rows it names are positions, and a wholesale
+        /// replacement of the buffer's rows (a state import) puts other text at them: such a selection is then neither
+        /// copied nor drawn (<see cref="IsCurrentFor"/>). Null, the default, ties it to nothing: a selection built for
+        /// one capture of one buffer is current for it.
         /// </summary>
-        public long ContentEpoch { get; set; }
+        public long? ContentEpoch { get; set; }
 
         /// <summary>
         /// Whether the selection was made on the rows <paramref name="buffer"/> holds now. Read under the buffer's
         /// read lock when the answer guards a read of the rows.
         /// </summary>
-        public bool IsCurrentFor(TerminalBuffer buffer) => ContentEpoch == buffer.ContentEpoch;
+        public bool IsCurrentFor(TerminalBuffer buffer) => ContentEpoch is not long epoch || epoch == buffer.ContentEpoch;
 
         public SelectionState()
         {
@@ -37,6 +38,7 @@ namespace Ntilde.VT
             IsActive = false;
             Start = (0, 0);
             End = (0, 0);
+            ContentEpoch = null;
         }
 
         /// <summary>

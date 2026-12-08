@@ -410,7 +410,10 @@ namespace Ntilde.VT
                     readLockMs = lockSw.ElapsedMilliseconds;
                 }
 
-                selectionRows = BuildSelectionRows(req.Selection, absDisplayStart, viewportRows, viewportCols, req.SelectionRelativeToViewport);
+                // A selection made on rows a state import has since replaced names other text now: it is not drawn,
+                // as it is not copied (SelectionState.ContentEpoch). Read here, under the lock the rows are captured under.
+                SelectionState? selection = req.Selection is { } made && made.IsCurrentFor(this) ? made : null;
+                selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, req.SelectionRelativeToViewport);
                 searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols);
 
                 return new TerminalRenderSnapshot

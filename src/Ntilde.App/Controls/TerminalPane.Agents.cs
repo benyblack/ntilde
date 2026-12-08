@@ -17,6 +17,7 @@ namespace Ntilde.Controls
         // (user toggle minus alt-screen suppression); the host is the lazily-created view.
         private AgentOutput.AgentOutputViewModel? _agentOutput;
         internal AgentOutput.AgentOutputViewModel? AgentOutputForTest => _agentOutput;
+        internal AgentOutput.AgentOutputRegionTracker? AgentOutputTrackerForTest => _agentOutputTracker;
         private AgentOutput.AgentOutputRegionTracker? _agentOutputTracker;
         private AgentOutput.AgentOutputPanel? _agentOutputPanelHost;
 

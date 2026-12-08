@@ -401,10 +401,19 @@ public sealed class MuxPaneResyncTests : IDisposable
         // region the restored buffer marks is the second command's.
         FloodThenEmitUnseen(s.Id,
             "\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd + "second" + Accepted + "\r\nSECOND-PARTIAL\r\n");
+        var tracker = _pane.AgentOutputTrackerForTest!;
+        int readsBefore = tracker.FinalReadsForTest;
         ReleaseAndSettle(s);
 
-        // The first command's replayed finish read nothing: the running command's output is never shown as a final result.
+        // The first command's replayed finish read nothing off the grid: the region the buffer marks is the running
+        // command's. (Asked of the tracker itself: an update it queued could be dropped again before the panel shows it.)
+        Assert.Equal(readsBefore, tracker.FinalReadsForTest);
         Assert.False(panel.MarkdownText.Contains("SECOND-PARTIAL", StringComparison.Ordinal) && !panel.IsStreaming);
+
+        // A finish the pane parses itself still reads its region.
+        Emit(s.Id, "\u001b]133;D;0\u0007");
+        Settle(s.Id);
+        Assert.Equal(readsBefore + 1, tracker.FinalReadsForTest);
     }
 
     [AvaloniaFact]
@@ -438,6 +447,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         var again = Assert.IsType<MuxClientSession>(_pane.Session);
         Assert.Equal(first.Id, again.Id);
         PumpUntil(() => again.IsAttached && _pane.CurrentOscTitle == "while away", "the reattach restored the title");
+        Settle(again.Id); // the title is posted before the rest is reconciled: wait for the delivery, then run what it queued
 
         Assert.NotEqual(attachedCwd, m.Cwd);
         Assert.Equal(m.Cwd, _pane.CurrentWorkingDirectory);

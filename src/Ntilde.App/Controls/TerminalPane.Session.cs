@@ -427,10 +427,11 @@ namespace Ntilde.Controls
 
                 // The tracker hears every C, replayed ones too: a submission is what clears the Command Assist surface,
                 // and one made from another window, in output this pane skipped, is still a submission. For the cycle
-                // that stands for commands which ran wholly inside skipped output it hears no D (below), so the clock
-                // this starts is dropped again: nothing may be timed from a mark raised at the moment of a resync.
+                // A command this pane never saw accepted (the cycle that stands for skipped ones, or one a restore
+                // found running) gets no D from here (below), so the clock this starts is dropped again: nothing may
+                // be timed from a mark raised at the moment of a resync.
                 _shellLifecycleTracker?.HandleCommandAccepted(commandText);
-                if (_shellMarkReplay == ShellMarkReplay.UnseenFinishedCommand) _shellLifecycleTracker?.ForgetCommandStart();
+                if (ReplayingUnseenCommand) _shellLifecycleTracker?.ForgetCommandStart();
 
                 // OSC 133;C is the execution-start edge: the line editor is closed and the
                 // shell is about to run the command. (OSC 133;B, below, only says the prompt
@@ -481,11 +482,13 @@ namespace Ntilde.Controls
             {
                 // A replayed D, or the real D of a command a restore found running, is not timed from this pane's
                 // clock: the agent status carries the daemon's duration for that command when there is one.
+                // The real D of a command a restore found running may report its own duration, which only the detailed
+                // callback carries: the agent status hears that one there (below), right after this.
                 if (_shellMarkReplay == ShellMarkReplay.None && !_runningCommandIsUnseen)
                 {
                     _agentRegistration?.StatusMachine.NotifyCommandFinished(exitCode);
                 }
-                else
+                else if (_shellMarkReplay != ShellMarkReplay.None)
                 {
                     _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(exitCode, _replayedCommandDuration);
                 }
@@ -575,6 +578,13 @@ namespace Ntilde.Controls
                 var startedAt = _lastCommandStartedAtUtc;
                 _lastCommandStartedAtUtc = null;
                 bool unseenCommand = _runningCommandIsUnseen || ReplayingUnseenCommand; // not one the user started in this pane
+                if (_runningCommandIsUnseen && _shellMarkReplay == ShellMarkReplay.None)
+                {
+                    // Its real D: the duration the shell reports, if any, and never one measured from the restore.
+                    _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(
+                        exitCode, durationMs is long reported ? TimeSpan.FromMilliseconds(reported) : null);
+                }
+
                 _runningCommandIsUnseen = false;
                 TimeSpan? duration = durationMs.HasValue
                     ? TimeSpan.FromMilliseconds(durationMs.Value)
