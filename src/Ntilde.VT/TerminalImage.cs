@@ -26,6 +26,14 @@ namespace Ntilde.VT
         public SixelSource? SixelSource { get; internal set; }
         public object ImageHandle { get; internal set; }
 
+        /// <summary>
+        /// A native SIXEL placement a state import restored without its raster, because owners the import was
+        /// replacing still held the admission credit: it keeps its source and layout and draws nothing until
+        /// <c>TerminalBuffer.AdmitAwaitingNativeSixels</c> finds the credit returned. Never set by parsing: a
+        /// placement the stream itself could not get credit for stays as the stream left it.
+        /// </summary>
+        internal bool AwaitsNativeAdmission { get; set; }
+
         public bool IsSticky { get; set; } = true;
 
         /// <summary>

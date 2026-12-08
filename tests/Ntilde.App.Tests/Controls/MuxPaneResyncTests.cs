@@ -43,6 +43,7 @@ public sealed class MuxPaneResyncTests : IDisposable
     private readonly ManualResetEventSlim _gate = new(true);
     private TerminalPane? _pane;
     private Avalonia.Controls.Window? _window;
+    private MuxConnectionHost? _nativeHost; // a connection that offers the native SIXEL policy, for the test that needs it
 
     public MuxPaneResyncTests()
     {
@@ -60,6 +61,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         }
 
         _pane?.Dispose();
+        _nativeHost?.Dispose();
         _host.Dispose();
         _mux.Dispose();
         _gate.Dispose();
@@ -91,13 +93,36 @@ public sealed class MuxPaneResyncTests : IDisposable
         return session;
     }
 
+    /// <summary>
+    /// A pane on a session with the native SIXEL policy: the client has to offer it, and a session gets it only from a
+    /// pane with real cell metrics, so the pane is hosted in a window.
+    /// </summary>
+    private MuxClientSession StartNativeSixelPane()
+    {
+        _nativeHost = new MuxConnectionHost(ct => MuxClient.ConnectAsync(_mux.Listener.Connect(),
+            new MuxClientOptions { MaxSixelRasterPolicy = SixelRasterPolicy.PresenterNativeVersion }, ct), "test", null);
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = new MuxTerminalSessionFactory(_nativeHost, new RecordingSessionFactory(new FakeTerminalSession()), null);
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var session = (MuxClientSession)_pane.Session!;
+        Assert.Equal(SixelRasterPolicy.PresenterNativeVersion, _pane.Buffer!.SixelRasterPolicyVersion);
+        HoldDeliveryAtTheGate(session);
+        return session;
+    }
+
+    private static string Sixels(int first, int count) =>
+        string.Concat(Enumerable.Range(first, count).Select(i => $"\u001bPq#1;2;100;0;0#1!{i}~\u001b\\\r\n"));
+
     /// <summary>After the pane's own handler: the delivery thread parses a chunk, then waits here while the gate is closed.</summary>
     private void HoldDeliveryAtTheGate(MuxClientSession session) =>
         session.OutputBytesReceived += _ => _gate.Wait(TimeSpan.FromSeconds(60));
 
     private void Settle(Guid id)
     {
-        MuxClient client = _host.CurrentClient!;
+        MuxClient client = (_nativeHost ?? _host).CurrentClient!; // the host the pane uses
         Task.Run(() => _mux.SettleAsync(id, client)).GetAwaiter().GetResult();
         Dispatcher.UIThread.RunJobs();
     }
@@ -385,6 +410,69 @@ public sealed class MuxPaneResyncTests : IDisposable
         // A selection made on the new rows copies them.
         _pane.TermView.SetSelectionForTest(buffer.Scrollback.Count, 0, buffer.Scrollback.Count, 5);
         Assert.False(string.IsNullOrEmpty(_pane.TermView.GetSelectedText()));
+    }
+
+    [AvaloniaFact]
+    public void A_pane_showing_more_than_half_the_image_budget_restores_a_resync_of_the_same_images()
+    {
+        // The pane's own image owners stay charged to the 256-placement budget until a later frame disposes them, so a
+        // restore that reserved a second owner for each of 129 images was refused, and the pane let go of its session.
+        MuxClientSession s = StartNativeSixelPane();
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        const int count = 129;
+        Emit(s.Id, Sixels(1, count));
+        Settle(s.Id);
+        TerminalBuffer buffer = _pane!.Buffer!;
+        Assert.Equal(count, buffer.Images.Count);
+        object[] owners = buffer.Images.Select(image => image.ImageHandle).ToArray();
+        Assert.All(owners, owner => Assert.IsNotType<SixelSource>(owner));
+
+        TerminalStateSnapshot snapshot = OffThread(() => m.InvokeAsync(() => m.CaptureSnapshot(1000)));
+        Assert.Equal(count, snapshot.Sixels!.Count);
+        _pane.HandleMuxSnapshot(s, snapshot); // what a resync delivers
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(s.IsAttached);
+        Assert.DoesNotContain(TerminalPane.MuxDisconnectedBanner, MuxTestText.VisibleText(buffer));
+        Assert.Equal(owners, buffer.Images.Select(image => image.ImageHandle).ToArray()); // each image kept its decoded owner
+
+        // And the stream goes on into the restored buffer.
+        Emit(s.Id, "after the resync\r\n");
+        Settle(s.Id);
+        Assert.Contains("after the resync", MuxTestText.VisibleText(buffer));
+    }
+
+    [AvaloniaFact]
+    public void Images_a_resync_left_waiting_for_credit_get_their_raster_without_another_frame_being_asked_for()
+    {
+        // The pane shows 200 images. In output it never parses, the screen and the scrollback are cleared and 100 other
+        // images follow. The 200 owners the restore replaces stay charged until a frame disposes them, so only 56 of
+        // the 256 placements of credit are free: the rest of the new images wait.
+        MuxClientSession s = StartNativeSixelPane();
+        Emit(s.Id, Sixels(1, 200));
+        Settle(s.Id);
+        TerminalBuffer buffer = _pane!.Buffer!;
+        Assert.Equal(200, buffer.Images.Count);
+
+        // In two chunks: the daemon's own replaced owners are disposed between them, so all 100 get credit there.
+        FloodThenEmitUnseen(s.Id, "\u001b[3J\u001b[2J\u001b[H");
+        Emit(s.Id, Sixels(1000, 100));
+        ReleaseAndSettle(s);
+
+        Assert.True(s.IsAttached);
+        Assert.Equal(100, buffer.Images.Count);
+        Assert.True(buffer.HasNativeSixelsAwaitingAdmission);
+        Assert.Equal(44, buffer.Images.Count(image => image.ImageHandle is SixelSource));
+
+        // An idle pane draws no further frame, and disposal runs only in one: the restore armed its own drain.
+        Assert.True(_pane.TermView.AwaitingSixelDrainArmed);
+        _pane.TermView.RunAwaitingSixelDrain(long.MaxValue); // what the timer runs, with the grace already over
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(buffer.HasNativeSixelsAwaitingAdmission);
+        Assert.DoesNotContain(buffer.Images, image => image.ImageHandle is SixelSource);
+        Assert.Equal(100, buffer.Images.Count);
+        Assert.False(_pane.TermView.AwaitingSixelDrainArmed); // nothing waits, so nothing is armed again
     }
 
     [AvaloniaFact]
