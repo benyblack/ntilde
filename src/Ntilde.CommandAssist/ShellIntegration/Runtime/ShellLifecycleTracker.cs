@@ -64,6 +64,13 @@ public sealed class ShellLifecycleTracker
             markPosition: markPosition);
     }
 
+    /// <summary>
+    /// Forgets when the last command was accepted, without reporting a completion: for an accepted command whose end
+    /// will not be reported here (a host replays its start only to bring the surface in step). A later completion
+    /// with no duration is then not timed from it.
+    /// </summary>
+    public void ForgetCommandStart() => _commandStartedAt = null;
+
     /// <param name="exitCode">The exit code the mark carried, if any.</param>
     /// <param name="durationMs">The duration the mark carried, if any.</param>
     /// <param name="measureIfUnreported">

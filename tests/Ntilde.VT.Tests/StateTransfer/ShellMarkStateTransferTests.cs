@@ -162,6 +162,32 @@ public class ShellMarkStateTransferTests
     }
 
     [Fact]
+    public void An_output_region_whose_first_rows_the_snapshot_does_not_carry_starts_at_its_first_row()
+    {
+        // The command is still running and its tail is in the snapshot: the region's readers take an aged-out start
+        // as the oldest surviving row, so the mark is kept there. The command-input mark names a line that is gone.
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process(Prompt + "make");
+        Assert.True(CommandOutputReader.TryCaptureOutputStart(source, source.CommandStartMark, out ShellIntegrationMark outputStart));
+        source.CommandOutputStartMark = outputStart;
+        parser.Process("\u001b]133;C\u0007\r\n" + Lines(300) + "the tail");
+
+        TerminalStateSnapshot snapshot = SnapshotOf(source, parser, maxScrollbackRows: 50);
+        Assert.Null(snapshot.Shell!.CommandStart);
+        Assert.Equal((0, 0), (snapshot.Shell.CommandOutputStart!.Row, snapshot.Shell.CommandOutputStart.Column));
+
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair(maxHistory: 20); // and keeps fewer rows still
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+
+        Assert.Null(target.CommandStartMark);
+        ShellIntegrationMark restored = Assert.NotNull(target.CommandOutputStartMark);
+        Assert.Equal((0, 0), (restored.Row, restored.Column));
+        AssertAnchoredIn(target, restored);
+        Assert.True(CommandOutputReader.TryReadOutputTail(target, restored, out string tail));
+        Assert.EndsWith("the tail", tail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_mark_taken_on_the_alternate_screen_stays_an_alternate_screen_mark()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();

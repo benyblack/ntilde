@@ -425,13 +425,12 @@ namespace Ntilde.Controls
                     _lastRelevantCommandText = commandText.Trim();
                 }
 
-                // Not the cycle that stands for commands which ran wholly inside skipped output: the tracker would
-                // start its duration clock here and stop it at the D raised right after, and write that to whatever
-                // history entry is pending.
-                if (_shellMarkReplay != ShellMarkReplay.UnseenFinishedCommand)
-                {
-                    _shellLifecycleTracker?.HandleCommandAccepted(commandText);
-                }
+                // The tracker hears every C, replayed ones too: a submission is what clears the Command Assist surface,
+                // and one made from another window, in output this pane skipped, is still a submission. For the cycle
+                // that stands for commands which ran wholly inside skipped output it hears no D (below), so the clock
+                // this starts is dropped again: nothing may be timed from a mark raised at the moment of a resync.
+                _shellLifecycleTracker?.HandleCommandAccepted(commandText);
+                if (_shellMarkReplay == ShellMarkReplay.UnseenFinishedCommand) _shellLifecycleTracker?.ForgetCommandStart();
 
                 // OSC 133;C is the execution-start edge: the line editor is closed and the
                 // shell is about to run the command. (OSC 133;B, below, only says the prompt

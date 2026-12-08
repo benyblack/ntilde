@@ -249,9 +249,10 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.False(_pane.Buffer!.IsAcceptingCommandInput);
         Assert.NotNull(_pane.Buffer.CommandOutputStartMark); // where the daemon took the running command's output to begin
 
-        // The cycle that stands for the command that ended never reaches the tracker: it would close the pending
-        // history entry with a duration measured between two marks raised in the same instant. The running one does.
-        Assert.Equal([ShellIntegrationEventType.CommandAccepted], tracked.Select(shellEvent => shellEvent.Type));
+        // The tracker hears both submissions (a submission is what clears the Command Assist surface), and no
+        // completion: one for the cycle that stands for the command that ended would close the pending history entry
+        // with a duration measured between two marks raised in the same instant.
+        Assert.Equal([ShellIntegrationEventType.CommandAccepted, ShellIntegrationEventType.CommandAccepted], tracked.Select(shellEvent => shellEvent.Type));
 
         // Its end is parsed by the pane itself, as any command's is.
         Emit(s.Id, "\u001b]133;D;7\u0007");
@@ -260,7 +261,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.Equal(7, _pane.LastExitCode);
         // Its exit code is the pane's (above), but not command history's: the pane never saw this command accepted,
         // and the entry a completion would close is whatever the user last submitted here.
-        Assert.Equal([ShellIntegrationEventType.CommandAccepted], tracked.Select(shellEvent => shellEvent.Type));
+        Assert.DoesNotContain(tracked, shellEvent => shellEvent.Type == ShellIntegrationEventType.CommandFinished);
         Assert.Null(_pane.Buffer.CommandStartMark);
     }
 

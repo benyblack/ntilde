@@ -139,10 +139,16 @@ public partial class TerminalBuffer
                     StateTransferValidation.RequirePresent(state.NativeRaster, "native SIXEL raster"));
             }
 
+            // A headless set fits only in its own order (above). Once one of its placements finds no credit, the ones
+            // after it wait too: reserving them now could take what the earlier, larger one needs for its scratch when
+            // the credit comes back.
+            bool deferTheRest = false;
             for (int step = 0; step < states.Count; step++)
             {
                 int i = newestFirst ? states.Count - 1 - step : step;
-                if (adoptions[i] is null) images[i] = CreateNativeImportedPlacement(states[i], budget, decoder);
+                if (adoptions[i] is not null) continue;
+                images[i] = CreateNativeImportedPlacement(states[i], budget, decoder, deferTheRest);
+                deferTheRest |= !newestFirst && images[i].AwaitsNativeAdmission;
             }
 
             DisposeUnusedAdoptionSpares(adoptable);
@@ -390,7 +396,7 @@ public partial class TerminalBuffer
     }
 
     /// <summary>Builds an unpublished placement from private facts and a bounded owner; it commits no retained source.</summary>
-    private TerminalImage CreateNativeImportedPlacement(TerminalSixelImageState state, NativeSixelBudget budget, IImageDecoder? decoder)
+    private TerminalImage CreateNativeImportedPlacement(TerminalSixelImageState state, NativeSixelBudget budget, IImageDecoder? decoder, bool defer)
     {
         var intent = StateTransferValidation.RequirePresent(state.NativeRaster, "native SIXEL raster");
         if (state.SourceOnly)
@@ -403,7 +409,7 @@ public partial class TerminalBuffer
         // outgoing owners hold it. They return it when they are disposed, after this import: until then the
         // placement is what one parsed under the same pressure is, its source and its layout, and it is given
         // its raster as soon as the credit is back (AdmitAwaitingNativeSixels).
-        if (budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, state.Source.Length) is not { } allocation)
+        if (defer || budget.TryReserve(intent.CanvasWidth, intent.CanvasHeight, state.Source.Length) is not { } allocation)
         {
             SixelSource waiting = SixelSources.CreateProvisional(state.Source);
             TerminalImage image = NewNativeImportedPlacement(state, waiting, waiting, intent);

@@ -267,6 +267,41 @@ public sealed class NativeSixelRestoreOverImagesTests
     }
 
     [Fact]
+    public void A_headless_set_keeps_its_order_when_an_outgoing_owner_makes_its_first_placement_wait()
+    {
+        // The large raster comes first and finds no credit while the outgoing owner holds some. Were the small ones
+        // behind it reserved meanwhile, their charges would leave no room for its scratch once the credit is back.
+        long pixels = 200 * 6L;
+        long largeAlone = pixels * sizeof(uint) + pixels * sizeof(ushort) + (SixelGeometry.DefaultMaxPaletteRegister + 1L) * sizeof(uint);
+        var budget = new NativeSixelBudget(maxBytes: largeAlone);
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(budget, presenter: false);
+        parser.Process(Image(5) + "\r\n");
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(200, 10, 11));
+
+        Assert.Equal(3, buffer.Images.Count);
+        Assert.All(buffer.Images, image => Assert.IsAssignableFrom<INativeSixelImage>(image.ImageHandle));
+        Assert.False(buffer.HasNativeSixelsAwaitingAdmission);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_kept_owners_source_takes_its_place_in_the_snapshots_eviction_order()
+    {
+        // The destination shows image 2; the snapshot has image 1 and then image 2. Retention evicts the oldest
+        // source first, which must be image 1's although image 2's was committed long before this restore.
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(new NativeSixelBudget(), presenter: true);
+        parser.Process(Image(2) + "\r\n");
+        SixelSource kept = buffer.Images[0].SixelSource!;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2));
+
+        Assert.Same(kept, buffer.Images[1].SixelSource);
+        Assert.True(buffer.SixelSources.IsOlderForTest(buffer.Images[0].SixelSource!, kept));
+        buffer.ClearImages();
+    }
+
+    [Fact]
     public void A_headless_placement_waiting_on_a_pinned_owner_gets_its_raster_when_the_pin_ends()
     {
         var budget = new NativeSixelBudget(maxPlacements: 1);

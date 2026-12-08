@@ -353,8 +353,8 @@ namespace Ntilde.VT
                 accepting = _isAcceptingCommandInput;
             }
 
-            TerminalShellMarkState? exportedStart = ExportMarkNoLock(start, snapshot);
-            TerminalShellMarkState? exportedOutput = ExportMarkNoLock(output, snapshot);
+            TerminalShellMarkState? exportedStart = ExportMarkNoLock(start, snapshot, clampToFirstRow: false);
+            TerminalShellMarkState? exportedOutput = ExportMarkNoLock(output, snapshot, clampToFirstRow: true);
             if (exportedStart is null && exportedOutput is null && !accepting) return null;
             return new TerminalShellIntegrationState
             {
@@ -364,7 +364,12 @@ namespace Ntilde.VT
             };
         }
 
-        private TerminalShellMarkState? ExportMarkNoLock(ShellIntegrationMark? mark, TerminalStateSnapshot snapshot)
+        /// <param name="clampToFirstRow">
+        /// For the output region's start: a region whose first rows the snapshot does not carry still has its tail in
+        /// it, and its readers already take an aged-out start as the oldest surviving row (<see cref="CommandOutputReader"/>).
+        /// A command-input mark above the carried rows names a line that is gone, and is left out.
+        /// </param>
+        private TerminalShellMarkState? ExportMarkNoLock(ShellIntegrationMark? mark, TerminalStateSnapshot snapshot, bool clampToFirstRow)
         {
             if (mark is not ShellIntegrationMark live || live.Generation != _scrollback.Generation) return null;
             if (live.Column < 0 || live.Column > Cols) return null;
@@ -380,7 +385,8 @@ namespace Ntilde.VT
             // One past the last row is a position too: an output region that starts below a command line on the
             // bottom row has no row yet (CommandOutputReader.TryCaptureOutputStart).
             long row = live.AbsoluteRow - _scrollback.TotalRowsEvicted - snapshot.ScrollbackRowsDropped;
-            if (row < 0 || row > (long)snapshot.ScrollbackRowCount + Rows) return null;
+            if (row > (long)snapshot.ScrollbackRowCount + Rows) return null;
+            if (row < 0) return clampToFirstRow ? new TerminalShellMarkState { Row = 0, Column = 0 } : null;
             return new TerminalShellMarkState { Row = (int)row, Column = live.Column };
         }
 
@@ -391,8 +397,8 @@ namespace Ntilde.VT
 
             // History rows this buffer's budget could not keep are gone, and the rows after them moved up by as many.
             int expiredRows = Math.Max(0, snapshot.ScrollbackRowCount - _scrollback.Count);
-            ShellIntegrationMark? start = ImportMarkNoLock(shell?.CommandStart, expiredRows);
-            ShellIntegrationMark? output = ImportMarkNoLock(shell?.CommandOutputStart, expiredRows);
+            ShellIntegrationMark? start = ImportMarkNoLock(shell?.CommandStart, expiredRows, clampToFirstRow: false);
+            ShellIntegrationMark? output = ImportMarkNoLock(shell?.CommandOutputStart, expiredRows, clampToFirstRow: true);
             lock (_trackedMarkGate)
             {
                 _commandStartMark = start;
@@ -403,7 +409,7 @@ namespace Ntilde.VT
             }
         }
 
-        private ShellIntegrationMark? ImportMarkNoLock(TerminalShellMarkState? mark, int expiredRows)
+        private ShellIntegrationMark? ImportMarkNoLock(TerminalShellMarkState? mark, int expiredRows, bool clampToFirstRow)
         {
             if (mark is null || mark.Column < 0 || mark.Column > Cols) return null;
             long generation = _scrollback.Generation;
@@ -416,8 +422,15 @@ namespace Ntilde.VT
             }
 
             long row = (long)mark.Row - expiredRows;
-            if (row < 0 || row > (long)_scrollback.Count + Rows) return null; // one past the end, as on export
-            return new ShellIntegrationMark((int)row, mark.Column, _scrollback.TotalRowsEvicted + row, IsAltScreen: false, generation);
+            if (row > (long)_scrollback.Count + Rows) return null; // one past the end is a position, as on export
+            int column = mark.Column;
+            if (row < 0)
+            {
+                if (!clampToFirstRow) return null;
+                (row, column) = (0, 0); // the rows this buffer could not keep took the region's start with them
+            }
+
+            return new ShellIntegrationMark((int)row, column, _scrollback.TotalRowsEvicted + row, IsAltScreen: false, generation);
         }
 
         private void ValidatePreparedNativeImport(TerminalStateSnapshot snapshot, PreparedStateImport prepared)
@@ -471,8 +484,11 @@ namespace Ntilde.VT
                 if (states[i].Order is int order) placementOrder.Add(image, order);
                 if (adopted)
                 {
-                    // Already admitted, claimed and its source committed, under the placement this one replaces.
+                    // Already admitted, claimed and its source committed, under the placement this one replaces. Its
+                    // source takes its place in the snapshot's order among the sources committed around it, so
+                    // retention goes on evicting the oldest placement's first.
                     _images.Add(image);
+                    if (image.SixelSource is { } kept) SixelSources.MoveToNewest(kept);
                     continue;
                 }
 
