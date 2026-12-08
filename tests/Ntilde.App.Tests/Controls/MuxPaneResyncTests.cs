@@ -824,6 +824,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.CommandStarted += _ => started++;
         string? directoryBefore = _pane.CurrentWorkingDirectory;
         Guid oldShell = Guid.NewGuid(), newShell = Guid.NewGuid();
+        _pane.ResetStreamStateForTest(); // a first attach: the pane does not know its stream's id yet
 
         // A snapshot whose marks replay a command's start and end, queued for the UI thread, which has not run them.
         _pane.ReconcileStreamStateForTest(s, ReplaySnapshot(oldShell, "/srv/the-old-shell", exitCode: 7));
@@ -901,6 +902,33 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = reported });
 
         Assert.Equal(reported, applied);
+    }
+
+    [AvaloniaFact]
+    public void A_reconnect_with_the_next_prompt_already_printed_goes_on_reading_the_open_commands_output_region()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.SetAgentOutputPanelOpen(true);
+        _pane.Parser!.Process(PromptStart + "$ " + PromptEnd + "job" + Accepted + "\r\nOUT\r\n" + PromptStart + "$ " + PromptEnd); // a prompt before the D
+        var tracker = _pane.AgentOutputTrackerForTest!;
+        tracker.Reset(); // what a reconnect does
+        int generation = tracker.GenerationForTest;
+
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Sequence = 5,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 3, Kind = TerminalShellIntegrationState.PhaseRunning },
+                    new TerminalShellLifecycleMark { Sequence = 4, Kind = TerminalShellIntegrationState.PhasePrompt },
+                    new TerminalShellLifecycleMark { Sequence = 5, Kind = TerminalShellIntegrationState.PhaseInput },
+                ],
+            },
+        });
+
+        Assert.NotEqual(generation, tracker.GenerationForTest); // the tracker follows the command again
     }
 
     [AvaloniaFact]

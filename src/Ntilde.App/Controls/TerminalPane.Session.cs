@@ -570,7 +570,8 @@ namespace Ntilde.Controls
                     // For a command this pane never saw accepted only the end is passed on (no result: see the tracker's
                     // completion in OnCommandFinishedDetailed), which closes the pending history entry when no tracker is armed.
                     _ = HandleCommandAssistCompletionAsync(
-                        unknownCommand ? null : exitCode, unknownCommand ? null : outputTail, failedCommandText, commandTextKnown: replaying);
+                        unknownCommand ? null : exitCode, unknownCommand ? null : outputTail, failedCommandText, commandTextKnown: replaying,
+                        workingDirectoryKnown: replaying);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>

@@ -367,6 +367,10 @@ namespace Ntilde.Controls
                 });
             }
 
+            // Which shell this snapshot is of, before anything below is queued: the directory callback's work carries it, and is
+            // dropped if the pane comes to follow another shell.
+            if (snapshot.Shell?.Stream is Guid snapshotStream) _shellStreamId = snapshotStream;
+
             // Through the parser's own callback, so the lifecycle tracker and the UI hear it as they hear an OSC 7.
             if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
             {
@@ -496,10 +500,10 @@ namespace Ntilde.Controls
             _shellSeq = shell.Sequence;
             _shellStreamId = shell.Stream;
 
-            // A command the pane saw start and that still runs was not raised again, and a reconnect has reset the
-            // Agent Output tracker: it must go on reading that command's region, which the snapshot placed. A tracker that
-            // already follows it keeps the read it has pending.
-            if (latest == TerminalShellIntegrationState.PhaseRunning && !acceptedRaised) _agentOutputTracker?.NotifyCommandResumed();
+            // A command the pane saw start and that is still open (running, or with the next prompt already printed and no
+            // D yet) was not raised again, and a reconnect has reset the Agent Output tracker: it must go on reading that
+            // command's region, which the snapshot placed. A tracker that already follows it keeps the read it has pending.
+            if (_commandOpen && !acceptedRaised) _agentOutputTracker?.NotifyCommandResumed();
 
             // What the pane shows as the last exit code is the daemon's, whatever the marks above set on the way (and
             // whatever a reconnect cleared before the snapshot came).
