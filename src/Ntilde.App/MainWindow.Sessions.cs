@@ -177,8 +177,8 @@ namespace Ntilde
             var name = await ShowTextPromptAsync("Save Workspace", "Workspace name", suggested);
             if (string.IsNullOrWhiteSpace(name)) return;
 
-            var snapshot = SessionManager.CaptureSession(this, tabs);
-            if (WorkspaceManager.SaveWorkspace(name.Trim(), snapshot))
+            var snapshot = SessionManager.CaptureSession(this, tabs, includeMuxIds: true);
+            if (WorkspaceManager.SaveWorkspaceForContinueWork(name.Trim(), snapshot))
             {
                 SetupCommandPalette();
             }

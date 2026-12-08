@@ -1,3 +1,4 @@
+using Ntilde.Backup;
 using Ntilde.Shell;
 using Ntilde.Tests.Infra;
 using Ntilde.Platform;
@@ -169,6 +170,83 @@ public sealed class WorkspaceManagerTests
             DeleteWorkspaceFile(sourceName);
             DeleteWorkspaceFile(importName);
             DeleteBundleFile(bundlePath);
+        }
+    }
+
+    [Fact]
+    public void Continue_work_references_are_local_and_invalidated_by_a_replacement_layout()
+    {
+        using var policyScope = PolicyFileScope.WithDefault();
+        string name = $"tabs_ws_recovery_{Guid.NewGuid():N}";
+        string path = Path.Combine(AppPaths.WorkspacesDirectory, name + ".json");
+        string recovery = Path.Combine(AppPaths.SessionsDirectory, "continue-work", name + ".json");
+        try
+        {
+            NtildeSession source = BuildSession();
+            PaneNode leaf = source.Tabs[0].Root!;
+            var profileId = Guid.NewGuid();
+            leaf.SshProfileId = profileId.ToString();
+            leaf.MuxEndpoint = $"ssh:{profileId:N}";
+            leaf.MuxSessionId = Guid.NewGuid().ToString();
+
+            Assert.True(WorkspaceManager.SaveWorkspaceForContinueWork(name, source));
+            Assert.False(BackupCatalog.IsBackedUpPath(Path.GetRelativePath(AppPaths.RootDirectory, recovery)));
+            Assert.DoesNotContain(leaf.MuxSessionId, File.ReadAllText(path), StringComparison.Ordinal);
+            Assert.Null(WorkspaceManager.LoadWorkspace(name)!.Tabs[0].Root!.MuxSessionId);
+            Assert.Equal(leaf.MuxSessionId, WorkspaceManager.LoadWorkspaceForContinueWork(name)!.Tabs[0].Root!.MuxSessionId);
+
+            string originalLayout = File.ReadAllText(path);
+            // A configuration import writes the portable layout without going through WorkspaceManager.
+            File.WriteAllText(path, originalLayout.Replace("Terminal 1", "Imported layout", StringComparison.Ordinal));
+            Assert.Null(WorkspaceManager.LoadWorkspaceForContinueWork(name));
+
+            Assert.True(WorkspaceManager.SaveWorkspaceForContinueWork(name, source));
+            Assert.True(WorkspaceManager.SaveWorkspace(name, source)); // the same layout, now without a live binding
+            Assert.Null(WorkspaceManager.LoadWorkspaceForContinueWork(name));
+            Assert.False(File.Exists(recovery));
+        }
+        finally
+        {
+            DeleteWorkspaceFile(name);
+            File.Delete(recovery);
+        }
+    }
+
+    [Fact]
+    public void Imported_bundle_does_not_create_local_ssh_recovery_references()
+    {
+        using var policyScope = PolicyFileScope.WithDefault();
+        string name = $"tabs_ws_import_{Guid.NewGuid():N}";
+        string path = Path.Combine(Path.GetTempPath(), $"ntilde_ws_{Guid.NewGuid():N}.ntildews.json");
+        try
+        {
+            NtildeSession source = BuildSession();
+            PaneNode leaf = source.Tabs[0].Root!;
+            var profileId = Guid.NewGuid();
+            leaf.SshProfileId = profileId.ToString();
+            leaf.MuxEndpoint = $"ssh:{profileId:N}";
+            leaf.MuxSessionId = Guid.NewGuid().ToString();
+            string payload = System.Text.Json.JsonSerializer.Serialize(source, SessionSerializationContext.Default.NtildeSession);
+            var bundle = new WorkspaceBundlePackage
+            {
+                WorkspaceName = name,
+                PayloadJson = payload,
+                PayloadHashSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(payload))),
+            };
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(bundle, SessionSerializationContext.Default.WorkspaceBundlePackage));
+
+            Assert.True(WorkspaceManager.ImportWorkspaceBundle(path, name, out string? error), error);
+
+            PaneNode imported = Assert.Single(WorkspaceManager.LoadWorkspace(name)!.Tabs).Root!;
+            Assert.Equal(leaf.SshProfileId, imported.SshProfileId);
+            Assert.Null(imported.MuxEndpoint);
+            Assert.Null(imported.MuxSessionId);
+            Assert.Null(WorkspaceManager.LoadWorkspaceForContinueWork(name));
+        }
+        finally
+        {
+            DeleteWorkspaceFile(name);
+            DeleteBundleFile(path);
         }
     }
 

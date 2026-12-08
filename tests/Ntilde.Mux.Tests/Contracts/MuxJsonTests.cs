@@ -304,9 +304,26 @@ public sealed class MuxJsonTests
             "{\"running\":true,\"hasActiveChildProcesses\":false}", MuxJsonContext.Default.SessionInfoResult)!;
 
         Assert.Null(s.Cwd);
+        Assert.Null(s.RestoreState);
         Assert.Null(i.Title);
         Assert.Null(i.Cwd);
         Assert.Null(i.AttachedClients);
+    }
+
+    [Fact]
+    public void Restore_state_round_trips_without_confusing_a_live_session_with_an_old_daemon()
+    {
+        var id = Guid.NewGuid();
+        foreach (var state in Enum.GetValues<MuxSessionRestoreState>())
+        {
+            var summary = new SessionSummary { SessionId = id, RestoreState = state };
+            var json = MuxFrames.ToElement(summary, MuxJsonContext.Default.SessionSummary);
+            Assert.Equal((int)state, json.GetProperty("restoreState").GetInt32());
+            Assert.Equal(summary, MuxFrames.ParseParams(json, MuxJsonContext.Default.SessionSummary));
+        }
+
+        var legacy = MuxFrames.ToElement(new SessionSummary { SessionId = id }, MuxJsonContext.Default.SessionSummary);
+        Assert.False(legacy.TryGetProperty("restoreState", out _));
     }
 
     [Fact]

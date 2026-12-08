@@ -230,6 +230,7 @@ public sealed class MuxCommandLsAllTests : IDisposable
         JsonElement remoteSession = Assert.Single(endpoints[1].GetProperty("sessions").EnumerateArray());
         Assert.Equal(remote, remoteSession.GetProperty("sessionId").GetGuid());
         Assert.Equal("remote shell", remoteSession.GetProperty("title").GetString());
+        Assert.False(remoteSession.TryGetProperty("restoreState", out _));
 
         Assert.Equal(UnreachableNames, Names(endpoints[2]));
         Assert.Equal("ssh:" + beta.Id.ToString("N"), endpoints[2].GetProperty("endpoint").GetString());

@@ -306,7 +306,8 @@ public static class MuxCli
         IReadOnlyList<SessionSummary> sessions = client.ListSessionsAsync().GetAwaiter().GetResult();
         if (json)
         {
-            stdout.WriteLine(JsonSerializer.Serialize(new ListSessionsResult { Sessions = sessions }, MuxJsonContext.Default.ListSessionsResult));
+            var result = new ListSessionsResult { Sessions = SessionsForListJson(sessions) };
+            stdout.WriteLine(JsonSerializer.Serialize(result, MuxJsonContext.Default.ListSessionsResult));
             return 0;
         }
 
@@ -334,6 +335,10 @@ public static class MuxCli
         using MuxClient? client = TryConnect(host.Paths.DescriptorPath, host);
         return client?.ListSessionsAsync().GetAwaiter().GetResult();
     }
+
+    /// <summary>Preserves the CLI JSON schema when the daemon includes recovery status in its session summaries.</summary>
+    internal static IReadOnlyList<SessionSummary> SessionsForListJson(IReadOnlyList<SessionSummary> sessions) =>
+        [.. sessions.Select(session => session with { RestoreState = null })];
 
     /// <summary><c>ls</c>'s table header: ID, STATE, ATTACHED, SIZE and TITLE.</summary>
     public static string ListHeader { get; } = ListLine("ID", "STATE", "ATTACHED", "SIZE", "TITLE");

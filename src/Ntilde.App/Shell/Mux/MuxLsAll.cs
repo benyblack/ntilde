@@ -191,7 +191,7 @@ internal static class MuxLsAll
             {
                 Endpoint = h.Endpoint,
                 Host = h.Host,
-                Sessions = h.Sessions,
+                Sessions = h.Sessions is { } sessions ? MuxCli.SessionsForListJson(sessions) : null,
                 Error = h.Error is { } error ? RemoteMuxLister.Reason(error) : null,
             })],
         };

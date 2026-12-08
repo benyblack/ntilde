@@ -804,6 +804,53 @@ public sealed class MuxRemotePaneTests : IDisposable
         Assert.Contains(pane.Session!.Id, _remote.Server.GetSessionIds());
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Continue_work_reconnects_an_open_pane_only_to_its_saved_remote_session(bool restored)
+    {
+        TerminalPane pane = ShowPane();
+        MuxClientSession first = Attached(pane);
+        bool shareEnded = false;
+        pane.MuxShareEnded += _ => shareEnded = true;
+
+        _remote.StopDaemon();
+        ShowsBanner(pane, TerminalPane.RemoteDaemonStoppedBanner(Host));
+
+        Task<MuxClient?> connect = Task.Run(() => RemoteHost.GetClient(RemoteHost.Policy.ConnectTimeout), Ct);
+        PumpUntil(() => connect.IsCompleted, "Continue Work connected to the new daemon");
+        Assert.NotNull(connect.GetAwaiter().GetResult());
+        if (restored)
+        {
+            _remote.Server.Spawn(new SpawnParams
+            {
+                Command = "scripted",
+                SessionId = first.Id.ToString("D"),
+                Cols = 80,
+                Rows = 24,
+            }, MuxSessionRestoreState.ShellRestored);
+        }
+
+        Assert.Equal(first.Id, pane.ContinueWorkSessionId);
+        pane.ReattachForContinueWork(first.Id);
+
+        if (restored)
+        {
+            MuxClientSession again = Reattached(pane, first.Id, first);
+            Assert.Equal(MuxAttachMode.Shared, again.AttachMode);
+            Assert.Equal(first.Id, Assert.Single(_remote.Server.GetSessionIds()));
+        }
+        else
+        {
+            ShowsBanner(pane, TerminalPane.MuxShareEndedBanner);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(_remote.Server.GetSessionIds());
+            Assert.Null(pane.Session);
+        }
+
+        Assert.False(shareEnded);
+    }
+
     /// <summary>Review Focus 2: the link came back but the reattach did not. Never no session and no banner.</summary>
     [AvaloniaFact]
     public void Reattach_failure_after_reconnect_shows_the_enter_banner()
