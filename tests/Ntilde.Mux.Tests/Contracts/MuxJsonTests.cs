@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Ntilde.Mux.Cli;
 using Ntilde.Mux.Contracts;
 
 namespace Ntilde.Mux.Tests.Contracts;
@@ -324,6 +325,18 @@ public sealed class MuxJsonTests
 
         var legacy = MuxFrames.ToElement(new SessionSummary { SessionId = id }, MuxJsonContext.Default.SessionSummary);
         Assert.False(legacy.TryGetProperty("restoreState", out _));
+    }
+
+    [Fact]
+    public void A_pending_question_round_trips_on_the_wire_and_is_omitted_from_cli_json()
+    {
+        var summary = new SessionSummary { PendingQuestion = new MuxPendingQuestion(Guid.NewGuid(), "Can I continue?") };
+        var protocol = MuxFrames.ToElement(summary, MuxJsonContext.Default.SessionSummary);
+        Assert.Equal(summary, MuxFrames.ParseParams(protocol, MuxJsonContext.Default.SessionSummary));
+
+        var cliSession = Assert.Single(MuxCli.SessionsForListJson([summary]));
+        var json = MuxFrames.ToElement(cliSession, MuxJsonContext.Default.SessionSummary);
+        Assert.False(json.TryGetProperty("pendingQuestion", out _));
     }
 
     [Fact]
