@@ -182,6 +182,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _buffer.Modes.KittyKeyboard.SetSupportedFlags(options.KittyKeyboardSupportedFlags ?? KittyKeyboardState.FlagDisambiguateEscapeCodes);
         float cellWidth = InitialCellMetric(options.CellWidthPx, 10);
         float cellHeight = InitialCellMetric(options.CellHeightPx, 20);
+        InitialCellWidth = cellWidth;
+        InitialCellHeight = cellHeight;
         _parser = new AnsiParser(_buffer, options.ForceConPtyFiltering)
         {
             AllowModifyOtherKeysLevelThree = false,
@@ -228,6 +230,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             Volatile.Write(ref _cwd, cwd);
             MarkSessionChanged();
         };
+        ProgramResume = options.ProgramResume;
+        if (ProgramResume is { } resume) _parser.OnProgramResumeReport = resume.Receive;
         _queues = [_control, _data];
         _onRawOutput = OnRawOutput;
         _onExit = code => TryEnqueue(_data, WorkItem.ForExit(code));
@@ -283,6 +287,9 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     public string Command { get; }
     public string? Arguments { get; }
     internal string? StartingDirectory { get; }
+    internal float InitialCellWidth { get; }
+    internal float InitialCellHeight { get; }
+    internal Daemon.ProgramResumeTracker? ProgramResume { get; }
     public bool ForceConPtyFiltering { get; }
     public int Cols => Volatile.Read(ref _cols);
     public int Rows => Volatile.Read(ref _rows);

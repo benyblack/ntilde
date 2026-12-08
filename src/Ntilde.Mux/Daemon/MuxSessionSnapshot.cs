@@ -21,30 +21,54 @@ internal sealed class MuxSessionSnapshot(string descriptorPath, int ownerPid, Ac
         MuxSavedSession[]? sessions = Read();
         if (sessions is null) return;
 
-        _saved = sessions.OrderBy(s => s.Id).ToArray();
+        sessions = sessions.OrderBy(s => s.Id).ToArray();
+        _saved = sessions;
+        // Consume restart instructions before running any program. A second daemon restart
+        // needs a new report from the resumed process.
+        bool resume = _saved.Any(s => s.ProgramResume is not null) &&
+            Write(_saved.Select(s => s with { ProgramResume = null }).ToArray());
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (MuxSavedSession saved in _saved)
+        foreach (MuxSavedSession saved in sessions)
         {
+            string cwd = LocalShellSessionFactory.ResolveWorkingDirectory(saved.WorkingDirectory, home, Directory.Exists);
+            var shell = new SpawnParams
+            {
+                Command = string.Empty,
+                SessionId = saved.Id.ToString("D"),
+                StartingDirectory = cwd,
+                Title = saved.Title,
+                Cols = saved.Cols,
+                Rows = saved.Rows,
+                MaxHistory = saved.HistoryRows,
+                RequiredSixelRasterPolicy = saved.SixelPolicy,
+                RequiredImagePolicy = saved.ImagePolicy,
+                CellWidthPx = saved.SixelPolicy == 0 ? null : saved.CellWidth ?? 10,
+                CellHeightPx = saved.SixelPolicy == 0 ? null : saved.CellHeight ?? 20,
+            };
             try
             {
-                string cwd = LocalShellSessionFactory.ResolveWorkingDirectory(
-                    saved.WorkingDirectory, home, Directory.Exists);
-                server.Spawn(new SpawnParams
+                if (resume && server.ProgramResumePolicy?.Resolve(saved.ProgramResume) is { } launch)
                 {
-                    Command = string.Empty, // The factory chooses a fresh login shell.
-                    SessionId = saved.Id.ToString("D"),
-                    StartingDirectory = cwd,
-                    Title = saved.Title,
-                    Cols = saved.Cols,
-                    Rows = saved.Rows,
-                    MaxHistory = saved.HistoryRows,
-                    RequiredSixelRasterPolicy = saved.SixelPolicy,
-                    RequiredImagePolicy = saved.ImagePolicy,
-                }, restored: true, detachedByUser: saved.DetachedByUser);
+                    try
+                    {
+                        server.Spawn(shell with
+                        {
+                            Command = launch.Executable,
+                            Arguments = launch.Arguments,
+                            StartingDirectory = launch.WorkingDirectory,
+                        }, restored: true, detachedByUser: saved.DetachedByUser);
+                        continue;
+                    }
+                    catch (MuxRequestException ex) when (ex.Code == MuxErrorCodes.SpawnFailed)
+                    {
+                        log($"[MuxDaemon] could not resume program for session {saved.Id}; opening a login shell");
+                    }
+                }
+                server.Spawn(shell, restored: true, detachedByUser: saved.DetachedByUser);
             }
             catch (MuxRequestException ex)
             {
-                if (ex.Code == MuxErrorCodes.SpawnFailed) _pendingRestore[saved.Id] = saved;
+                if (ex.Code == MuxErrorCodes.SpawnFailed) _pendingRestore[saved.Id] = saved with { ProgramResume = null };
                 log($"[MuxDaemon] could not restore session {saved.Id}: {ex.Message}");
             }
         }
@@ -94,15 +118,21 @@ internal sealed class MuxSessionSnapshot(string descriptorPath, int ownerPid, Ac
         IEnumerable<MuxSavedSession> live = current
             .Where(s => !s.IsExited && !s.IsFaulted && s.Inner.IsProcessRunning)
             .Select(s => new MuxSavedSession(s.Id, SessionWorkingDirectory.Read(s), s.Title, s.Cols, s.Rows,
-                s.HistoryRetentionRows, s.RequiredSixelRasterPolicy, s.RequiredImagePolicy, s.DetachedByUser));
+                s.HistoryRetentionRows, s.RequiredSixelRasterPolicy, s.RequiredImagePolicy, s.DetachedByUser,
+                s.ProgramResume?.Capture(s), s.RequiredSixelRasterPolicy == 0 ? null : s.InitialCellWidth,
+                s.RequiredSixelRasterPolicy == 0 ? null : s.InitialCellHeight));
         MuxSavedSession[] sessions = live.Concat(_pendingRestore.Values)
             .OrderBy(s => s.Id)
             .ToArray();
         if (sessions.AsSpan().SequenceEqual(_saved)) return;
+        Write(sessions);
+    }
 
+    private bool Write(MuxSavedSession[] sessions)
+    {
         // A daemon can lose the directory entry for the lock it holds. Use a unique temp file
         // and recheck the descriptor after flushing so the old daemon cannot publish over its successor.
-        if (!OwnsDescriptor()) return;
+        if (!OwnsDescriptor()) return false;
         string temp = $"{_path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -114,15 +144,17 @@ internal sealed class MuxSessionSnapshot(string descriptorPath, int ownerPid, Ac
                 file.Flush(flushToDisk: true);
             }
 
-            if (!OwnsDescriptor()) return;
+            if (!OwnsDescriptor()) return false;
             File.Move(temp, _path, overwrite: true);
             _saved = sessions;
             _lastWriteError = null;
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             if (ex.Message != _lastWriteError) log($"[MuxDaemon] could not save the session snapshot: {ex.Message}");
             _lastWriteError = ex.Message;
+            return false;
         }
         finally
         {
@@ -137,7 +169,8 @@ internal sealed class MuxSessionSnapshot(string descriptorPath, int ownerPid, Ac
 }
 
 internal sealed record MuxSavedSession(Guid Id, string? WorkingDirectory, string Title, int Cols, int Rows,
-    int HistoryRows, int SixelPolicy, int ImagePolicy, bool DetachedByUser);
+    int HistoryRows, int SixelPolicy, int ImagePolicy, bool DetachedByUser, SavedProgramResume? ProgramResume = null,
+    float? CellWidth = null, float? CellHeight = null);
 
 internal sealed record MuxSavedSessions(int Version, MuxSavedSession[] Sessions);
 
