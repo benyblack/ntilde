@@ -664,6 +664,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         if (_shellSeq > 0)
         {
             TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
+            shell.Stream = _shellStreamId;
             shell.Sequence = _shellSeq;
             shell.Marks = _shellMarks.ConvertAll(static mark => new TerminalShellLifecycleMark
             {
@@ -681,6 +682,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
 
     // The OSC 133 lifecycle marks the stream carried, parse thread only (the parser's mark callbacks): see TrackShellIntegration.
     private const int MaxShellMarks = 32;
+    private readonly Guid _shellStreamId = Guid.NewGuid(); // this shell's stream: a session id can outlive it
     private long _shellSeq;
     private readonly List<TerminalShellLifecycleMark> _shellMarks = new();
     private long _shellMarksLostThrough; // the newest C or D that no longer fits _shellMarks

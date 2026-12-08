@@ -239,6 +239,14 @@ namespace Ntilde.VT
         public bool IsAcceptingCommandInput { get; set; }
 
         /// <summary>
+        /// Which stream <see cref="Sequence"/> counts: one per shell the exporter hosted. A session id can outlive its shell
+        /// (a daemon that restarts starts a fresh one under the saved id), and a reader's count of the old shell's marks says
+        /// nothing about the new one's.
+        /// </summary>
+        [JsonPropertyName("stream"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? Stream { get; set; }
+
+        /// <summary>
         /// How many lifecycle marks (<c>A</c>, <c>B</c>, <c>C</c> and <c>D</c>) the stream has carried: the number of the
         /// newest one, which <see cref="TerminalShellLifecycleMark.Sequence"/> counts from. A reader that counted the
         /// marks of the same stream itself knows which of <see cref="Marks"/> it has not seen: those numbered above its count.

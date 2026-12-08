@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
 using Ntilde.Controls;
 using Ntilde.Mux;
+using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Tests.Support;
 using Ntilde.Shell.Mux;
 using Ntilde.Tests.Shell.Mux;
@@ -524,6 +525,114 @@ public sealed class MuxPaneResyncTests : IDisposable
 
         Assert.Equal(1, _pane.LastExitCode); // the reconnect cleared it; the snapshot carries it
         Assert.Empty(finished);              // and nothing finished again
+    }
+
+    [AvaloniaFact]
+    public void A_replayed_failure_reads_no_output_of_the_later_command_the_snapshot_holds()
+    {
+        MuxClientSession s = StartPane();
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "make" + Accepted + "\r\nFIRST-OUTPUT\r\n");
+        Settle(s.Id);
+
+        // Skipped: the first command's failing end, and a second command that is running at the snapshot. The output
+        // region the restored buffer marks is the second command's, and nothing of the first is left to read.
+        FloodThenEmitUnseen(s.Id,
+            "\u001b]133;D;2\u0007" + PromptStart + "$ " + PromptEnd + "second" + Accepted + "\r\nSECOND-PARTIAL\r\n");
+        ReleaseAndSettle(s);
+
+        Assert.Null(_pane!.LastExitCode); // the second command runs
+        Assert.Null(_pane.LastFailureOutputTailForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_completion_whose_duration_does_not_fit_a_time_span_does_not_stop_the_marks_after_it()
+    {
+        MuxClientSession s = StartPane();
+        var finished = new List<int?>();
+        _pane!.CommandFinished += (_, code) => finished.Add(code);
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n");
+        Settle(s.Id);
+
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D;1;9000000000000000\u0007" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+
+        Assert.Equal([1], finished);
+        Assert.Equal(1, _pane.LastExitCode);
+        Assert.Equal(TerminalShellIntegrationState.PhaseInput, _pane.ShellPhaseForTest);
+        Assert.NotNull(_pane.Buffer!.CommandStartMark);
+    }
+
+    [AvaloniaFact]
+    public void A_failed_attach_that_followed_nothing_does_not_make_the_next_one_forget_what_the_pane_had_seen()
+    {
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = _factory;
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var first = (MuxClientSession)_pane.Session!;
+        Emit(first.Id, PromptStart + "$ " + PromptEnd + "false" + Accepted + "\r\n\u001b]133;D;1\u0007" + PromptStart + "$ " + PromptEnd);
+        Settle(first.Id);
+
+        _host.CurrentClient!.Dispose();
+        PumpUntil(() => MuxTestText.VisibleText(_pane.Buffer!).Contains("[Multiplexer disconnected]"), "the disconnect banner appeared");
+        var finished = new List<int?>();
+        _pane.CommandFinished += (_, code) => finished.Add(code);
+
+        // An attempt that is reset for and fails before its snapshot comes (as the attach failure does): the next one
+        // goes on from what the pane followed before it.
+        _pane.ResetStreamStateForTest();
+        _pane.ResetStreamStateForTest();
+
+        _pane.TermView.Focus();
+        _window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        Dispatcher.UIThread.RunJobs();
+        var again = Assert.IsType<MuxClientSession>(_pane.Session);
+        PumpUntil(() => again.IsAttached, "the reattach finished");
+        Settle(again.Id);
+
+        Assert.Empty(finished); // marks the pane had parsed are not raised again
+        Assert.Equal(1, _pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
+    public void A_fresh_shell_under_the_same_session_id_is_not_taken_for_the_one_the_pane_followed()
+    {
+        // A daemon that restarts starts a fresh shell under the saved session id. The pane's count of the old shell's marks
+        // says nothing about the new one's, which is told apart by the stream the daemon names.
+        MuxClientSession s = StartPane();
+        int commandsStarted = 0;
+        _pane!.CommandStarted += _ => commandsStarted++;
+        static TerminalStateSnapshot Snapshot(Guid stream) => new()
+        {
+            Shell = new TerminalShellIntegrationState
+            {
+                Stream = stream,
+                Sequence = 3,
+                Marks =
+                [
+                    new TerminalShellLifecycleMark { Sequence = 1, Kind = TerminalShellIntegrationState.PhasePrompt },
+                    new TerminalShellLifecycleMark { Sequence = 2, Kind = TerminalShellIntegrationState.PhaseInput },
+                    new TerminalShellLifecycleMark { Sequence = 3, Kind = TerminalShellIntegrationState.PhaseRunning },
+                ],
+            },
+        };
+        Guid oldShell = Guid.NewGuid(), newShell = Guid.NewGuid();
+
+        _pane.ReconcileStreamStateForTest(s, Snapshot(oldShell));
+        PumpUntil(() => commandsStarted == 1, "the pane heard the command start");
+
+        // The pane lets go of the session and reattaches (the reset is what a new attempt starts with): the same shell.
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, Snapshot(oldShell));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, commandsStarted);
+
+        // The same session id with another shell behind it: its third mark is a new command.
+        _pane.ResetStreamStateForTest();
+        _pane.ReconcileStreamStateForTest(s, Snapshot(newShell));
+        PumpUntil(() => commandsStarted == 2, "the new shell's command start was raised");
     }
 
     [AvaloniaFact]

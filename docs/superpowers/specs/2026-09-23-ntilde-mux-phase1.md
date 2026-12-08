@@ -261,7 +261,12 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   the exit code and the agent status that reaches neither command history nor the long-command
   notice; of the prompt marks only the newest prompt's, its `A` when unseen and its `B` with the
   mark the restore placed. A command the pane had open when the list no longer reaches back to it
-  (`lost` above its count) is closed with no result. The pane's last exit code is the daemon's
+  (`lost` above its count) is closed with no result. The list names the stream it counts (`stream`, one
+  id per shell the daemon hosted), because a session id can outlive its shell (a daemon restart
+  starts a fresh one under the saved id): a pane that reconnects carries its count over only for the
+  same stream, and a count never goes down. A replayed `D` reads no output for the failure insight
+  (the grid no longer holds it) and uses the command text read at that `D`, not a later replayed
+  `C`'s. A `D` whose duration does not fit a time span is replayed with none. The pane's last exit code is the daemon's
   `exit`. No replayed completion is timed to the moment of the restore. The shape is additive and
   bounded (32 marks), and a list the pane has already followed to the end raises nothing but the
   prompt's `B`.
@@ -280,7 +285,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   that are events, not state:* a bell, a desktop notification (OSC 9/99/777), an OSC 52 clipboard
   write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
   long-command notice and the failure insight are not raised for a command the window never saw
-  accepted. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  accepted: this includes a command submitted from this pane whose `C` falls in skipped output, which
+  is replayed as one the pane never saw accepted, so its history entry is not completed. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
   charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
   reserves a second owner for every image in the snapshot first. A pane showing more than half the

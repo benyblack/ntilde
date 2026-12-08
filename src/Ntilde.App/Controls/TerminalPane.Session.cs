@@ -520,7 +520,11 @@ namespace Ntilde.Controls
                 // output and may already be running the next command; D is the last instant at
                 // which the region is still on the grid. The success path pays nothing - no read,
                 // no redaction - because there is nothing for Fix mode to say about it.
-                string? outputTail = TryCaptureFailureOutputTail(exitCode);
+                //
+                // Not for a D replayed after a restore: the grid no longer holds that command's output, and the region the
+                // buffer marks is the snapshot's, which may be a later command's.
+                string? outputTail = _shellMarkReplay == ShellMarkReplay.None ? TryCaptureFailureOutputTail(exitCode) : null;
+                string? failedCommandText = _lastRelevantCommandText; // read now: a replayed C after this D clears it before the post below runs
                 _lastFailureOutputTailForTest = outputTail;
 
                 // A command replayed after a restore that this pane never saw accepted
@@ -541,7 +545,7 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    if (!unknownCommand) _ = HandleCommandAssistCompletionAsync(exitCode, outputTail);
+                    if (!unknownCommand) _ = HandleCommandAssistCompletionAsync(exitCode, outputTail, failedCommandText, commandTextKnown: true);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
@@ -593,12 +597,12 @@ namespace Ntilde.Controls
                 {
                     // Its real D: the duration the shell reports, if any, and never one measured from the restore.
                     _agentRegistration?.StatusMachine.NotifyCommandFinishedUntimed(
-                        exitCode, durationMs is long reported ? TimeSpan.FromMilliseconds(reported) : null);
+                        exitCode, DurationOf(durationMs));
                 }
 
                 _runningCommandIsUnseen = false;
                 TimeSpan? duration = durationMs.HasValue
-                    ? TimeSpan.FromMilliseconds(durationMs.Value)
+                    ? DurationOf(durationMs)
                     : startedAt.HasValue && _shellMarkReplay == ShellMarkReplay.None ? DateTimeOffset.UtcNow - startedAt.Value : null;
                 if (!unseenCommand && duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {

@@ -135,6 +135,24 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
+    public async Task The_marks_name_the_stream_they_count_and_a_second_shell_has_its_own()
+    {
+        (HeadlessTerminalSession one, ScriptedTerminalSession fakeOne) = NewSession();
+        (HeadlessTerminalSession two, ScriptedTerminalSession fakeTwo) = NewSession();
+        using (one)
+        using (two)
+        {
+            TerminalStateSnapshot a = await SnapshotAfterAsync(one, fakeOne, PromptStart + "$ " + PromptEnd);
+            TerminalStateSnapshot again = await SnapshotAfterAsync(one, fakeOne, "x");
+            TerminalStateSnapshot b = await SnapshotAfterAsync(two, fakeTwo, PromptStart + "$ " + PromptEnd);
+
+            Assert.NotNull(a.Shell!.Stream);
+            Assert.Equal(a.Shell.Stream, again.Shell!.Stream);
+            Assert.NotEqual(a.Shell.Stream, b.Shell!.Stream);
+        }
+    }
+
+    [Fact]
     public async Task A_bare_D_carries_no_exit_code_and_leaves_the_last_one_as_it_was()
     {
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
