@@ -969,7 +969,7 @@ namespace Ntilde.Controls
         /// <summary>The tail captured for the last failing command. Test seam; see the field.</summary>
         internal string? LastFailureOutputTailForTest => _lastFailureOutputTailForTest;
 
-        internal async Task HandleCommandAssistCompletionAsync(int? exitCode, string? outputTail = null, string? commandText = null, bool commandTextKnown = false, string? workingDirectory = null, bool workingDirectoryKnown = false)
+        internal async Task HandleCommandAssistCompletionAsync(int? exitCode, string? outputTail = null)
         {
             if (!EnsureCommandAssistInitialized())
             {
@@ -994,8 +994,7 @@ namespace Ntilde.Controls
                 return;
             }
 
-            // The text the caller read at the D, when it did: what the field holds by now may be a later command's.
-            commandText = (commandTextKnown ? commandText : _lastRelevantCommandText)?.Trim() ?? string.Empty;
+            string commandText = _lastRelevantCommandText?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(commandText))
             {
                 return;
@@ -1005,8 +1004,7 @@ namespace Ntilde.Controls
                 CommandText: commandText,
                 ExitCode: exitCode,
                 ShellKind: DetermineShellKind(Session?.ShellCommand ?? ShellCommand),
-                // A replayed D's is unknown: the directory the pane shows by then is the snapshot's, a later command's.
-                WorkingDirectory: workingDirectoryKnown ? workingDirectory : CurrentWorkingDirectory,
+                WorkingDirectory: CurrentWorkingDirectory,
 
                 // V2 Phase 4a task 1: was a hard-coded null, which made two of the three branches
                 // in HeuristicErrorInsightService unreachable and Fix mode a typo corrector with no

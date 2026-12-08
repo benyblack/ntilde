@@ -16,8 +16,6 @@ namespace Ntilde.Controls
         // services. The tracker owns the debounced region reads; the view model owns visibility
         // (user toggle minus alt-screen suppression); the host is the lazily-created view.
         private AgentOutput.AgentOutputViewModel? _agentOutput;
-        internal AgentOutput.AgentOutputViewModel? AgentOutputForTest => _agentOutput;
-        internal AgentOutput.AgentOutputRegionTracker? AgentOutputTrackerForTest => _agentOutputTracker;
         private AgentOutput.AgentOutputRegionTracker? _agentOutputTracker;
         private AgentOutput.AgentOutputPanel? _agentOutputPanelHost;
 
@@ -76,7 +74,7 @@ namespace Ntilde.Controls
         /// The toggle flipped. Creates the panel view on first open; the tracker only reads the
         /// grid while the panel is open.
         /// </summary>
-        internal void SetAgentOutputPanelOpen(bool open)
+        private void SetAgentOutputPanelOpen(bool open)
         {
             if (_agentOutput == null)
             {

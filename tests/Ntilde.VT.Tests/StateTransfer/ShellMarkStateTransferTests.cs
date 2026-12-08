@@ -230,16 +230,6 @@ public class ShellMarkStateTransferTests
         parser.Process(Prompt);
         TerminalStateSnapshot snapshot = SnapshotOf(source, parser);
         TerminalShellIntegrationState shell = snapshot.Shell!;
-        // the caller's part, as a mux daemon fills it
-        shell.Sequence = 7;
-        shell.Marks =
-        [
-            new TerminalShellLifecycleMark { Sequence = 5, Kind = TerminalShellIntegrationState.PhaseRunning },
-            new TerminalShellLifecycleMark { Sequence = 6, Kind = TerminalShellIntegrationState.PhaseFinished, ExitCode = 2, DurationMs = 1500 },
-            new TerminalShellLifecycleMark { Sequence = 7, Kind = TerminalShellIntegrationState.PhaseInput },
-        ];
-        shell.LostThrough = 4;
-        shell.ExitCode = 2;
         snapshot.WorkingDirectory = "/srv/app";
 
         TerminalStateSnapshot read = TerminalStateSerializer.FromBytes(TerminalStateSerializer.ToBytes(snapshot));
@@ -247,10 +237,6 @@ public class ShellMarkStateTransferTests
         TerminalShellIntegrationState readShell = read.Shell!;
         Assert.Equal((shell.CommandStart!.Row, shell.CommandStart.Column), (readShell.CommandStart!.Row, readShell.CommandStart.Column));
         Assert.True(readShell.IsAcceptingCommandInput);
-        Assert.Equal((7L, 4L, 2), (readShell.Sequence, readShell.LostThrough, readShell.ExitCode));
-        Assert.Equal(
-            [(5L, TerminalShellIntegrationState.PhaseRunning, (int?)null, (long?)null), (6L, TerminalShellIntegrationState.PhaseFinished, 2, 1500L), (7L, TerminalShellIntegrationState.PhaseInput, null, null)],
-            readShell.Marks!.Select(m => (m.Sequence, m.Kind, m.ExitCode, m.DurationMs)));
         Assert.Equal("/srv/app", read.WorkingDirectory);
     }
 

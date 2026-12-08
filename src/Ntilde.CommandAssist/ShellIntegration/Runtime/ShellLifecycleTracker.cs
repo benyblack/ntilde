@@ -64,21 +64,7 @@ public sealed class ShellLifecycleTracker
             markPosition: markPosition);
     }
 
-    /// <summary>
-    /// Forgets when the last command was accepted, without reporting a completion: for an accepted command whose end
-    /// will not be reported here (a host replays its start only to bring the surface in step). A later completion
-    /// with no duration is then not timed from it.
-    /// </summary>
-    public void ForgetCommandStart() => _commandStartedAt = null;
-
-    /// <param name="exitCode">The exit code the mark carried, if any.</param>
-    /// <param name="durationMs">The duration the mark carried, if any.</param>
-    /// <param name="measureIfUnreported">
-    /// Whether a mark without a duration is timed from the last accepted command to now. False for a completion that
-    /// is not happening now (one a host replays after it skipped the output that held it): the time to now is not
-    /// the command's.
-    /// </param>
-    public void HandleCommandFinished(int? exitCode, long? durationMs = null, bool measureIfUnreported = true)
+    public void HandleCommandFinished(int? exitCode, long? durationMs = null)
     {
         TimeSpan? duration = null;
         DateTimeOffset now = _nowProvider();
@@ -86,7 +72,7 @@ public sealed class ShellLifecycleTracker
         {
             duration = TimeSpan.FromMilliseconds(durationMs.Value);
         }
-        else if (measureIfUnreported && _commandStartedAt.HasValue)
+        else if (_commandStartedAt.HasValue)
         {
             duration = now - _commandStartedAt.Value;
         }
