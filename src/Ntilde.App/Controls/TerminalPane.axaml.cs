@@ -971,6 +971,7 @@ namespace Ntilde.Controls
         /// </remarks>
         internal void WireReusedTermViewHandlers()
         {
+            TermView.AwaitingSixelDecoder ??= () => Parser?.ImageDecoder;
             _onTermViewResize ??= (c, r) =>
             {
                 if (Parser != null)

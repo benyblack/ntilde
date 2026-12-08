@@ -225,6 +225,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             Volatile.Write(ref _cwd, cwd);
             MarkSessionChanged();
         };
+        TrackShellIntegration();
         _queues = [_control, _data];
         _onRawOutput = OnRawOutput;
         _onExit = code => TryEnqueue(_data, WorkItem.ForExit(code));
@@ -651,7 +652,88 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         snapshot.Parser = _parser.ExportState();
         snapshot.DecoderTail = _parser.PendingOutputBytes.ToArray();
         snapshot.StreamSeq = Interlocked.Read(ref _rawOffset) - snapshot.DecoderTail.Length;
+
+        // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes
+        // (an attach, and a resync above all): the directory the shell last reported, and where the shell is in its
+        // command cycle. Taken with the rest, between two chunks, so all of it describes one stream position.
+        snapshot.WorkingDirectory = Cwd;
+        if (_shellPhase != TerminalShellIntegrationState.PhaseNone)
+        {
+            TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
+            shell.Phase = _shellPhase;
+            shell.Commands = _shellCommands;
+            shell.Finishes = _shellFinishes;
+            shell.CommandFinished = _shellCommandFinished;
+            shell.CommandExitCode = _shellCommandExitCode;
+            shell.ExitCode = _shellExitCode;
+            shell.DurationMs = _shellDurationMs;
+        }
+
         return snapshot;
+    }
+
+    // The OSC 133 command cycle, parse thread only (the parser's mark callbacks): see TrackShellIntegration.
+    private int _shellPhase = TerminalShellIntegrationState.PhaseNone;
+    private long _shellCommands;
+    private long _shellFinishes;
+    private bool _shellCommandFinished; // the latest C has had its D
+    private int? _shellCommandExitCode; // of that D; a later D with no C before it does not replace it
+    private int? _shellExitCode;        // of the latest D of any kind
+    private long? _shellDurationMs;
+    private long? _shellAcceptedAtMs; // TickCount64 at the C of the running command, for a D that reports no duration
+
+    /// <summary>
+    /// Follows the OSC 133 marks of the stream, for snapshots (<see cref="TerminalStateSnapshot.Shell"/>). A client that
+    /// parses the stream keeps this itself; one that is given a snapshot in place of a stretch of it (a resync, or an
+    /// attach to a shell already at its prompt) has no other way to learn that a command ended, or where the prompt it
+    /// now shows begins.
+    /// <para>
+    /// The buffer's tracked marks are kept as a window's pane keeps them from the same callbacks, so that the snapshot
+    /// carries what that pane's buffer would hold had it parsed the same bytes: the output region is taken at
+    /// <c>C</c>, and both marks go at <c>D</c> (the parser itself sets the command-start mark at <c>B</c> and never
+    /// clears it). Nothing else in this process reads them.
+    /// </para>
+    /// </summary>
+    private void TrackShellIntegration()
+    {
+        _parser.OnPromptReady = () => _shellPhase = TerminalShellIntegrationState.PhasePrompt;
+        _parser.OnCommandStarted = _ => _shellPhase = TerminalShellIntegrationState.PhaseInput;
+        _parser.OnCommandAccepted = _ =>
+        {
+            _shellPhase = TerminalShellIntegrationState.PhaseRunning;
+            _shellCommands++;
+            _shellExitCode = null;
+            _shellCommandFinished = false;
+            _shellCommandExitCode = null;
+            _shellDurationMs = null;
+            _shellAcceptedAtMs = Environment.TickCount64;
+            _buffer.CommandOutputStartMark =
+                CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
+        };
+        _parser.OnCommandFinishedDetailed = (exitCode, durationMs) =>
+        {
+            _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+            _shellFinishes++;
+
+            // The last code a D carried since the latest C: a D without one (a shell may send a bare one) leaves the
+            // code a pane shows as it is, so it must not blank it here either.
+            _shellExitCode = exitCode ?? _shellExitCode;
+
+            // The first D after a C is that command's. A shell may send further ones with no C before them (one at
+            // every prompt): those are the latest completion, but not the command's result.
+            if (_shellAcceptedAtMs is long acceptedAt)
+            {
+                _shellCommandFinished = true;
+                _shellCommandExitCode = exitCode;
+
+                // A client that is handed this state in place of the D has no clock for the command: its own would run
+                // on to whenever it is resynchronised. So the duration is measured here when the D does not report one.
+                _shellDurationMs = durationMs ?? Math.Max(0, Environment.TickCount64 - acceptedAt);
+                _shellAcceptedAtMs = null;
+            }
+
+            _buffer.ClearTrackedShellMarks();
+        };
     }
 
     private readonly object _flightOwnersGate = new();
@@ -1743,8 +1825,11 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// </summary>
     private void Resync(IMuxFrameSink sink, bool announceExit, bool last = false)
     {
-        if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
-        EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
+        // At the exit the sink's callback has not come yet, and the lag is over all the same. Its wait is not cancelled
+        // here, though: the offer below takes that wait's place on the sink (IMuxFrameSink.OfferResync), so a connection
+        // that has stood still since the lag began goes on being timed from then. A sink that is dropped instead is told
+        // by Forget.
+        if (!_laggingSinks.Remove(sink, out (long Token, long FromOffset) lag)) return;
         if (BuildResyncFrame(sink, out long seq) is not { } frame) return;
 
         MuxOfferResult result;

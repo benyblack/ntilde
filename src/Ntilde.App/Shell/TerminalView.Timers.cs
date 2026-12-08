@@ -276,6 +276,7 @@ namespace Ntilde.Shell
             _metricsTimer.Stop();
             if (IsBellFlashActive) EndVisualFlash();
             CancelKittyAnimationWake();
+            CancelAwaitingSixelDrain();
 
             // And its glyph atlas and row pictures: the last draw operation still holding them disposes them (#644).
             _renderCaches.Release();

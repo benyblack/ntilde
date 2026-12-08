@@ -237,16 +237,24 @@ internal sealed class MuxServerConnection : IMuxFrameSink
         lock (_gate)
         {
             if (_closed || _closeAfterFlush) return MuxOfferResult.Refused;
+
+            // This offer answers whatever the session still waited to hear from this connection (the child's exit
+            // resynchronises a subscriber before its catch-up callback has come): that entry goes, and the snapshot,
+            // or the new entry, stands for the same wait. One wait, so it is timed from where it began: taking the old
+            // entry away first and starting anew would give a connection that has stood still since the lag began a
+            // whole further timeout.
+            bool waited = IsWaitedOnLocked;
+            RemoveCatchUpLocked(observer);
+            if (!waited) _waitingSinceTicks = Environment.TickCount64;
+
             if (final || _queuedResyncBytes == 0 || _queuedResyncBytes + frame.Length <= _server.Options.MaxQueuedSnapshotBytes)
             {
-                NoteWaitBeginsLocked();
                 _resyncFrames.Add(frame, observer); // before the enqueue: Account charges by it
                 EnqueueLocked(frame);
                 return MuxOfferResult.Accepted;
             }
 
             // No room means a resync snapshot is still queued, so a write is still to come and will find this entry.
-            NoteWaitBeginsLocked();
             _caughtUp.Enqueue((_enqueuedFrames, observer, token));
             return MuxOfferResult.Lagging;
         }
@@ -257,6 +265,12 @@ internal sealed class MuxServerConnection : IMuxFrameSink
     /// snapshot that is not written yet: from the refused frame until the snapshot that answers it is on the wire.
     /// </summary>
     private bool IsWaitedOnLocked => _caughtUp.Count > 0 || _resyncFrames.Values.Any(static observer => observer is not null);
+
+    /// <summary>Tests: when the wait a session has on this connection began (<see cref="Environment.TickCount64"/> units), or null when nobody waits on it.</summary>
+    internal long? WaitingSinceTicksForTest
+    {
+        get { lock (_gate) return IsWaitedOnLocked ? _waitingSinceTicks : null; }
+    }
 
     /// <summary>Caller holds <see cref="_gate"/>, before it adds what makes a session wait: a wait that begins now is timed from now, not from the last write of an idle connection.</summary>
     private void NoteWaitBeginsLocked()
@@ -310,12 +324,18 @@ internal sealed class MuxServerConnection : IMuxFrameSink
                 _resyncFrames[frame] = null;
             }
 
-            if (_caughtUp.Count == 0) return;
-            (long After, IMuxLagObserver Observer, long Token)[] kept = _caughtUp.Where(wait => !ReferenceEquals(wait.Observer, observer)).ToArray();
-            if (kept.Length == _caughtUp.Count) return;
-            _caughtUp.Clear();
-            foreach ((long After, IMuxLagObserver Observer, long Token) wait in kept) _caughtUp.Enqueue(wait); // still in order of After
+            RemoveCatchUpLocked(observer);
         }
+    }
+
+    /// <summary>Caller holds <see cref="_gate"/>: <paramref name="observer"/>'s entries leave <see cref="_caughtUp"/>; the others keep their order.</summary>
+    private void RemoveCatchUpLocked(IMuxLagObserver observer)
+    {
+        if (_caughtUp.Count == 0) return;
+        (long After, IMuxLagObserver Observer, long Token)[] kept = _caughtUp.Where(wait => !ReferenceEquals(wait.Observer, observer)).ToArray();
+        if (kept.Length == _caughtUp.Count) return;
+        _caughtUp.Clear();
+        foreach ((long After, IMuxLagObserver Observer, long Token) wait in kept) _caughtUp.Enqueue(wait); // still in order of After
     }
 
     /// <summary>The session could not resync this client (<see cref="IMuxFrameSink.DropAsTooSlow"/>): what it was before resync existed.</summary>

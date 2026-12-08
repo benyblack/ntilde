@@ -55,7 +55,9 @@ internal interface IMuxFrameSink
     /// the frame, it goes on lagging, and it tells <paramref name="observer"/> with <paramref name="token"/> when what
     /// it has queued is written, so the session can take a new snapshot then. <paramref name="final"/>: the session
     /// is ending and there is no later, so the sink takes the frame whatever room it has (or leaves, if it is gone);
-    /// it never answers <see cref="MuxOfferResult.Lagging"/>. Default: accept or leave.
+    /// it never answers <see cref="MuxOfferResult.Lagging"/>. The offer takes the place of any earlier wait of
+    /// <paramref name="observer"/> on this sink (the session does not cancel it first): a sink that times how long it
+    /// has been waited on goes on timing from when that wait began. Default: accept or leave.
     /// </summary>
     MuxOfferResult OfferResync(MuxOutboundFrame frame, IMuxLagObserver observer, long token, bool final = false) =>
         TryEnqueue(frame) ? MuxOfferResult.Accepted : MuxOfferResult.Refused;

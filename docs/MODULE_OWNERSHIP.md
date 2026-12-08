@@ -367,7 +367,10 @@ invariant changes.
   images retain cell-envelope sizing. The 256-placement/64 MiB admission budget spans
   deferred, live, retired and pinned owners. Actual disposal returns credit after
   the snapshot gate. Import stages bounded owners and revalidates after the decoder
-  callback. Export refuses a partial native snapshot when retained source is missing.
+  callback. It refuses only a set that exceeds the budget on its own: an image the
+  destination already shows keeps its owner, and a placement whose credit the outgoing
+  owners still hold waits for it (`AdmitAwaitingNativeSixels`) instead of being reserved
+  over the budget. Export refuses a partial native snapshot when retained source is missing.
   See the [layout and transfer contract](sixel-native-layout.md).
 - All read access requires holding `TerminalBuffer.Lock`; reads without the lock throw via `AssertLockHeld`
   Exception: `RuntimeForeground` and `RuntimeBackground` each read one immutable,
@@ -683,6 +686,7 @@ invariant changes.
 - **No `MuxClient` send blocks its caller** (Phase 5 spec R6): a frame that finds the send queue full waits in a per-client overflow that one pump drains in call order; more than `MuxClientOptions.MaxOverflowBytes` (8 MiB) behind a stalled link ends the connection (`send overflow`)
 - **`readScreen` replies are charged to the snapshot account**, never the stream budget, so reads never make a connection look like a slow client; an unsupported `readScreen` is null at the client, never an exception
 - **A client that offered `resync` lags instead of being dropped** (Phase 1 spec §7, 2026-12-04): when a session's output does not fit its output account, the subscriber stays attached and is sent nothing positioned in the stream (Output, FileTransfer, ResizeEvent) until a `Snapshot` frame with request id 0 has moved it forward to the session's state; the offset never moves back, and the snapshot always carries parser state. Resync snapshots have their own account, so they never make an attach's snapshot or a `readScreen` reply overflow. A lagging client whose connection takes no bytes for `LaggingClientStallTimeout` (2 min) is disconnected as `client_too_slow`
+- **A snapshot says where the stream left what a client's parser callbacks set** (Phase 1 spec §7, 2026-12-07): `Ntilde.VT` exports and imports the tracked OSC 133 marks as rows of the snapshot (`TerminalStateSnapshot.Shell`) and anchors them again with the importer's own scrollback generation, never the exporter's; `Ntilde.Mux` fills the command cycle (last mark, command count, last exit code) and the working directory (`cwd`) on the parse thread, and keeps the daemon buffer's marks as a pane does (output region at `C`, cleared at `D`); the App's pane raises the marks it missed through its parser's own callbacks after every restore. A state import changes `TerminalBuffer.ContentEpoch` under the write lock, and a selection is read only against the epoch it was made on
 - Exited, unattached sessions are reaped after `ReapGrace` (60 s); the daemon exits after `IdleExitAfter` (10 min) with no running session and no connection
 - **Attach modes are decided on the parse thread.** `IfUnattached` is checked inside the same
   attach control item that subscribes the sink, on the session's one parse thread — never on the

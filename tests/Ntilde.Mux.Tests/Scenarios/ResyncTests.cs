@@ -306,6 +306,55 @@ public sealed class ResyncTests
         }
     }
 
+    [Fact]
+    public async Task The_exit_that_resynchronises_a_waited_client_does_not_restart_its_stall_clock()
+    {
+        using var host = new MuxTestHost(
+            new MuxServerOptions { ClientSendBudgetBytes = Budget, LaggingClientStallTimeout = StallTimeout, ForceConPtyFiltering = false },
+            pipeCapacityBytes: Pipe);
+        MuxClient idle = await host.ConnectClientAsync();
+        Guid id = await MuxTestHost.SpawnAsync(idle);
+        MuxClient client = await host.ConnectClientAsync();
+        ClientPaneModel pane = await MuxTestHost.AttachPaneAsync(client, id);
+        using ManualResetEventSlim gate = Stall(pane);
+        try
+        {
+            EmitLines(host, id, 0, 4000);
+            await host.Mux(id).FlushAsync();
+            Assert.Equal(1, await host.Mux(id).LaggingSubscribersForTestAsync());
+
+            // The wait has begun: the one connection a session waits on says when.
+            MuxServerConnection waitedOn = Assert.Single(host.Server.ConnectionsForTest, connection => connection.WaitingSinceTicksForTest is not null);
+            long began = waitedOn.WaitingSinceTicksForTest!.Value;
+
+            // The shell ends at a later tick. Its exit resynchronises the subscriber at once, before the catch-up
+            // callback of that wait has come: the snapshot takes the wait's place, it does not begin a new one. Read
+            // from the connection's own record of the wait, so nothing here depends on when its sender last wrote.
+            await ClockAdvancesAsync();
+            host.Fake(id).Exit(0);
+            await host.Mux(id).FlushAsync();
+            Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync());
+            Assert.Equal(began, waitedOn.WaitingSinceTicksForTest); // still waited on, since the same tick
+
+            // And the stalled client is dropped on that clock, as before the exit.
+            long later = PastTheStallTimeout();
+            Assert.Equal(0, host.Server.DropStalledClients(later)); // noted
+            Assert.Equal(1, host.Server.DropStalledClients(later)); // dropped
+            Assert.True(idle.IsConnected);
+        }
+        finally
+        {
+            gate.Set();
+        }
+    }
+
+    /// <summary>Returns once <see cref="Environment.TickCount64"/> has moved on by more than its coarsest resolution.</summary>
+    private static Task ClockAdvancesAsync()
+    {
+        long from = Environment.TickCount64;
+        return TestWait.UntilAsync(() => Environment.TickCount64 >= from + 50, "the clock advanced");
+    }
+
     /// <summary>Long enough that no real pause in a test reaches it: the stall tests move the clock instead (<see cref="PastTheStallTimeout"/>).</summary>
     private static readonly TimeSpan StallTimeout = TimeSpan.FromHours(1);
 

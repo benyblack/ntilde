@@ -25,14 +25,15 @@ namespace Ntilde.VT
     /// sessions carry bounded SIXEL source and placement, and the bytes Kitty and iTerm2 images were
     /// sent as (#838), instead of pixels; the importer decodes them again.
     ///
-    /// <b>The OSC 133 shell-integration marks</b> (<c>TerminalBuffer</c>'s tracked command-start
-    /// and command-output-start marks, and the accepting-input flag). A mark is anchored by a
-    /// <c>ScrollbackPages.Generation</c> value, which is a process-local epoch: the number means
-    /// nothing in the importing process, so a transferred mark would resolve to an arbitrary row
-    /// or to none. They are also the one piece of excluded state that repairs itself - the next
-    /// <c>OSC 133;B</c> the shell emits re-arms them, which for an interactive shell is the next
-    /// prompt. Carrying a process-local anchor to buy back less than one prompt of accuracy is
-    /// the wrong trade, so <see cref="TerminalBuffer.ImportState"/> clears them instead.
+    /// <b>The process-local anchor of an OSC 133 mark.</b> A tracked mark is anchored by a
+    /// <c>ScrollbackPages.Generation</c> value and an absolute row, a process-local epoch and a
+    /// count of that process's evictions: neither means anything in the importing process, so
+    /// neither is carried. The marks themselves are (<see cref="Shell"/>), as a row of the
+    /// snapshot, and <see cref="TerminalBuffer.ImportState"/> anchors them again with the
+    /// importer's own generation. They used to be dropped, on the ground that the next
+    /// <c>OSC 133;B</c> re-arms them; a mux client that is resynchronised by snapshot at a prompt
+    /// has no next <c>B</c> until the user runs something, and had no mark for that prompt. The
+    /// kitty click-prompt region and the prompt-part marks are still not carried.
     /// </remarks>
     public sealed class TerminalStateSnapshot
     {
@@ -173,6 +174,122 @@ namespace Ntilde.VT
         [JsonPropertyName("iterm_images"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<TerminalITermImageState>? ITermImages { get; set; }
 
+        /// <summary>
+        /// The OSC 133 state at the cut: the buffer's tracked marks in the snapshot's own row numbering, and the
+        /// lifecycle facts the caller adds. Absent when there is none to carry (no shell integration, or an exporter
+        /// from before it was carried), in which case an import clears the destination's marks.
+        /// </summary>
+        [JsonPropertyName("shell"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TerminalShellIntegrationState? Shell { get; set; }
+
+        /// <summary>
+        /// The working directory the stream last reported (OSC 7, OSC 633 <c>P;Cwd=</c>), as the exporter's parser
+        /// raised it. Left for the caller to fill, as <see cref="Parser"/> is: the parser raises a callback and keeps
+        /// no copy. Null when the stream reported none, or the exporter does not carry it.
+        /// </summary>
+        [JsonPropertyName("cwd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? WorkingDirectory { get; set; }
+    }
+
+    /// <summary>
+    /// OSC 133 shell-integration state at a snapshot's cut.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The three buffer-owned members (<see cref="CommandStart"/>, <see cref="CommandOutputStart"/>,
+    /// <see cref="IsAcceptingCommandInput"/>) are written by <see cref="TerminalBuffer.ExportState(int)"/> and applied
+    /// by <see cref="TerminalBuffer.ImportState"/>. A mark travels as a row in the snapshot's numbering, never as the
+    /// exporter's <c>ScrollbackPages.Generation</c> and absolute row, which mean nothing in another process: the
+    /// importer anchors it again with its own.
+    /// </para>
+    /// <para>
+    /// The lifecycle members (<see cref="Phase"/>, <see cref="Commands"/>, <see cref="ExitCode"/>,
+    /// <see cref="DurationMs"/>) are left for the caller to fill, as <see cref="TerminalStateSnapshot.Parser"/> is.
+    /// The buffer does not track them, and an import ignores them: they are for a host that must bring its own
+    /// command bookkeeping in step with a stream it did not parse.
+    /// </para>
+    /// </remarks>
+    public sealed class TerminalShellIntegrationState
+    {
+        /// <summary>No lifecycle mark has been seen (or the exporter does not say).</summary>
+        public const int PhaseNone = 0;
+
+        /// <summary>The last lifecycle mark was <c>A</c>: a prompt is being printed.</summary>
+        public const int PhasePrompt = 1;
+
+        /// <summary>The last lifecycle mark was <c>B</c>: the shell waits in its line editor.</summary>
+        public const int PhaseInput = 2;
+
+        /// <summary>The last lifecycle mark was <c>C</c>: a command is running.</summary>
+        public const int PhaseRunning = 3;
+
+        /// <summary>The last lifecycle mark was <c>D</c>: a command finished and no prompt has followed.</summary>
+        public const int PhaseFinished = 4;
+
+        /// <summary>The tracked <c>OSC 133;B</c> mark, when the snapshot's rows still hold its line.</summary>
+        [JsonPropertyName("start"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TerminalShellMarkState? CommandStart { get; set; }
+
+        /// <summary>Where the running command's output began, when the snapshot's rows still hold that line.</summary>
+        [JsonPropertyName("output"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TerminalShellMarkState? CommandOutputStart { get; set; }
+
+        /// <summary><c>TerminalBuffer.IsAcceptingCommandInput</c> at the cut.</summary>
+        [JsonPropertyName("input"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool IsAcceptingCommandInput { get; set; }
+
+        /// <summary>One of the <c>Phase*</c> constants: the last lifecycle mark (A, B, C or D) the stream carried.</summary>
+        [JsonPropertyName("phase"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int Phase { get; set; }
+
+        /// <summary>
+        /// How many <c>C</c> marks the stream has carried. Two snapshots of one session with the same count are in
+        /// the same command; a larger count says how many commands started in between.
+        /// </summary>
+        [JsonPropertyName("commands"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long Commands { get; set; }
+
+        /// <summary>
+        /// How many <c>D</c> marks the stream has carried. A shell may send one with no <c>C</c> before it (an empty
+        /// line, a prompt hook that always reports), so this is counted on its own: a larger count than a reader has
+        /// seen says a completion passed that <see cref="Commands"/> does not show.
+        /// </summary>
+        [JsonPropertyName("finishes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long Finishes { get; set; }
+
+        /// <summary>
+        /// Whether the latest command (the latest <c>C</c>) has had its <c>D</c>. With <see cref="CommandExitCode"/> and
+        /// <see cref="DurationMs"/> it is that command's own result, which a later <c>D</c> with no <c>C</c> before it
+        /// does not replace: <see cref="ExitCode"/> is where that one shows.
+        /// </summary>
+        [JsonPropertyName("cmd_done"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool CommandFinished { get; set; }
+
+        /// <summary>The exit code of the <c>D</c> that ended the latest command; null until it has one, or when it carried none.</summary>
+        [JsonPropertyName("cmd_exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? CommandExitCode { get; set; }
+
+        /// <summary>The last exit code a <c>D</c> of any kind has carried since the latest <c>C</c>; null while a command runs, or when none carried one.</summary>
+        [JsonPropertyName("exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? ExitCode { get; set; }
+
+        /// <summary>
+        /// How long the command that <c>D</c> ended took, in milliseconds: what the <c>D</c> reported, or else what the
+        /// exporter measured from its <c>C</c>. Null when neither is known (a <c>D</c> with no <c>C</c> before it).
+        /// </summary>
+        [JsonPropertyName("duration_ms"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? DurationMs { get; set; }
+    }
+
+    /// <summary>
+    /// One tracked mark in a snapshot. <see cref="Row"/> counts from the first exported scrollback row (main screen),
+    /// or from the top of the alternate screen (<see cref="IsAltScreen"/>).
+    /// </summary>
+    public sealed class TerminalShellMarkState
+    {
+        [JsonPropertyName("row")] public int Row { get; set; }
+        [JsonPropertyName("col")] public int Column { get; set; }
+        [JsonPropertyName("alt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IsAltScreen { get; set; }
     }
 
     /// <summary>A retained Kitty image: what was sent, and the size its header declared.</summary>

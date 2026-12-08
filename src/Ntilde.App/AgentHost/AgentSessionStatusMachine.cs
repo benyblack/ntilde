@@ -116,13 +116,22 @@ namespace Ntilde.AgentHost
             });
         }
 
-        public void NotifyCommandFinished(int? exitCode)
+        public void NotifyCommandFinished(int? exitCode) => NotifyCommandFinished(exitCode, measure: true, knownDuration: null);
+
+        /// <summary>
+        /// A completion that is not happening now (a host replays it after it skipped the output that held it, or it ends
+        /// a command the host found already running): it is not timed from this machine's own clock. It carries
+        /// <paramref name="duration"/> when the host knows the command's, and none otherwise.
+        /// </summary>
+        public void NotifyCommandFinishedUntimed(int? exitCode, TimeSpan? duration) => NotifyCommandFinished(exitCode, measure: false, knownDuration: duration);
+
+        private void NotifyCommandFinished(int? exitCode, bool measure, TimeSpan? knownDuration)
         {
             RunUnderGate(now =>
             {
                 _precise = true;
                 _commandInFlight = false;
-                var duration = _commandStartedAt.HasValue ? now - _commandStartedAt.Value : (TimeSpan?)null;
+                var duration = !measure ? knownDuration : _commandStartedAt.HasValue ? now - _commandStartedAt.Value : (TimeSpan?)null;
                 _commandStartedAt = null;
                 var events = new List<AgentSessionStatusEvent>
                 {
