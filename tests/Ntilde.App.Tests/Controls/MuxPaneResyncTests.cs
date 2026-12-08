@@ -713,6 +713,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, snapshot));
         Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the reconciliation started");
         Task reset = Task.Run(() => _pane.ResetStreamStateForTest());
+        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
         Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the reconciliation");
 
         release.Set();
@@ -877,9 +878,18 @@ public sealed class MuxPaneResyncTests : IDisposable
         MuxClientSession s = StartPane();
         _pane!.ResetStreamStateForTest();
 
-        // Output of another session than the pane's, still being parsed when the pane moved on.
-        _pane.ProcessAsSessionForTest(new FakeTerminalSession(), PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n");
+        var finished = new List<int?>();
+        int started = 0;
+        _pane.CommandFinished += (_, code) => finished.Add(code);
+        _pane.CommandStarted += _ => started++;
+
+        // Output of another session than the pane's, still being parsed when the pane moved on: not counted, and not
+        // delivered either (the snapshot of the next stream would raise it again).
+        _pane.ProcessAsSessionForTest(new FakeTerminalSession(), PromptStart + "$ " + PromptEnd + "x" + Accepted + "\r\n\u001b]133;D;3\u0007");
+        Dispatcher.UIThread.RunJobs();
         Assert.Equal(0, _pane.ShellSeqForTest);
+        Assert.Empty(finished);
+        Assert.Equal(0, started);
 
         // The pane's own session's marks count.
         _pane.ProcessAsSessionForTest(s, PromptStart + "$ " + PromptEnd);
@@ -929,6 +939,22 @@ public sealed class MuxPaneResyncTests : IDisposable
         });
 
         Assert.NotEqual(generation, tracker.GenerationForTest); // the tracker follows the command again
+    }
+
+    [AvaloniaFact]
+    public void An_explicitly_empty_title_in_skipped_output_is_restored_and_a_title_never_asked_for_is_not_invented()
+    {
+        MuxClientSession s = StartPane();
+        Assert.Null(_pane!.CurrentOscTitle);
+
+        // No title was ever requested: the parser's empty title is the default, and the pane's unset one stays unset.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(_pane.CurrentOscTitle);
+
+        // An empty title was requested (and skipped): the pane has it, as it would have from the callback.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = true });
+        PumpUntil(() => _pane.CurrentOscTitle == string.Empty, "the explicitly empty title was restored");
     }
 
     [AvaloniaFact]

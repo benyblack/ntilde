@@ -236,6 +236,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   that does not know a member skips it, and a payload without it restores as before.
   *Title:* from the parser state the snapshot already had (`AnsiParserState.WindowTitle`); a title longer
   than the parser retains (8 Ki characters) is not in it, and the tab keeps its old one until the next title.
+  Whether a title was requested at all (`title_set`) travels with it, since the parser's title is empty both
+  for no request and for an explicitly empty one.
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
   directory, applied to the new stream after every reconnect (what the parser last reported before the
   pane let go may never have reached the UI). `sessionChanged` reports the same value but is coalesced and not positioned in the
@@ -273,8 +275,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   the events the lifecycle tracker hands to Command Assist's dispatcher carry the stream id they were
   raised under, and are dropped when they run only if the pane has learned another shell's id by then:
   a reconnect to the same shell keeps what was queued, whose marks the pane has already counted. A
-  mark callback of a parser that is still parsing for a session the pane has let go of does not advance
-  the count. A command the pane followed in
+  mark callback of a parser that is still parsing for a session the pane has let go of is neither counted
+  nor delivered (the next snapshot raises it). A command the pane followed in
   another shell (a different `stream`) ends in the agent status when the new stream is seen. The id goes out before the shell's first mark too, so a
   snapshot of any session carries a `shell` member with at least `stream`. A replayed `D` reads no output and no directory for the failure insight (the snapshot's directory is a later one)
   (the grid no longer holds it) and uses the command text read at that `D`, not a later replayed

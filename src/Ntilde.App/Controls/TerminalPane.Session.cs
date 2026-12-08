@@ -377,25 +377,23 @@ namespace Ntilde.Controls
             };
             Parser.OnPromptReady += () =>
             {
-                if (!CallbackIsFromRetiredSession)
-                {
-                    _shellPhase = TerminalShellIntegrationState.PhasePrompt;
-                    _shellSeq++;
-                }
-
+                // A retired session's parser may still be parsing when the pane reconnects: its marks are neither counted nor
+                // delivered (the reconnect's snapshot says where that stream stands, and replays whatever it holds above the
+                // count), so no mark is delivered that the next snapshot would raise again.
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhasePrompt;
+                _shellSeq++;
                 NoteShellIntegrationMarkObserved();
                 _shellLifecycleTracker?.HandlePromptReady();
                 _agentRegistration?.StatusMachine.NotifyPromptReady();
             };
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
-                if (!CallbackIsFromRetiredSession)
-                {
-                    _shellPhase = TerminalShellIntegrationState.PhaseRunning;
-                    _shellSeq++;
-                    _commandOpen = true;
-                    _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
-                }
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhaseRunning;
+                _shellSeq++;
+                _commandOpen = true;
+                _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
 
                 NoteShellIntegrationMarkObserved();
 
@@ -468,11 +466,9 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandStarted += mark =>
             {
-                if (!CallbackIsFromRetiredSession)
-                {
-                    _shellPhase = TerminalShellIntegrationState.PhaseInput;
-                    _shellSeq++;
-                }
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhaseInput;
+                _shellSeq++;
 
                 // OSC 133;B == prompt end / start of user input. The mark position is the
                 // anchor Command Assist uses to read the live command line out of the grid.
@@ -499,6 +495,7 @@ namespace Ntilde.Controls
             };
             Parser.OnCommandFinished += exitCode =>
             {
+                if (CallbackIsFromRetiredSession) return;
                 // A replayed D, or the real D of a command a restore found running, is not timed from this pane's
                 // clock: the agent status carries the daemon's duration for that command when there is one.
                 // The real D of a command a restore found running may report its own duration, which only the detailed
@@ -588,12 +585,10 @@ namespace Ntilde.Controls
                 // the whole run of the command, including the submission edge that Phase 1c reads
                 // the final command text on. GridQueryReader.MaxSpanRows stays as a backstop for
                 // shells that emit B without a matching D, but it is no longer the only guard.
-                if (!CallbackIsFromRetiredSession)
-                {
-                    _shellPhase = TerminalShellIntegrationState.PhaseFinished;
-                    _shellSeq++;
-                    _commandOpen = false;
-                }
+                if (CallbackIsFromRetiredSession) return;
+                _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+                _shellSeq++;
+                _commandOpen = false;
                 NoteShellIntegrationMarkObserved();
 
                 // The output region ends here too. OnCommandFinished (above, same OSC 133;D)

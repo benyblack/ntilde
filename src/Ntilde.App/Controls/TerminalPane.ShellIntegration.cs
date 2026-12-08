@@ -359,9 +359,12 @@ namespace Ntilde.Controls
             // before this restore was posted before this, and every later one is posted after.
             if (snapshot.Parser?.WindowTitle is string title) // null: longer than the parser retains, so unknown here
             {
+                // A stream that asked for a title (even an empty one) has one, which an unset title is not: it differs from "".
+                bool requested = snapshot.TitleRequested;
                 this.Dispatcher.Post(() =>
                 {
-                    if (!IsCurrentMux(source) || string.Equals(CurrentOscTitle ?? string.Empty, title, StringComparison.Ordinal)) return;
+                    if (!IsCurrentMux(source)) return;
+                    if (requested ? string.Equals(CurrentOscTitle, title, StringComparison.Ordinal) : string.Equals(CurrentOscTitle ?? string.Empty, title, StringComparison.Ordinal)) return;
                     CurrentOscTitle = title;
                     TitleChanged?.Invoke(this, title);
                 });

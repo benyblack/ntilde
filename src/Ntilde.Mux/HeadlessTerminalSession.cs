@@ -221,6 +221,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _sessionChangedIntervalMs = (long)Math.Max(0, options.SessionChangedInterval.TotalMilliseconds);
         _parser.OnTitleChanged = title =>
         {
+            _titleRequested = true; // even an empty one, and one the host already shows: a snapshot says a title was asked for
             if (title == _title) return; // a shell re-sending its title at every prompt is no change
             Volatile.Write(ref _title, title);
             MarkSessionChanged();
@@ -674,6 +675,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // (an attach, and a resync above all): the directory the shell last reported, and where the shell is in its
         // command cycle. Taken with the rest, between two chunks, so all of it describes one stream position.
         snapshot.WorkingDirectory = Cwd;
+        snapshot.TitleRequested = _titleRequested;
         // The stream's id goes out before its first mark, so that a client attached to a shell that has not yet sent one
         // can still tell it from the fresh shell a daemon restart starts under the same session id.
         TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
@@ -697,6 +699,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
 
     // The OSC 133 lifecycle marks the stream carried, parse thread only (the parser's mark callbacks): see TrackShellIntegration.
     private const int MaxShellMarks = 32;
+    private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
     private readonly Guid _shellStreamId = Guid.NewGuid(); // this shell's stream: a session id can outlive it
     private long _shellSeq;
     private readonly List<TerminalShellLifecycleMark> _shellMarks = new();

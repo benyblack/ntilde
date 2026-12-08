@@ -53,6 +53,17 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
+    public async Task The_snapshot_says_whether_a_title_was_ever_requested_even_an_empty_one()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            Assert.False((await SnapshotAfterAsync(mux, fake, "plain output\r\n")).TitleRequested);
+            Assert.True((await SnapshotAfterAsync(mux, fake, "\u001b]2;\u0007")).TitleRequested);
+        }
+    }
+
+    [Fact]
     public async Task The_snapshot_carries_the_directory_the_shell_last_reported()
     {
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
