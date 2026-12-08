@@ -327,9 +327,10 @@ jobs:
           "$py" -I scripts/perf/test_perf_helpers.py
           node scripts/perf/lease-release.test.mjs
 
+      # This job's terminfo gate reserves `node --test` for terminfo work.
       - name: Test the Pi Agent Inbox extension
         if: matrix.shard == 'rest' && matrix.os == 'ubuntu-latest'
-        run: node --test examples/pi/ntilde-inbox.test.mjs
+        run: node examples/pi/ntilde-inbox.test.mjs
 
       - name: Self-test the pinned terminfo triage inventory
         if: matrix.shard == 'rest' && needs.terminfo_detect.outputs.run != 'false'
