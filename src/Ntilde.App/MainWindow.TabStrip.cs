@@ -40,7 +40,7 @@ namespace Ntilde
         private static readonly TimeSpan TabHeaderScrollDuration = TimeSpan.FromMilliseconds(150);
 
         // Stable keys for the command rows; tab rows use their TabItem as the key.
-        private enum TabListAction { Rename, CopyTitle, CloseCurrent, CloseOthers, Pin, Protect }
+        private enum TabListAction { Sessions, Rename, CopyTitle, CloseCurrent, CloseOthers, Pin, Protect }
         internal const double MinimumTabHeaderRightReserve = 440;
         internal const double MacOsTrafficLightReserve = 92;
         internal const double TabHeaderViewportPadding = 16;
@@ -1006,7 +1006,16 @@ namespace Ntilde
             if (tabs.Items.Count > 0)
             {
                 desired.Add(flyout.Items.OfType<Separator>().FirstOrDefault() ?? new Separator());
+            }
 
+            Item(TabListAction.Sessions, "Terminal Sessions…", async (_, _) =>
+            {
+                flyout.Hide();
+                await AttachToMuxSessionAsync(showWhenDisabled: true);
+            });
+
+            if (tabs.Items.Count > 0)
+            {
                 Item(TabListAction.Rename, "Rename Current Tab...", async (_, __) => await RenameSelectedTabAsync());
 
                 Item(TabListAction.CopyTitle, "Copy Tab Title", async (_, __) => await CopySelectedTabTitleAsync());
