@@ -1,4 +1,5 @@
 using Ntilde.Mux;
+using Ntilde.Pty;
 using Ntilde.Shell;
 using Ntilde.VT;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
@@ -244,8 +245,30 @@ namespace Ntilde.Controls
         /// <summary>The directory this pane's parser last reported (OSC 7), parse thread: a snapshot's is applied when it differs.</summary>
         private string? _streamWorkingDirectory;
 
+        /// <summary>
+        /// The session a restore is applying a directory for, while it does (the delivery thread): the callback binds its
+        /// UI update to it, not to whichever session the pane has by the time the callback reads <see cref="Session"/>.
+        /// </summary>
+        [ThreadStatic] private static ITerminalSession? t_restoringSession;
+
+        /// <summary>
+        /// The command that runs at a restore is one the pane may never have heard start: its text is not known, and its
+        /// failure insight must not take the text of whatever command the pane remembers or hears next. Consumed at the
+        /// next <c>D</c> (parse thread).
+        /// </summary>
+        private bool _restoredCommandTextUnknown;
+
         internal void ReconcileStreamStateForTest(MuxClientSession source, TerminalStateSnapshot snapshot) =>
             ReconcileStreamState(source, Parser!, Buffer!, snapshot);
+
+        internal bool RestoredCommandTextUnknownForTest => _restoredCommandTextUnknown;
+
+        internal void RaiseDirectoryAsRestoreForTest(ITerminalSession restoring, string cwd)
+        {
+            t_restoringSession = restoring;
+            try { Parser!.OnWorkingDirectoryChanged?.Invoke(cwd); }
+            finally { t_restoringSession = null; }
+        }
 
         /// <summary>
         /// Parse thread, right after a snapshot was restored into this pane's buffer and parser: the tab title, the
@@ -274,13 +297,13 @@ namespace Ntilde.Controls
             if (snapshot.Parser?.WindowTitle is string title) // null: longer than the parser retains, so unknown here
             {
                 // A stream that asked for a title (even an empty one) has one, which an unset title is not: it differs from "".
-                bool requested = snapshot.TitleRequested;
+                // The pane's title is unset (null) when none was requested, and an explicitly empty one is "".
+                string? target = snapshot.TitleRequested || title.Length > 0 ? title : null;
                 this.Dispatcher.Post(() =>
                 {
-                    if (!IsCurrentMux(source)) return;
-                    if (requested ? string.Equals(CurrentOscTitle, title, StringComparison.Ordinal) : string.Equals(CurrentOscTitle ?? string.Empty, title, StringComparison.Ordinal)) return;
-                    CurrentOscTitle = title;
-                    TitleChanged?.Invoke(this, title);
+                    if (!IsCurrentMux(source) || string.Equals(CurrentOscTitle, target, StringComparison.Ordinal)) return;
+                    CurrentOscTitle = target;
+                    TitleChanged?.Invoke(this, target ?? string.Empty); // an empty one clears the tab's title, as a live one does
                 });
             }
 
@@ -288,13 +311,19 @@ namespace Ntilde.Controls
             // with what the parser last reported, which is nothing after a reconnect: the snapshot's is applied then.
             if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
             {
-                parser.OnWorkingDirectoryChanged?.Invoke(cwd);
+                t_restoringSession = source;
+                try { parser.OnWorkingDirectoryChanged?.Invoke(cwd); }
+                finally { t_restoringSession = null; }
             }
 
             // A command that runs at the snapshot has the output region the daemon took at its C, which this pane may never
             // have heard (its C fell in skipped output): the text the pane remembers is then some earlier command's, and
             // must not be paired with that region's output by a failure insight. Whose it is cannot be told here.
-            if (buffer.CommandOutputStartMark is not null) _lastRelevantCommandText = null;
+            if (buffer.CommandOutputStartMark is not null)
+            {
+                _lastRelevantCommandText = null;
+                _restoredCommandTextUnknown = true;
+            }
 
             if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
             {

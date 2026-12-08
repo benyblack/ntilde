@@ -13,7 +13,9 @@ using Ntilde.Controls;
 using Ntilde.Mux;
 using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Tests.Support;
+using Ntilde.Shell;
 using Ntilde.Shell.Mux;
+using Ntilde.Tests;
 using Ntilde.Tests.Shell.Mux;
 using Ntilde.VT;
 using Ntilde.VT.Tests.StateTransfer;
@@ -79,10 +81,20 @@ public sealed class MuxPaneResyncTests : IDisposable
 
     private static T OffThread<T>(Func<Task<T>> work) => Task.Run(work).GetAwaiter().GetResult();
 
-    private MuxClientSession StartPane()
+    private MuxClientSession StartPane(bool commandAssist = false)
     {
         _pane = new TerminalPane();
-        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        if (commandAssist)
+        {
+            // Command Assist on, shell integration on (the default): what a user has.
+            _pane.CommandAssistServices = TestCommandAssistServices.Instance;
+            _pane.ApplySettings(new TerminalSettings { CommandAssistEnabled = true, CommandAssistHistoryEnabled = true });
+        }
+        else
+        {
+            PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        }
+
         _pane.SessionFactory = _factory;
         _pane.CreateAndWireParser();
         _pane.InitializeSessionCore("scripted", string.Empty, profile: null, cols: 80, rows: 24);
@@ -268,6 +280,56 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_directory_applied_by_a_restore_is_bound_to_the_session_it_was_restored_for()
+    {
+        MuxClientSession s = StartPane();
+        string? before = _pane!.CurrentWorkingDirectory;
+
+        // The restoring session is not the one the pane has by the time the callback reads it: the update is dropped.
+        _pane.RaiseDirectoryAsRestoreForTest(new FakeTerminalSession(), "/srv/the-old-session");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(before, _pane.CurrentWorkingDirectory);
+
+        _pane.RaiseDirectoryAsRestoreForTest(s, "/srv/the-new-session");
+        PumpUntil(() => _pane.CurrentWorkingDirectory is { } cwd && cwd.EndsWith("the-new-session", StringComparison.Ordinal), "the pane's own session's directory applied");
+    }
+
+    [AvaloniaFact]
+    public void The_command_that_runs_at_a_restore_is_told_to_its_failure_insight_as_one_with_no_known_text()
+    {
+        MuxClientSession s = StartPane();
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "first");
+        Settle(s.Id);
+        Assert.False(_pane!.RestoredCommandTextUnknownForTest);
+
+        // A command that runs at the snapshot, whose start the pane never heard.
+        FloodThenEmitUnseen(s.Id, Accepted + "\r\nbuilding\r\n");
+        ReleaseAndSettle(s);
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        // Its end (parsed by the pane itself) consumes that.
+        Emit(s.Id, "\u001b]133;D;1\u0007");
+        Settle(s.Id);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_restored_prompt_is_a_prompt_to_Command_Assist_with_its_gate_on()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        _pane!.ArmShellIntegrationTracker();
+        Assert.False(_pane.HasObservedShellIntegrationMarkForTest); // the pane never heard a mark: the shell sent them while it lagged
+
+        FloodThenEmitUnseen(s.Id, PromptStart + "$ " + PromptEnd + "next");
+        ReleaseAndSettle(s);
+
+        // The B the pane raises after the restore is what tells Command Assist the session is instrumented, and the
+        // buffer's mark and input window are what it reads the command line from.
+        PumpUntil(() => _pane.HasObservedShellIntegrationMarkForTest, "Command Assist learned the session is instrumented");
+        PumpUntil(() => _pane.TryReadGatedAssistQuerySnapshotForTest() is { } query && query.Text == "next", "the gated query reads the restored command line");
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();
@@ -352,5 +414,11 @@ public sealed class MuxPaneResyncTests : IDisposable
         // An empty title was requested (and skipped): the pane has it, as it would have from the callback.
         _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = true });
         PumpUntil(() => _pane.CurrentOscTitle == string.Empty, "the explicitly empty title was restored");
+
+        // A pane with a title that finds a shell which never asked for one has none (unset, not empty).
+        _pane.Parser!.Process("\u001b]2;a title\u0007");
+        PumpUntil(() => _pane.CurrentOscTitle == "a title", "the pane's own title");
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
+        PumpUntil(() => _pane.CurrentOscTitle is null, "the unset title was restored as unset");
     }
 }

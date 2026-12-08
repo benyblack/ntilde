@@ -323,7 +323,7 @@ namespace Ntilde.Controls
             {
                 _streamWorkingDirectory = cwd;
                 _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
-                ITerminalSession? reportedBy = Session;
+                ITerminalSession? reportedBy = t_restoringSession ?? Session;
                 this.Dispatcher.Post(() =>
                 {
                     // Not after the pane let go of the session that reported it (a reconnect): the next one says its own.
@@ -473,6 +473,11 @@ namespace Ntilde.Controls
                 string? outputTail = TryCaptureFailureOutputTail(exitCode);
                 _lastFailureOutputTailForTest = outputTail;
 
+                // The command that ran at a restore has no text this pane knows (_restoredCommandTextUnknown): its failure
+                // insight is told so, and is not left to read whatever text the pane holds when the post below runs.
+                bool textUnknown = _restoredCommandTextUnknown;
+                _restoredCommandTextUnknown = false;
+
                 this.Dispatcher.Post(() =>
                 {
                     if (exitCode.HasValue)
@@ -481,7 +486,7 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    _ = HandleCommandAssistCompletionAsync(exitCode, outputTail);
+                    _ = HandleCommandAssistCompletionAsync(exitCode, outputTail, commandText: null, commandTextKnown: textUnknown);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>

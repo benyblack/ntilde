@@ -380,10 +380,11 @@ namespace Ntilde.VT
 
             // The row as it is addressed now (evictions since the mark was taken moved it up), then counted from the
             // first row the snapshot carries.
-            // One past the last row is a position too: an output region that starts below a command line on the
-            // bottom row has no row yet (CommandOutputReader.TryCaptureOutputStart).
+            // One past the last row is a position too, but only for the output region: one that starts below a command line
+            // on the bottom row has no row yet (CommandOutputReader.TryCaptureOutputStart). A command-input mark names a
+            // prompt cell, and there is none there.
             long row = live.AbsoluteRow - _scrollback.TotalRowsEvicted - snapshot.ScrollbackRowsDropped;
-            if (row > (long)snapshot.ScrollbackRowCount + Rows) return null;
+            if (row > (long)snapshot.ScrollbackRowCount + Rows - (clampToFirstRow ? 0 : 1)) return null;
             if (row < 0) return clampToFirstRow ? new TerminalShellMarkState { Row = 0, Column = 0 } : null;
             return new TerminalShellMarkState { Row = (int)row, Column = live.Column };
         }
@@ -420,7 +421,7 @@ namespace Ntilde.VT
             }
 
             long row = (long)mark.Row - expiredRows;
-            if (row > (long)_scrollback.Count + Rows) return null; // one past the end is a position, as on export
+            if (row > (long)_scrollback.Count + Rows - (clampToFirstRow ? 0 : 1)) return null; // one past the end is a position for the output region only, as on export
             int column = mark.Column;
             if (row < 0)
             {

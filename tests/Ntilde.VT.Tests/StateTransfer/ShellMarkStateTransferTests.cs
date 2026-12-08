@@ -303,4 +303,23 @@ public class ShellMarkStateTransferTests
         var fresh = new SelectionState { Start = (0, 0), End = (0, 16), IsActive = true, ContentEpoch = target.ContentEpoch };
         using (var current = target.CaptureRenderSnapshot(Request(fresh), out _)) Assert.True(current.SelectionRows.Length > 0);
     }
+
+    [Fact]
+    public void A_command_input_mark_one_row_past_the_buffer_is_refused_and_an_output_region_there_is_kept()
+    {
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process(Prompt + "cmd" + "\u001b]133;C\u0007");
+        TerminalStateSnapshot snapshot = SnapshotOf(source, parser);
+        TerminalShellIntegrationState shell = snapshot.Shell ?? new TerminalShellIntegrationState();
+        snapshot.Shell = shell;
+        int pastTheEnd = snapshot.ScrollbackRowCount + snapshot.Rows;
+        shell.CommandStart = new TerminalShellMarkState { Row = pastTheEnd, Column = 0 };
+        shell.CommandOutputStart = new TerminalShellMarkState { Row = pastTheEnd, Column = 0 };
+
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+
+        Assert.Null(target.CommandStartMark);            // no prompt cell there
+        Assert.NotNull(target.CommandOutputStartMark);   // an output region may start below the bottom row
+    }
 }

@@ -969,7 +969,7 @@ namespace Ntilde.Controls
         /// <summary>The tail captured for the last failing command. Test seam; see the field.</summary>
         internal string? LastFailureOutputTailForTest => _lastFailureOutputTailForTest;
 
-        internal async Task HandleCommandAssistCompletionAsync(int? exitCode, string? outputTail = null)
+        internal async Task HandleCommandAssistCompletionAsync(int? exitCode, string? outputTail = null, string? commandText = null, bool commandTextKnown = false)
         {
             if (!EnsureCommandAssistInitialized())
             {
@@ -994,7 +994,9 @@ namespace Ntilde.Controls
                 return;
             }
 
-            string commandText = _lastRelevantCommandText?.Trim() ?? string.Empty;
+            // The text the caller read at the D, when it says it did (even a deliberate none): what the field holds by now may be
+            // a later command's.
+            commandText = (commandTextKnown ? commandText : _lastRelevantCommandText)?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(commandText))
             {
                 return;
