@@ -667,7 +667,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             shell.Sequence = _shellSeq;
             shell.Marks = _shellMarks.ConvertAll(static mark => new TerminalShellLifecycleMark
             {
-                Sequence = mark.Sequence, Kind = mark.Kind, ExitCode = mark.ExitCode, DurationMs = mark.DurationMs,
+                Sequence = mark.Sequence,
+                Kind = mark.Kind,
+                ExitCode = mark.ExitCode,
+                DurationMs = mark.DurationMs,
             });
             shell.LostThrough = _shellMarksLostThrough;
             shell.ExitCode = _shellExitCode;
