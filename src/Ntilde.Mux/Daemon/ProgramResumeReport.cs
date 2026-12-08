@@ -5,7 +5,8 @@ using Ntilde.Mux.Contracts;
 namespace Ntilde.Mux.Daemon;
 
 /// <summary>A verified OSC 7577 report. A null argv clears the reporting process's record.</summary>
-internal sealed record ProgramResumeReport(int Pid, long Timestamp, string[]? Argv, string? WorkingDirectory)
+internal sealed record ProgramResumeReport(int Pid, long Timestamp, string[]? Argv, string? WorkingDirectory,
+    MuxPendingQuestion? Question = null, bool ClearQuestion = false)
 {
     internal const string TokenVariable = "OSC7577_TOKEN";
     private const int MaxBodyLength = 8192;
@@ -71,7 +72,7 @@ internal sealed record ProgramResumeReport(int Pid, long Timestamp, string[]? Ar
         if (!valid || fields.ContainsKey("clear")) return clear;
 
         if (fields.TryGetValue("need", out string? needs) &&
-            needs.Split(',').Any(key => key is not ("pid" or "time" or "mac" or "argv" or "cwd" or "clear" or "need")))
+            needs.Split(',').Any(key => key is not ("pid" or "time" or "mac" or "argv" or "cwd" or "clear" or "need" or "qstate" or "qid" or "question")))
             return clear;
 
         if (!fields.TryGetValue("argv", out string? encodedArgv)) return clear;
@@ -91,7 +92,17 @@ internal sealed record ProgramResumeReport(int Pid, long Timestamp, string[]? Ar
             if (!SessionWorkingDirectory.IsAbsolute(cwd)) return clear;
         }
 
-        return new ProgramResumeReport(pid, time, argv, cwd);
+        string? questionState = fields.GetValueOrDefault("qstate");
+        if (questionState == "pending" &&
+            Guid.TryParseExact(fields.GetValueOrDefault("qid"), "D", out Guid id) && id != Guid.Empty &&
+            fields.TryGetValue("question", out string? encodedQuestion) &&
+            Decode(encodedQuestion)?.Trim() is { Length: > 0 and <= MuxPendingQuestion.MaxTextLength } text)
+        {
+            return new ProgramResumeReport(pid, time, argv, cwd, new MuxPendingQuestion(id, text));
+        }
+
+        bool clearQuestion = questionState == "clear" && !fields.ContainsKey("qid") && !fields.ContainsKey("question");
+        return new ProgramResumeReport(pid, time, argv, cwd, ClearQuestion: clearQuestion);
     }
 
     private static bool IsPositiveDecimal(string? text) =>

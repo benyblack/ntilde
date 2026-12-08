@@ -235,6 +235,12 @@ public enum MuxSessionRestoreState
     ShellFallback = 4,
 }
 
+/// <summary>A pending question the running program reported for this session.</summary>
+public sealed record MuxPendingQuestion(Guid Id, string Text)
+{
+    public const int MaxTextLength = 500;
+}
+
 public sealed record SessionSummary
 {
     /// <summary>Raster semantics required by the existing session.</summary>
@@ -262,6 +268,10 @@ public sealed record SessionSummary
     /// <summary>Null when the daemon does not report restore outcomes. ProgramResumed requires a fresh confirmation.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MuxSessionRestoreState? RestoreState { get; init; }
+
+    /// <summary>A running program's current question, when one has been reported.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MuxPendingQuestion? PendingQuestion { get; init; }
 
     /// <summary>The last OSC 7 directory the mux parser saw; null when none (or a v1 daemon).</summary>
     public string? Cwd { get; init; }

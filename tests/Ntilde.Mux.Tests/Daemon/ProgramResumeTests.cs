@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Daemon;
 using Ntilde.VT;
 
@@ -73,6 +74,68 @@ public sealed class ProgramResumeTests
         Assert.Equal(ProgramId, tracker.Capture(9, null)?.SessionId);
         live.Remove(11);
         Assert.Null(tracker.Capture(9, null));
+    }
+
+    [Fact]
+    public void Question_reports_require_authentication_and_valid_bounded_text()
+    {
+        Guid questionId = Guid.NewGuid();
+        string report = $"pid=74:time={Now}:argv={Encode("pi")}";
+        string pending = $"{report}:qstate=pending:qid={questionId:D}";
+        string question = $"{pending}:question={Encode("Can I continue?")}";
+        Assert.Equal(new MuxPendingQuestion(questionId, "Can I continue?"),
+            ProgramResumeReport.Parse(Sign(question, Token), Token, Now)?.Question);
+        Assert.Null(ProgramResumeReport.Parse(Sign(question, "other-token"), Token, Now));
+
+        foreach (string value in new[] { "", "  ", "control\u001b", new string('x', MuxPendingQuestion.MaxTextLength + 1) })
+        {
+            ProgramResumeReport invalid = Assert.IsType<ProgramResumeReport>(
+                ProgramResumeReport.Parse(Sign($"{pending}:question={Encode(value)}", Token), Token, Now));
+            Assert.Null(invalid.Question);
+            Assert.False(invalid.ClearQuestion);
+            Assert.NotNull(invalid.Argv);
+        }
+    }
+
+    [Fact]
+    public void Question_survives_ordinary_resume_reports_and_clears_on_answer_or_conversation_change()
+    {
+        string cwd = Path.GetTempPath();
+        var policy = Policy(Path.Combine(cwd, "pi"));
+        var restored = policy.Match(["pi", "--session", ProgramId.ToString("D")], cwd);
+        bool alive = true;
+        var tracker = new ProgramResumeTracker(policy, (pid, leader) => alive && pid == 10 && leader == 9 ? 100 : null, restored);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string Report(Guid programId, long timestamp) =>
+            $"pid=10:time={timestamp}:argv={Encode("pi")},{Encode("--session")},{Encode(programId.ToString("D"))}:cwd={Encode(cwd)}";
+        var question = new MuxPendingQuestion(Guid.NewGuid(), "Can I continue?");
+        string pending = $":qstate=pending:qid={question.Id:D}:question={Encode(question.Text)}";
+
+        void Send(string body)
+        {
+            tracker.Receive(Sign(body, tracker.Token));
+            tracker.Capture(9, null);
+        }
+
+        Assert.Null(tracker.PendingQuestion);
+        Send(Report(ProgramId, now) + pending);
+        Assert.True(tracker.RestoreConfirmed);
+        Send(Report(ProgramId, now));
+        Send(Report(ProgramId, now - 1) + ":qstate=clear");
+        Assert.Equal(question, tracker.PendingQuestion);
+
+        Send(Report(ProgramId, now) + ":qstate=clear");
+        Assert.Null(tracker.PendingQuestion);
+
+        Send(Report(ProgramId, now) + pending);
+        Guid other = Guid.NewGuid();
+        Send(Report(other, now));
+        Assert.Null(tracker.PendingQuestion);
+
+        Send(Report(other, now) + pending);
+        alive = false;
+        tracker.Capture(9, null);
+        Assert.Null(tracker.PendingQuestion);
     }
 
     [Fact]
