@@ -384,6 +384,7 @@ namespace Ntilde.Controls
             {
                 _shellPhase = TerminalShellIntegrationState.PhaseRunning;
                 _shellCommands++;
+                _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
                 NoteShellIntegrationMarkObserved();
 
 
@@ -505,7 +506,11 @@ namespace Ntilde.Controls
                 // (ReconcileShellIntegration) ended with this code, and the pane says so; but the
                 // history entry and the failure insight are about a command whose text it knows,
                 // and for this one it knows none.
-                int? assistExitCode = ReplayingUnseenCommand ? null : exitCode;
+                //
+                // The same goes for the real D of a command a restore found running. Not even a completion without an
+                // exit code is passed on for these: with no tracker armed, that alone closes the pending history
+                // entry, which belongs to whatever the user last submitted here.
+                bool unknownCommand = ReplayingUnseenCommand || _runningCommandIsUnseen;
 
                 this.Dispatcher.Post(() =>
                 {
@@ -515,7 +520,7 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    _ = HandleCommandAssistCompletionAsync(assistExitCode, outputTail);
+                    if (!unknownCommand) _ = HandleCommandAssistCompletionAsync(exitCode, outputTail);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
@@ -548,21 +553,25 @@ namespace Ntilde.Controls
                     Buffer?.ClearTrackedShellMarks();
                 }
 
-                if (_shellMarkReplay != ShellMarkReplay.UnseenFinishedCommand)
+                // Not for a command this pane never saw accepted (the cycle that stands for skipped ones, or the real D
+                // of one a restore found running): the tracker's completion closes the pending history entry, and
+                // that entry is whatever the user last submitted here.
+                if (!ReplayingUnseenCommand && !_runningCommandIsUnseen)
                 {
                     // A replayed D is not happening now: with no duration from the daemon, none is measured to now.
-                    _shellLifecycleTracker?.HandleCommandFinished(
-                        ReplayingUnseenCommand ? null : exitCode, durationMs, measureIfUnreported: _shellMarkReplay == ShellMarkReplay.None);
+                    _shellLifecycleTracker?.HandleCommandFinished(exitCode, durationMs, measureIfUnreported: _shellMarkReplay == ShellMarkReplay.None);
                 }
 
                 // Long-command completion (A2 PR4): the pane only applies the
                 // mechanical threshold; opt-in + focus policy lives in the window.
                 var startedAt = _lastCommandStartedAtUtc;
                 _lastCommandStartedAtUtc = null;
+                bool unseenCommand = _runningCommandIsUnseen || ReplayingUnseenCommand; // not one the user started in this pane
+                _runningCommandIsUnseen = false;
                 TimeSpan? duration = durationMs.HasValue
                     ? TimeSpan.FromMilliseconds(durationMs.Value)
                     : startedAt.HasValue && _shellMarkReplay == ShellMarkReplay.None ? DateTimeOffset.UtcNow - startedAt.Value : null;
-                if (duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
+                if (!unseenCommand && duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
                     var commandText = _lastRelevantCommandText;
                     this.Dispatcher.Post(() => LongCommandCompleted?.Invoke(this, commandText, exitCode, d));

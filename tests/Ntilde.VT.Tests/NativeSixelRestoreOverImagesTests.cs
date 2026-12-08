@@ -249,6 +249,46 @@ public sealed class NativeSixelRestoreOverImagesTests
     }
 
     [Fact]
+    public void A_headless_destination_reserves_in_stream_order_as_its_exporter_did()
+    {
+        // A headless owner returns its scratch at once, so what a set peaks at depends on the order: one large raster
+        // followed by small ones peaks at the large one's own reservation, while the reverse would need its scratch on
+        // top of everything else. The exporter held the set in stream order, so that is the order it must fit in.
+        long pixels = 200 * 6L;
+        long largeAlone = pixels * sizeof(uint) + pixels * sizeof(ushort) + (SixelGeometry.DefaultMaxPaletteRegister + 1L) * sizeof(uint);
+        var budget = new NativeSixelBudget(maxBytes: largeAlone);
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(budget, presenter: false);
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(200, 10, 11));
+
+        Assert.Equal(3, buffer.Images.Count);
+        Assert.All(buffer.Images, image => Assert.IsAssignableFrom<INativeSixelImage>(image.ImageHandle));
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_headless_placement_waiting_on_a_pinned_owner_gets_its_raster_when_the_pin_ends()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 1);
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(budget, presenter: false);
+        parser.Process(Image(1) + "\r\n");
+        int pin = buffer.BeginSnapshotSession(); // a capture in flight: what it copied may not be disposed under it
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(2));
+        Assert.True(Assert.Single(buffer.Images).AwaitsNativeAdmission);
+        Assert.Equal(1, budget.Usage.Placements); // the replaced owner, still charged
+
+        buffer.EndSnapshotSession(pin); // disposes it, which returns the credit, and nothing else will ask again
+
+        TerminalImage image = Assert.Single(buffer.Images);
+        Assert.False(image.AwaitsNativeAdmission);
+        Assert.IsAssignableFrom<INativeSixelImage>(image.ImageHandle);
+        Assert.Equal(1, budget.Usage.Placements);
+        Assert.False(buffer.HasNativeSixelsAwaitingAdmission);
+        buffer.ClearImages();
+    }
+
+    [Fact]
     public void An_image_exported_while_it_waits_for_credit_is_still_owed_its_raster()
     {
         var budget = new NativeSixelBudget(maxPlacements: 1);

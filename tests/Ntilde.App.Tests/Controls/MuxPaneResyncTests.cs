@@ -258,9 +258,36 @@ public sealed class MuxPaneResyncTests : IDisposable
         Settle(s.Id);
         Assert.Equal([null, 7], finished);
         Assert.Equal(7, _pane.LastExitCode);
-        Assert.Equal([ShellIntegrationEventType.CommandAccepted, ShellIntegrationEventType.CommandFinished], tracked.Select(shellEvent => shellEvent.Type));
-        Assert.Equal(7, tracked[^1].ExitCode);
+        // Its exit code is the pane's (above), but not command history's: the pane never saw this command accepted,
+        // and the entry a completion would close is whatever the user last submitted here.
+        Assert.Equal([ShellIntegrationEventType.CommandAccepted], tracked.Select(shellEvent => shellEvent.Type));
         Assert.Null(_pane.Buffer.CommandStartMark);
+    }
+
+    [AvaloniaFact]
+    public void A_later_completion_with_no_start_does_not_become_the_result_of_the_command_before_it()
+    {
+        MuxClientSession s = StartPane();
+        var finished = new List<int?>();
+        _pane!.CommandFinished += (_, code) => finished.Add(code);
+        _pane.ArmShellIntegrationTracker();
+        var tracked = new List<ShellIntegrationEvent>();
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += shellEvent =>
+        {
+            if (shellEvent.Type == ShellIntegrationEventType.CommandFinished) tracked.Add(shellEvent);
+        };
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "make" + Accepted + "\r\n");
+        Settle(s.Id);
+
+        // Skipped: the command's own D (exit 7, 100 ms), then the D a prompt hook sends with no command before it.
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D;7;100\u0007" + PromptStart + "$ " + PromptEnd + "\r\n\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+
+        // The pane hears both, in order, and holds the latest; command history hears only the command's own result.
+        Assert.Equal([7, 0], finished);
+        Assert.Equal(0, _pane.LastExitCode);
+        ShellIntegrationEvent own = Assert.Single(tracked);
+        Assert.Equal((7, TimeSpan.FromMilliseconds(100)), (own.ExitCode, own.Duration));
     }
 
     [AvaloniaFact]

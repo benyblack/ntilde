@@ -80,6 +80,7 @@ public sealed class HeadlessShellStateSnapshotTests
             TerminalStateSnapshot running = await SnapshotAfterAsync(mux, fake, "make" + Accepted + "\r\nbuilding\r\n");
             shell = running.Shell!;
             Assert.Equal((TerminalShellIntegrationState.PhaseRunning, 1L, null), (shell.Phase, shell.Commands, shell.ExitCode));
+            Assert.False(shell.CommandFinished);
             Assert.False(shell.IsAcceptingCommandInput);
             Assert.Equal((0, 2), (shell.CommandStart!.Row, shell.CommandStart.Column));
             Assert.Equal((1, 0), (shell.CommandOutputStart!.Row, shell.CommandOutputStart.Column));
@@ -109,13 +110,16 @@ public sealed class HeadlessShellStateSnapshotTests
             // handed this state in place of the D does not have to time it to whenever it was resynchronised.
             TerminalStateSnapshot unreported = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;0\u0007");
             shell = unreported.Shell!;
-            Assert.Equal((2L, 2L, 0), (shell.Commands, shell.Finishes, shell.ExitCode));
-            Assert.InRange(Assert.NotNull(shell.DurationMs), 0L, 60_000L);
+            Assert.Equal((2L, 2L, 0, true, 0), (shell.Commands, shell.Finishes, shell.ExitCode, shell.CommandFinished, shell.CommandExitCode));
+            long measured = Assert.NotNull(shell.DurationMs);
+            Assert.InRange(measured, 0L, 60_000L);
 
-            // A D with no C before it (a shell may send one at every prompt): counted on its own, with nothing to time.
+            // A D with no C before it (a shell may send one at every prompt): counted on its own and the latest
+            // completion, but it does not replace the result of the command before it.
             TerminalStateSnapshot bare = await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "\u001b]133;D;9\u0007");
             shell = bare.Shell!;
-            Assert.Equal((2L, 3L, 9, null), (shell.Commands, shell.Finishes, shell.ExitCode, shell.DurationMs));
+            Assert.Equal((2L, 3L, 9), (shell.Commands, shell.Finishes, shell.ExitCode));
+            Assert.Equal((true, 0, measured), (shell.CommandFinished, shell.CommandExitCode, shell.DurationMs));
         }
     }
 

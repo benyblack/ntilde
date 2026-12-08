@@ -77,22 +77,18 @@ namespace Ntilde.Shell
         internal Func<Ntilde.VT.IImageDecoder?>? AwaitingSixelDecoder { get; set; }
 
         private Avalonia.Threading.DispatcherTimer? _awaitingSixelDrainTimer;
-        private int _awaitingSixelDrainsLeft;
-
-        /// <summary>How many drains one restore may arm: an owner a capture still pins outlives the first.</summary>
-        private const int MaxAwaitingSixelDrains = 5;
 
         /// <summary>
         /// UI thread, after a snapshot restore. The restore's placements that wait for admission credit get it when the
         /// owners it replaced are disposed, and that happens only in a frame, once the grace has passed. A pane that
         /// draws no further frame (unfocused, or with no cursor blink, and no more output) would show those images blank
-        /// for good. So one drain is armed for when the grace is over, and again, a bounded number of times, while
-        /// placements still wait.
+        /// for good. So one drain is armed for when the grace is over, and again for as long as placements still wait:
+        /// an owner that a capture pins is not disposable until the capture ends, however long that is. The buffer
+        /// stops reporting a placement as waiting once it has its raster or can never have one, which ends this.
         /// </summary>
         internal void ScheduleAwaitingSixelDrain()
         {
             if (_buffer is not { HasNativeSixelsAwaitingAdmission: true }) return;
-            _awaitingSixelDrainsLeft = MaxAwaitingSixelDrains;
             ArmAwaitingSixelDrain();
         }
 
@@ -122,8 +118,7 @@ namespace Ntilde.Shell
             // After that admission (posted first, same priority): still waiting means an owner was not disposable yet.
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (ReferenceEquals(buffer, _buffer) && buffer.HasNativeSixelsAwaitingAdmission && --_awaitingSixelDrainsLeft > 0)
-                    ArmAwaitingSixelDrain();
+                if (ReferenceEquals(buffer, _buffer) && buffer.HasNativeSixelsAwaitingAdmission) ArmAwaitingSixelDrain();
             });
         }
 

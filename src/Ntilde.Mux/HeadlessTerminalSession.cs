@@ -663,6 +663,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             shell.Phase = _shellPhase;
             shell.Commands = _shellCommands;
             shell.Finishes = _shellFinishes;
+            shell.CommandFinished = _shellCommandFinished;
+            shell.CommandExitCode = _shellCommandExitCode;
             shell.ExitCode = _shellExitCode;
             shell.DurationMs = _shellDurationMs;
         }
@@ -674,7 +676,9 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     private int _shellPhase = TerminalShellIntegrationState.PhaseNone;
     private long _shellCommands;
     private long _shellFinishes;
-    private int? _shellExitCode;
+    private bool _shellCommandFinished; // the latest C has had its D
+    private int? _shellCommandExitCode; // of that D; a later D with no C before it does not replace it
+    private int? _shellExitCode;        // of the latest D of any kind
     private long? _shellDurationMs;
     private long? _shellAcceptedAtMs; // TickCount64 at the C of the running command, for a D that reports no duration
 
@@ -699,6 +703,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             _shellPhase = TerminalShellIntegrationState.PhaseRunning;
             _shellCommands++;
             _shellExitCode = null;
+            _shellCommandFinished = false;
+            _shellCommandExitCode = null;
             _shellDurationMs = null;
             _shellAcceptedAtMs = Environment.TickCount64;
             _buffer.CommandOutputStartMark =
@@ -710,10 +716,19 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             _shellFinishes++;
             _shellExitCode = exitCode;
 
-            // A client that is handed this state in place of the D has no clock for the command: its own would run on
-            // to whenever it is resynchronised. So the duration is measured here when the D does not report one.
-            _shellDurationMs = durationMs ?? (_shellAcceptedAtMs is long acceptedAt ? Math.Max(0, Environment.TickCount64 - acceptedAt) : null);
-            _shellAcceptedAtMs = null;
+            // The first D after a C is that command's. A shell may send further ones with no C before them (one at
+            // every prompt): those are the latest completion, but not the command's result.
+            if (_shellAcceptedAtMs is long acceptedAt)
+            {
+                _shellCommandFinished = true;
+                _shellCommandExitCode = exitCode;
+
+                // A client that is handed this state in place of the D has no clock for the command: its own would run
+                // on to whenever it is resynchronised. So the duration is measured here when the D does not report one.
+                _shellDurationMs = durationMs ?? Math.Max(0, Environment.TickCount64 - acceptedAt);
+                _shellAcceptedAtMs = null;
+            }
+
             _buffer.ClearTrackedShellMarks();
         };
     }

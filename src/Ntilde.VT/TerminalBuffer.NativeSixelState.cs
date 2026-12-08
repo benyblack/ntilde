@@ -97,8 +97,13 @@ public partial class TerminalBuffer
 
         // The one refusal credit can cause: a set this budget could not hold with nothing else charged. A set that
         // passes is never refused for the credit the destination's outgoing owners still hold (see below).
-        // In the order staging reserves (newest first), and with scratch as this destination's owners hold it.
-        if (!budget.WouldAdmitAlone(states.AsEnumerable().Reverse().Where(state => !state.SourceOnly).Select(state =>
+        // In the order staging reserves, and with scratch as this destination's owners hold it. A renderer's owners
+        // hold their scratch, so their order changes nothing but who gets what credit there is: newest first, for the
+        // images nearest the screen. A headless owner returns its scratch at once, so what the set peaks at depends
+        // on the order: the stream's own, in which the exporter (headless too) held it.
+        bool newestFirst = decoder is not null;
+        IEnumerable<TerminalSixelImageState> reserveOrder = newestFirst ? states.AsEnumerable().Reverse() : states;
+        if (!budget.WouldAdmitAlone(reserveOrder.Where(state => !state.SourceOnly).Select(state =>
                 (state.NativeRaster?.CanvasWidth ?? 0, state.NativeRaster?.CanvasHeight ?? 0, state.Source.Length)), scratchHeld: decoder is not null))
             throw StateTransferValidation.Reject(NativeSixelImportContext, "the placement set exceeds the admission budget on its own");
 
@@ -123,9 +128,9 @@ public partial class TerminalBuffer
             // the owner it has, and reserves nothing.
             adoptable = StageAdoptableNativeSixels(states);
 
-            // Newest first: where the credit left does not reach every placement, the ones nearest the screen get it.
-            for (int i = states.Count - 1; i >= 0; i--)
+            for (int step = 0; step < states.Count; step++)
             {
+                int i = newestFirst ? states.Count - 1 - step : step;
                 TerminalSixelImageState state = states[i];
                 if (!state.SourceOnly && adoptable is not null && adoptable.TryGetValue(state.Source, out var queue) && queue.TryDequeue(out var adoption))
                 {
@@ -216,6 +221,7 @@ public partial class TerminalBuffer
     {
         if (NativeSixelBudget is not { } budget || !HasNativeSixelsAwaitingAdmission || CurrentThreadHoldsBufferLock) return 0;
         if (decoder is not null and not INativeSixelDecoder) return 0;
+        Volatile.Write(ref _sixelAdmissionDecoder, new AdmissionDecoder(decoder)); // for the retry when a pinned owner is released
 
         int admitted = 0;
         while (true)
@@ -238,13 +244,22 @@ public partial class TerminalBuffer
             if (Volatile.Read(ref _sixelAdmissionAgain) == 0) break;
         }
 
-        if (admitted > 0)
-        {
-            DisposeRetiredHeadlessSixelSources();
-            Invalidate();
-        }
-
+        if (admitted > 0) Invalidate();
         return admitted;
+    }
+
+    private sealed record AdmissionDecoder(IImageDecoder? Decoder);
+    private AdmissionDecoder? _sixelAdmissionDecoder;
+
+    /// <summary>
+    /// Outside VT locks, after this buffer disposed retired owners itself (a headless destination's, when the snapshot
+    /// that pinned them ended): their credit is back, so the placements that waited for it are tried again, with the
+    /// decoder the import that left them waiting was given.
+    /// </summary>
+    private void RetryAwaitingNativeSixels()
+    {
+        if (HasNativeSixelsAwaitingAdmission && Volatile.Read(ref _sixelAdmissionDecoder) is { } remembered)
+            AdmitAwaitingNativeSixels(remembered.Decoder);
     }
 
     /// <summary>One pass, under <see cref="_sixelAdmissionGate"/> and outside VT locks.</summary>
@@ -286,10 +301,13 @@ public partial class TerminalBuffer
             }
             catch (Exception ex)
             {
-                // A failed decoder may still own storage: its charge stays, as at parse time.
+                // A failed decoder may still own storage: its charge stays, as at parse time, and this placement is not
+                // tried again (a host that polls while placements wait must not poll for one that cannot be decoded).
                 TerminalLogger.Debug($"[SIXEL] Native decoder contract failed on a deferred admission: {ex.Message}");
-                reachedEveryOne = false;
-                break;
+                AcquireWriteLock();
+                try { image.AwaitsNativeAdmission = false; }
+                finally { Lock.ExitWriteLock(); }
+                continue;
             }
 
             bool published = false;

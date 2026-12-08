@@ -206,6 +206,13 @@ namespace Ntilde.Controls
         /// <summary>Set while <see cref="ReconcileShellIntegration"/> raises the mark callbacks itself.</summary>
         private ShellMarkReplay _shellMarkReplay;
 
+        /// <summary>
+        /// The command that runs now was found running by a restore: this pane never saw it accepted, so it has neither
+        /// its text nor its start. Kept until its <c>D</c>, which is a real one the parser raises: that must not time
+        /// the command from the restore, nor announce it as a long command the user started here.
+        /// </summary>
+        private bool _runningCommandIsUnseen;
+
         private enum ShellMarkReplay
         {
             /// <summary>The parser raised the mark: it is in the stream, at the cursor.</summary>
@@ -236,6 +243,7 @@ namespace Ntilde.Controls
             _shellPhase = TerminalShellIntegrationState.PhaseNone;
             _shellCommands = 0;
             _shellFinishes = 0;
+            _runningCommandIsUnseen = false;
             _streamWorkingDirectory = null;
         }
 
@@ -328,8 +336,11 @@ namespace Ntilde.Controls
                 if (wasRunning && (unseen > 0 || !running))
                 {
                     _shellMarkReplay = ShellMarkReplay.SeenCommand;
-                    bool latest = unseen == 0; // no command since: the D the daemon recorded is this command's
-                    RaiseCommandFinished(parser, latest ? shell.ExitCode : null, latest ? shell.DurationMs : null);
+
+                    // No command since, and it has had its D: the result the daemon holds for the latest command is
+                    // this command's. (Not the latest D of any kind: a shell may have sent another since.)
+                    bool own = unseen == 0 && shell.CommandFinished;
+                    RaiseCommandFinished(parser, own ? shell.CommandExitCode : null, own ? shell.DurationMs : null);
                 }
 
                 if (unseen - (running ? 1 : 0) > 0)

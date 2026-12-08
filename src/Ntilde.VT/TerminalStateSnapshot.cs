@@ -257,7 +257,19 @@ namespace Ntilde.VT
         [JsonPropertyName("finishes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long Finishes { get; set; }
 
-        /// <summary>The exit code of the latest <c>D</c>; null while a command runs, or when that <c>D</c> carried none.</summary>
+        /// <summary>
+        /// Whether the latest command (the latest <c>C</c>) has had its <c>D</c>. With <see cref="CommandExitCode"/> and
+        /// <see cref="DurationMs"/> it is that command's own result, which a later <c>D</c> with no <c>C</c> before it
+        /// does not replace: <see cref="ExitCode"/> is where that one shows.
+        /// </summary>
+        [JsonPropertyName("cmd_done"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool CommandFinished { get; set; }
+
+        /// <summary>The exit code of the <c>D</c> that ended the latest command; null until it has one, or when it carried none.</summary>
+        [JsonPropertyName("cmd_exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? CommandExitCode { get; set; }
+
+        /// <summary>The exit code of the latest <c>D</c> of any kind; null while a command runs, or when that <c>D</c> carried none.</summary>
         [JsonPropertyName("exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? ExitCode { get; set; }
 
