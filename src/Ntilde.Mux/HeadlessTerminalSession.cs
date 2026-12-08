@@ -689,8 +689,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// <summary>The longest working directory a snapshot carries.</summary>
     internal const int MaxSnapshotDirectoryChars = 4096;
 
-    /// <summary>More than the directory, the title flag and the marks can add to a serialized snapshot.</summary>
-    internal const int MaxOptionalMetadataBytes = MaxSnapshotDirectoryChars * 6 + 1024;
+    /// <summary>
+    /// More than the optional metadata the snapshot carries can add to its serialized size: a directory at worst a
+    /// six-byte JSON escape per character (at most <see cref="MaxSnapshotDirectoryChars"/>), the flag and the marks a few
+    /// hundred bytes. Nothing for what is absent.
+    /// </summary>
+    internal static int OptionalMetadataBound(TerminalStateSnapshot snapshot) =>
+        (snapshot.WorkingDirectory is { } directory ? directory.Length * 6 + 64 : 0)
+        + (snapshot.TitleRequested is not null ? 64 : 0)
+        + (snapshot.Shell is not null ? 1024 : 0);
 
     /// <summary>
     /// The snapshot as bytes. The working directory, the title flag and the tracked marks are optional: when they are
@@ -702,10 +709,9 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         byte[] json = TerminalStateSerializer.ToBytes(snapshot);
 
         // Shedding the metadata can only help when it is what pushes the snapshot over: when the rows and images alone
-        // are over by more than all of it could weigh, the answer is the same however often it is serialized again, and
-        // this runs on the session's parse thread. (A directory is at most MaxSnapshotDirectoryChars characters, each at
-        // worst a six-byte JSON escape; the flag and the marks are a few hundred bytes.)
-        if (json.Length - MaxOptionalMetadataBytes > limit)
+        // are over by more than what is present of it could weigh, the answer is the same however often it is serialized
+        // again, and this runs on the session's parse thread.
+        if (json.Length - OptionalMetadataBound(snapshot) > limit)
         {
             return json;
         }

@@ -84,7 +84,7 @@ namespace Ntilde.Controls
                 // ProjectFileLayeringTests), so the reader's GridCommandLine is mapped to the
                 // assist assembly's own AssistQuerySnapshot right here, at the one boundary that
                 // can see both types. Everything downstream sees plain data.
-                queryProvider: TryReadAssistQuerySnapshot,
+                queryProvider: TryReadAssistQuerySnapshotWhileAcceptingInput,
 
                 // The lifecycle half of the same pair, and it has to come from the same place the
                 // mark does or the two can disagree - which is exactly what #448 cost. The buffer
@@ -854,6 +854,38 @@ namespace Ntilde.Controls
                     IsMultiline: line.IsMultiline,
                     RightPromptTrimmed: line.RightPromptTrimmed,
                     TextAfterCursorIsGhost: line.TextAfterCursorIsGhost)
+                : null;
+        }
+
+        /// <summary>
+        /// <see cref="TryReadAssistQuerySnapshot"/> for a caller that has already passed the lifecycle gate, which it
+        /// passed a moment ago: the read is refused unless the input window is still open when it ends and the buffer's
+        /// content was not replaced meanwhile.
+        /// </summary>
+        /// <remarks>
+        /// A mux resync replaces the buffer, its marks and its input window in one step on another thread. A read that
+        /// passed the gate just before it would otherwise take the restored mark of a command that is running (the window
+        /// closed by the import) and serve that command's output as a line being edited, or take the mark from one
+        /// buffer and the rows from the next. Checked around the read, not under one lock, because the mark and the
+        /// grid are guarded by two different locks that this pane cannot hold together.
+        /// </remarks>
+        internal AssistQuerySnapshot? TryReadAssistQuerySnapshotWhileAcceptingInput()
+        {
+            TerminalBuffer? buffer = Buffer;
+            if (buffer is null)
+            {
+                return null;
+            }
+
+            long epoch = buffer.ContentEpoch;
+            if (!buffer.IsAcceptingCommandInput)
+            {
+                return null;
+            }
+
+            AssistQuerySnapshot? snapshot = TryReadAssistQuerySnapshot();
+            return snapshot is not null && buffer.IsAcceptingCommandInput && buffer.ContentEpoch == epoch && ReferenceEquals(buffer, Buffer)
+                ? snapshot
                 : null;
         }
 

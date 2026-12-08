@@ -34,6 +34,8 @@ namespace Ntilde.Controls
         private string? _pendingEnterSubmission;
         private bool _hasPendingEnterSubmission;
         private bool _pendingEnterFromShellPrompt; // the read above was of a shell's open input window, not of a screen
+        private TerminalBuffer? _pendingEnterBuffer; // the buffer that read was of, and its content epoch when it began:
+        private long _pendingEnterEpoch;             // a resync that replaces the content makes the read describe another one
 
         /// <summary>
         /// Enter's grid read, before the carriage return goes to the PTY.
@@ -57,6 +59,7 @@ namespace Ntilde.Controls
             _pendingEnterSubmission = null;
             _hasPendingEnterSubmission = false;
             _pendingEnterFromShellPrompt = false;
+            _pendingEnterBuffer = null;
 
             // The reset is owed even when Command Assist is off or uninitialized: the accumulator
             // is fed from TermView events that fire regardless, and a line left in it would be
@@ -67,6 +70,8 @@ namespace Ntilde.Controls
                 return;
             }
 
+            TerminalBuffer? readBuffer = Buffer;
+            long readEpoch = readBuffer?.ContentEpoch ?? 0;
             AssistQuerySnapshot? snapshot = _commandAssistController.TryReadQuerySnapshot();
 
             // Grid truth always wins where it exists, including when it says the line was empty:
@@ -83,6 +88,8 @@ namespace Ntilde.Controls
             _pendingEnterSubmission = submitted;
             _hasPendingEnterSubmission = true;
             _pendingEnterFromShellPrompt = snapshot is not null; // only an open command-input window says a shell took the line
+            _pendingEnterBuffer = readBuffer;
+            _pendingEnterEpoch = readEpoch;
         }
 
         /// <summary>
@@ -100,10 +107,31 @@ namespace Ntilde.Controls
             string? submitted = _pendingEnterSubmission;
             _pendingEnterSubmission = null;
 
-            bool fromShellPrompt = _pendingEnterFromShellPrompt;
-            _pendingEnterFromShellPrompt = false;
+            _ = HandleCommandAssistEnterObservedAsync(submitted, ConsumePendingEnterFromShellPrompt());
+        }
 
-            _ = HandleCommandAssistEnterObservedAsync(submitted, fromShellPrompt);
+        /// <summary>
+        /// Whether the line read before the carriage return came from a shell's open input window of the content that is
+        /// still on screen: a resync that landed between the read and now replaced the content (and with it the prompt the
+        /// line was read at), so the flag no longer describes the buffer the restored command runs in.
+        /// </summary>
+        internal bool ConsumePendingEnterFromShellPrompt()
+        {
+            TerminalBuffer? buffer = Buffer;
+            bool fromShellPrompt = _pendingEnterFromShellPrompt
+                && buffer is not null
+                && ReferenceEquals(buffer, _pendingEnterBuffer)
+                && buffer.ContentEpoch == _pendingEnterEpoch;
+            _pendingEnterFromShellPrompt = false;
+            _pendingEnterBuffer = null;
+            return fromShellPrompt;
+        }
+
+        internal void SetPendingEnterForTest(TerminalBuffer? readBuffer, long readEpoch, bool fromShellPrompt)
+        {
+            _pendingEnterBuffer = readBuffer;
+            _pendingEnterEpoch = readEpoch;
+            _pendingEnterFromShellPrompt = fromShellPrompt;
         }
 
         /// <summary>

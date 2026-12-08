@@ -196,7 +196,7 @@ public sealed class HeadlessShellStateSnapshotTests
             // Over by more than the metadata could weigh (rows and images alone are too big): the answer cannot change by
             // shedding it, so nothing is shed and the payload is serialized once, rather than up to four times on the parse
             // thread. The caller refuses an over-limit snapshot either way.
-            int limit = size - HeadlessTerminalSession.MaxOptionalMetadataBytes - 1;
+            int limit = size - HeadlessTerminalSession.OptionalMetadataBound(snapshot) - 1;
             Assert.True(limit > 0, "the test needs a screen larger than the metadata bound");
             byte[] json = HeadlessTerminalSession.SerializeWithinLimit(snapshot, limit);
 
@@ -204,6 +204,30 @@ public sealed class HeadlessShellStateSnapshotTests
             Assert.NotNull(snapshot.WorkingDirectory);
             Assert.NotNull(snapshot.TitleRequested);
             Assert.NotNull(snapshot.Shell);
+        }
+    }
+
+    [Fact]
+    public async Task A_snapshot_that_carries_only_a_title_flag_is_not_serialized_again_when_the_flag_cannot_save_it()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            fake.Emit(string.Concat(Enumerable.Repeat("a long line of output that fills the screen\r\n", 200)));
+            await mux.FlushAsync();
+            TerminalStateSnapshot snapshot = await mux.InvokeAsync(() => mux.CaptureSnapshot(1000));
+            snapshot.WorkingDirectory = null;
+            snapshot.Shell = null;
+            snapshot.TitleRequested = true;
+            int size = TerminalStateSerializer.ToBytes(snapshot).Length;
+
+            // Over by far more than a flag weighs, and a directory is not there to be counted as if it were.
+            int limit = size - 10 * 1024;
+            Assert.True(limit > 0);
+            byte[] json = HeadlessTerminalSession.SerializeWithinLimit(snapshot, limit);
+
+            Assert.True(json.Length > limit);
+            Assert.NotNull(snapshot.TitleRequested); // shedding it was not tried: it cannot make the difference
         }
     }
 

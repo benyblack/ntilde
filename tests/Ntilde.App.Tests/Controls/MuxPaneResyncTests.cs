@@ -480,6 +480,27 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void An_enter_read_before_a_resync_does_not_describe_the_restored_buffer()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "ls");
+        Settle(s.Id);
+        TerminalBuffer buffer = _pane!.Buffer!;
+
+        // The pane read the line at the prompt, then a resync replaced the content before the Enter's second half ran.
+        _pane.SetPendingEnterForTest(buffer, buffer.ContentEpoch, fromShellPrompt: true);
+        Assert.True(_pane.ConsumePendingEnterFromShellPrompt()); // nothing intervened: it is the shell's line
+
+        long epoch = buffer.ContentEpoch;
+        _pane.SetPendingEnterForTest(buffer, epoch, fromShellPrompt: true);
+        FloodThenEmitUnseen(s.Id, "ls" + Accepted + "\r\nbuilding\r\n");
+        ReleaseAndSettle(s);
+        Assert.NotEqual(epoch, _pane.Buffer!.ContentEpoch);
+
+        Assert.False(_pane.ConsumePendingEnterFromShellPrompt());
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();
