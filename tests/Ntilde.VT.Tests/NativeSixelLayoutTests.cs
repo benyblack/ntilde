@@ -195,12 +195,9 @@ public sealed class NativeSixelLayoutTests
     [Fact]
     public void Full_cap_import_refusal_is_before_clear_resize_or_source_effects()
     {
-        // The refusal credit can still cause: a set the budget could not hold with nothing else charged. A set that
-        // fits on its own is restored over held images (NativeSixelRestoreOverImagesTests).
         var source = TerminalBuffer.CreateNativeSixelTestBuffer(10, 6, new NativeSixelBudget(), new SixelCellSize(10, 20));
-        new AnsiParser(source, false).Process("\x1b[?80h\x1bPq~\x1b\\\x1b[?80l\x1bPq!2~\x1b\\");
+        new AnsiParser(source, false).Process("\x1b[?80h\x1bPq~\x1b\\");
         var state = source.ExportState(0);
-        Assert.Equal(2, state.Sixels!.Count);
         state.Parser = null!; // Buffer-only payload; do not let an unrelated parser check mask admission.
         var budget = new NativeSixelBudget(maxPlacements: 1);
         var destination = TerminalBuffer.CreateNativeSixelTestBuffer(20, 8, budget, new SixelCellSize(10, 20));

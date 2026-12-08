@@ -48,9 +48,7 @@ public partial class TerminalBuffer
             ClipRight = image.ClipRightColumns,
             Order = order,
             NativeRaster = intent,
-            // A placement an import left waiting for admission credit is not a source-only one: it is owed its raster,
-            // and an importer of this export must try to give it one.
-            SourceOnly = intent is not null && image.ImageHandle is SixelSource && !image.AwaitsNativeAdmission,
+            SourceOnly = intent is not null && image.ImageHandle is SixelSource,
         };
     }
 

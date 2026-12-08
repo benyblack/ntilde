@@ -63,69 +63,6 @@ namespace Ntilde.Shell
                 }
             }
             _retiredImageHandleScratch.Clear();
-
-            // Disposal is what returns native SIXEL admission credit. A placement that a snapshot restore left without
-            // its raster, because the owners just disposed still held the credit, can have it now. Posted: this runs
-            // inside a render pass, and an admission asks for a repaint.
-            if (AwaitingSixelDecoder is { } decoder)
-            {
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => buffer.AdmitAwaitingNativeSixels(decoder()));
-            }
-        }
-
-        /// <summary>The decoder that gives such a placement its owner: the pane's parser's. Null where nothing restores snapshots.</summary>
-        internal Func<Ntilde.VT.IImageDecoder?>? AwaitingSixelDecoder { get; set; }
-
-        private Avalonia.Threading.DispatcherTimer? _awaitingSixelDrainTimer;
-
-        /// <summary>
-        /// UI thread, after a snapshot restore. The restore's placements that wait for admission credit get it when the
-        /// owners it replaced are disposed, and that happens only in a frame, once the grace has passed. A pane that
-        /// draws no further frame (unfocused, or with no cursor blink, and no more output) would show those images blank
-        /// for good. So one drain is armed for when the grace is over, and again for as long as placements still wait:
-        /// an owner that a capture pins is not disposable until the capture ends, however long that is. The buffer
-        /// stops reporting a placement as waiting once it has its raster or can never have one, which ends this.
-        /// </summary>
-        internal void ScheduleAwaitingSixelDrain()
-        {
-            if (_retired || _buffer is not { HasNativeSixelsAwaitingAdmission: true }) return;
-            ArmAwaitingSixelDrain();
-        }
-
-        /// <summary>The view is going away: nothing may keep it, its pane and its buffer alive to poll for credit.</summary>
-        private void CancelAwaitingSixelDrain() => _awaitingSixelDrainTimer?.Stop();
-
-        private void ArmAwaitingSixelDrain()
-        {
-            if (_awaitingSixelDrainTimer is null)
-            {
-                _awaitingSixelDrainTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(RetiredImageDisposalGraceMs + 100) };
-                _awaitingSixelDrainTimer.Tick += (_, _) => RunAwaitingSixelDrain(Environment.TickCount64 - RetiredImageDisposalGraceMs);
-            }
-
-            _awaitingSixelDrainTimer.Stop();
-            _awaitingSixelDrainTimer.Start();
-        }
-
-        /// <summary>Whether a drain is armed (<see cref="ScheduleAwaitingSixelDrain"/>).</summary>
-        internal bool AwaitingSixelDrainArmed => _awaitingSixelDrainTimer?.IsEnabled == true;
-
-        /// <summary>What the armed timer runs; tests call it with an explicit age cutoff instead of waiting out the grace.</summary>
-        internal void RunAwaitingSixelDrain(long drainTick)
-        {
-            _awaitingSixelDrainTimer?.Stop(); // one shot: armed again below only while placements still wait
-            TerminalBuffer? buffer = _buffer;
-            if (buffer is null) return;
-            DisposeRetiredImageBitmaps(drainTick);
-
-            // Admission is tried whether or not that drained anything: credit also comes back when an image decodes and
-            // returns its scratch, with nothing left to retire. Still waiting afterwards means it has not come back yet.
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (_retired || !ReferenceEquals(buffer, _buffer)) return;
-                if (AwaitingSixelDecoder is { } decoder) buffer.AdmitAwaitingNativeSixels(decoder());
-                if (buffer.HasNativeSixelsAwaitingAdmission) ArmAwaitingSixelDrain();
-            });
         }
 
         // Once a view switches streams, there is no next frame for the old buffer.

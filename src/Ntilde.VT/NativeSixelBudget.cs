@@ -59,32 +59,6 @@ internal sealed class NativeSixelBudget
     }
 
     /// <summary>
-    /// Whether <see cref="TryReserve"/> would admit every one of <paramref name="rasters"/> with nothing else charged:
-    /// the set fits this budget on its own. Charges nothing. A state import asks before it stages anything, since
-    /// a set that passes is never refused for the credit that the destination's outgoing owners still hold.
-    /// <paramref name="rasters"/> is in the order they would be reserved. <paramref name="scratchHeld"/>: whether an
-    /// owner keeps its decoder scratch after it is created (a renderer's deferred owner does, until it decodes; a
-    /// headless source owner gives it back at once), which decides what the set peaks at.
-    /// </summary>
-    internal bool WouldAdmitAlone(IEnumerable<(int Width, int Height, int SourceChars)> rasters, bool scratchHeld)
-    {
-        int placements = 0;
-        long bytes = 0;
-        foreach ((int width, int height, int sourceChars) in rasters)
-        {
-            if (width is < 1 or > SixelGeometry.DefaultMaxPixelDimension ||
-                height is < 1 or > SixelGeometry.DefaultMaxPixelDimension ||
-                sourceChars is < 1 or > SixelSourceBudget.DefaultMaxChars) return false;
-            long pixels = (long)width * height;
-            long live = pixels * sizeof(uint);
-            long scratch = pixels * sizeof(ushort) + (SixelGeometry.DefaultMaxPaletteRegister + 1L) * sizeof(uint);
-            if (++placements > _maxPlacements || live + scratch > _maxBytes - bytes) return false; // what TryReserve asks
-            bytes += scratchHeld ? live + scratch : live;
-        }
-        return true;
-    }
-
-    /// <summary>
     /// Claims the reserved first placement or charges a live alias without charging its pixels twice.
     /// All alias charges remain until the shared owner is actually disposed.
     /// </summary>

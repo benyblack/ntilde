@@ -16,9 +16,5 @@ public partial class TerminalBuffer
             try { ((NativeSixelSourceOwner)handle).Dispose(); }
             catch { RetryRetiredImageDisposal(handle); }
         }
-
-        // What was disposed returned its admission credit: placements an import left waiting for it get it now, also
-        // when the owners were pinned by a snapshot that has only just ended.
-        if (retired.Count > 0) RetryAwaitingNativeSixels();
     }
 }
