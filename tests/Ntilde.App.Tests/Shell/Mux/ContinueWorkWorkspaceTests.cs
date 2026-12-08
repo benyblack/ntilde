@@ -64,6 +64,31 @@ public sealed class ContinueWorkWorkspaceTests
     }
 
     [Fact]
+    public void Projects_only_pending_questions_for_the_matching_running_saved_session()
+    {
+        var question = new MuxPendingQuestion(Guid.NewGuid(), "Approve these changes?\u001b\u202e");
+        var pi = new SessionSummary
+        {
+            SessionId = PiSession,
+            Running = true,
+            RestoreState = MuxSessionRestoreState.ProgramResumed,
+            PendingQuestion = question
+        };
+        var other = pi with { SessionId = ShellSession };
+        IReadOnlyList<SavedSshSession> saved = [new(Host, PiSession, "pi")];
+        ContinueWorkSessionRow Row(SessionSummary session) =>
+            Assert.Single(ContinueWorkWorkspace.BuildRows(saved, new(Host, "devbox", [other, session], null)));
+
+        Assert.Equal(question with { Text = "Approve these changes?" }, Row(pi).PendingQuestion);
+        Assert.Equal(question.Id, Row(pi with { RestoreState = MuxSessionRestoreState.Live }).PendingQuestion?.Id);
+        Assert.Null(Row(pi with { RestoreState = MuxSessionRestoreState.ProgramRestarted }).PendingQuestion);
+        Assert.Null(Row(pi with { Running = false }).PendingQuestion);
+        Assert.Null(Row(pi with { Faulted = true }).PendingQuestion);
+        Assert.Null(Row(pi with { PendingQuestion = null }).PendingQuestion);
+        Assert.Empty(ContinueWorkWorkspace.BuildRows(saved, new(MuxEndpointId.ForSsh(Guid.NewGuid()), "other", [pi], null)));
+    }
+
+    [Fact]
     public void Exited_and_faulted_sessions_cannot_open_even_if_they_previously_resumed()
     {
         var listing = new MuxPickerHostListing(Host, "devbox",

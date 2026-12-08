@@ -432,6 +432,12 @@ public sealed class MuxServer : IDisposable
             InteractiveClients = s.InteractiveClients,
             Faulted = s.IsFaulted,
             RestoreState = s.RestoreState,
+            PendingQuestion = s is
+            {
+                IsExited: false, IsFaulted: false,
+                RestoreState: MuxSessionRestoreState.Live or MuxSessionRestoreState.ProgramResumed
+            }
+                ? s.ProgramResume?.PendingQuestion : null,
             DetachedByUser = s.DetachedByUser,
             Cwd = s.Cwd,
             RequiredImagePolicy = s.RequiredImagePolicy,

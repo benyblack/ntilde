@@ -6,7 +6,8 @@ namespace Ntilde.Shell.Mux;
 
 internal sealed record SavedSshSession(MuxEndpointId Endpoint, Guid Id, string TabTitle);
 
-internal sealed record ContinueWorkSessionRow(Guid Id, string Title, string State, string? WorkingDirectory, bool CanOpen);
+internal sealed record ContinueWorkSessionRow(Guid Id, string Title, string State, string? WorkingDirectory, bool CanOpen,
+    MuxPendingQuestion? PendingQuestion = null);
 
 internal static class ContinueWorkWorkspace
 {
@@ -60,8 +61,23 @@ internal static class ContinueWorkWorkspace
             string title = RemoteOutputText.Quote(string.IsNullOrWhiteSpace(session?.Title) ? entry.TabTitle : session.Title);
             string? cwd = string.IsNullOrWhiteSpace(session?.Cwd) ? null : RemoteOutputText.Quote(session.Cwd);
             string state = listing.Error is not null ? "Status unavailable" : Describe(session);
-            return new ContinueWorkSessionRow(entry.Id, title, state, cwd, session is { Running: true, Faulted: false });
+            return new ContinueWorkSessionRow(entry.Id, title, state, cwd, session is { Running: true, Faulted: false },
+                ReadPendingQuestion(session));
         })];
+    }
+
+    private static MuxPendingQuestion? ReadPendingQuestion(SessionSummary? session)
+    {
+        if (session is not
+            {
+                Running: true, Faulted: false,
+                RestoreState: MuxSessionRestoreState.Live or MuxSessionRestoreState.ProgramResumed,
+                PendingQuestion: { Id: var id, Text: { Length: > 0 and <= MuxPendingQuestion.MaxTextLength } text } question,
+            } || id == Guid.Empty)
+            return null;
+
+        string display = RemoteOutputText.Clean(text).Trim();
+        return display.Length == 0 ? null : question with { Text = display };
     }
 
     private static string Describe(SessionSummary? session) => session switch

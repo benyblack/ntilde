@@ -64,10 +64,7 @@ public partial class MainWindow
                     if (action == ContinueWorkAction.Refresh) continue;
 
                     // A removed profile or disabled remote persistence must not turn an attach into plain SSH.
-                    Guid profileId = choice.Endpoint.SshProfileId!.Value;
-                    if (IsMuxPersistenceActive &&
-                        _sshConnectionService.GetStoredProfile(profileId) is { MuxOptions.PersistRemoteSessions: true } &&
-                        _sshConnectionService.GetConnectionProfile(profileId) is not null)
+                    if (CanOpenContinueWorkWorkspace(choice.Endpoint))
                     {
                         OpenContinueWorkWorkspace(choice, rows);
                     }
@@ -112,7 +109,8 @@ public partial class MainWindow
         return choices;
     }
 
-    private Task<MuxPickerHostListing> CheckContinueWorkAsync(MuxConnectionHosts hosts, ContinueWorkChoice choice) =>
+    private Task<MuxPickerHostListing> CheckContinueWorkAsync(
+        MuxConnectionHosts hosts, ContinueWorkChoice choice, bool interactive = true) =>
         Task.Run(async () =>
         {
             if (MuxPreviousBuildLaunch.IsRestarting(choice.Endpoint))
@@ -121,7 +119,7 @@ public partial class MainWindow
             if (_sshConnectionService.GetStoredProfile(choice.Endpoint.SshProfileId!.Value)
                     is not { MuxOptions.PersistRemoteSessions: true }
                 || hosts.GetOrCreate(choice.Endpoint) is not { } host
-                || host.GetClient(host.Policy.ConnectTimeout) is not { } client)
+                || host.GetClient(host.Policy.ConnectTimeout, interactive) is not { } client)
                 return new MuxPickerHostListing(choice.Endpoint, choice.Host, null, MuxPickerHostError.ConnectionFailed);
 
             return await ListMuxSessionsForPickerAsync(choice.Endpoint, host, client).ConfigureAwait(false);
@@ -273,6 +271,11 @@ public partial class MainWindow
         grid.Children.Add(footer);
         return new Border { Padding = new Thickness(16), Child = grid };
     }
+
+    private bool CanOpenContinueWorkWorkspace(MuxEndpointId endpoint) =>
+        IsMuxPersistenceActive && endpoint.SshProfileId is Guid profileId &&
+        _sshConnectionService.GetStoredProfile(profileId) is { MuxOptions.PersistRemoteSessions: true } &&
+        _sshConnectionService.GetConnectionProfile(profileId) is not null;
 
     private void OpenContinueWorkWorkspace(ContinueWorkChoice choice, IReadOnlyList<ContinueWorkSessionRow> rows)
     {
