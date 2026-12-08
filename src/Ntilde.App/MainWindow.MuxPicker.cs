@@ -35,9 +35,9 @@ namespace Ntilde
         /// One runs at a time. Asked again meanwhile, it brings its picker forward if one is open, and otherwise does
         /// nothing: modal pickers never stack, and a second connect never starts.
         /// </remarks>
-        internal async Task AttachToMuxSessionAsync()
+        internal async Task AttachToMuxSessionAsync(bool showWhenDisabled = false)
         {
-            if (!IsMuxPersistenceActive || _muxHosts is not { } hosts) return;
+            if (_teardownDone || (!IsMuxPersistenceActive && !showWhenDisabled)) return;
             if (_muxAttachRunning)
             {
                 _muxPickerDialog?.Activate();
@@ -47,7 +47,10 @@ namespace Ntilde
             _muxAttachRunning = true;
             try
             {
-                await OfferMuxSessionsAsync(hosts);
+                if (IsMuxPersistenceActive && _muxHosts is { } hosts)
+                    await OfferMuxSessionsAsync(hosts);
+                else
+                    await PickMuxSession([]);
             }
             catch (Exception ex)
             {
@@ -91,14 +94,6 @@ namespace Ntilde
                 }
 
                 List<Ntilde.Shell.Mux.MuxPickerItem> items = [.. Ntilde.Shell.Mux.MuxSessionPicker.BuildRows(sources.Hosts, openHere), .. sources.Connect];
-                if (!items.Exists(i => i.IsSelectable))
-                {
-                    // Nothing to choose: the hosts that could not be listed say why, in the error rows' words.
-                    string[] errors = [.. items.OfType<Ntilde.Shell.Mux.MuxSessionPickerErrorRow>().Select(r => r.Display)];
-                    EnqueueNotice("Attach to session", errors.Length > 0 ? string.Join("\n", errors) : "No sessions are running in the multiplexer.", prompted: true);
-                    return;
-                }
-
                 Ntilde.Shell.Mux.MuxPickerItem? chosen = await PickMuxSession(items);
                 if (_teardownDone) return;
                 switch (chosen)
@@ -327,7 +322,7 @@ namespace Ntilde
         }
 
         /// <summary>
-        /// The "Attach to Session" dialog, not yet shown; the task completes with the chosen line - a session, or a host
+        /// The "Terminal Sessions" dialog, not yet shown; the task completes with the chosen line - a session, or a host
         /// to connect to - (null: cancelled) when the window closes. A line that only informs (a host that could not be
         /// listed) is shown disabled and never chosen. Enter attaches, Escape cancels. Separate from
         /// <see cref="ShowMuxSessionPickerAsync"/> so a headless test can show it and press keys.
@@ -335,15 +330,24 @@ namespace Ntilde
         internal (Window Window, Task<Ntilde.Shell.Mux.MuxPickerItem?> Result) BuildMuxSessionPickerWindow(IReadOnlyList<Ntilde.Shell.Mux.MuxPickerItem> rows)
         {
             Ntilde.Shell.Mux.MuxPickerItem? chosen = null;
-            var dialog = CreateThemedDialogWindow("Attach to Session", 640, 360, canResize: true);
+            var dialog = CreateThemedDialogWindow("Terminal Sessions", 640, rows.Count == 0 ? 180 : 360, canResize: rows.Count > 0);
+            int firstSelectable = rows.ToList().FindIndex(r => r.IsSelectable);
             var list = new ListBox
             {
                 ItemsSource = rows.Select(r => new ListBoxItem { Content = r.Display, IsEnabled = r.IsSelectable }).ToList(),
-                SelectedIndex = rows.ToList().FindIndex(r => r.IsSelectable),
+                SelectedIndex = firstSelectable,
                 MaxHeight = 240,
+                IsVisible = rows.Count > 0,
             };
-            var attach = new Button { Content = "Attach", Width = 92, IsDefault = true };
-            var cancel = new Button { Content = "Cancel", Width = 92, IsCancel = true };
+            Avalonia.Automation.AutomationProperties.SetName(list, "Terminal sessions");
+            bool canAttach = firstSelectable >= 0;
+            var attach = new Button { Content = "Attach", Width = 92, IsDefault = canAttach, IsVisible = canAttach };
+            var cancel = new Button { Content = canAttach ? "Cancel" : "Close", Width = 92, IsCancel = true, IsDefault = !canAttach };
+            string message = rows.Count == 0
+                ? (IsMuxPersistenceActive
+                    ? "No terminal sessions are available."
+                    : "In Settings → General, set “Keep shells running when the window closes” to “Keep running” to use terminal sessions.")
+                : canAttach ? "Select a session to open or focus." : "No sessions could be listed.";
             var closed = new TaskCompletionSource<Ntilde.Shell.Mux.MuxPickerItem?>(TaskCreationOptions.RunContinuationsAsynchronously);
             dialog.Closed += (_, _) => closed.TrySetResult(chosen);
             void Accept()
@@ -371,7 +375,7 @@ namespace Ntilde
                     {
                         new TextBlock
                         {
-                            Text = "Attach to a running session. It opens in a new tab and stays shared with its other windows.",
+                            Text = message,
                             TextWrapping = TextWrapping.Wrap,
                         },
                         list,

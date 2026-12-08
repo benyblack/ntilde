@@ -12,6 +12,9 @@ public sealed class HeadlessSessionOptions
     public string Title { get; init; } = string.Empty;
     public string Command { get; init; } = string.Empty;
     public string? Arguments { get; init; }
+    internal string? StartingDirectory { get; init; }
+    internal bool Restored { get; init; }
+    internal bool DetachedByUser { get; init; }
     public int Cols { get; init; } = 80;
     public int Rows { get; init; } = 24;
     public int MaxHistory { get; init; } = MuxHistoryLimits.DefaultRows;

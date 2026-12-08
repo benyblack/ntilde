@@ -6,6 +6,7 @@ using System.Text.Json;
 using Ntilde.Mux;
 using Ntilde.Mux.Cli;
 using Ntilde.Mux.Contracts;
+using Ntilde.Mux.Daemon;
 using Ntilde.Platform.Ssh.Exec;
 using Ntilde.Platform.Ssh.Interactions;
 using Ntilde.Platform.Ssh.Launch;
@@ -38,7 +39,7 @@ namespace Ntilde.Tests.Shell.Mux.Remote;
 /// same <c>top</c> (same pid, its header on screen);</item>
 /// <item>kills the proxy only: the loop reattaches, and the daemon is the same process;</item>
 /// <item>kills the daemon: <c>DaemonStopped</c>; Enter (<see cref="MuxConnectionHost.GetClient"/>) connects
-/// to a new daemon, and the old id gives <c>PreviousLost</c> and a fresh shell;</item>
+/// to a new daemon, and the same session id reattaches to a fresh shell in its checkpointed directory;</item>
 /// <item>measures attach latency, for an empty session and one with 10 000 lines of scrollback.</item>
 /// </list>
 /// Everything it does is logged with timestamps through <see cref="ITestOutputHelper"/>: the log is the
@@ -70,7 +71,9 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
     /// Where the daemon's descriptor is for the container's user: MuxDiscovery over ntilde-mux's own root,
     /// <c>~/.local/share/ntilde/ntilde-mux</c> (final review F3: never the GUI's <c>~/.local/share/ntilde</c>).
     /// </summary>
-    private const string RemoteDescriptorPath = "/home/nova/.local/share/ntilde/ntilde-mux/mux/mux-endpoint.json";
+    private const string RemoteMuxDirectory = "/home/nova/.local/share/ntilde/ntilde-mux/mux";
+    private const string RemoteDescriptorPath = RemoteMuxDirectory + "/mux-endpoint.json";
+    private const string RestartWorkingDirectory = "/tmp";
 
     private const string ConnectionLost = nameof(MuxConnectionHost.ConnectionLost);
     private const string Reconnected = nameof(MuxConnectionHost.Reconnected);
@@ -117,12 +120,12 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
 
     [DockerFact]
     [Trait("Category", "DockerE2E")]
-    public Task OpenSsh_top_survives_a_dropped_link_and_a_killed_proxy_and_a_killed_daemon_gives_a_fresh_shell() =>
+    public Task OpenSsh_keeps_top_across_link_and_proxy_loss_and_restores_the_session_after_daemon_loss() =>
         RunAsync(SshBackendKind.OpenSsh);
 
     [DockerFact]
     [Trait("Category", "DockerE2E")]
-    public Task Native_top_survives_a_dropped_link_and_a_killed_proxy_and_a_killed_daemon_gives_a_fresh_shell() =>
+    public Task Native_keeps_top_across_link_and_proxy_loss_and_restores_the_session_after_daemon_loss() =>
         RunAsync(SshBackendKind.Native);
 
     private async Task RunAsync(SshBackendKind backend)
@@ -204,7 +207,9 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
             ScreenMirror tab = await AttachAsync(opened.Session, "the new tab");
             Guid sessionId = tab.Session.Id;
             await tab.WaitForAsync(screen => screen.Contains("nova$", StringComparison.Ordinal), "the remote login shell's prompt");
-            tab.Session.SendInput("top -d 1\r");
+            MuxClient initialClient = Assert.IsType<MuxClient>(host.CurrentClient);
+            int shellPid = Assert.IsType<int>((await initialClient.GetSessionInfoAsync(sessionId, Ct)).Pid);
+            tab.Session.SendInput($"cd {RestartWorkingDirectory} && top -d 1\r");
             await tab.WaitForAsync(screen => screen.Contains("load average", StringComparison.Ordinal), "top's header");
             string topPid = await TopPidAsync();
             int daemonPid = await DaemonPidAsync();
@@ -308,7 +313,8 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
             Assert.Equal(daemonPid, await DaemonPidAsync());
             Log($"[e2e] step 2b passed: a lost link, not a stopped daemon; top is still pid {topPid}, the daemon is still pid {daemonPid}");
 
-            // --- 3. The daemon is killed: its sessions go with it ------------------------------------
+            // --- 3. The daemon is killed: reopen the checkpointed session ---------------------------
+            await WaitUntilAsync(() => HasCheckpointAsync(sessionId), "the daemon has saved the shell's working directory", ScreenWithin);
             Log("[e2e] step 3: kill -9 the daemon");
             mark = events.Count;
             DockerExecResult daemonKill = await Fixture.ExecAsync("pkill -9 -u nova -f '[n]tilde-mux serve'");
@@ -325,17 +331,22 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
             MuxClient? afterEnter = await Task.Run(() => host.GetClient(host.Policy.ConnectTimeout), Ct).WaitAsync(FactoryWithin, Ct);
             Assert.NotNull(afterEnter);
             Log($"[e2e] Enter connected in {enter.ElapsedMilliseconds} ms");
-            PersistentSessionResult fresh = await CreateAsync(factory, Request(sessionId), "the tab's Enter after the daemon stopped");
-            Assert.Equal(PersistentSessionOutcome.PreviousLost, fresh.Outcome);
-            tab = await AttachAsync(fresh.Session, "the fresh shell");
-            Assert.NotEqual(sessionId, tab.Session.Id);
+            PersistentSessionResult restored = await CreateAsync(factory, Request(sessionId), "the tab's Enter after the daemon stopped");
+            Assert.Equal(PersistentSessionOutcome.Reattached, restored.Outcome);
+            tab = await AttachAsync(restored.Session, "the restored session's fresh shell");
+            Assert.Equal(sessionId, tab.Session.Id);
             await tab.WaitForAsync(screen => screen.Contains("nova$", StringComparison.Ordinal), "the fresh shell's prompt");
             int newDaemonPid = await DaemonPidAsync();
             Assert.NotEqual(daemonPid, newDaemonPid);
+            int newShellPid = Assert.IsType<int>((await afterEnter.GetSessionInfoAsync(sessionId, Ct)).Pid);
+            Assert.NotEqual(shellPid, newShellPid);
+            tab.Session.SendInput("pwd -P\r");
+            await tab.WaitForAsync(screen => screen.Split('\n').Any(line => line.Trim() == RestartWorkingDirectory),
+                "the restored shell starts in the checkpointed directory");
             await WaitUntilAsync(async () => (await Fixture.ExecAsync("pgrep -u nova -x top")).ExitCode == 1, "the old top has gone with its daemon", ScreenWithin);
             await host.EventsForTest.WaitAsync(KillNoticedWithin, Ct);
             events.AssertNone(stopped.Index + 1, Reconnected);
-            Log($"[e2e] step 3 passed: DaemonStopped, then PreviousLost with a fresh shell (session {tab.Session.Id}) on a new daemon (pid {newDaemonPid}); the old top is gone");
+            Log($"[e2e] step 3 passed: daemon {newDaemonPid} restored session {sessionId} in {RestartWorkingDirectory} with a new shell (pid {newShellPid}); the old top is gone");
             tab.Dispose();
 
             // --- 4. Attach latency ------------------------------------------------------------------
@@ -571,6 +582,14 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
             DockerExecResult result = await Fixture.ExecAsync("pgrep -u nova -x top");
             Assert.True(result.ExitCode == 0, $"no top is running (pgrep exit {result.ExitCode}): {result.Stderr}");
             return Assert.Single(result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
+        private async Task<bool> HasCheckpointAsync(Guid sessionId)
+        {
+            DockerExecResult result = await Fixture.ExecAsync($"cat {RemoteMuxDirectory}/{MuxSessionSnapshot.FileName}");
+            if (result.ExitCode != 0) return false;
+            MuxSavedSessions? snapshot = JsonSerializer.Deserialize(result.Stdout, MuxSnapshotJsonContext.Default.MuxSavedSessions);
+            return snapshot?.Sessions.Any(session => session.Id == sessionId && session.WorkingDirectory == RestartWorkingDirectory) == true;
         }
 
         /// <summary>The daemon's pid, from its descriptor - what every proxy reads to find it.</summary>

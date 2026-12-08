@@ -10,6 +10,7 @@ using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Tests.Support;
 using Ntilde.Shell;
 using Ntilde.Shell.Mux;
+using Ntilde.Shell.TitleBar;
 using Ntilde.Tests.Controls; // FakeTerminalSession, RecordingSessionFactory
 using Ntilde.Tests.Shell.Mux;
 using Ntilde.VT.Tests.StateTransfer;
@@ -350,7 +351,7 @@ public sealed class MainWindowMuxSharingTests : IClassFixture<TestAppDataRoot>, 
     {
         PumpUntil(() => window.OwnedWindows.Count == 1, "the picker dialog opened");
         Window dialog = Assert.Single(window.OwnedWindows);
-        Assert.Equal("Attach to Session", dialog.Title);
+        Assert.Equal("Terminal Sessions", dialog.Title);
         var descendants = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(dialog).ToList();
         ListBox list = Assert.Single(descendants.OfType<ListBox>());
         Button attach = descendants.OfType<Button>().Single(b => b.Content as string == "Attach");
@@ -362,15 +363,18 @@ public sealed class MainWindowMuxSharingTests : IClassFixture<TestAppDataRoot>, 
     private static List<string?> Lines(ListBox list) => [.. list.ItemsSource!.Cast<ListBoxItem>().Select(i => i.Content as string)];
 
     /// <summary>Review fix 2: the default picker, driven through its dialog.</summary>
-    [AvaloniaFact]
-    public void The_default_picker_lists_the_sessions_and_Attach_opens_the_chosen_one_shared()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_sessions_menu_lists_the_sessions_and_Attach_opens_the_chosen_one_shared(bool tabList)
     {
         MainWindow window = CreateWindow();
         (MuxClient other, ClientPaneModel theirs) = OtherInstance();
         Guid id = theirs.Session.Id;
         Guid own = ((MuxClientSession)AllPanes(window).Single().Session!).Id;
 
-        Task command = window.AttachToMuxSessionAsync();
+        MenuItem sessions = TerminalSessionsMenuItem(window, tabList);
+        sessions.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         (_, ListBox list, Button attach, _) = PickerDialog(window);
 
         IReadOnlyList<Ntilde.Mux.Contracts.SessionSummary> listed = Task.Run(() => other.ListSessionsAsync()).GetAwaiter().GetResult();
@@ -383,10 +387,41 @@ public sealed class MainWindowMuxSharingTests : IClassFixture<TestAppDataRoot>, 
         list.SelectedIndex = expected.ToList().FindIndex(r => r is MuxSessionPickerRow row && row.SessionId == id);
         attach.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
-        PumpUntil(() => command.IsCompleted, "the attach command finished");
         PumpUntil(() => AllPanes(window).Any(p => p.Session is MuxClientSession { IsAttached: true } m && m.Id == id), "the chosen session attached");
         PumpUntil(() => _mux.Mux(id).AttachedClients == 2, "attached shared, beside the other instance");
         Assert.Empty(window.OwnedWindows);
+    }
+
+    [AvaloniaFact]
+    public void The_sessions_menu_explains_how_to_enable_persistence_when_it_is_off()
+    {
+        MainWindow window = CreateWindow();
+        Settings(window).SessionPersistence = SessionPersistenceMode.Off;
+        typeof(MainWindow).GetMethod("ApplySessionPersistenceSetting", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, null);
+
+        TerminalSessionsMenuItem(window, tabList: false).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        PumpUntil(() => window.OwnedWindows.Count == 1, "the sessions dialog opened");
+        Window dialog = Assert.Single(window.OwnedWindows);
+        Assert.Equal("Terminal Sessions", dialog.Title);
+        var descendants = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(dialog).ToList();
+        Assert.Contains(descendants.OfType<TextBlock>(), text => text.Text?.Contains("Settings → General", StringComparison.Ordinal) == true);
+        Assert.False(descendants.OfType<Button>().Single(b => Equals(b.Content, "Attach")).IsVisible);
+
+        Button close = descendants.OfType<Button>().Single(b => Equals(b.Content, "Close"));
+        close.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        PumpUntil(() => window.OwnedWindows.Count == 0, "the sessions dialog closed");
+    }
+
+    private static MenuItem TerminalSessionsMenuItem(MainWindow window, bool tabList)
+    {
+        if (!tabList) return Assert.IsType<MenuItem>(window.FindControl<MenuItem>("MenuTerminalSessions"));
+
+        var host = window.FindControl<StackPanel>("TitleBarItemsHost")!;
+        Button button = host.Children.OfType<Button>()
+            .Single(b => b.Name == TitleBarViewFactory.ButtonName(TitleBarCatalog.OpenTabListId));
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var flyout = Assert.IsType<MenuFlyout>(button.Flyout);
+        return Assert.Single(flyout.Items.OfType<MenuItem>(), item => Equals(item.Header, "Terminal Sessions…"));
     }
 
     /// <summary>Review minor 1: "Attach to session…" while its picker is open brings that picker forward; it never opens a second one.</summary>

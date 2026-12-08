@@ -8,6 +8,7 @@ public sealed class MuxDaemonOptions
 {
     public required string Endpoint { get; init; }
     public required string DescriptorPath { get; init; }
+    internal bool PersistSessions { get; init; }
     /// <summary>Exit after this long with no running session and no connection. <see cref="TimeSpan.Zero"/> = never.</summary>
     public TimeSpan IdleExitAfter { get; init; } = TimeSpan.FromMinutes(10);
     public TimeSpan ReapGrace { get; init; } = TimeSpan.FromSeconds(60);

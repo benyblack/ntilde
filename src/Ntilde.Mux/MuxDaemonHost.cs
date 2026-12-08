@@ -1,4 +1,5 @@
 using Ntilde.Mux.Contracts;
+using Ntilde.Mux.Daemon;
 using Ntilde.Mux.Transport;
 
 namespace Ntilde.Mux;
@@ -11,6 +12,7 @@ public sealed class MuxDaemonHost : IDisposable
 {
     private readonly MuxServer _server;
     private readonly MuxDaemonOptions _options;
+    private readonly MuxSessionSnapshot? _sessionSnapshot;
     private readonly TaskCompletionSource<string> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     // Serializes Tick's body against RequestStop's teardown: a slow ReapExitedSessions must finish
     // (or never start) before KillAllSessions/server.Dispose() run, never overlap them. Monitor
@@ -31,6 +33,7 @@ public sealed class MuxDaemonHost : IDisposable
     {
         _server = server ?? throw new ArgumentNullException(nameof(server));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        if (options.PersistSessions) _sessionSnapshot = new MuxSessionSnapshot(options.DescriptorPath, options.Pid, Log);
     }
 
     public Task<string> Completion => _completion.Task;
@@ -93,12 +96,25 @@ public sealed class MuxDaemonHost : IDisposable
         _server.ShutdownRequested += OnShutdownRequested;
         try
         {
-            _server.Start(CreateListener());
+            IMuxListener listener = CreateListener();
+            try
+            {
+                _sessionSnapshot?.Restore(_server);
+                if (_sessionSnapshot is not null) _server.RestartSessionsChanged += SaveChangedSessions;
+                _server.Start(listener);
+            }
+            catch
+            {
+                listener.Dispose();
+                throw;
+            }
+
             MuxDiscovery.WriteDescriptor(_options.DescriptorPath, CreateDescriptor());
         }
         catch
         {
             _server.ShutdownRequested -= OnShutdownRequested;
+            _server.RestartSessionsChanged -= SaveChangedSessions;
             _server.Dispose();
             ReleaseLock();
             throw;
@@ -232,6 +248,16 @@ public sealed class MuxDaemonHost : IDisposable
 
     private void OnShutdownRequested() => RequestStop("shutdown");
 
+    private void SaveChangedSessions()
+    {
+        // Spawn/kill try to checkpoint the change before acknowledging. Cwd changes and ordinary
+        // child exits are collected by Tick so the terminal's parse thread never does disk I/O.
+        lock (_tickLock)
+        {
+            if (Volatile.Read(ref _stopping) == 0 && _foreignDescriptorPid == 0) _sessionSnapshot?.Save(_server);
+        }
+    }
+
     /// <summary>
     /// Inside Tick. The accept loop retries forever; this is where a daemon nobody can reach gives up:
     /// failing for <see cref="MuxDaemonOptions.AcceptFailureStopAfter"/> with no client connected.
@@ -276,6 +302,8 @@ public sealed class MuxDaemonHost : IDisposable
                     if (_descriptorFailure != ex.Message) Log($"[MuxDaemon] could not restore the descriptor: {ex.Message}");
                     _descriptorFailure = ex.Message;
                 }
+
+                if (_foreignDescriptorPid == 0) _sessionSnapshot?.Save(_server);
 
                 if (ShouldStopForAcceptFailure())
                 {
@@ -331,13 +359,15 @@ public sealed class MuxDaemonHost : IDisposable
         {
             _timer?.Dispose();
             _server.ShutdownRequested -= OnShutdownRequested;
+            _server.RestartSessionsChanged -= SaveChangedSessions;
             if (reason != "idle")
             {
                 // The clients first, so none hears its shell exit (manual checklist step 7): it sees the daemon go away.
                 _server.CloseAllConnections("server_shutdown");
-                _server.KillAllSessions();
             }
 
+            if (_foreignDescriptorPid == 0) _sessionSnapshot?.Save(_server);
+            if (reason != "idle") _server.KillAllSessions();
             _server.Dispose();
             MuxDiscovery.DeleteDescriptorIfOwned(_options.DescriptorPath, _options.Pid);
             ReleaseLock();
