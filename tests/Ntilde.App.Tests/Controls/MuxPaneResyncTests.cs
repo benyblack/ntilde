@@ -267,6 +267,46 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_prompt_with_no_completion_before_it_does_not_finish_the_command_the_pane_saw_start()
+    {
+        // A shell may print its next prompt without a D. A D raised for it would close the pending history entry
+        // that the real D is meant to complete.
+        MuxClientSession s = StartPane();
+        var finished = new List<int?>();
+        _pane!.CommandFinished += (_, code) => finished.Add(code);
+        _pane.SetAgentOutputPanelOpen(true);
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "job" + Accepted + "\r\nOUTPUT\r\n");
+        Settle(s.Id);
+        PumpUntil(() => _pane.AgentOutputForTest!.IsStreaming, "the panel streams the command's output");
+
+        FloodThenEmitUnseen(s.Id, PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+        Assert.Empty(finished);
+        Assert.Equal(TerminalShellIntegrationState.PhaseInput, _pane.ShellPhaseForTest);
+
+        // Its real D, parsed later, is the one completion.
+        Emit(s.Id, "\u001b]133;D;3\u0007");
+        Settle(s.Id);
+        Assert.Equal([3], finished);
+    }
+
+    [AvaloniaFact]
+    public void A_skipped_completion_ends_the_panels_streaming_state()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.SetAgentOutputPanelOpen(true);
+        var panel = _pane.AgentOutputForTest!;
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "job" + Accepted + "\r\nOUTPUT\r\n");
+        Settle(s.Id);
+        PumpUntil(() => panel.IsStreaming, "the panel streams the command's output");
+
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+
+        Assert.False(panel.IsStreaming);
+    }
+
+    [AvaloniaFact]
     public void A_completion_with_no_command_start_before_it_still_reaches_the_pane()
     {
         // A shell may report a D at every prompt, with no C before it. No command count shows such a one.
@@ -440,7 +480,9 @@ public sealed class MuxPaneResyncTests : IDisposable
         Emit(first.Id, "\u001b]133;D;0\u0007\u001b]2;while away\u0007\u001b]7;file://localhost/srv/away\u0007" + PromptStart + "$ " + PromptEnd + "back");
 
         var finished = new List<int?>();
+        int started = 0;
         _pane.CommandFinished += (_, code) => finished.Add(code);
+        _pane.CommandStarted += _ => started++;
         _pane.TermView.Focus();
         _window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
         Dispatcher.UIThread.RunJobs();
@@ -457,5 +499,10 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.True(GridQueryReader.TryReadCommandLine(_pane.Buffer, mark, out GridCommandLine line));
         Assert.Equal("back", line.Text);
         Assert.Equal(0, _pane.LastExitCode); // the last command's exit code, as the daemon recorded it
+
+        // It is the same shell, and the pane had seen that command start: its end is that command's end, not a
+        // command the pane never saw (which would be replayed as a start and an end, and kept out of history).
+        Assert.Equal([0], finished);
+        Assert.Equal(0, started);
     }
 }

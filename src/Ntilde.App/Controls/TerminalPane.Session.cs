@@ -502,8 +502,15 @@ namespace Ntilde.Controls
                 // A D replayed after a restore (ReconcileShellIntegration) reads nothing: the region the buffer
                 // marks then is the snapshot's - the running command's, if one runs - and never this command's.
                 // The region just ends.
-                if (_shellMarkReplay == ShellMarkReplay.None) _agentOutputTracker?.NotifyCommandFinished();
-                else _agentOutputTracker?.Reset();
+                if (_shellMarkReplay == ShellMarkReplay.None)
+                {
+                    _agentOutputTracker?.NotifyCommandFinished();
+                }
+                else
+                {
+                    _agentOutputTracker?.Reset();
+                    this.Dispatcher.Post(() => _agentOutput?.ClearStreaming()); // the panel must not go on saying "streaming"
+                }
 
                 // Captured here, on the parse thread, and only for a failure. By the time the UI
                 // post below runs, the shell has painted the next prompt over the last rows of the

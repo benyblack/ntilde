@@ -237,9 +237,25 @@ namespace Ntilde.Controls
         internal int ShellPhaseForTest => _shellPhase;
         internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
 
+        /// <summary>
+        /// What this pane had followed of a daemon session's stream when it let go of it (UI thread writes, the
+        /// delivery thread takes it): a reattach to that same session goes on from there. Without it the pane would
+        /// forget it saw the running command start, and that command's real end would no longer reach command history.
+        /// </summary>
+        private sealed record FollowedStream(Guid SessionId, int Phase, long Commands, long Finishes, bool RunningCommandIsUnseen, string? WorkingDirectory);
+        private FollowedStream? _followedBeforeReset;
+
         /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
         private void ResetStreamState()
         {
+            // The session it followed: still set, or already let go of with its id kept for the reattach (a dropped
+            // connection). With neither there is nothing to say whose stream this was, and what an earlier call kept stays.
+            if (((Session as MuxClientSession)?.Id ?? _muxReattachId) is Guid followedId)
+            {
+                Volatile.Write(ref _followedBeforeReset,
+                    new FollowedStream(followedId, _shellPhase, _shellCommands, _shellFinishes, _runningCommandIsUnseen, _streamWorkingDirectory));
+            }
+
             _shellPhase = TerminalShellIntegrationState.PhaseNone;
             _shellCommands = 0;
             _shellFinishes = 0;
@@ -263,6 +279,16 @@ namespace Ntilde.Controls
             // A reconnect can replace the pane's session while this snapshot was still being restored (a session's
             // disposal does not wait for a delivery in progress): what it says is then not about what the pane shows.
             if (!IsCurrentMux(source)) return;
+
+            // The same shell as before a reconnect: the stream this pane followed is the one the snapshot continues.
+            if (Interlocked.Exchange(ref _followedBeforeReset, null) is { } followed && followed.SessionId == source.Id)
+            {
+                _shellPhase = followed.Phase;
+                _shellCommands = followed.Commands;
+                _shellFinishes = followed.Finishes;
+                _runningCommandIsUnseen = followed.RunningCommandIsUnseen;
+                _streamWorkingDirectory = followed.WorkingDirectory;
+            }
 
             // The title needs no parse-thread copy: the pane's own is UI-thread state, every title the parser raised
             // before this restore was posted before this, and every later one is posted after.
@@ -333,7 +359,10 @@ namespace Ntilde.Controls
 
             try
             {
-                if (wasRunning && (unseen > 0 || !running))
+                // Its D is replayed only on evidence that it had one: a later command started, or the daemon holds its
+                // completion. A prompt alone is none (a shell may print one with no D), and a D raised for it would
+                // close the pending history entry that the real D, when it comes, is meant to complete.
+                if (wasRunning && (unseen > 0 || (!running && shell.CommandFinished)))
                 {
                     _shellMarkReplay = ShellMarkReplay.SeenCommand;
 
@@ -378,6 +407,10 @@ namespace Ntilde.Controls
             _shellPhase = shell.Phase;
             _shellCommands = shell.Commands;
             _shellFinishes = shell.Finishes;
+
+            // The import's own invalidation came before any of the above: a region that is running now, and prints
+            // nothing further, would otherwise never be read into the Agent Output panel.
+            _agentOutputTracker?.NotifyInvalidate();
         }
 
         private static void RaiseCommandAccepted(AnsiParser parser)
