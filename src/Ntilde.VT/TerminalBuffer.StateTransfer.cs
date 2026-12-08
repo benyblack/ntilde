@@ -410,7 +410,9 @@ namespace Ntilde.VT
 
         private ShellIntegrationMark? ImportMarkNoLock(TerminalShellMarkState? mark, int expiredRows, bool clampToFirstRow)
         {
-            if (mark is null || mark.Column < 0 || mark.Column > Cols) return null;
+            // A row before the snapshot's first never goes on the wire (the exporter sends an aged-out region's start as row
+            // zero): only rows the importer itself had to evict are clamped, below.
+            if (mark is null || mark.Row < 0 || mark.Column < 0 || mark.Column > Cols) return null;
             long generation = _scrollback.Generation;
             if (mark.IsAltScreen)
             {

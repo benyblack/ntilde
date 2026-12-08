@@ -242,7 +242,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   Whether a title was requested at all (`title_set`) travels with it, since the parser's title is empty both
   for no request and for an explicitly empty one; a pane that finds a shell which never asked for a title
   has none (unset), not an empty one. A command-input (`B`) mark one row past the buffer is refused on
-  import, since there is no prompt cell there (only an output region's start may be).
+  import, since there is no prompt cell there (only an output region's start may be), and so is a negative
+  row (the exporter sends an aged-out region's start as row zero).
   *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
   directory the stream reported (a restored session's seed is not a report, so a snapshot carries none until
   the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
@@ -263,9 +264,12 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
   callback once after a restore that ends at the input window, with the mark the restore placed. A restore whose
   buffer holds an output region (a command runs at the snapshot, which the pane may never have heard start)
-  also marks the command's text as unknown (recomputed at every restore, cleared when the pane hears a
-  command start): the next `D` hands its failure insight and its long-command notice no text, so that
-  another command's remembered text is never paired with that region's output. The remembered text
+  also marks the command's text as unknown after every restore (until the pane hears a command start;
+  the output mark cannot say which commands it holds for, since it is dropped when its rows are gone):
+  the next `D` hands its failure insight and its long-command notice no text, so that another command's
+  remembered text is never paired with that command's output. A directory report and the `B` the restore
+  raises are bound to the session it is for, including the events the lifecycle tracker queues for
+  Command Assist. The remembered text
   itself stays, for a failure the pane already saw.
   *What the pane does not replay:* the other lifecycle marks in skipped output (a prompt's `A`, a
   command's `C` and `D`). A command whose end fell in skipped output still shows as running in the
@@ -287,8 +291,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   from its front. It would serve a plain attach as well, which has the same limit. (2) *Effects
   that are events, not state:* a bell, a desktop notification (OSC 9/99/777), an OSC 52 clipboard
   write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
-  long-command notice and the failure insight are not raised for a command the window never saw
-  accepted. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  failure insight is not raised for a command the window never saw accepted (its text is not known),
+  and a long-command notice for one is raised without the command's name. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
   charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
   reserves a second owner for every image in the snapshot first. A pane showing more than half the

@@ -334,4 +334,20 @@ public class ShellMarkStateTransferTests
         Assert.True(copy.IsActive);
         Assert.Equal(((0, 1), (2, 3), (long?)4), (copy.Start, copy.End, copy.ContentEpoch));
     }
+
+    [Fact]
+    public void A_negative_snapshot_row_is_refused_and_not_clamped_to_row_zero()
+    {
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process(Prompt + "cmd" + "\u001b]133;C\u0007");
+        TerminalStateSnapshot snapshot = SnapshotOf(source, parser);
+        TerminalShellIntegrationState shell = snapshot.Shell ?? new TerminalShellIntegrationState();
+        snapshot.Shell = shell;
+        shell.CommandOutputStart = new TerminalShellMarkState { Row = -1, Column = 0 };
+
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+
+        Assert.Null(target.CommandOutputStartMark);
+    }
 }

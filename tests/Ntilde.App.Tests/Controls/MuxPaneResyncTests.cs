@@ -252,11 +252,16 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.True(_pane.RestoredCommandTextUnknownForTest); // its end is told so
         Assert.Equal("first", _pane.LastRelevantCommandTextForTest); // what the pane remembers stays, for a failure it already saw
 
-        // The command ends in output the pane skips too, and the next restore is at a prompt: nothing runs at it.
+        // Until the pane hears a command start, whatever the next restore is: the output mark cannot say what runs.
         FloodThenEmitUnseen(s.Id, "\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
         _gate.Set();
         Settle(s.Id);
         PumpUntil(() => s.ResyncCount >= 2, "the second resync was applied");
+        Settle(s.Id);
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        // A command the pane hears start has the text it remembers.
+        Emit(s.Id, "third" + Accepted + "\r\n");
         Settle(s.Id);
         Assert.False(_pane.RestoredCommandTextUnknownForTest);
     }
@@ -311,9 +316,9 @@ public sealed class MuxPaneResyncTests : IDisposable
     public void The_command_that_runs_at_a_restore_is_told_to_its_failure_insight_as_one_with_no_known_text()
     {
         MuxClientSession s = StartPane();
-        Emit(s.Id, PromptStart + "$ " + PromptEnd + "first");
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "first" + Accepted + "\r\n\u001b]133;D;0\u0007" + PromptStart + "$ " + PromptEnd);
         Settle(s.Id);
-        Assert.False(_pane!.RestoredCommandTextUnknownForTest);
+        Assert.False(_pane!.RestoredCommandTextUnknownForTest); // a command the pane heard start
 
         // A command that runs at the snapshot, whose start the pane never heard.
         FloodThenEmitUnseen(s.Id, Accepted + "\r\nbuilding\r\n");
@@ -353,6 +358,24 @@ public sealed class MuxPaneResyncTests : IDisposable
         _pane.TermView.SetBuffer(new TerminalBuffer(80, 24));
 
         Assert.False(_pane.TermView.HasSelection());
+    }
+
+    [AvaloniaFact]
+    public void A_queued_event_of_a_restore_is_dropped_when_the_pane_let_go_of_that_session()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        using var held = new ManualResetEventSlim();
+        Task barrier = _pane.EnqueueShellEventBarrierForTest(() => Task.Run(() => held.Wait(TimeSpan.FromSeconds(30))));
+
+        // The restore's directory event queues behind the barrier; the pane lets go of the session before it runs.
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/the-old-session" });
+        _pane.Dispose();
+        held.Set();
+        barrier.GetAwaiter().GetResult();
+        _pane.EnqueueShellEventBarrierForTest(() => Task.CompletedTask).GetAwaiter().GetResult(); // everything queued has run
+
+        Assert.True(_pane.RestoredEventsDroppedForTest > 0);
     }
 
     [AvaloniaFact]

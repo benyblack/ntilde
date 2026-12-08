@@ -207,8 +207,21 @@ namespace Ntilde.Controls
             // cross-thread Avalonia write inside Command Assist initialization could break the assist
             // overlay's content with no error anywhere (the post-3a blank-overlay regression, fixed in
             // BindCommandAssistViews). One log line is the difference between that and a mystery.
+            //
+            // An event a restore raised belongs to the session the restore is for: dropped when the dispatcher gets to it if
+            // the pane has let go of that session, so an old snapshot's directory cannot reach the new session's context.
+            ITerminalSession? raisedFor = t_restoringSession;
             _ = _shellIntegrationEventDispatcher
-                .EnqueueAsync(() => HandleShellIntegrationEventAsync(shellEvent))
+                .EnqueueAsync(() =>
+                {
+                    if (raisedFor is not null && !ReferenceEquals(raisedFor, Session))
+                    {
+                        Interlocked.Increment(ref _restoredEventsDropped);
+                        return Task.CompletedTask;
+                    }
+
+                    return HandleShellIntegrationEventAsync(shellEvent);
+                })
                 .ContinueWith(
                     static task => TerminalLogger.Log(
                         LogLevel.Error,
@@ -263,6 +276,12 @@ namespace Ntilde.Controls
 
         internal bool RestoredCommandTextUnknownForTest => _restoredCommandTextUnknown;
 
+        private int _restoredEventsDropped;
+        internal int RestoredEventsDroppedForTest => Volatile.Read(ref _restoredEventsDropped);
+
+        /// <summary>Tests: queues <paramref name="work"/> on the dispatcher Command Assist's events go through, to hold it.</summary>
+        internal Task EnqueueShellEventBarrierForTest(Func<Task> work) => _shellIntegrationEventDispatcher.EnqueueAsync(work);
+
         internal void RaiseDirectoryAsRestoreForTest(ITerminalSession restoring, string cwd)
         {
             t_restoringSession = restoring;
@@ -309,19 +328,33 @@ namespace Ntilde.Controls
 
             // Through the parser's own callback, so the lifecycle tracker and the UI hear it as they hear an OSC 7. Compared
             // with what the parser last reported, which is nothing after a reconnect: the snapshot's is applied then.
-            if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
+            //
+            // Everything the restore raises is bound to the session it is for (t_restoringSession): the UI update, and the
+            // events the lifecycle tracker queues for Command Assist, are dropped if the pane has let go of that session.
+            t_restoringSession = source;
+            try
             {
-                t_restoringSession = source;
-                try { parser.OnWorkingDirectoryChanged?.Invoke(cwd); }
-                finally { t_restoringSession = null; }
-            }
+                if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
+                {
+                    parser.OnWorkingDirectoryChanged?.Invoke(cwd);
+                }
 
-            // A command that runs at the snapshot has the output region the daemon took at its C, which this pane may never
-            // have heard (its C fell in skipped output): the text the pane remembers is then some earlier command's, and
-            // must not be paired with that region's output by a failure insight or a long-command notice. Whose it is cannot
-            // be told here, so its end is told so (the remembered text itself stays, for a failure the pane already saw).
-            // Recomputed at every restore: it holds for the command that runs at this snapshot, and for none else.
-            _restoredCommandTextUnknown = buffer.CommandOutputStartMark is not null;
+                RaiseRestoredPromptAndCommandState(parser, buffer);
+            }
+            finally
+            {
+                t_restoringSession = null;
+            }
+        }
+
+        private void RaiseRestoredPromptAndCommandState(AnsiParser parser, TerminalBuffer buffer)
+        {
+            // A command that runs at the snapshot may be one the pane never heard start (its C fell in skipped output): the
+            // text the pane remembers is then some earlier command's, and must not be paired with that command's output by
+            // a failure insight or a long-command notice. So after every restore the text is unknown until the pane hears a
+            // command start (the output mark cannot say which commands this holds for: it is dropped when its rows are
+            // gone). Its end is told so; the remembered text itself stays, for a failure the pane already saw.
+            _restoredCommandTextUnknown = true;
 
             if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
             {
