@@ -246,15 +246,25 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   marks are the ones a pane would hold, the daemon keeps them as a pane does from the same parser
   callbacks: the output region is taken at `C`, and both marks go at `D`
   (`HeadlessTerminalSession.TrackShellIntegration`).
-  *Command cycle:* the same member carries the last lifecycle mark (`phase`), the count of `C`
-  marks (`commands`), and the exit code and duration of the `D` that ended the latest command. The
-  pane keeps the same two facts from its own parser and raises, through the parser's own
-  callbacks, the marks it missed: the `D` of a command it saw start (with the daemon's exit code
-  when no other command started since, with none otherwise), the `C` of a command that is running
-  now, and the `A` and `B` of the prompt it shows. Commands that started and ended wholly inside
-  the skipped output are not replayed one by one, since their text and times went with the output:
-  one textless cycle stands for them, so the last exit code and the agent status are the daemon's,
-  and it writes no history entry and raises no failure insight.
+  *Command cycle:* the same member carries a bounded list of the lifecycle marks (`A`, `B`, `C`, `D`)
+  the daemon's parser raised (`marks`: sequence number, kind, and for a `D` its exit code and
+  duration), the number of the newest one (`seq`), the number of the newest `C` or `D` that no longer
+  fits the list (`lost`), and the last exit code a `D` carried since the latest `C` (`exit`). A
+  prompt mark that a newer one of the same prompt replaces (an `A` starts the prompt over, a `B` is
+  printed again at every repaint) is not kept, so a prompt that repaints cannot push the commands
+  out. The pane counts the marks its own parser raised the same way and, after a restore, raises
+  through the parser's own callbacks exactly the listed marks above its count, in order, instead of
+  inferring them from a phase and counters: a `C` as a start with no text; the first `D` after a `C`
+  it saw as that command's own end, with the exit code and duration its mark carried (so its history
+  entry is completed however many restores came between); any other `D` (of a command it never saw
+  accepted, or with no command before it, with no exit code when it carried none) as an update of
+  the exit code and the agent status that reaches neither command history nor the long-command
+  notice; of the prompt marks only the newest prompt's, its `A` when unseen and its `B` with the
+  mark the restore placed. A command the pane had open when the list no longer reaches back to it
+  (`lost` above its count) is closed with no result. The pane's last exit code is the daemon's
+  `exit`. No replayed completion is timed to the moment of the restore. The shape is additive and
+  bounded (32 marks), and a list the pane has already followed to the end raises nothing but the
+  prompt's `B`.
   **Known limits.** (1) *Scrollback past the attach's row count.* The window's scrollback after a
   resync, as after an attach, is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000
   by default), so a pane that keeps more history than that has less than the daemon does. Keeping

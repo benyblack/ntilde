@@ -62,15 +62,24 @@ public sealed class HeadlessShellStateSnapshotTests
         }
     }
 
+    private static (long Sequence, int Kind, int? ExitCode, long? DurationMs)[] Marks(TerminalShellIntegrationState shell) =>
+        shell.Marks!.Select(mark => (mark.Sequence, mark.Kind, mark.ExitCode, mark.DurationMs)).ToArray();
+
+    private const int A = TerminalShellIntegrationState.PhasePrompt;
+    private const int B = TerminalShellIntegrationState.PhaseInput;
+    private const int C = TerminalShellIntegrationState.PhaseRunning;
+    private const int D = TerminalShellIntegrationState.PhaseFinished;
+
     [Fact]
-    public async Task The_cycle_follows_the_marks_from_prompt_to_prompt()
+    public async Task The_snapshot_lists_the_marks_from_prompt_to_prompt_in_order()
     {
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
         using (mux)
         {
             TerminalStateSnapshot atPrompt = await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd);
             TerminalShellIntegrationState shell = atPrompt.Shell!;
-            Assert.Equal((TerminalShellIntegrationState.PhaseInput, 0L, null, null), (shell.Phase, shell.Commands, shell.ExitCode, shell.DurationMs));
+            Assert.Equal([(1L, A, null, null), (2L, B, null, null)], Marks(shell));
+            Assert.Equal((2L, 0L, null), (shell.Sequence, shell.LostThrough, shell.ExitCode));
             Assert.True(shell.IsAcceptingCommandInput);
             Assert.Equal((0, 2), (shell.CommandStart!.Row, shell.CommandStart.Column));
             Assert.Null(shell.CommandOutputStart);
@@ -79,8 +88,9 @@ public sealed class HeadlessShellStateSnapshotTests
             // row below the input line, as a window's pane takes it at C.
             TerminalStateSnapshot running = await SnapshotAfterAsync(mux, fake, "make" + Accepted + "\r\nbuilding\r\n");
             shell = running.Shell!;
-            Assert.Equal((TerminalShellIntegrationState.PhaseRunning, 1L, null), (shell.Phase, shell.Commands, shell.ExitCode));
-            Assert.False(shell.CommandFinished);
+            Assert.Equal(C, shell.Marks![^1].Kind);
+            Assert.Equal(3L, shell.Sequence);
+            Assert.Null(shell.ExitCode);
             Assert.False(shell.IsAcceptingCommandInput);
             Assert.Equal((0, 2), (shell.CommandStart!.Row, shell.CommandStart.Column));
             Assert.Equal((1, 0), (shell.CommandOutputStart!.Row, shell.CommandOutputStart.Column));
@@ -88,38 +98,91 @@ public sealed class HeadlessShellStateSnapshotTests
             // Finished: the exit code and duration of that command, and no marks (a pane drops both at D).
             TerminalStateSnapshot finished = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;2;1500\u0007");
             shell = finished.Shell!;
-            Assert.Equal((TerminalShellIntegrationState.PhaseFinished, 1L, 2, 1500L), (shell.Phase, shell.Commands, shell.ExitCode, shell.DurationMs));
-            Assert.Equal(1L, shell.Finishes);
+            Assert.Equal((4L, D, 2, 1500L), Marks(shell)[^1]);
+            Assert.Equal(2, shell.ExitCode);
             Assert.Null(shell.CommandStart);
             Assert.Null(shell.CommandOutputStart);
             Assert.False(shell.IsAcceptingCommandInput);
 
-            // The next prompt: its own mark, and still the last command's exit code.
+            // The next prompt replaces nothing it must keep, and the last command's exit code stays.
             TerminalStateSnapshot nextPrompt = await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd);
             shell = nextPrompt.Shell!;
-            Assert.Equal((TerminalShellIntegrationState.PhaseInput, 1L, 2), (shell.Phase, shell.Commands, shell.ExitCode));
+            Assert.Equal([(1L, A), (2L, B), (3L, C), (4L, D), (5L, A), (6L, B)], Marks(shell).Select(m => (m.Sequence, m.Kind)));
+            Assert.Equal(2, shell.ExitCode);
             Assert.Equal((2, 2), (shell.CommandStart!.Row, shell.CommandStart.Column));
             Assert.True(shell.IsAcceptingCommandInput);
 
-            // A second command: the count goes up and the exit code is no longer the first one's.
+            // A second command: the exit code is no longer the first one's.
             TerminalStateSnapshot second = await SnapshotAfterAsync(mux, fake, "ls\r\n" + Accepted);
-            shell = second.Shell!;
-            Assert.Equal((TerminalShellIntegrationState.PhaseRunning, 2L, null, null), (shell.Phase, shell.Commands, shell.ExitCode, shell.DurationMs));
+            Assert.Equal((7L, C), (second.Shell!.Marks![^1].Sequence, second.Shell.Marks[^1].Kind));
+            Assert.Null(second.Shell.ExitCode);
 
             // A D that reports no duration: the session measured the command itself, from its C, so a client that is
-            // handed this state in place of the D does not have to time it to whenever it was resynchronised.
+            // handed this mark in place of the D does not have to time it to whenever it was resynchronised.
             TerminalStateSnapshot unreported = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;0\u0007");
-            shell = unreported.Shell!;
-            Assert.Equal((2L, 2L, 0, true, 0), (shell.Commands, shell.Finishes, shell.ExitCode, shell.CommandFinished, shell.CommandExitCode));
-            long measured = Assert.NotNull(shell.DurationMs);
+            TerminalShellLifecycleMark end = unreported.Shell!.Marks![^1];
+            Assert.Equal((8L, D, 0), (end.Sequence, end.Kind, end.ExitCode));
+            long measured = Assert.NotNull(end.DurationMs);
             Assert.InRange(measured, 0L, 60_000L);
 
-            // A D with no C before it (a shell may send one at every prompt): counted on its own and the latest
-            // completion, but it does not replace the result of the command before it.
+            // A D with no C before it (a shell may send one at every prompt): its own mark, with its own code and no
+            // duration, and the code a pane shows as the last one.
             TerminalStateSnapshot bare = await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "\u001b]133;D;9\u0007");
             shell = bare.Shell!;
-            Assert.Equal((2L, 3L, 9), (shell.Commands, shell.Finishes, shell.ExitCode));
-            Assert.Equal((true, 0, measured), (shell.CommandFinished, shell.CommandExitCode, shell.DurationMs));
+            Assert.Equal((D, 9, null), (shell.Marks![^1].Kind, shell.Marks[^1].ExitCode, shell.Marks[^1].DurationMs));
+            Assert.Equal(9, shell.ExitCode);
+        }
+    }
+
+    [Fact]
+    public async Task A_bare_D_carries_no_exit_code_and_leaves_the_last_one_as_it_was()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake,
+                PromptStart + "$ " + PromptEnd + "x" + Accepted + "\u001b]133;D;4\u0007" + PromptStart + "$ " + PromptEnd + "\u001b]133;D\u0007");
+
+            TerminalShellLifecycleMark bare = snapshot.Shell!.Marks![^1];
+            Assert.Equal((D, null, null), (bare.Kind, bare.ExitCode, bare.DurationMs));
+            Assert.Equal(4, snapshot.Shell.ExitCode); // a pane keeps the code it had when a D carries none
+        }
+    }
+
+    [Fact]
+    public async Task A_repainted_prompt_does_not_push_the_commands_out_of_the_list()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            string repaints = string.Concat(Enumerable.Repeat(PromptStart + "$ " + PromptEnd, 200));
+            TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake,
+                PromptStart + "$ " + PromptEnd + "x" + Accepted + "\u001b]133;D;1\u0007" + repaints);
+
+            TerminalShellIntegrationState shell = snapshot.Shell!;
+            Assert.Equal(0L, shell.LostThrough);
+            Assert.Equal([C, D, A, B], shell.Marks!.Select(m => m.Kind).Skip(2));
+            Assert.Equal(2 + 2 + 400L, shell.Sequence); // every mark is counted, the repeats are not kept
+        }
+    }
+
+    [Fact]
+    public async Task The_list_is_bounded_and_says_how_far_back_it_no_longer_reaches()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            string cycles = string.Concat(Enumerable.Range(0, 50).Select(i => PromptStart + "$ " + PromptEnd + "c" + Accepted + $"\u001b]133;D;{i % 7}\u0007"));
+            TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake, cycles);
+
+            TerminalShellIntegrationState shell = snapshot.Shell!;
+            Assert.Equal(200L, shell.Sequence);
+            Assert.InRange(shell.Marks!.Count, 1, 40);
+            Assert.Equal(200L, shell.Marks[^1].Sequence);
+            // Every C or D the list no longer holds is numbered at or below LostThrough, and every one it holds above.
+            Assert.True(shell.LostThrough > 0);
+            Assert.All(shell.Marks.Where(m => m.Kind is C or D), m => Assert.True(m.Sequence > shell.LostThrough));
+            Assert.Equal(49 % 7, shell.ExitCode);
         }
     }
 

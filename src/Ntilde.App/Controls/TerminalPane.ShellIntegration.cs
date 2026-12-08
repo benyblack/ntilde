@@ -184,21 +184,26 @@ namespace Ntilde.Controls
 
         // ── Stream state a restore must bring in step ────────────────────────────
         //
-        // All parse thread (the mux delivery thread for a pane on a daemon), written by the parser's
-        // callbacks: what this pane's own parser has seen of the stream. A snapshot restore compares
-        // them with what the daemon's parser has seen (ReconcileStreamState).
+        // All parse thread (the mux delivery thread for a pane on a daemon), written by the parser's callbacks: what
+        // this pane's own parser has seen of the stream. A snapshot restore compares it with the daemon's list of the
+        // lifecycle marks its parser has seen (ReconcileStreamState).
 
         /// <summary>The last OSC 133 lifecycle mark this pane's parser raised: a <c>TerminalShellIntegrationState.Phase*</c> value.</summary>
         private int _shellPhase = TerminalShellIntegrationState.PhaseNone;
 
         /// <summary>
-        /// How many <c>C</c> marks the session's stream has carried, as far as this pane has followed it: the daemon's
-        /// count at the last restore, plus every one parsed since.
+        /// How many lifecycle marks (<c>A</c>, <c>B</c>, <c>C</c>, <c>D</c>) the session's stream has carried, as far as
+        /// this pane has followed it: the daemon's count at the last restore, plus every one parsed since. The daemon
+        /// numbers the marks it lists the same way, so the marks above this number are the ones the pane has not seen.
         /// </summary>
-        private long _shellCommands;
+        private long _shellSeq;
 
-        /// <summary>How many <c>D</c> marks, kept the same way: a shell may send one with no <c>C</c> before it.</summary>
-        private long _shellFinishes;
+        /// <summary>
+        /// A <c>C</c> has been raised and no <c>D</c> since: a command is open, whatever prompt marks came after it (a
+        /// shell may print the next prompt with no <c>D</c> before it). Which command it is, and so whether its end is
+        /// the pane's to time and to put into command history, is <see cref="_runningCommandIsUnseen"/>.
+        /// </summary>
+        private bool _commandOpen;
 
         /// <summary>The directory this pane's parser last reported (OSC 7).</summary>
         private string? _streamWorkingDirectory;
@@ -207,9 +212,9 @@ namespace Ntilde.Controls
         private ShellMarkReplay _shellMarkReplay;
 
         /// <summary>
-        /// The command that runs now was found running by a restore: this pane never saw it accepted, so it has neither
-        /// its text nor its start. Kept until its <c>D</c>, which is a real one the parser raises: that must not time
-        /// the command from the restore, nor announce it as a long command the user started here.
+        /// The open command is one this pane never saw accepted: a replayed <c>C</c> raised it, so the pane has neither
+        /// its text nor its start. Kept until its <c>D</c> (replayed or the parser's own), which must not time the
+        /// command from the restore, nor announce it as a long command the user started here, nor reach command history.
         /// </summary>
         private bool _runningCommandIsUnseen;
 
@@ -218,21 +223,18 @@ namespace Ntilde.Controls
             /// <summary>The parser raised the mark: it is in the stream, at the cursor.</summary>
             None,
 
-            /// <summary>Replayed for a command this pane saw accepted: its text and its start time are the pane's own.</summary>
+            /// <summary>The <c>D</c> of a command this pane saw accepted: its text and its start time are the pane's own.</summary>
             SeenCommand,
 
-            /// <summary>Replayed for a command that started in output this pane never parsed, and is running.</summary>
-            UnseenCommand,
-
             /// <summary>
-            /// Replayed for commands that started and ended in output this pane never parsed: one cycle standing for
-            /// all of them. Its two marks are raised in the same instant, so nothing may take a time from them.
+            /// A mark of a command that started in output this pane never parsed, or a <c>D</c> that no command this pane
+            /// knows of explains. Nothing may take a time from it, and nothing of it reaches command history.
             /// </summary>
-            UnseenFinishedCommand,
+            UnseenCommand,
         }
 
         /// <summary>A replayed mark of a command whose text and times this pane does not have.</summary>
-        private bool ReplayingUnseenCommand => _shellMarkReplay is ShellMarkReplay.UnseenCommand or ShellMarkReplay.UnseenFinishedCommand;
+        private bool ReplayingUnseenCommand => _shellMarkReplay == ShellMarkReplay.UnseenCommand;
 
         internal int ShellPhaseForTest => _shellPhase;
         internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
@@ -242,7 +244,7 @@ namespace Ntilde.Controls
         /// delivery thread takes it): a reattach to that same session goes on from there. Without it the pane would
         /// forget it saw the running command start, and that command's real end would no longer reach command history.
         /// </summary>
-        private sealed record FollowedStream(Guid SessionId, int Phase, long Commands, long Finishes, bool RunningCommandIsUnseen, string? WorkingDirectory);
+        private sealed record FollowedStream(Guid SessionId, long Sequence, bool CommandOpen, bool RunningCommandIsUnseen, string? WorkingDirectory);
         private FollowedStream? _followedBeforeReset;
 
         /// <summary>UI thread, with every new session: the next stream starts with nothing seen.</summary>
@@ -253,12 +255,12 @@ namespace Ntilde.Controls
             if (((Session as MuxClientSession)?.Id ?? _muxReattachId) is Guid followedId)
             {
                 Volatile.Write(ref _followedBeforeReset,
-                    new FollowedStream(followedId, _shellPhase, _shellCommands, _shellFinishes, _runningCommandIsUnseen, _streamWorkingDirectory));
+                    new FollowedStream(followedId, _shellSeq, _commandOpen, _runningCommandIsUnseen, _streamWorkingDirectory));
             }
 
             _shellPhase = TerminalShellIntegrationState.PhaseNone;
-            _shellCommands = 0;
-            _shellFinishes = 0;
+            _shellSeq = 0;
+            _commandOpen = false;
             _runningCommandIsUnseen = false;
             _streamWorkingDirectory = null;
         }
@@ -283,9 +285,8 @@ namespace Ntilde.Controls
             // The same shell as before a reconnect: the stream this pane followed is the one the snapshot continues.
             if (Interlocked.Exchange(ref _followedBeforeReset, null) is { } followed && followed.SessionId == source.Id)
             {
-                _shellPhase = followed.Phase;
-                _shellCommands = followed.Commands;
-                _shellFinishes = followed.Finishes;
+                _shellSeq = followed.Sequence;
+                _commandOpen = followed.CommandOpen;
                 _runningCommandIsUnseen = followed.RunningCommandIsUnseen;
                 _streamWorkingDirectory = followed.WorkingDirectory;
             }
@@ -313,30 +314,28 @@ namespace Ntilde.Controls
 
         /// <summary>
         /// Parse thread. Raises the OSC 133 mark callbacks this pane's parser would have raised for the output it did
-        /// not parse, as far as the daemon's state can say what they were, so that every consumer of those callbacks
-        /// ends where a pane that parsed everything would be.
+        /// not parse, so that every consumer of those callbacks ends where a pane that parsed everything would be.
         /// </summary>
         /// <remarks>
         /// <para>
-        /// The cases, from this pane's last mark and command count against the snapshot's:
+        /// The daemon lists the newest lifecycle marks its parser raised, each with its number in the stream; this pane
+        /// counts the marks it parsed the same way. What it raises is exactly the listed marks above its own count, in
+        /// the order the stream carried them. Nothing is inferred from a phase or a count, so a command that the pane saw
+        /// start can be closed by any later restore, however many restores came between, and each <c>D</c> carries the
+        /// exit code and duration its own mark carried.
         /// </para>
         /// <list type="bullet">
-        /// <item>A command the pane saw start is over: its <c>D</c> is raised, with the exit code and duration the
-        /// daemon recorded when no other command has started since (it is then that command's), and with none
-        /// otherwise.</item>
-        /// <item>Commands that started in the skipped output and ended there are not replayed one by one: their text
-        /// and times went with the output. One textless cycle stands for them, so the last exit code and the agent
-        /// status are the daemon's; it never reaches the lifecycle tracker, so it patches no history entry (not with an
-        /// exit code, and not with a duration measured between two marks raised in the same instant) and raises no
-        /// failure insight.</item>
-        /// <item>A <c>D</c> that no skipped <c>C</c> explains (a shell may send one at every prompt) is raised the same
-        /// textless way, for its exit code.</item>
-        /// <item>No replayed <c>D</c> is timed to now: it carries the duration the daemon has for that same command, or
-        /// none.</item>
-        /// <item>A command that started in the skipped output and still runs gets its <c>C</c>, without text.</item>
-        /// <item>A prompt the shell has printed since gets its <c>A</c>, and at the line editor its <c>B</c> with the
-        /// mark the restore placed. A <c>B</c> is raised again for an unchanged prompt too: the restore replaced
-        /// every row, and the mark's coordinates with them.</item>
+        /// <item>A <c>C</c> raises a start with no text, for a command this pane never saw accepted.</item>
+        /// <item>The first <c>D</c> after a command the pane saw start is that command's own end: its history entry
+        /// is completed, with the result the mark carried. A <c>D</c> that ends a command the pane did not see start, or
+        /// that no command precedes (a shell may send one at every prompt), updates the exit code and the agent status
+        /// and reaches neither command history nor the long-command notice.</item>
+        /// <item>No replayed <c>D</c> is timed to now: it carries the duration its mark carried, or none.</item>
+        /// <item>Of the prompt marks only the newest prompt's are raised: its <c>A</c> when the pane has not seen it,
+        /// and its <c>B</c> with the mark the restore placed. A <c>B</c> is raised again for a prompt the pane did see too:
+        /// the restore replaced every row, and the mark's coordinates with them.</item>
+        /// <item>When the list no longer reaches back to the pane's last mark (it keeps a bounded number), a command the
+        /// pane had open is closed with no result, since the mark that ended it is not there.</item>
         /// </list>
         /// <para>
         /// The marks in the buffer are not touched here: they came with the snapshot. For the same reason no replayed
@@ -346,56 +345,61 @@ namespace Ntilde.Controls
         /// </remarks>
         private void ReconcileShellIntegration(AnsiParser parser, TerminalBuffer buffer, TerminalShellIntegrationState? shell)
         {
-            // A daemon that reports no cycle (an older one, or a shell that emits no marks) leaves nothing to bring
-            // in step: this pane's parser has seen no mark the daemon's has not.
-            if (shell is null || shell.Phase == TerminalShellIntegrationState.PhaseNone) return;
+            // A daemon that reports no marks (an older one, or a shell that emits none) leaves nothing to bring in step:
+            // this pane's parser has seen no mark the daemon's has not.
+            if (shell?.Marks is not { Count: > 0 } marks) return;
 
-            bool wasRunning = _shellPhase == TerminalShellIntegrationState.PhaseRunning;
-            bool wasAtPrompt = _shellPhase is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput;
-            bool running = shell.Phase == TerminalShellIntegrationState.PhaseRunning;
-            long unseen = Math.Max(0, shell.Commands - _shellCommands); // C marks in output this pane did not parse
-            long unseenFinishes = Math.Max(0, shell.Finishes - _shellFinishes); // D marks, which need no C before them
-            long finishesBefore = _shellFinishes;
+            long seen = _shellSeq;
+            int latest = marks[^1].Kind;
+            bool acceptedRaised = false;
 
             try
             {
-                // Its D is replayed only on evidence that it had one: a later command started, or the daemon holds its
-                // completion. A prompt alone is none (a shell may print one with no D), and a D raised for it would
-                // close the pending history entry that the real D, when it comes, is meant to complete.
-                if (wasRunning && (unseen > 0 || (!running && shell.CommandFinished)))
+                // The list does not reach back to where this pane left off: a command it had open has had its end
+                // in the part that is gone, and which result was that command's is not known.
+                if (shell.LostThrough > seen && _commandOpen)
                 {
-                    _shellMarkReplay = ShellMarkReplay.SeenCommand;
-
-                    // No command since, and it has had its D: the result the daemon holds for the latest command is
-                    // this command's. (Not the latest D of any kind: a shell may have sent another since.)
-                    bool own = unseen == 0 && shell.CommandFinished;
-                    RaiseCommandFinished(parser, own ? shell.CommandExitCode : null, own ? shell.DurationMs : null);
+                    _shellMarkReplay = _runningCommandIsUnseen ? ShellMarkReplay.UnseenCommand : ShellMarkReplay.SeenCommand;
+                    RaiseCommandFinished(parser, exitCode: null, durationMs: null);
                 }
 
-                if (unseen - (running ? 1 : 0) > 0)
-                {
-                    _shellMarkReplay = ShellMarkReplay.UnseenFinishedCommand;
-                    RaiseCommandAccepted(parser);
-                    RaiseCommandFinished(parser, running ? null : shell.ExitCode, durationMs: null);
-                }
-                else if (!running && unseenFinishes > _shellFinishes - finishesBefore)
-                {
-                    // A D that no skipped C explains (a shell may send one at every prompt): none of the above raised
-                    // it, and it is the latest completion, so its exit code is the one the pane should now hold.
-                    _shellMarkReplay = ShellMarkReplay.UnseenFinishedCommand;
-                    RaiseCommandFinished(parser, shell.ExitCode, durationMs: null);
-                }
+                // Everything up to the newest prompt's own marks: only the commands matter. (The marks of earlier prompts
+                // do not: nothing this pane shows of them is still there to be set.)
+                int tail = marks.Count;
+                while (tail > 0 && marks[tail - 1].Kind is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput) tail--;
 
-                _shellMarkReplay = ShellMarkReplay.UnseenCommand;
-                if (running && (unseen > 0 || !wasRunning)) RaiseCommandAccepted(parser);
-
-                _shellMarkReplay = ShellMarkReplay.SeenCommand;
-                if (shell.Phase is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput)
+                for (int i = 0; i < tail; i++)
                 {
-                    if (!wasAtPrompt || unseen > 0) parser.OnPromptReady?.Invoke();
-                    if (shell.Phase == TerminalShellIntegrationState.PhaseInput && buffer.CommandStartMark is ShellIntegrationMark mark)
+                    TerminalShellLifecycleMark mark = marks[i];
+                    if (mark.Sequence <= seen) continue;
+
+                    if (mark.Kind == TerminalShellIntegrationState.PhaseRunning)
                     {
-                        parser.OnCommandStarted?.Invoke(mark);
+                        _shellMarkReplay = ShellMarkReplay.UnseenCommand;
+                        RaiseCommandAccepted(parser);
+                        acceptedRaised = true;
+                    }
+                    else if (mark.Kind == TerminalShellIntegrationState.PhaseFinished)
+                    {
+                        // The first D after a C this pane saw is that command's own end. Any other has no command this
+                        // pane knows of behind it: a command it never saw accepted, or none at all.
+                        _shellMarkReplay = _commandOpen && !_runningCommandIsUnseen ? ShellMarkReplay.SeenCommand : ShellMarkReplay.UnseenCommand;
+                        RaiseCommandFinished(parser, mark.ExitCode, mark.DurationMs);
+                    }
+                }
+
+                // The newest prompt: one the pane has seen printed again needs only its mark.
+                _shellMarkReplay = ShellMarkReplay.None;
+                for (int i = tail; i < marks.Count; i++)
+                {
+                    TerminalShellLifecycleMark mark = marks[i];
+                    if (mark.Kind == TerminalShellIntegrationState.PhasePrompt)
+                    {
+                        if (mark.Sequence > seen) parser.OnPromptReady?.Invoke();
+                    }
+                    else if (buffer.CommandStartMark is ShellIntegrationMark commandStart)
+                    {
+                        parser.OnCommandStarted?.Invoke(commandStart);
                     }
                 }
             }
@@ -404,9 +408,17 @@ namespace Ntilde.Controls
                 _shellMarkReplay = ShellMarkReplay.None;
             }
 
-            _shellPhase = shell.Phase;
-            _shellCommands = shell.Commands;
-            _shellFinishes = shell.Finishes;
+            _shellPhase = latest;
+            _shellSeq = shell.Sequence;
+
+            // A command the pane saw start and that still runs was not raised again, and a reconnect has reset the
+            // Agent Output tracker: it must go on reading that command's region, which the snapshot placed.
+            if (latest == TerminalShellIntegrationState.PhaseRunning && !acceptedRaised) _agentOutputTracker?.NotifyCommandAccepted();
+
+            // What the pane shows as the last exit code is the daemon's, whatever the marks above set on the way (and
+            // whatever a reconnect cleared before the snapshot came).
+            int? lastExitCode = shell.ExitCode;
+            this.Dispatcher.Post(() => LastExitCode = lastExitCode);
 
             // The import's own invalidation came before any of the above: a region that is running now, and prints
             // nothing further, would otherwise never be read into the Agent Output panel.

@@ -203,10 +203,10 @@ namespace Ntilde.VT
     /// importer anchors it again with its own.
     /// </para>
     /// <para>
-    /// The lifecycle members (<see cref="Phase"/>, <see cref="Commands"/>, <see cref="ExitCode"/>,
-    /// <see cref="DurationMs"/>) are left for the caller to fill, as <see cref="TerminalStateSnapshot.Parser"/> is.
+    /// The lifecycle members (<see cref="Sequence"/>, <see cref="Marks"/>, <see cref="LostThrough"/>,
+    /// <see cref="ExitCode"/>) are left for the caller to fill, as <see cref="TerminalStateSnapshot.Parser"/> is.
     /// The buffer does not track them, and an import ignores them: they are for a host that must bring its own
-    /// command bookkeeping in step with a stream it did not parse.
+    /// command bookkeeping in step with a stream it did not parse, by raising the marks it has not seen.
     /// </para>
     /// </remarks>
     public sealed class TerminalShellIntegrationState
@@ -238,47 +238,59 @@ namespace Ntilde.VT
         [JsonPropertyName("input"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool IsAcceptingCommandInput { get; set; }
 
-        /// <summary>One of the <c>Phase*</c> constants: the last lifecycle mark (A, B, C or D) the stream carried.</summary>
-        [JsonPropertyName("phase"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public int Phase { get; set; }
+        /// <summary>
+        /// How many lifecycle marks (<c>A</c>, <c>B</c>, <c>C</c> and <c>D</c>) the stream has carried: the number of the
+        /// newest one, which <see cref="TerminalShellLifecycleMark.Sequence"/> counts from. A reader that counted the
+        /// marks of the same stream itself knows which of <see cref="Marks"/> it has not seen: those numbered above its count.
+        /// </summary>
+        [JsonPropertyName("seq"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long Sequence { get; set; }
 
         /// <summary>
-        /// How many <c>C</c> marks the stream has carried. Two snapshots of one session with the same count are in
-        /// the same command; a larger count says how many commands started in between.
+        /// The newest lifecycle marks, oldest first and each in the order the stream carried it; the last one says where the
+        /// shell is in its cycle. Bounded: see <see cref="LostThrough"/>. A prompt mark that a newer one of the same prompt
+        /// replaced (a repaint) is not kept, which leaves gaps in the numbers and loses nothing a reader acts on.
         /// </summary>
-        [JsonPropertyName("commands"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public long Commands { get; set; }
+        [JsonPropertyName("marks"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<TerminalShellLifecycleMark>? Marks { get; set; }
 
         /// <summary>
-        /// How many <c>D</c> marks the stream has carried. A shell may send one with no <c>C</c> before it (an empty
-        /// line, a prompt hook that always reports), so this is counted on its own: a larger count than a reader has
-        /// seen says a completion passed that <see cref="Commands"/> does not show.
+        /// The number of the newest <c>C</c> or <c>D</c> mark that no longer fits <see cref="Marks"/>; zero when none was
+        /// dropped. A reader that has seen fewer marks than this has missed commands that are not in the list.
         /// </summary>
-        [JsonPropertyName("finishes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public long Finishes { get; set; }
+        [JsonPropertyName("lost"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long LostThrough { get; set; }
 
         /// <summary>
-        /// Whether the latest command (the latest <c>C</c>) has had its <c>D</c>. With <see cref="CommandExitCode"/> and
-        /// <see cref="DurationMs"/> it is that command's own result, which a later <c>D</c> with no <c>C</c> before it
-        /// does not replace: <see cref="ExitCode"/> is where that one shows.
+        /// The last exit code a <c>D</c> has carried since the latest <c>C</c>: null while a command runs, and when none
+        /// has carried one. It is what a pane shows as the last command's exit code.
         /// </summary>
-        [JsonPropertyName("cmd_done"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool CommandFinished { get; set; }
-
-        /// <summary>The exit code of the <c>D</c> that ended the latest command; null until it has one, or when it carried none.</summary>
-        [JsonPropertyName("cmd_exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? CommandExitCode { get; set; }
-
-        /// <summary>The last exit code a <c>D</c> of any kind has carried since the latest <c>C</c>; null while a command runs, or when none carried one.</summary>
         [JsonPropertyName("exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? ExitCode { get; set; }
+    }
+
+    /// <summary>One OSC 133 lifecycle mark of a session's stream, as the exporter's parser raised it.</summary>
+    public sealed class TerminalShellLifecycleMark
+    {
+        /// <summary>Its number in the stream: the first mark is 1.</summary>
+        [JsonPropertyName("s")] public long Sequence { get; set; }
 
         /// <summary>
-        /// How long the command that <c>D</c> ended took, in milliseconds: what the <c>D</c> reported, or else what the
-        /// exporter measured from its <c>C</c>. Null when neither is known (a <c>D</c> with no <c>C</c> before it).
+        /// Which mark: <see cref="TerminalShellIntegrationState.PhasePrompt"/> (<c>A</c>),
+        /// <see cref="TerminalShellIntegrationState.PhaseInput"/> (<c>B</c>),
+        /// <see cref="TerminalShellIntegrationState.PhaseRunning"/> (<c>C</c>) or
+        /// <see cref="TerminalShellIntegrationState.PhaseFinished"/> (<c>D</c>).
         /// </summary>
-        [JsonPropertyName("duration_ms"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public long? DurationMs { get; set; }
+        [JsonPropertyName("k")] public int Kind { get; set; }
+
+        /// <summary>For a <c>D</c>: the exit code it carried, when it carried one.</summary>
+        [JsonPropertyName("x"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ExitCode { get; set; }
+
+        /// <summary>
+        /// For a <c>D</c> that ends a command whose <c>C</c> the exporter saw: how long it took, in milliseconds. What the
+        /// <c>D</c> reported, or else what the exporter measured from the <c>C</c>.
+        /// </summary>
+        [JsonPropertyName("d"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? DurationMs { get; set; }
     }
 
     /// <summary>

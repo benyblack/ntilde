@@ -376,6 +376,7 @@ namespace Ntilde.Controls
             Parser.OnPromptReady += () =>
             {
                 _shellPhase = TerminalShellIntegrationState.PhasePrompt;
+                _shellSeq++;
                 NoteShellIntegrationMarkObserved();
                 _shellLifecycleTracker?.HandlePromptReady();
                 _agentRegistration?.StatusMachine.NotifyPromptReady();
@@ -383,7 +384,8 @@ namespace Ntilde.Controls
             Parser.OnCommandAcceptedWithMetadata += (commandText, reportedCommandLine) =>
             {
                 _shellPhase = TerminalShellIntegrationState.PhaseRunning;
-                _shellCommands++;
+                _shellSeq++;
+                _commandOpen = true;
                 _runningCommandIsUnseen = _shellMarkReplay == ShellMarkReplay.UnseenCommand;
                 NoteShellIntegrationMarkObserved();
 
@@ -455,6 +457,7 @@ namespace Ntilde.Controls
             Parser.OnCommandStarted += mark =>
             {
                 _shellPhase = TerminalShellIntegrationState.PhaseInput;
+                _shellSeq++;
                 // OSC 133;B == prompt end / start of user input. The mark position is the
                 // anchor Command Assist uses to read the live command line out of the grid.
                 // B rides inside the prompt string, so it is re-emitted on every prompt the
@@ -556,7 +559,8 @@ namespace Ntilde.Controls
                 // the final command text on. GridQueryReader.MaxSpanRows stays as a backstop for
                 // shells that emit B without a matching D, but it is no longer the only guard.
                 _shellPhase = TerminalShellIntegrationState.PhaseFinished;
-                _shellFinishes++;
+                _shellSeq++;
+                _commandOpen = false;
                 NoteShellIntegrationMarkObserved();
 
                 // The output region ends here too. OnCommandFinished (above, same OSC 133;D)

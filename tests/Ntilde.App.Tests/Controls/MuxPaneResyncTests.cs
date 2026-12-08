@@ -218,7 +218,7 @@ public sealed class MuxPaneResyncTests : IDisposable
 
         Assert.Equal(TerminalShellIntegrationState.PhaseRunning, _pane.ShellPhaseForTest);
         Assert.Equal(2, started);              // the one that ended, and the one that runs
-        Assert.Equal([null], finished);        // the first ended, but its exit code is not what the daemon last recorded
+        Assert.Equal([5], finished);           // the first ended with the code its own D carried
         Assert.Null(_pane.LastExitCode);       // a command is running
         Assert.Null(_pane.LastRelevantCommandTextForTest); // no text is known for it, so none is claimed
         Assert.False(_pane.Buffer!.IsAcceptingCommandInput);
@@ -232,7 +232,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         // Its end is parsed by the pane itself, as any command's is.
         Emit(s.Id, "\u001b]133;D;7\u0007");
         Settle(s.Id);
-        Assert.Equal([null, 7], finished);
+        Assert.Equal([5, 7], finished);
         Assert.Equal(7, _pane.LastExitCode);
         // Its exit code is the pane's (above), but not command history's: the pane never saw this command accepted,
         // and the entry a completion would close is whatever the user last submitted here.
@@ -333,7 +333,7 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_command_overtaken_in_the_gap_is_finished_without_a_duration_and_its_own_finish_carries_the_daemons()
+    public void A_command_the_pane_saw_start_is_finished_with_the_result_of_its_own_mark_even_when_a_later_one_started_in_the_gap()
     {
         MuxClientSession s = StartPane();
         _pane!.ArmShellIntegrationTracker();
@@ -352,8 +352,8 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.Equal(4, own.ExitCode);
         Assert.NotNull(own.Duration); // the daemon's, from that command's own C to its D
 
-        // It sees another start. This time a later command starts in the gap, so the daemon's record is not about the
-        // first: its replayed end has no exit code, and no duration measured to the moment of the resync either.
+        // It sees another start. This time a later command starts in the gap, so the end it saw start is replayed with the
+        // code and duration of its own mark, and the later command is the one running.
         Emit(s.Id, "two" + Accepted + "\r\n");
         Settle(s.Id);
         Assert.Equal(1, s.ResyncCount);
@@ -365,8 +365,8 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.Equal(2, s.ResyncCount);
 
         Assert.Equal(2, finishes.Count);
-        Assert.Null(finishes[1].ExitCode);
-        Assert.Null(finishes[1].Duration);
+        Assert.Equal(5, finishes[1].ExitCode);
+        Assert.NotNull(finishes[1].Duration);  // the daemon's, from that command's own C to its D: never one measured to the resync
         Assert.Equal(TerminalShellIntegrationState.PhaseRunning, _pane.ShellPhaseForTest);
     }
 
@@ -395,6 +395,135 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.True(_pane.Buffer.IsAcceptingCommandInput);
         Assert.True(GridQueryReader.TryReadCommandLine(_pane.Buffer, mark, out GridCommandLine line));
         Assert.Equal("typed more", line.Text);
+    }
+
+    [AvaloniaFact]
+    public void A_command_the_pane_saw_start_still_gets_its_end_when_a_resync_at_the_next_prompt_came_first()
+    {
+        // The shell prints its next prompt before the D (one resync skips that prompt), and the D is skipped by a
+        // second resync. The command is still the one the pane saw start: its history entry is completed, with its own
+        // result, and not treated as an unrelated completion.
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        var finishes = new List<ShellIntegrationEvent>();
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += shellEvent =>
+        {
+            if (shellEvent.Type == ShellIntegrationEventType.CommandFinished) finishes.Add(shellEvent);
+        };
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "job" + Accepted + "\r\n");
+        Settle(s.Id);
+
+        FloodThenEmitUnseen(s.Id, PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+        Assert.Empty(finishes);
+
+        Emit(s.Id, "x");
+        Settle(s.Id);
+        _gate.Reset();
+        for (int i = 0; i < 4000; i++) _mux.Fake(s.Id).Emit($"{i:D6} a line of output that a window parsing more slowly than its daemon falls behind on, a second time\r\n");
+        Emit(s.Id, "\u001b]133;D;6;250\u0007" + PromptStart + "$ " + PromptEnd);
+        _gate.Set();
+        Settle(s.Id);
+        Assert.Equal(2, s.ResyncCount);
+
+        ShellIntegrationEvent own = Assert.Single(finishes);
+        Assert.Equal((6, TimeSpan.FromMilliseconds(250)), (own.ExitCode, own.Duration));
+        Assert.Equal(6, _pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
+    public void A_shell_that_sends_B_and_never_A_does_not_get_a_prompt_ready_the_stream_never_carried()
+    {
+        MuxClientSession s = StartPane();
+        var events = new List<ShellIntegrationEventType>();
+        _pane!.ArmShellIntegrationTracker();
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += shellEvent => events.Add(shellEvent.Type);
+
+        FloodThenEmitUnseen(s.Id, "$ " + PromptEnd + "typing");
+        ReleaseAndSettle(s);
+
+        Assert.Equal(TerminalShellIntegrationState.PhaseInput, _pane.ShellPhaseForTest);
+        Assert.DoesNotContain(ShellIntegrationEventType.PromptReady, events);
+        Assert.NotNull(_pane.Buffer!.CommandStartMark);
+    }
+
+    [AvaloniaFact]
+    public void A_skipped_bare_D_is_replayed_with_no_exit_code_and_leaves_the_last_one_alone()
+    {
+        MuxClientSession s = StartPane();
+        var finished = new List<int?>();
+        _pane!.CommandFinished += (_, code) => finished.Add(code);
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "x" + Accepted + "\u001b]133;D;4\u0007" + PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+        Assert.Equal([4], finished);
+
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D\u0007" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+
+        Assert.Equal([4, null], finished);
+        Assert.Equal(4, _pane.LastExitCode);
+    }
+
+    [AvaloniaFact]
+    public void A_reconnect_during_a_running_command_goes_on_reading_its_output_region()
+    {
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = _factory;
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var first = (MuxClientSession)_pane.Session!;
+        _pane.SetAgentOutputPanelOpen(true);
+        var panel = _pane.AgentOutputForTest!;
+        Emit(first.Id, PromptStart + "$ " + PromptEnd + "job" + Accepted + "\r\nFIRST-LINE\r\n");
+        Settle(first.Id);
+        PumpUntil(() => panel.IsStreaming, "the panel streams the command's output");
+
+        _host.CurrentClient!.Dispose();
+        PumpUntil(() => MuxTestText.VisibleText(_pane.Buffer!).Contains("[Multiplexer disconnected]"), "the disconnect banner appeared");
+        Emit(first.Id, "SECOND-LINE\r\n");
+
+        _pane.TermView.Focus();
+        _window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        Dispatcher.UIThread.RunJobs();
+        var again = Assert.IsType<MuxClientSession>(_pane.Session);
+        PumpUntil(() => again.IsAttached, "the reattach finished");
+        Settle(again.Id);
+
+        // The command is the same one and still runs: the region is read again, with what it printed meanwhile.
+        PumpUntil(() => panel.MarkdownText.Contains("SECOND-LINE", StringComparison.Ordinal), "the panel read the region again");
+        Assert.True(panel.IsStreaming);
+    }
+
+    [AvaloniaFact]
+    public void A_reconnect_at_an_unchanged_prompt_keeps_the_last_exit_code()
+    {
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = _factory;
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var first = (MuxClientSession)_pane.Session!;
+        Emit(first.Id, PromptStart + "$ " + PromptEnd + "false" + Accepted + "\r\n\u001b]133;D;1\u0007" + PromptStart + "$ " + PromptEnd);
+        Settle(first.Id);
+        Assert.Equal(1, _pane.LastExitCode);
+
+        _host.CurrentClient!.Dispose();
+        PumpUntil(() => MuxTestText.VisibleText(_pane.Buffer!).Contains("[Multiplexer disconnected]"), "the disconnect banner appeared");
+        var finished = new List<int?>();
+        _pane.CommandFinished += (_, code) => finished.Add(code);
+
+        _pane.TermView.Focus();
+        _window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        Dispatcher.UIThread.RunJobs();
+        var again = Assert.IsType<MuxClientSession>(_pane.Session);
+        PumpUntil(() => again.IsAttached, "the reattach finished");
+        Settle(again.Id);
+
+        Assert.Equal(1, _pane.LastExitCode); // the reconnect cleared it; the snapshot carries it
+        Assert.Empty(finished);              // and nothing finished again
     }
 
     [AvaloniaFact]
