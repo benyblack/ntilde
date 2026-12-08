@@ -264,6 +264,70 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_completion_with_no_command_start_before_it_still_reaches_the_pane()
+    {
+        // A shell may report a D at every prompt, with no C before it. No command count shows such a one.
+        MuxClientSession s = StartPane();
+        var finished = new List<int?>();
+        int started = 0;
+        _pane!.CommandFinished += (_, code) => finished.Add(code);
+        _pane.CommandStarted += _ => started++;
+        Emit(s.Id, PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+
+        FloodThenEmitUnseen(s.Id, "\r\n\u001b]133;D;1\u0007" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+
+        Assert.Equal([1], finished);
+        Assert.Equal(1, _pane.LastExitCode);
+        Assert.Equal(0, started);
+        Assert.Equal(TerminalShellIntegrationState.PhaseInput, _pane.ShellPhaseForTest);
+
+        // And one the pane parses itself is not raised twice by a later resync.
+        Emit(s.Id, "\r\n\u001b]133;D;2\u0007" + PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+        Assert.Equal([1, 2], finished);
+    }
+
+    [AvaloniaFact]
+    public void A_command_overtaken_in_the_gap_is_finished_without_a_duration_and_its_own_finish_carries_the_daemons()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        var finishes = new List<ShellIntegrationEvent>();
+        _pane.ShellLifecycleTrackerForTest!.EventObserved += shellEvent =>
+        {
+            if (shellEvent.Type == ShellIntegrationEventType.CommandFinished) finishes.Add(shellEvent);
+        };
+
+        // The pane sees a command start. Its end, with no duration reported, is skipped: the daemon measured it.
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "one" + Accepted + "\r\n");
+        Settle(s.Id);
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D;4\u0007" + PromptStart + "$ " + PromptEnd);
+        ReleaseAndSettle(s);
+        ShellIntegrationEvent own = Assert.Single(finishes);
+        Assert.Equal(4, own.ExitCode);
+        Assert.NotNull(own.Duration); // the daemon's, from that command's own C to its D
+
+        // It sees another start. This time a later command starts in the gap, so the daemon's record is not about the
+        // first: its replayed end has no exit code, and no duration measured to the moment of the resync either.
+        Emit(s.Id, "two" + Accepted + "\r\n");
+        Settle(s.Id);
+        Assert.Equal(1, s.ResyncCount);
+        _gate.Reset();
+        for (int i = 0; i < 4000; i++) _mux.Fake(s.Id).Emit($"{i:D6} a line of output that a window parsing more slowly than its daemon falls behind on, a second time\r\n");
+        Emit(s.Id, "\u001b]133;D;5\u0007" + PromptStart + "$ " + PromptEnd + "three" + Accepted + "\r\n");
+        _gate.Set();
+        Settle(s.Id);
+        Assert.Equal(2, s.ResyncCount);
+
+        Assert.Equal(2, finishes.Count);
+        Assert.Null(finishes[1].ExitCode);
+        Assert.Null(finishes[1].Duration);
+        Assert.Equal(TerminalShellIntegrationState.PhaseRunning, _pane.ShellPhaseForTest);
+    }
+
+    [AvaloniaFact]
     public void A_resync_at_an_unchanged_prompt_keeps_the_prompt_usable_and_raises_no_command()
     {
         MuxClientSession s = StartPane();

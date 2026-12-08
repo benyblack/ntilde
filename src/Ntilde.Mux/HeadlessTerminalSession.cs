@@ -662,6 +662,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             TerminalShellIntegrationState shell = snapshot.Shell ??= new TerminalShellIntegrationState();
             shell.Phase = _shellPhase;
             shell.Commands = _shellCommands;
+            shell.Finishes = _shellFinishes;
             shell.ExitCode = _shellExitCode;
             shell.DurationMs = _shellDurationMs;
         }
@@ -672,8 +673,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     // The OSC 133 command cycle, parse thread only (the parser's mark callbacks): see TrackShellIntegration.
     private int _shellPhase = TerminalShellIntegrationState.PhaseNone;
     private long _shellCommands;
+    private long _shellFinishes;
     private int? _shellExitCode;
     private long? _shellDurationMs;
+    private long? _shellAcceptedAtMs; // TickCount64 at the C of the running command, for a D that reports no duration
 
     /// <summary>
     /// Follows the OSC 133 marks of the stream, for snapshots (<see cref="TerminalStateSnapshot.Shell"/>). A client that
@@ -697,14 +700,20 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             _shellCommands++;
             _shellExitCode = null;
             _shellDurationMs = null;
+            _shellAcceptedAtMs = Environment.TickCount64;
             _buffer.CommandOutputStartMark =
                 CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
         };
         _parser.OnCommandFinishedDetailed = (exitCode, durationMs) =>
         {
             _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+            _shellFinishes++;
             _shellExitCode = exitCode;
-            _shellDurationMs = durationMs;
+
+            // A client that is handed this state in place of the D has no clock for the command: its own would run on
+            // to whenever it is resynchronised. So the duration is measured here when the D does not report one.
+            _shellDurationMs = durationMs ?? (_shellAcceptedAtMs is long acceptedAt ? Math.Max(0, Environment.TickCount64 - acceptedAt) : null);
+            _shellAcceptedAtMs = null;
             _buffer.ClearTrackedShellMarks();
         };
     }

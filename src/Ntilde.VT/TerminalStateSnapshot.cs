@@ -249,11 +249,22 @@ namespace Ntilde.VT
         [JsonPropertyName("commands"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long Commands { get; set; }
 
-        /// <summary>The exit code of the <c>D</c> that ended the latest command; null while it runs, or when its <c>D</c> carried none.</summary>
+        /// <summary>
+        /// How many <c>D</c> marks the stream has carried. A shell may send one with no <c>C</c> before it (an empty
+        /// line, a prompt hook that always reports), so this is counted on its own: a larger count than a reader has
+        /// seen says a completion passed that <see cref="Commands"/> does not show.
+        /// </summary>
+        [JsonPropertyName("finishes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long Finishes { get; set; }
+
+        /// <summary>The exit code of the latest <c>D</c>; null while a command runs, or when that <c>D</c> carried none.</summary>
         [JsonPropertyName("exit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? ExitCode { get; set; }
 
-        /// <summary>The duration that <c>D</c> reported, in milliseconds; null when it reported none.</summary>
+        /// <summary>
+        /// How long the command that <c>D</c> ended took, in milliseconds: what the <c>D</c> reported, or else what the
+        /// exporter measured from its <c>C</c>. Null when neither is known (a <c>D</c> with no <c>C</c> before it).
+        /// </summary>
         [JsonPropertyName("duration_ms"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public long? DurationMs { get; set; }
     }

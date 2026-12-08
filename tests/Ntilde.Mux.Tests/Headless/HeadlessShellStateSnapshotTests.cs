@@ -88,6 +88,7 @@ public sealed class HeadlessShellStateSnapshotTests
             TerminalStateSnapshot finished = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;2;1500\u0007");
             shell = finished.Shell!;
             Assert.Equal((TerminalShellIntegrationState.PhaseFinished, 1L, 2, 1500L), (shell.Phase, shell.Commands, shell.ExitCode, shell.DurationMs));
+            Assert.Equal(1L, shell.Finishes);
             Assert.Null(shell.CommandStart);
             Assert.Null(shell.CommandOutputStart);
             Assert.False(shell.IsAcceptingCommandInput);
@@ -103,6 +104,18 @@ public sealed class HeadlessShellStateSnapshotTests
             TerminalStateSnapshot second = await SnapshotAfterAsync(mux, fake, "ls\r\n" + Accepted);
             shell = second.Shell!;
             Assert.Equal((TerminalShellIntegrationState.PhaseRunning, 2L, null, null), (shell.Phase, shell.Commands, shell.ExitCode, shell.DurationMs));
+
+            // A D that reports no duration: the session measured the command itself, from its C, so a client that is
+            // handed this state in place of the D does not have to time it to whenever it was resynchronised.
+            TerminalStateSnapshot unreported = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;0\u0007");
+            shell = unreported.Shell!;
+            Assert.Equal((2L, 2L, 0), (shell.Commands, shell.Finishes, shell.ExitCode));
+            Assert.InRange(Assert.NotNull(shell.DurationMs), 0L, 60_000L);
+
+            // A D with no C before it (a shell may send one at every prompt): counted on its own, with nothing to time.
+            TerminalStateSnapshot bare = await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "\u001b]133;D;9\u0007");
+            shell = bare.Shell!;
+            Assert.Equal((2L, 3L, 9, null), (shell.Commands, shell.Finishes, shell.ExitCode, shell.DurationMs));
         }
     }
 

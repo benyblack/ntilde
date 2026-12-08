@@ -97,8 +97,9 @@ public partial class TerminalBuffer
 
         // The one refusal credit can cause: a set this budget could not hold with nothing else charged. A set that
         // passes is never refused for the credit the destination's outgoing owners still hold (see below).
-        if (!budget.WouldAdmitAlone(states.Where(state => !state.SourceOnly).Select(state =>
-                (state.NativeRaster?.CanvasWidth ?? 0, state.NativeRaster?.CanvasHeight ?? 0, state.Source.Length))))
+        // In the order staging reserves (newest first), and with scratch as this destination's owners hold it.
+        if (!budget.WouldAdmitAlone(states.AsEnumerable().Reverse().Where(state => !state.SourceOnly).Select(state =>
+                (state.NativeRaster?.CanvasWidth ?? 0, state.NativeRaster?.CanvasHeight ?? 0, state.Source.Length)), scratchHeld: decoder is not null))
             throw StateTransferValidation.Reject(NativeSixelImportContext, "the placement set exceeds the admission budget on its own");
 
         var images = new List<TerminalImage>(states.Count);

@@ -561,7 +561,7 @@ namespace Ntilde.Controls
             // Guarded like every stream handler: a fault here must not reach the mux delivery thread.
             try
             {
-                ReconcileStreamState(parser, buffer, snapshot);
+                ReconcileStreamState(source, parser, buffer, snapshot);
             }
             catch (Exception ex)
             {

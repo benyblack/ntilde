@@ -220,6 +220,56 @@ public sealed class NativeSixelRestoreOverImagesTests
     }
 
     [Fact]
+    public void A_headless_destination_is_not_refused_for_scratch_its_owners_give_back_at_once()
+    {
+        // The check that a set fits the budget on its own has to peak where the destination's owners do. A renderer's
+        // deferred owner keeps its decoder scratch until it decodes; a headless source owner returns it as it is
+        // created, so the same three images peak lower there, and a budget between the two takes them headless only.
+        static (long Live, long Scratch) Charge(int columns)
+        {
+            long pixels = columns * 6L; // one sixel band
+            return (pixels * sizeof(uint), pixels * sizeof(ushort) + (SixelGeometry.DefaultMaxPaletteRegister + 1L) * sizeof(uint));
+        }
+
+        long allLive = Charge(100).Live + Charge(101).Live + Charge(102).Live;
+        long headlessPeak = allLive + Charge(102).Scratch;
+        TerminalStateSnapshot snapshot = SnapshotOf(100, 101, 102);
+
+        var headlessBudget = new NativeSixelBudget(maxBytes: headlessPeak);
+        (TerminalBuffer headless, AnsiParser headlessParser, _) = NewTarget(headlessBudget, presenter: false);
+        TerminalStateTransfer.Restore(headless, headlessParser, snapshot);
+        Assert.Equal(3, headless.Images.Count);
+        Assert.All(headless.Images, image => Assert.IsAssignableFrom<INativeSixelImage>(image.ImageHandle));
+        Assert.Equal((3, allLive), headlessBudget.Usage);
+
+        (TerminalBuffer renderer, AnsiParser rendererParser, ProbeDecoder? decoder) = NewTarget(new NativeSixelBudget(maxBytes: headlessPeak), presenter: true);
+        Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(renderer, rendererParser, snapshot));
+        Assert.Equal(0, decoder!.Calls);
+        headless.ClearImages();
+    }
+
+    [Fact]
+    public void An_image_exported_while_it_waits_for_credit_is_still_owed_its_raster()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 1);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(2));
+        Assert.True(Assert.Single(buffer.Images).AwaitsNativeAdmission);
+
+        // Not a source-only placement: an importer with credit gives it an owner.
+        TerminalStateSnapshot exported = SnapshotOfItself(buffer);
+        Assert.False(Assert.Single(exported.Sixels!).SourceOnly);
+        (TerminalBuffer other, AnsiParser otherParser, _) = NewTarget(new NativeSixelBudget(), presenter: true);
+        TerminalStateTransfer.Restore(other, otherParser, exported);
+        Assert.IsType<ProbeImage>(Assert.Single(other.Images).ImageHandle);
+
+        other.ClearImages();
+        buffer.ClearImages();
+        Assert.NotNull(decoder);
+    }
+
+    [Fact]
     public void A_second_admission_arriving_while_one_runs_does_not_wrap_the_same_source_twice()
     {
         // A restore on a stream thread and a renderer's call can ask together. Two passes over one waiting placement

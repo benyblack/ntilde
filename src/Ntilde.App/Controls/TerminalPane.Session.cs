@@ -533,6 +533,7 @@ namespace Ntilde.Controls
                 // the final command text on. GridQueryReader.MaxSpanRows stays as a backstop for
                 // shells that emit B without a matching D, but it is no longer the only guard.
                 _shellPhase = TerminalShellIntegrationState.PhaseFinished;
+                _shellFinishes++;
                 NoteShellIntegrationMarkObserved();
 
                 // The output region ends here too. OnCommandFinished (above, same OSC 133;D)
@@ -549,7 +550,9 @@ namespace Ntilde.Controls
 
                 if (_shellMarkReplay != ShellMarkReplay.UnseenFinishedCommand)
                 {
-                    _shellLifecycleTracker?.HandleCommandFinished(ReplayingUnseenCommand ? null : exitCode, durationMs);
+                    // A replayed D is not happening now: with no duration from the daemon, none is measured to now.
+                    _shellLifecycleTracker?.HandleCommandFinished(
+                        ReplayingUnseenCommand ? null : exitCode, durationMs, measureIfUnreported: _shellMarkReplay == ShellMarkReplay.None);
                 }
 
                 // Long-command completion (A2 PR4): the pane only applies the
@@ -558,7 +561,7 @@ namespace Ntilde.Controls
                 _lastCommandStartedAtUtc = null;
                 TimeSpan? duration = durationMs.HasValue
                     ? TimeSpan.FromMilliseconds(durationMs.Value)
-                    : startedAt.HasValue ? DateTimeOffset.UtcNow - startedAt.Value : null;
+                    : startedAt.HasValue && _shellMarkReplay == ShellMarkReplay.None ? DateTimeOffset.UtcNow - startedAt.Value : null;
                 if (duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
                     var commandText = _lastRelevantCommandText;

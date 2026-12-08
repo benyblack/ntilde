@@ -1,3 +1,4 @@
+using Ntilde.Mux;
 using Ntilde.Shell;
 using Ntilde.VT;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
@@ -196,6 +197,9 @@ namespace Ntilde.Controls
         /// </summary>
         private long _shellCommands;
 
+        /// <summary>How many <c>D</c> marks, kept the same way: a shell may send one with no <c>C</c> before it.</summary>
+        private long _shellFinishes;
+
         /// <summary>The directory this pane's parser last reported (OSC 7).</summary>
         private string? _streamWorkingDirectory;
 
@@ -231,6 +235,7 @@ namespace Ntilde.Controls
         {
             _shellPhase = TerminalShellIntegrationState.PhaseNone;
             _shellCommands = 0;
+            _shellFinishes = 0;
             _streamWorkingDirectory = null;
         }
 
@@ -245,15 +250,19 @@ namespace Ntilde.Controls
         /// cycle that Command Assist, the agent status and the exit code follow. The daemon's parser has seen the whole
         /// stream, and its snapshot says where that left each of them.
         /// </remarks>
-        private void ReconcileStreamState(AnsiParser parser, TerminalBuffer buffer, TerminalStateSnapshot snapshot)
+        private void ReconcileStreamState(MuxClientSession source, AnsiParser parser, TerminalBuffer buffer, TerminalStateSnapshot snapshot)
         {
+            // A reconnect can replace the pane's session while this snapshot was still being restored (a session's
+            // disposal does not wait for a delivery in progress): what it says is then not about what the pane shows.
+            if (!IsCurrentMux(source)) return;
+
             // The title needs no parse-thread copy: the pane's own is UI-thread state, every title the parser raised
             // before this restore was posted before this, and every later one is posted after.
             if (snapshot.Parser?.WindowTitle is string title) // null: longer than the parser retains, so unknown here
             {
                 this.Dispatcher.Post(() =>
                 {
-                    if (string.Equals(CurrentOscTitle ?? string.Empty, title, StringComparison.Ordinal)) return;
+                    if (!IsCurrentMux(source) || string.Equals(CurrentOscTitle ?? string.Empty, title, StringComparison.Ordinal)) return;
                     CurrentOscTitle = title;
                     TitleChanged?.Invoke(this, title);
                 });
@@ -286,6 +295,10 @@ namespace Ntilde.Controls
         /// status are the daemon's; it never reaches the lifecycle tracker, so it patches no history entry (not with an
         /// exit code, and not with a duration measured between two marks raised in the same instant) and raises no
         /// failure insight.</item>
+        /// <item>A <c>D</c> that no skipped <c>C</c> explains (a shell may send one at every prompt) is raised the same
+        /// textless way, for its exit code.</item>
+        /// <item>No replayed <c>D</c> is timed to now: it carries the duration the daemon has for that same command, or
+        /// none.</item>
         /// <item>A command that started in the skipped output and still runs gets its <c>C</c>, without text.</item>
         /// <item>A prompt the shell has printed since gets its <c>A</c>, and at the line editor its <c>B</c> with the
         /// mark the restore placed. A <c>B</c> is raised again for an unchanged prompt too: the restore replaced
@@ -307,6 +320,8 @@ namespace Ntilde.Controls
             bool wasAtPrompt = _shellPhase is TerminalShellIntegrationState.PhasePrompt or TerminalShellIntegrationState.PhaseInput;
             bool running = shell.Phase == TerminalShellIntegrationState.PhaseRunning;
             long unseen = Math.Max(0, shell.Commands - _shellCommands); // C marks in output this pane did not parse
+            long unseenFinishes = Math.Max(0, shell.Finishes - _shellFinishes); // D marks, which need no C before them
+            long finishesBefore = _shellFinishes;
 
             try
             {
@@ -322,6 +337,13 @@ namespace Ntilde.Controls
                     _shellMarkReplay = ShellMarkReplay.UnseenFinishedCommand;
                     RaiseCommandAccepted(parser);
                     RaiseCommandFinished(parser, running ? null : shell.ExitCode, durationMs: null);
+                }
+                else if (!running && unseenFinishes > _shellFinishes - finishesBefore)
+                {
+                    // A D that no skipped C explains (a shell may send one at every prompt): none of the above raised
+                    // it, and it is the latest completion, so its exit code is the one the pane should now hold.
+                    _shellMarkReplay = ShellMarkReplay.UnseenFinishedCommand;
+                    RaiseCommandFinished(parser, shell.ExitCode, durationMs: null);
                 }
 
                 _shellMarkReplay = ShellMarkReplay.UnseenCommand;
@@ -344,6 +366,7 @@ namespace Ntilde.Controls
 
             _shellPhase = shell.Phase;
             _shellCommands = shell.Commands;
+            _shellFinishes = shell.Finishes;
         }
 
         private static void RaiseCommandAccepted(AnsiParser parser)
