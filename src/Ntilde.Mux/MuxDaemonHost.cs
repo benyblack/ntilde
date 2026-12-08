@@ -99,8 +99,15 @@ public sealed class MuxDaemonHost : IDisposable
             IMuxListener listener = CreateListener();
             try
             {
-                _sessionSnapshot?.Restore(_server);
-                if (_sessionSnapshot is not null) _server.RestartSessionsChanged += SaveChangedSessions;
+                if (_sessionSnapshot is not null)
+                {
+                    _server.ProgramResumePolicy ??= ProgramResumePolicy.Load(descriptorDir, Log);
+                    // Claim the descriptor before consuming program records. The listener is bound,
+                    // and accepts its queued connections once restart shells have been created.
+                    MuxDiscovery.WriteDescriptor(_options.DescriptorPath, CreateDescriptor());
+                    _sessionSnapshot.Restore(_server);
+                    _server.RestartSessionsChanged += SaveChangedSessions;
+                }
                 _server.Start(listener);
             }
             catch
@@ -109,13 +116,14 @@ public sealed class MuxDaemonHost : IDisposable
                 throw;
             }
 
-            MuxDiscovery.WriteDescriptor(_options.DescriptorPath, CreateDescriptor());
+            if (_sessionSnapshot is null) MuxDiscovery.WriteDescriptor(_options.DescriptorPath, CreateDescriptor());
         }
         catch
         {
             _server.ShutdownRequested -= OnShutdownRequested;
             _server.RestartSessionsChanged -= SaveChangedSessions;
             _server.Dispose();
+            MuxDiscovery.DeleteDescriptorIfOwned(_options.DescriptorPath, _options.Pid);
             ReleaseLock();
             throw;
         }

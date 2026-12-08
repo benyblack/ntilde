@@ -93,6 +93,10 @@ namespace Ntilde.VT
                     }
                     break;
 
+                case "7577" when !_oscTruncated:
+                    OnProgramResumeReport?.Invoke(data);
+                    break;
+
                 case "22":
                     HandlePointerShape(data);
                     break;

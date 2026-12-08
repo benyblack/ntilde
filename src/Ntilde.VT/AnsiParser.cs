@@ -213,6 +213,8 @@ namespace Ntilde.VT
         /// <summary>Foot OSC 555 requests a visual flash of the presenting pane.</summary>
         public Action? OnVisualFlash { get; set; }
         public Action<string>? OnWorkingDirectoryChanged { get; set; }
+        /// <summary>Receives the complete, untrusted body of an OSC 7577 program resume report.</summary>
+        public Action<string>? OnProgramResumeReport { get; set; }
         /// <summary>
         /// Raised with the exact raw window title for OSC 0/2, and for an XTWINOPS
         /// <c>CSI 23 ; 0|2 t</c> pop that restores a saved title (see AnsiParser.Titles.cs).
