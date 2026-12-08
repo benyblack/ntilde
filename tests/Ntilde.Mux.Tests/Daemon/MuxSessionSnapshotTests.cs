@@ -70,7 +70,11 @@ public sealed class MuxSessionSnapshotTests : IDisposable
         Assert.Equal((start, "workspace", 100, 40), (firstSession.Cwd, firstSession.Title, firstSession.Cols, firstSession.Rows));
         Assert.Equal(changed, secondSession.Cwd);
         Assert.True(secondSession.DetachedByUser);
-        Assert.All(sessions, s => Assert.True(s.Running));
+        Assert.All(sessions, s =>
+        {
+            Assert.True(s.Running);
+            Assert.Equal(MuxSessionRestoreState.ShellRestored, s.RestoreState);
+        });
         Assert.All(secondFactory.Requests, request =>
         {
             Assert.Empty(request.Command);
@@ -106,8 +110,11 @@ public sealed class MuxSessionSnapshotTests : IDisposable
         using MuxClient client = await ConnectAsync();
         SessionSummary session = Assert.Single(await client.ListSessionsAsync(Ct));
         Assert.Equal((muxId, programCwd, true), (session.SessionId, session.Cwd, session.DetachedByUser));
+        Assert.Equal(MuxSessionRestoreState.ProgramRestarted, session.RestoreState);
         Guid other = await MuxTestHost.SpawnAsync(client);
         Assert.NotEqual(muxId, other);
+        Assert.Equal(MuxSessionRestoreState.Live,
+            Assert.Single(await client.ListSessionsAsync(Ct), s => s.SessionId == other).RestoreState);
         Assert.NotEqual(launch.EnvironmentOverrides![ProgramResumeReport.TokenVariable],
             factory.LastScriptedSession!.Request.EnvironmentOverrides![ProgramResumeReport.TokenVariable]);
 
@@ -143,6 +150,7 @@ public sealed class MuxSessionSnapshotTests : IDisposable
         using MuxClient client = await ConnectAsync();
         SessionSummary session = Assert.Single(await client.ListSessionsAsync(Ct));
         Assert.Equal((id, cwd, true), (session.SessionId, session.Cwd, session.DetachedByUser));
+        Assert.Equal(MuxSessionRestoreState.ShellFallback, session.RestoreState);
     }
 
     [Fact]

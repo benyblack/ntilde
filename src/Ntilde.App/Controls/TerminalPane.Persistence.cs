@@ -123,13 +123,14 @@ namespace Ntilde.Controls
         /// shell (the user chose that one), and the window closes the pane. The banner covers a pane
         /// the window could not close; Enter there starts a new shell.
         /// </summary>
-        private void EnterMuxShareEnded(Guid? sessionId)
+        private void EnterMuxShareEnded(Guid? sessionId, bool closePane = true)
         {
             UnregisterRemoteMuxSession();
             _muxConnectionLost = true;
             TermView.SetSession(null);
             TerminalLogger.Log($"[TerminalPane] shared session {sessionId} has ended; nothing to attach");
             WriteBanner($"\r\n\x1b[90m{MuxShareEndedBanner}\x1b[0m\r\n");
+            if (!closePane) return;
             this.Dispatcher.Post(() =>
             {
                 if (Volatile.Read(ref _disposed)) return;

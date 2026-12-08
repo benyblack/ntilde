@@ -225,6 +225,16 @@ public sealed record SpawnResult
     public int RequiredImagePolicy { get; init; }
 }
 
+/// <summary>How the current daemon brought the session into existence.</summary>
+public enum MuxSessionRestoreState
+{
+    Live = 0,
+    ShellRestored = 1,
+    ProgramRestarted = 2,
+    ProgramResumed = 3,
+    ShellFallback = 4,
+}
+
 public sealed record SessionSummary
 {
     /// <summary>Raster semantics required by the existing session.</summary>
@@ -248,6 +258,10 @@ public sealed record SessionSummary
     public int InteractiveClients { get; init; }
 
     public bool Faulted { get; init; }
+
+    /// <summary>Null when the daemon does not report restore outcomes. ProgramResumed requires a fresh confirmation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MuxSessionRestoreState? RestoreState { get; init; }
 
     /// <summary>The last OSC 7 directory the mux parser saw; null when none (or a v1 daemon).</summary>
     public string? Cwd { get; init; }

@@ -331,6 +331,9 @@ public sealed class RemoteMuxDockerE2eTests(ITestOutputHelper output)
             MuxClient? afterEnter = await Task.Run(() => host.GetClient(host.Policy.ConnectTimeout), Ct).WaitAsync(FactoryWithin, Ct);
             Assert.NotNull(afterEnter);
             Log($"[e2e] Enter connected in {enter.ElapsedMilliseconds} ms");
+            SessionSummary recovered = Assert.Single(await afterEnter.ListSessionsAsync(Ct), summary => summary.SessionId == sessionId);
+            Assert.Equal(MuxSessionRestoreState.ShellRestored, recovered.RestoreState);
+            Assert.Equal(RestartWorkingDirectory, recovered.Cwd);
             PersistentSessionResult restored = await CreateAsync(factory, Request(sessionId), "the tab's Enter after the daemon stopped");
             Assert.Equal(PersistentSessionOutcome.Reattached, restored.Outcome);
             tab = await AttachAsync(restored.Session, "the restored session's fresh shell");

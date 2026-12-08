@@ -162,7 +162,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         Command = options.Command;
         Arguments = options.Arguments;
         StartingDirectory = options.StartingDirectory;
-        if (options.Restored) _cwd = StartingDirectory;
+        _initialRestoreState = options.RestoreState;
+        if (_initialRestoreState != MuxSessionRestoreState.Live) _cwd = StartingDirectory;
         _detachedByUser = options.DetachedByUser ? 1 : 0;
         ForceConPtyFiltering = options.ForceConPtyFiltering;
         _title = options.Title;
@@ -291,6 +292,11 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     internal float InitialCellWidth { get; }
     internal float InitialCellHeight { get; }
     internal Daemon.ProgramResumeTracker? ProgramResume { get; }
+    private readonly MuxSessionRestoreState _initialRestoreState;
+    internal MuxSessionRestoreState RestoreState =>
+        _initialRestoreState == MuxSessionRestoreState.ProgramRestarted && ProgramResume?.RestoreConfirmed == true
+            ? MuxSessionRestoreState.ProgramResumed
+            : _initialRestoreState;
     public bool ForceConPtyFiltering { get; }
     public int Cols => Volatile.Read(ref _cols);
     public int Rows => Volatile.Read(ref _rows);

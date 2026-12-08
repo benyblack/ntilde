@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Ntilde.Pty;
+using Ntilde.Shell.Mux;
 
 namespace Ntilde.Shell
 {
@@ -13,6 +14,8 @@ namespace Ntilde.Shell
     {
         private static string WorkspacesDir => AppPaths.WorkspacesDirectory;
         private static string WorkspaceTemplatesDir => AppPaths.WorkspaceTemplatesDirectory;
+        private static string RecoveryDirectory => Path.Combine(AppPaths.SessionsDirectory, "continue-work");
+        private static readonly object WorkspaceSaveGate = new();
 
         public static IReadOnlyList<string> ListWorkspaceNames()
         {
@@ -32,17 +35,38 @@ namespace Ntilde.Shell
             }
         }
 
-        public static bool SaveWorkspace(string name, NtildeSession session)
+        public static bool SaveWorkspace(string name, NtildeSession session) =>
+            SaveWorkspace(name, session, keepRecovery: false);
+
+        internal static bool SaveWorkspaceForContinueWork(string name, NtildeSession session) =>
+            SaveWorkspace(name, session, keepRecovery: true);
+
+        private static bool SaveWorkspace(string name, NtildeSession session, bool keepRecovery)
         {
             try
             {
                 string safeName = SanitizeName(name);
                 if (string.IsNullOrWhiteSpace(safeName)) return false;
 
-                Directory.CreateDirectory(WorkspacesDir);
                 string path = Path.Combine(WorkspacesDir, safeName + ".json");
-                string json = JsonSerializer.Serialize(session, SessionSerializationContext.Default.NtildeSession);
-                File.WriteAllText(path, json);
+                string recoveryPath = Path.Combine(RecoveryDirectory, safeName + ".json");
+                string layout = SerializeLayout(session);
+                var recovery = keepRecovery ? ContinueWorkWorkspace.KeepSshSessions(session) : null;
+                lock (WorkspaceSaveGate)
+                {
+                    // A save under the same name replaces any previous recovery links, even for an identical layout.
+                    if (Directory.Exists(RecoveryDirectory)) File.Delete(recoveryPath);
+                    Directory.CreateDirectory(WorkspacesDir);
+                    AtomicFile.WriteAllTextWithoutBackup(path, layout);
+
+                    // Configuration backups include workspaces, but exclude the local sessions directory.
+                    if (recovery is not null && ContinueWorkWorkspace.GetSessions(recovery).Count > 0)
+                    {
+                        Directory.CreateDirectory(RecoveryDirectory);
+                        AtomicFile.WriteAllTextWithoutBackup(recoveryPath,
+                            JsonSerializer.Serialize(recovery, SessionSerializationContext.Default.NtildeSession));
+                    }
+                }
                 return true;
             }
             catch
@@ -50,6 +74,33 @@ namespace Ntilde.Shell
                 return false;
             }
         }
+
+        internal static NtildeSession? LoadWorkspaceForContinueWork(string name)
+        {
+            string safeName = SanitizeName(name);
+            if (string.IsNullOrWhiteSpace(safeName)) return null;
+
+            lock (WorkspaceSaveGate)
+            {
+                try
+                {
+                    string path = Path.Combine(WorkspacesDir, safeName + ".json");
+                    string recoveryPath = Path.Combine(RecoveryDirectory, safeName + ".json");
+                    if (!File.Exists(path) || !File.Exists(recoveryPath)) return null;
+                    var recovery = JsonSerializer.Deserialize(File.ReadAllText(recoveryPath),
+                        SessionSerializationContext.Default.NtildeSession);
+                    // A configuration import or external edit can replace the layout without going through SaveWorkspace.
+                    return recovery is not null && SerializeLayout(recovery) == File.ReadAllText(path) ? recovery : null;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        private static string SerializeLayout(NtildeSession session) =>
+            JsonSerializer.Serialize(SessionManager.WithoutMuxIds(session), SessionSerializationContext.Default.NtildeSession);
 
         public static bool SaveWorkspaceTemplate(string name, NtildeSession session)
         {

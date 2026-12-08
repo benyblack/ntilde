@@ -61,10 +61,9 @@ namespace Ntilde.Shell
         }
 
         /// <param name="includeMuxIds">
-        /// Only <see cref="SaveSession"/> passes true. Every other snapshot - a workspace, a template,
-        /// a bundle - is a layout to rebuild later, possibly elsewhere: carrying the daemon ids would
-        /// make loading it end the live shells it names and show "lost" on every rebuilt pane, and
-        /// would put this machine's daemon ids into exported bundles.
+        /// Startup saves retain mux ids. Continue Work captures them so it can keep only the
+        /// SSH references in a local workspace. Ordinary layout restores and exported bundles
+        /// discard those references.
         /// </param>
         public static NtildeSession CaptureSession(Window window, TabControl tabs, bool includeMuxIds = false)
         {

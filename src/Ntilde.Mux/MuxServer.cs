@@ -266,7 +266,8 @@ public sealed class MuxServer : IDisposable
 
     internal Daemon.ProgramResumePolicy? ProgramResumePolicy { get; set; }
 
-    internal Guid Spawn(SpawnParams p, bool restored = false, bool detachedByUser = false)
+    internal Guid Spawn(SpawnParams p, MuxSessionRestoreState restoreState = MuxSessionRestoreState.Live,
+        bool detachedByUser = false, Daemon.SavedProgramResume? restoredProgram = null)
     {
         SixelPolicyAdmission.Require(p.RequiredSixelRasterPolicy, Ntilde.VT.SixelRasterPolicy.EnabledVersion);
         ImagePolicyAdmission.Policy.Require(p.RequiredImagePolicy, Ntilde.VT.PersistentImagePolicy.EnabledVersion);
@@ -288,7 +289,7 @@ public sealed class MuxServer : IDisposable
         Daemon.ProgramResumeTracker? resume = null;
         if (ProgramResumePolicy is { } policy)
         {
-            resume = new Daemon.ProgramResumeTracker(policy);
+            resume = new Daemon.ProgramResumeTracker(policy, restoredProgram: restoredProgram);
             environment[Daemon.ProgramResumeReport.TokenVariable] = resume.Token;
         }
 
@@ -330,11 +331,11 @@ public sealed class MuxServer : IDisposable
         {
             session = new HeadlessTerminalSession(id, inner, new HeadlessSessionOptions
             {
-                Title = !restored && string.IsNullOrEmpty(p.Title) ? p.Command : p.Title,
+                Title = restoreState == MuxSessionRestoreState.Live && string.IsNullOrEmpty(p.Title) ? p.Command : p.Title,
                 Command = p.Command,
                 Arguments = p.Arguments,
                 StartingDirectory = p.StartingDirectory,
-                Restored = restored,
+                RestoreState = restoreState,
                 DetachedByUser = detachedByUser,
                 ProgramResume = resume,
                 Cols = p.Cols,
@@ -433,6 +434,7 @@ public sealed class MuxServer : IDisposable
             AttachedClients = s.AttachedClients,
             InteractiveClients = s.InteractiveClients,
             Faulted = s.IsFaulted,
+            RestoreState = s.RestoreState,
             DetachedByUser = s.DetachedByUser,
             Cwd = s.Cwd,
             RequiredImagePolicy = s.RequiredImagePolicy,
