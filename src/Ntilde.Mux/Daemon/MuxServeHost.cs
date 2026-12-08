@@ -62,6 +62,7 @@ public static partial class MuxServeHost
             Endpoint = paths.Endpoint,
             DescriptorPath = paths.DescriptorPath,
             IdleExitAfter = options.IdleExitAfter,
+            PersistSessions = paths.IsStandalone,
             Log = Log,
         });
 

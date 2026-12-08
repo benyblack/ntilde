@@ -161,6 +161,9 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _session = session;
         Command = options.Command;
         Arguments = options.Arguments;
+        StartingDirectory = options.StartingDirectory;
+        if (options.Restored) _cwd = StartingDirectory;
+        _detachedByUser = options.DetachedByUser ? 1 : 0;
         ForceConPtyFiltering = options.ForceConPtyFiltering;
         _title = options.Title;
         _log = options.Log;
@@ -279,6 +282,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
 
     public string Command { get; }
     public string? Arguments { get; }
+    internal string? StartingDirectory { get; }
     public bool ForceConPtyFiltering { get; }
     public int Cols => Volatile.Read(ref _cols);
     public int Rows => Volatile.Read(ref _rows);

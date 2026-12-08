@@ -90,6 +90,7 @@ public sealed class MuxServer : IDisposable
     /// host is expected to kill every session and dispose the server. Handler exceptions are logged.
     /// </summary>
     public event Action? ShutdownRequested;
+    internal event Action? RestartSessionsChanged;
 
     private long _acceptFailingSinceMs; // Environment.TickCount64 of the current failure streak's first failure; 0 = accepting fine
 
@@ -260,7 +261,7 @@ public sealed class MuxServer : IDisposable
         if (rows < 0) throw new MuxRequestException(MuxErrorCodes.ProtocolError, "MaxHistory cannot be negative.");
     }
 
-    internal Guid Spawn(SpawnParams p)
+    internal Guid Spawn(SpawnParams p, bool restored = false, bool detachedByUser = false)
     {
         SixelPolicyAdmission.Require(p.RequiredSixelRasterPolicy, Ntilde.VT.SixelRasterPolicy.EnabledVersion);
         ImagePolicyAdmission.Policy.Require(p.RequiredImagePolicy, Ntilde.VT.PersistentImagePolicy.EnabledVersion);
@@ -321,6 +322,9 @@ public sealed class MuxServer : IDisposable
                 Title = string.IsNullOrEmpty(p.Title) ? p.Command : p.Title,
                 Command = p.Command,
                 Arguments = p.Arguments,
+                StartingDirectory = p.StartingDirectory,
+                Restored = restored,
+                DetachedByUser = detachedByUser,
                 Cols = p.Cols,
                 Rows = p.Rows,
                 KittyKeyboardSupportedFlags = p.KittyKeyboardSupportedFlags,
@@ -353,11 +357,19 @@ public sealed class MuxServer : IDisposable
             throw new MuxRequestException(MuxErrorCodes.SpawnFailed, $"The session could not be multiplexed: {ex.Message}");
         }
 
-        if (!_sessions.TryAdd(id, session))
+        bool stopping;
+        bool added;
+        lock (_lifecycleGate)
         {
-            // A spawn naming the same id got there first: never replace its session. This one's child
-            // has no other owner, so it ends here (Dispose ends the child) - as the shutdown race below.
+            stopping = _acceptingStopped || Volatile.Read(ref _disposed) != 0;
+            added = !stopping && _sessions.TryAdd(id, session);
+        }
+
+        if (!added)
+        {
+            // A competing spawn owns this id, or shutdown has already frozen the session registry.
             session.Dispose();
+            if (stopping) throw ServerStopping();
             throw SessionExists(id);
         }
 
@@ -368,11 +380,17 @@ public sealed class MuxServer : IDisposable
         if (Volatile.Read(ref _disposed) != 0)
         {
             if (_sessions.TryRemove(id, out HeadlessTerminalSession? orphan)) orphan.Dispose();
-            throw new MuxRequestException(MuxErrorCodes.SpawnFailed, "The server is shutting down.");
+            throw ServerStopping();
         }
 
+        RestartSessionsChanged?.Invoke();
         return id;
     }
+
+    private static MuxRequestException ServerStopping() =>
+        new(MuxErrorCodes.SpawnFailed, "The server is shutting down.");
+
+    internal ICollection<HeadlessTerminalSession> SessionsForCheckpoint() => _sessions.Values;
 
     /// <summary>
     /// A spawn's <see cref="SpawnParams.SessionId"/> as an id: the wire's "D" form, as every other id on it, and not
@@ -411,9 +429,12 @@ public sealed class MuxServer : IDisposable
 
     internal void Kill(Guid id, IMuxFrameSink? by = null, string? byClientKind = null)
     {
-        if (!_sessions.TryRemove(id, out HeadlessTerminalSession? session))
+        HeadlessTerminalSession? session;
+        lock (_lifecycleGate)
         {
-            throw new MuxRequestException(MuxErrorCodes.UnknownSession, $"No session {id}.");
+            if (_acceptingStopped) throw ServerStopping();
+            if (!_sessions.TryRemove(id, out session))
+                throw new MuxRequestException(MuxErrorCodes.UnknownSession, $"No session {id}.");
         }
 
         session.Kill(by, byClientKind);
@@ -431,6 +452,7 @@ public sealed class MuxServer : IDisposable
                 catch (Exception ex) { Log($"[MuxServer] disposing killed session {id} failed: {ex.Message}"); }
             },
             CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        RestartSessionsChanged?.Invoke();
     }
 
     /// <summary>
