@@ -1372,8 +1372,9 @@ pub extern "C" fn pty_get_pid(state_ptr: *mut PtyState) -> c_int {
 /// # Safety
 ///
 /// `state_ptr` must be null or a live pointer returned by `pty_spawn`, `pty_spawn_with_envs` or
-/// `pty_create` that has not yet been passed to `pty_close`. `out_code` must be null or point to a writable `c_int`; it is
-/// written only when 1 is returned. Either pointer being null returns -1 without dereferencing.
+/// `pty_create` that has not yet been passed to `pty_close`. `out_code` must be null or point to
+/// a writable `c_int`; it is written only when 1 is returned. Either pointer being null returns
+/// -1 without dereferencing.
 /// The managed caller (`RustPtySession`) meets this through its `PtySafeHandle` and an `out int`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pty_try_get_exit_code(
