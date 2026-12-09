@@ -192,7 +192,7 @@ namespace Ntilde
             var first = names[0];
             var name = await ShowTextPromptAsync("Load Workspace", "Workspace name", first);
             if (string.IsNullOrWhiteSpace(name)) return;
-            LoadWorkspaceByName(name.Trim());
+            await LoadWorkspaceByNameAsync(name.Trim());
         }
 
         private async Task SaveWorkspaceTemplateInteractiveAsync()
@@ -329,7 +329,7 @@ namespace Ntilde
             if (string.IsNullOrWhiteSpace(name)) return;
 
             // Import only STORES the bundle; its commands are confirmed at execution time
-            // in LoadWorkspaceByName. Confirming here would be a TOCTOU (the file could
+            // in LoadWorkspaceByNameAsync. Confirming here would be a TOCTOU (the file could
             // change between this read and ImportWorkspaceBundle's re-read) and wouldn't
             // cover later loads — so the single confirmation gate lives at execution (#171).
             if (WorkspaceManager.ImportWorkspaceBundle(bundlePath, name.Trim(), out var error))
@@ -381,7 +381,7 @@ namespace Ntilde
             System.Diagnostics.Debug.WriteLine($"[Workspace] Open bundle failed: {error}");
         }
 
-        private async void LoadWorkspaceByName(string name)
+        private async Task LoadWorkspaceByNameAsync(string name)
         {
             var snapshot = WorkspaceManager.LoadWorkspace(name);
             if (snapshot == null) return;
