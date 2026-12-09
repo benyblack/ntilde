@@ -264,9 +264,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   (`133;P;k=r`) is not carried: that boundary is per-row prompt-part state which is not exported, and a
   restored mark without it would read the right prompt as part of the command, so the restored buffer has
   no input mark and a closed window, and Command Assist waits for the next prompt. A prompt that has not
-  painted its right prompt yet at the cut is carried, and the importer anchors the prompt parts at the input
-  mark (the prompt's own `A` is not carried), so a `P;k=r` painted after the cut is still recorded and still
-  ends the command line.
+  painted its right prompt yet at the cut is carried with the prompt's own first line (`shell.prompt`, a mark
+  like the others, sheddable with them), and the importer anchors the prompt parts there, or at the input mark
+  when the snapshot has none, so a `P;k=r` painted after the cut is still recorded and still ends the command
+  line, also on a prompt of several lines whose input row is later edited.
   *Prompt:* Command Assist reads the command line from the buffer's mark and input window, so a restored
   prompt reads as it did before; what the buffer cannot carry is the `B` event, by which Command Assist
   learns that the session is instrumented and where the prompt's anchor is. The pane therefore raises the
@@ -278,7 +279,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   and between a `D` and the next `B`). Absent means not said (an older daemon, or shed to fit), and a
   client leaves what it knows alone; present, it is the daemon's word. A restore that leaves a command
   running marks that command's text as unknown. The command's own `D` clears it, and so does a prompt the
-  stream itself starts (a `B`: no command runs there, whatever became of the `D`), and so does a snapshot
+  stream itself starts (a main-screen `B`, as in the daemon: no command runs there, whatever became of the `D`), and so does a snapshot
   that says none runs. The daemon's own flag follows the same rule: a `B` that opens the main screen's
   input window clears it, so a pane restored at that prompt is told what a pane that parsed it would know. While it is set the `D` hands its failure insight and its long-command notice no
   text, so that another command's remembered text is never paired with that command's output. The

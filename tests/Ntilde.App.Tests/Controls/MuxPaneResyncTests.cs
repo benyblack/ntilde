@@ -563,6 +563,39 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void An_alternate_screens_B_is_not_a_prompt_and_leaves_the_unknown_command_text()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { CommandRunning = true });
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        Emit(s.Id, "\u001b[?1049h" + PromptEnd); // a full-screen program that draws a B of its own
+        Settle(s.Id);
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        Emit(s.Id, "\u001b[?1049l" + PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_prompt_raised_for_a_restore_does_not_set_the_latch_of_a_pane_that_let_go_of_that_session()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        var successor = new FakeTerminalSession();
+        Assert.False(_pane!.HasObservedShellIntegrationMarkForTest);
+
+        // A reconnect overtook the restore between its reading the prompt and raising the B.
+        _pane.SetSessionForTest(successor);
+        _pane.RaiseCommandStartedAsRestoreForTest(s, new ShellIntegrationMark(0, 2, 0, IsAltScreen: false, 0));
+        Assert.False(_pane.HasObservedShellIntegrationMarkForTest);
+
+        _pane.SetSessionForTest(s); // while one for the session the pane has still sets it
+        _pane.RaiseCommandStartedAsRestoreForTest(s, new ShellIntegrationMark(0, 2, 0, IsAltScreen: false, 0));
+        Assert.True(_pane.HasObservedShellIntegrationMarkForTest);
+    }
+
+    [AvaloniaFact]
     public void A_snapshot_that_does_not_say_whether_a_command_runs_leaves_what_the_pane_knows()
     {
         MuxClientSession s = StartPane();

@@ -59,8 +59,20 @@ namespace Ntilde.Controls
                 return;
             }
 
+            // The B a restore raises is for the session the restore is for: not the latch, nor the context update, of a pane
+            // that has let go of it (a reconnect overtook the restore between its reading the prompt and raising this).
+            ITerminalSession? raisedFor = t_restoringSession;
+            if (raisedFor is not null && !ReferenceEquals(raisedFor, Session))
+            {
+                return;
+            }
+
             _hasObservedShellIntegrationMark = true;
-            this.Dispatcher.Post(UpdateCommandAssistContext);
+            this.Dispatcher.Post(() =>
+            {
+                if (raisedFor is not null && !ReferenceEquals(raisedFor, Session)) return;
+                UpdateCommandAssistContext();
+            });
         }
 
         private void ApplyShellIntegrationLaunchPlan(
@@ -342,6 +354,13 @@ namespace Ntilde.Controls
 
         /// <summary>Tests: queues <paramref name="work"/> on the dispatcher Command Assist's events go through, to hold it.</summary>
         internal Task EnqueueShellEventBarrierForTest(Func<Task> work) => _shellIntegrationEventDispatcher.EnqueueAsync(work);
+
+        internal void RaiseCommandStartedAsRestoreForTest(ITerminalSession restoring, ShellIntegrationMark mark)
+        {
+            t_restoringSession = restoring;
+            try { Parser!.OnCommandStarted?.Invoke(mark); }
+            finally { t_restoringSession = null; }
+        }
 
         internal void RaiseDirectoryAsRestoreForTest(ITerminalSession restoring, string cwd)
         {

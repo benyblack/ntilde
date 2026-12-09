@@ -318,6 +318,44 @@ public class ShellMarkStateTransferTests
     }
 
     [Fact]
+    public void A_right_prompt_painted_after_the_snapshot_of_a_multiline_prompt_survives_an_edit_at_the_input_row()
+    {
+        // The prompt's own first line is above the input line: an anchor placed at the input mark would be dropped by an
+        // edit that inserts a line there, and the boundary the shell paints next would be read as command text.
+        const string Prompt2 = "\x1b]133;A\a\x1b]133;P\ainfo line\r\n$ \x1b]133;B\acmd";
+        const string EditThenRight = "\x1b[L\x1b[2;30H\x1b]133;P;k=r\aRHS\x1b[2;6H";
+        (AnsiParser reference, TerminalBuffer whole) = NewPair();
+        reference.Process(Prompt2);
+        reference.Process(EditThenRight);
+        Assert.True(whole.RightPromptBoundaryActiveNoLock());
+
+        (AnsiParser source, TerminalBuffer sourceBuffer) = NewPair();
+        source.Process(Prompt2);
+        TerminalStateSnapshot snapshot = SnapshotOf(sourceBuffer, source);
+        Assert.NotNull(snapshot.Shell?.PromptStart);
+        Assert.Equal(0, snapshot.Shell!.PromptStart!.Row);
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+        targetParser.Process(EditThenRight);
+
+        Assert.True(target.RightPromptBoundaryActiveNoLock());
+    }
+
+    [Fact]
+    public void A_snapshot_without_the_prompts_own_anchor_anchors_at_the_input_mark()
+    {
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process("\x1b]133;A\a\x1b]133;P\a$ \x1b]133;B\acmd");
+        TerminalStateSnapshot snapshot = SnapshotOf(source, parser);
+        snapshot.Shell!.PromptStart = null; // an older daemon
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+        targetParser.Process("\x1b[30G\x1b]133;P;k=r\aRHS\x1b[6G");
+
+        Assert.True(target.RightPromptBoundaryActiveNoLock());
+    }
+
+    [Fact]
     public void A_prompt_without_a_right_prompt_is_still_carried()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();

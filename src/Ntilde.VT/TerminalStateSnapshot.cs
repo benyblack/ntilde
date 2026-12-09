@@ -238,6 +238,13 @@ namespace Ntilde.VT
         [JsonPropertyName("input"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool IsAcceptingCommandInput { get; set; }
 
+        /// <summary>
+        /// Where the prompt's own first line is, the anchor a right-prompt boundary (<c>OSC 133;P;k=r</c>) painted after the
+        /// cut is recorded against, when the snapshot's rows still hold it. Absent: the importer anchors at the input mark.
+        /// </summary>
+        [JsonPropertyName("prompt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TerminalShellMarkState? PromptStart { get; set; }
+
     }
 
     /// <summary>

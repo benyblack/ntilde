@@ -342,13 +342,14 @@ namespace Ntilde.VT
         /// </summary>
         private TerminalShellIntegrationState? ExportShellIntegrationNoLock(TerminalStateSnapshot snapshot)
         {
-            ShellIntegrationMark? start, output;
+            ShellIntegrationMark? start, output, promptStart;
             bool accepting;
             lock (_trackedMarkGate)
             {
                 start = _commandStartMark;
                 output = _commandOutputStartMark;
                 accepting = _isAcceptingCommandInput;
+                promptStart = _partPrimary;
             }
 
             // A prompt with a right-prompt boundary (OSC 133;P;k=r) is not carried: the boundary is per-row prompt-part state
@@ -361,6 +362,12 @@ namespace Ntilde.VT
                 accepting = false;
             }
 
+            // The prompt's own anchor, for a boundary painted after the cut. Only with an open input window: the importer
+            // does not anchor anything otherwise. (A prompt of several lines has its anchor above the input line.)
+            TerminalShellMarkState? exportedPrompt = accepting && start is not null
+                ? ExportMarkNoLock(promptStart, snapshot, clampToFirstRow: false)
+                : null;
+
             TerminalShellMarkState? exportedStart = ExportMarkNoLock(start, snapshot, clampToFirstRow: false);
             TerminalShellMarkState? exportedOutput = ExportMarkNoLock(output, snapshot, clampToFirstRow: true);
             if (exportedStart is null && exportedOutput is null && !accepting) return null;
@@ -369,6 +376,7 @@ namespace Ntilde.VT
                 CommandStart = exportedStart,
                 CommandOutputStart = exportedOutput,
                 IsAcceptingCommandInput = accepting,
+                PromptStart = exportedPrompt,
             };
         }
 
@@ -408,6 +416,7 @@ namespace Ntilde.VT
             int expiredRows = Math.Max(0, snapshot.ScrollbackRowCount - _scrollback.Count);
             ShellIntegrationMark? start = ImportMarkNoLock(shell?.CommandStart, expiredRows, clampToFirstRow: false);
             ShellIntegrationMark? output = ImportMarkNoLock(shell?.CommandOutputStart, expiredRows, clampToFirstRow: true);
+            ShellIntegrationMark? promptStart = ImportMarkNoLock(shell?.PromptStart, expiredRows, clampToFirstRow: false);
             lock (_trackedMarkGate)
             {
                 _commandStartMark = start;
@@ -420,8 +429,15 @@ namespace Ntilde.VT
                 // (a right prompt drawn once the line is up: OSC 133;P;k=r) still belongs to this prompt, and
                 // RecordPromptPart only takes one from below its anchor. The input mark is the nearest place that is: a
                 // boundary on the input line or below it is recorded, as it would have been, and the line read from the
-                // mark stops at it.
-                if (_isAcceptingCommandInput && start is { IsAltScreen: false } inputStart) _partPrimary = inputStart;
+                // mark stops at it. The snapshot carries the prompt's own first line when it can (a prompt of several lines
+                // has it above the input line, and an edit that inserts a line at the input row would otherwise drop an
+                // anchor placed there); the input mark is the fallback.
+                if (_isAcceptingCommandInput && start is { IsAltScreen: false } inputStart)
+                {
+                    _partPrimary = promptStart is { IsAltScreen: false } anchor && anchor.AbsoluteRow <= inputStart.AbsoluteRow
+                        ? anchor
+                        : inputStart;
+                }
             }
         }
 
