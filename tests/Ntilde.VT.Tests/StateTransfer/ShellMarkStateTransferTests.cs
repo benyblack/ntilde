@@ -294,6 +294,30 @@ public class ShellMarkStateTransferTests
     }
 
     [Fact]
+    public void A_right_prompt_the_shell_paints_after_the_snapshot_is_still_recorded_and_still_ends_the_command_line()
+    {
+        // The snapshot lands after the B and before the right prompt's P;k=r: the prompt's anchor is not carried, and a
+        // restored buffer that ignored the boundary would read "RHS" as the end of the command.
+        const string Right = "\x1b[30G\x1b]133;P;k=r\aRHS\x1b[6G";
+        (AnsiParser reference, TerminalBuffer whole) = NewPair();
+        reference.Process("\x1b]133;A\a\x1b]133;P\a$ \x1b]133;B\acmd");
+        reference.Process(Right);
+        Assert.True(whole.RightPromptBoundaryActiveNoLock());
+        Assert.True(GridQueryReader.TryReadCommandLine(whole, Assert.NotNull(whole.CommandStartMark), out GridCommandLine expected));
+
+        (AnsiParser source, TerminalBuffer sourceBuffer) = NewPair();
+        source.Process("\x1b]133;A\a\x1b]133;P\a$ \x1b]133;B\acmd");
+        TerminalStateSnapshot snapshot = SnapshotOf(sourceBuffer, source);
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+        targetParser.Process(Right);
+
+        Assert.True(target.RightPromptBoundaryActiveNoLock());
+        Assert.True(GridQueryReader.TryReadCommandLine(target, Assert.NotNull(target.CommandStartMark), out GridCommandLine actual));
+        Assert.Equal(expected.Text, actual.Text);
+    }
+
+    [Fact]
     public void A_prompt_without_a_right_prompt_is_still_carried()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();

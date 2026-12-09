@@ -683,7 +683,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         if (includeStreamState)
         {
             snapshot.TitleRequested = _titleRequested;
-            if (_commandRunning) (snapshot.Shell ??= new TerminalShellIntegrationState()).CommandRunning = true;
+            snapshot.CommandRunning = _commandRunning;
         }
         else snapshot.Shell = null; // a readScreen reader has no use for the marks either
 
@@ -701,6 +701,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     internal static int OptionalMetadataBound(TerminalStateSnapshot snapshot) =>
         (snapshot.WorkingDirectory is { } directory ? directory.Length * 6 + 64 : 0)
         + (snapshot.TitleRequested is not null ? 64 : 0)
+        + (snapshot.CommandRunning is not null ? 64 : 0)
         + (snapshot.Shell is not null ? 1024 : 0);
 
     /// <summary>
@@ -736,6 +737,12 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         if (json.Length > limit && snapshot.Shell is not null)
         {
             snapshot.Shell = null; // an import then clears the marks, as before they were carried
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        if (json.Length > limit && snapshot.CommandRunning is not null)
+        {
+            snapshot.CommandRunning = null; // not said: a client leaves what it knows of a running command alone
             json = TerminalStateSerializer.ToBytes(snapshot);
         }
 

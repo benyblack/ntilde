@@ -453,6 +453,11 @@ namespace Ntilde.Controls
                 // TerminalBuffer.CommandStartMark, which is where this now lives.
                 NoteShellIntegrationMarkObserved();
 
+                // A prompt the stream itself starts means no command runs: a command whose D never came (lost, or the
+                // shell was replaced under it) must not leave the next command's text unknown. (The B a restore raises, for
+                // the prompt it restored, is not the stream's: the snapshot's word on a running command stands.)
+                if (t_restoringSession is null && StreamFor(Session) is { } prompted) prompted.CommandTextUnknown = false;
+
                 // The mark is not written here any more: AnsiParser publishes it into the buffer
                 // together with the command-input window, before this callback runs, so the pair can
                 // never be observed half-updated (Codex P2 on #448). LatestCommandStartMark remains

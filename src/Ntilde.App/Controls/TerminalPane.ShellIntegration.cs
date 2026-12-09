@@ -273,9 +273,10 @@ namespace Ntilde.Controls
             internal string? WorkingDirectory;
 
             /// <summary>
-            /// Set by a restore that leaves a command running (<c>TerminalShellIntegrationState.CommandRunning</c>): the pane
+            /// Set by a restore that leaves a command running (<c>TerminalStateSnapshot.CommandRunning</c>): the pane
             /// may never have heard it start, so its text is not the one the pane remembers, and its failure insight and
-            /// long-command notice are told so. Nothing but the command's own <c>D</c> clears it.
+            /// long-command notice are told so. Cleared by the command's own <c>D</c>, by a prompt the stream itself starts
+            /// (a <c>B</c>: no command runs there, whatever became of the <c>D</c>), and by a snapshot that says none runs.
             /// </summary>
             internal bool CommandTextUnknown;
         }
@@ -289,12 +290,13 @@ namespace Ntilde.Controls
         /// </summary>
         private StreamState? StreamFor(ITerminalSession? session)
         {
-            if (session is null) return null;
+            // Not the pane's session: nobody's, whether or not its state is still cached (a delayed restore of a session the
+            // pane let go of would otherwise write its directory to what the new session shares with it).
+            if (session is null || !ReferenceEquals(session, Session)) return null;
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 StreamState? current = Volatile.Read(ref _stream);
                 if (current is not null && ReferenceEquals(current.Session, session)) return current;
-                if (!ReferenceEquals(session, Session)) return null;
                 var begun = new StreamState(session);
                 if (ReferenceEquals(Interlocked.CompareExchange(ref _stream, begun, current), current)) return begun;
             }
@@ -380,7 +382,8 @@ namespace Ntilde.Controls
             // output by a failure insight or a long-command notice. Its end is told so, and the remembered text itself
             // stays, for a failure the pane already saw. The daemon says whether one runs (a closed input window does not:
             // it is also what a session has before its first prompt and between a D and the next B).
-            stream.CommandTextUnknown = snapshot.Shell?.CommandRunning == true;
+            // A snapshot that does not say (an older daemon, or one that shed it to fit the frame) leaves what the pane knows.
+            if (snapshot.CommandRunning is bool running) stream.CommandTextUnknown = running;
 
             if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
             {

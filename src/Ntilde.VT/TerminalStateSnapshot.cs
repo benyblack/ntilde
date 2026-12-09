@@ -198,6 +198,18 @@ namespace Ntilde.VT
         /// </summary>
         [JsonPropertyName("title_set"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? TitleRequested { get; set; }
+
+        /// <summary>
+        /// Whether a command is running at the cut: the exporter's parser saw <c>133;C</c> and not yet the <c>D</c> that ends
+        /// it. Left for the caller to fill, as <see cref="WorkingDirectory"/> is, and not part of <see cref="Shell"/>, which
+        /// a snapshot over the frame cap sheds: absent is "not said", which a client leaves what it knows alone for, and is
+        /// not the same as idle. The buffer's marks cannot say it (the output region's mark is dropped with its rows, and a
+        /// closed input window is also what a session has before its first prompt or between a <c>D</c> and the next
+        /// <c>B</c>). A client that was not there for the <c>C</c> uses it to know that the command the restored buffer shows
+        /// is one it never heard start.
+        /// </summary>
+        [JsonPropertyName("running"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? CommandRunning { get; set; }
     }
 
     /// <summary>
@@ -226,15 +238,6 @@ namespace Ntilde.VT
         [JsonPropertyName("input"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool IsAcceptingCommandInput { get; set; }
 
-        /// <summary>
-        /// A command is running at the cut: the exporter's parser saw <c>133;C</c> and not yet the <c>D</c> that ends it.
-        /// Written by the exporter's session, not by the buffer (a buffer's marks cannot say it: the output region's mark is
-        /// dropped with its rows, and a closed input window is also what a session has before its first prompt or between
-        /// a <c>D</c> and the next <c>B</c>). A client that was not there for the <c>C</c> uses it to know that the command
-        /// the restored buffer shows is one it never heard start.
-        /// </summary>
-        [JsonPropertyName("running"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool CommandRunning { get; set; }
     }
 
     /// <summary>

@@ -481,6 +481,54 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_delayed_restore_of_a_session_whose_state_the_pane_still_caches_writes_nothing_once_the_pane_has_let_go_of_it()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/first" }); // the pane caches the session's state
+        int reported = 0;
+        _pane.Parser!.OnWorkingDirectoryChanged += _ => reported++;
+
+        _pane.Dispose(); // the session is no longer the pane's: a restore still in flight for it is nobody's
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/later", CommandRunning = true });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(0, reported);
+    }
+
+    [AvaloniaFact]
+    public void A_prompt_the_stream_starts_ends_an_unknown_command_text_whose_D_never_came_and_a_restored_prompt_does_not()
+    {
+        MuxClientSession s = StartPane();
+        FloodThenEmitUnseen(s.Id, Accepted + "\r\nbuilding\r\n");
+        ReleaseAndSettle(s);
+        Assert.True(_pane!.RestoredCommandTextUnknownForTest);
+
+        // The D was lost: the shell's next prompt is the stream saying no command runs.
+        Emit(s.Id, PromptStart + "$ " + PromptEnd);
+        Settle(s.Id);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+
+        // The B a restore raises for the prompt it restored is not the stream's: what the snapshot said stands.
+        Assert.True(_pane.Buffer!.IsAcceptingCommandInput);
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { CommandRunning = true });
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_snapshot_that_does_not_say_whether_a_command_runs_leaves_what_the_pane_knows()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { CommandRunning = true });
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot()); // shed to fit the frame, or from an older daemon
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { CommandRunning = false }); // said idle: its D was in skipped output
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
     public void A_session_that_has_not_run_a_command_has_no_unknown_text_whatever_its_input_window_says()
     {
         // A fresh attach before the first prompt, and a restore between a D and the next B, both have a closed input

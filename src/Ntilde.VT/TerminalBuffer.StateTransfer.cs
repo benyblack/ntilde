@@ -415,6 +415,13 @@ namespace Ntilde.VT
                 // The window never opens onto the alternate screen (BeginCommandInput).
                 _isAcceptingCommandInput = shell is { IsAcceptingCommandInput: true } && !_isAltScreen;
                 ClearClickPromptLocked();
+
+                // The prompt's own anchor (its A) is not carried, but a boundary the shell paints after this snapshot's cut
+                // (a right prompt drawn once the line is up: OSC 133;P;k=r) still belongs to this prompt, and
+                // RecordPromptPart only takes one from below its anchor. The input mark is the nearest place that is: a
+                // boundary on the input line or below it is recorded, as it would have been, and the line read from the
+                // mark stops at it.
+                if (_isAcceptingCommandInput && start is { IsAltScreen: false } inputStart) _partPrimary = inputStart;
             }
         }
 

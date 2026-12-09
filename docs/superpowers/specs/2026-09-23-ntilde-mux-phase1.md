@@ -263,23 +263,31 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   (`HeadlessTerminalSession.TrackShellIntegration`). A prompt with a right-prompt boundary
   (`133;P;k=r`) is not carried: that boundary is per-row prompt-part state which is not exported, and a
   restored mark without it would read the right prompt as part of the command, so the restored buffer has
-  no input mark and a closed window, and Command Assist waits for the next prompt.
+  no input mark and a closed window, and Command Assist waits for the next prompt. A prompt that has not
+  painted its right prompt yet at the cut is carried, and the importer anchors the prompt parts at the input
+  mark (the prompt's own `A` is not carried), so a `P;k=r` painted after the cut is still recorded and still
+  ends the command line.
   *Prompt:* Command Assist reads the command line from the buffer's mark and input window, so a restored
   prompt reads as it did before; what the buffer cannot carry is the `B` event, by which Command Assist
   learns that the session is instrumented and where the prompt's anchor is. The pane therefore raises the
   parser's `B` callback once after a restore that ends at the input window, with the mark the restore
   placed.
-  *Command text:* the daemon says whether a command runs at the cut (`shell.running`: its parser saw a
-  `C` and not yet the `D`), since the buffer cannot (a closed input window is also what a session has
-  before its first prompt and between a `D` and the next `B`). A restore that leaves a command running
-  marks that command's text as unknown, and nothing but the command's own `D` clears it: the `D` hands
-  its failure insight and its long-command notice no text, so that another command's remembered text is
-  never paired with that command's output. The remembered text itself stays, for a failure the pane
-  already saw. A restore at a prompt, or with nothing run, marks nothing.
+  *Command text:* the daemon says whether a command runs at the cut (`running`, a member of the snapshot
+  itself, not of `shell`, which a snapshot over the frame cap sheds: its parser saw a `C` and not yet the
+  `D`), since the buffer cannot (a closed input window is also what a session has before its first prompt
+  and between a `D` and the next `B`). Absent means not said (an older daemon, or shed to fit), and a
+  client leaves what it knows alone; present, it is the daemon's word. A restore that leaves a command
+  running marks that command's text as unknown. The command's own `D` clears it, and so does a prompt the
+  stream itself starts (a `B`: no command runs there, whatever became of the `D`), and so does a snapshot
+  that says none runs. While it is set the `D` hands its failure insight and its long-command notice no
+  text, so that another command's remembered text is never paired with that command's output. The
+  remembered text itself stays, for a failure the pane already saw. A restore at a prompt, or with
+  nothing run, marks nothing.
   *Binding to the session, without a lock.* What a restore writes is bound to the session it is for by
   identity: the pane keeps one `StreamState` (the directory last reported, the text-unknown flag) per
   session, begun the first time the pane's own session asks for it, and a restore, or a directory callback
-  running for it, of a session the pane has let go of finds the state is not its own and writes nothing.
+  running for it, of a session that is not the pane's now (whether or not its state is still cached) finds
+  there is no state for it and writes nothing.
   The UI updates it posts and the events the lifecycle tracker queues for Command Assist carry the session
   and are dropped if the pane follows another when they run. No lock is held across the import. (A gate
   shared by the restore, the directory callback and the pane's reset for a new session was tried first: held

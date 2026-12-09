@@ -138,6 +138,7 @@ public sealed class HeadlessShellStateSnapshotTests
             await mux.FlushAsync();
             TerminalStateSnapshot full = Fresh();
             Assert.NotNull(full.Shell);
+            Assert.NotNull(full.CommandRunning);
             int fullSize = TerminalStateSerializer.ToBytes(full).Length;
 
             // Room for everything: nothing is shed.
@@ -153,6 +154,18 @@ public sealed class HeadlessShellStateSnapshotTests
             Assert.Null(noDirectory.WorkingDirectory);
             Assert.NotNull(noDirectory.Shell);
 
+            // Room for the screen and what the stream said of a running command, not the marks: the marks go first, and a
+            // client is still told whether a command runs (omitted would leave it with what it knew, which may be stale).
+            TerminalStateSnapshot withRunning = Fresh();
+            withRunning.WorkingDirectory = null;
+            withRunning.TitleRequested = null;
+            withRunning.Shell = null;
+            int withRunningSize = TerminalStateSerializer.ToBytes(withRunning).Length;
+            TerminalStateSnapshot noMarks = Fresh();
+            HeadlessTerminalSession.SerializeWithinLimit(noMarks, withRunningSize);
+            Assert.Null(noMarks.Shell);
+            Assert.NotNull(noMarks.CommandRunning);
+
             // Barely room for the screen: every optional piece goes, the rows stay.
             TerminalStateSnapshot bare = Fresh();
             int rowsOnly = TerminalStateSerializer.ToBytes(new Func<TerminalStateSnapshot>(() =>
@@ -161,11 +174,13 @@ public sealed class HeadlessShellStateSnapshotTests
                 copy.WorkingDirectory = null;
                 copy.TitleRequested = null;
                 copy.Shell = null;
+                copy.CommandRunning = null;
                 return copy;
             })()).Length;
             byte[] json = HeadlessTerminalSession.SerializeWithinLimit(bare, rowsOnly);
             Assert.True(json.Length <= rowsOnly);
             Assert.Null(bare.Shell);
+            Assert.Null(bare.CommandRunning);
             Assert.Equal(full.ScrollbackRowCount, bare.ScrollbackRowCount);
         }
     }
@@ -322,14 +337,15 @@ public sealed class HeadlessShellStateSnapshotTests
         using (mux)
         {
             // Before any prompt: the input window is closed, and nothing runs.
-            Assert.False((await SnapshotAfterAsync(mux, fake, "banner\r\n")).Shell?.CommandRunning ?? false);
+            // Said, not left out: a client leaves what it knows alone for a snapshot that does not say.
+            Assert.False((await SnapshotAfterAsync(mux, fake, "banner\r\n")).CommandRunning);
 
-            Assert.False((await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "ls")).Shell?.CommandRunning ?? false);
-            Assert.True((await SnapshotAfterAsync(mux, fake, Accepted + "\r\nout\r\n")).Shell?.CommandRunning);
+            Assert.False((await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "ls")).CommandRunning);
+            Assert.True((await SnapshotAfterAsync(mux, fake, Accepted + "\r\nout\r\n")).CommandRunning);
 
             // Between the D and the next prompt's B: the window is closed again, and nothing runs.
             TerminalStateSnapshot between = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;0\u0007");
-            Assert.False(between.Shell?.CommandRunning ?? false);
+            Assert.False(between.CommandRunning);
         }
     }
 }
