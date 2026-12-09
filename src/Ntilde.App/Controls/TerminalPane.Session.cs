@@ -2,6 +2,7 @@ using Ntilde.Shell;
 using Avalonia.Threading;
 using Ntilde.VT;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
+using Ntilde.CommandAssist.ShellIntegration.Runtime;
 using Ntilde.Pty;
 using Ntilde.Mux;
 using Ntilde.Shell.Mux;
@@ -326,13 +327,19 @@ namespace Ntilde.Controls
                 // The state written is that of the session the report is for: a restore's (t_restoringSession), else the pane's
                 // own. A report for a session the pane has let go of has no state to write.
                 ITerminalSession? reportedBy = t_restoringSession ?? Session;
+
+                // The tracker is taken before the session is asked about: the pane clears it, and then arms the next
+                // session's, only after it has let go of the session this one is for, so one read before that question is
+                // this session's tracker or none, never a successor's that an old snapshot's directory would be stored in.
+                ShellLifecycleTracker? tracker = Volatile.Read(ref _shellLifecycleTracker);
                 if (reportedBy is not null)
                 {
                     if (StreamFor(reportedBy) is not { } stream) return;
                     stream.WorkingDirectory = cwd;
                 }
 
-                _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                _directoryCallbackHookForTest?.Invoke();
+                tracker?.HandleWorkingDirectoryChanged(cwd);
 
                 this.Dispatcher.Post(() =>
                 {

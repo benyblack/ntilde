@@ -279,7 +279,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   client leaves what it knows alone; present, it is the daemon's word. A restore that leaves a command
   running marks that command's text as unknown. The command's own `D` clears it, and so does a prompt the
   stream itself starts (a `B`: no command runs there, whatever became of the `D`), and so does a snapshot
-  that says none runs. While it is set the `D` hands its failure insight and its long-command notice no
+  that says none runs. The daemon's own flag follows the same rule: a `B` that opens the main screen's
+  input window clears it, so a pane restored at that prompt is told what a pane that parsed it would know. While it is set the `D` hands its failure insight and its long-command notice no
   text, so that another command's remembered text is never paired with that command's output. The
   remembered text itself stays, for a failure the pane already saw. A restore at a prompt, or with
   nothing run, marks nothing.
@@ -287,7 +288,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   identity: the pane keeps one `StreamState` (the directory last reported, the text-unknown flag) per
   session, begun the first time the pane's own session asks for it, and a restore, or a directory callback
   running for it, of a session that is not the pane's now (whether or not its state is still cached) finds
-  there is no state for it and writes nothing.
+  there is no state for it and writes nothing. The question is asked after the published state is read, so
+  a lookup held between the two cannot publish over its successor's; the directory callback takes the
+  lifecycle tracker before it asks, since the pane clears the tracker and arms the next session's only after
+  it has let go of the session.
   The UI updates it posts and the events the lifecycle tracker queues for Command Assist carry the session
   and are dropped if the pane follows another when they run. No lock is held across the import. (A gate
   shared by the restore, the directory callback and the pane's reset for a new session was tried first: held
@@ -318,7 +322,11 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   that are events, not state:* a bell, a desktop notification (OSC 9/99/777), an OSC 52 clipboard
   write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
   failure insight is not raised for a command the window never saw accepted (its text is not known),
-  and a long-command notice for one is raised without the command's name. An event the restore queued for
+  and a long-command notice for one is raised without the command's name. The snapshot's `running` says
+  that a command runs, not which: a resync that lands in the middle of a command the window did hear
+  start (it parsed the `C` and captured the text) marks that command's text unknown too, so its failure
+  insight and the name in its notice are lost; telling the two apart would take the stream position of
+  the `C` (or an execution id) in the snapshot. An event the restore queued for
   Command Assist is checked against its session when the dispatcher runs it, not atomically with the
   controller's write: a reconnect that lands between the two is not excluded (a session-owned assist context
   would close it). The `B` the restore raises is a prompt repaint to Command Assist, so it clears an Escape

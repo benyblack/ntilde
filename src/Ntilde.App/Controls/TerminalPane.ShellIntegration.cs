@@ -290,12 +290,19 @@ namespace Ntilde.Controls
         /// </summary>
         private StreamState? StreamFor(ITerminalSession? session)
         {
-            // Not the pane's session: nobody's, whether or not its state is still cached (a delayed restore of a session the
-            // pane let go of would otherwise write its directory to what the new session shares with it).
-            if (session is null || !ReferenceEquals(session, Session)) return null;
+            if (session is null) return null;
             for (int attempt = 0; attempt < 3; attempt++)
             {
+                _streamLookupHookForTest?.Invoke();
                 StreamState? current = Volatile.Read(ref _stream);
+
+                // Whether the session is the pane's is asked after the state was read, never before: a caller that was held
+                // between the two would otherwise find its successor's state, take it for something to replace, and publish
+                // its own over it. Not the pane's: nobody's, whether or not its state is still cached (a delayed restore of a
+                // session the pane let go of would otherwise write its directory to what the new session shares with it).
+                // A session the pane switches to after this is asked has not published yet, or publishes after this read and
+                // makes the exchange below fail.
+                if (!ReferenceEquals(session, Session)) return null;
                 if (current is not null && ReferenceEquals(current.Session, session)) return current;
                 var begun = new StreamState(session);
                 if (ReferenceEquals(Interlocked.CompareExchange(ref _stream, begun, current), current)) return begun;
@@ -313,6 +320,18 @@ namespace Ntilde.Controls
 
         internal void ReconcileStreamStateForTest(MuxClientSession source, TerminalStateSnapshot snapshot) =>
             ReconcileStreamState(source, Parser!, Buffer!, snapshot);
+
+        /// <summary>Tests: runs at the top of every attempt to find a session's state, to hold a caller where a switch can overtake it.</summary>
+        private Action? _streamLookupHookForTest;
+        internal void SetStreamLookupHookForTest(Action? hook) => _streamLookupHookForTest = hook;
+
+        /// <summary>Tests: runs in the directory callback after its session's state was found, before the tracker is written.</summary>
+        private Action? _directoryCallbackHookForTest;
+        internal void SetDirectoryCallbackHookForTest(Action? hook) => _directoryCallbackHookForTest = hook;
+
+        internal void SetSessionForTest(ITerminalSession? session) => Session = session;
+        internal object? StreamForTest(ITerminalSession session) => StreamFor(session);
+        internal void ArmShellIntegrationTrackerForTest(ShellLifecycleTracker tracker) => _shellLifecycleTracker = tracker;
 
         internal bool RestoredCommandTextUnknownForTest => StreamFor(Session)?.CommandTextUnknown ?? false;
         internal string? StreamWorkingDirectoryForTest => StreamFor(Session)?.WorkingDirectory;

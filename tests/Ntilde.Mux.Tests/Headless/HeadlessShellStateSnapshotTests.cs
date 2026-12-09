@@ -343,6 +343,15 @@ public sealed class HeadlessShellStateSnapshotTests
             Assert.False((await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "ls")).CommandRunning);
             Assert.True((await SnapshotAfterAsync(mux, fake, Accepted + "\r\nout\r\n")).CommandRunning);
 
+            // A prompt the shell starts without the D of what ran before it: no command runs at a prompt, as a pane that parsed
+            // the stream sees; on the alternate screen a B opens no window and says nothing of what runs.
+            Assert.True((await SnapshotAfterAsync(mux, fake, "\r\nmore\r\n")).CommandRunning);
+            Assert.True((await SnapshotAfterAsync(mux, fake, "\u001b[?1049h" + PromptStart + "$ " + PromptEnd + "\u001b[?1049l")).CommandRunning);
+            TerminalStateSnapshot nextPrompt = await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd);
+            Assert.False(nextPrompt.CommandRunning);
+            Assert.True(nextPrompt.Shell!.IsAcceptingCommandInput);
+            await SnapshotAfterAsync(mux, fake, Accepted + "\r\nout\r\n");
+
             // Between the D and the next prompt's B: the window is closed again, and nothing runs.
             TerminalStateSnapshot between = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;0\u0007");
             Assert.False(between.CommandRunning);

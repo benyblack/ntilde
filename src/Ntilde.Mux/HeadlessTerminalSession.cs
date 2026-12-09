@@ -767,6 +767,12 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             _buffer.CommandOutputStartMark =
                 CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
         };
+        _parser.OnCommandStarted = mark =>
+        {
+            // A prompt that opens the main screen's input window ends whatever ran before it, whatever became of its D (a
+            // pane that parses the stream sees the same and drops what it knew of that command).
+            if (!mark.IsAltScreen) _commandRunning = false;
+        };
         _parser.OnCommandFinishedDetailed = (_, _) =>
         {
             _commandRunning = false;

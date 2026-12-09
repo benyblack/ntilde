@@ -9,6 +9,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
+using Ntilde.CommandAssist.ShellIntegration.Runtime;
 using Ntilde.Controls;
 using Ntilde.Mux;
 using Ntilde.Mux.Contracts;
@@ -493,6 +494,53 @@ public sealed class MuxPaneResyncTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(0, reported);
+    }
+
+    [AvaloniaFact]
+    public void A_lookup_held_after_the_session_was_checked_does_not_publish_over_its_successors_state()
+    {
+        MuxClientSession s = StartPane();
+        var successor = new FakeTerminalSession();
+        object? published = null;
+        _pane!.SetStreamLookupHookForTest(() =>
+        {
+            // The pane follows another session, which finds (and so begins) its own state, while the lookup for the old one
+            // is between asking whether its session is the pane's and reading what is published.
+            _pane.SetStreamLookupHookForTest(null);
+            _pane.SetSessionForTest(successor);
+            published = _pane.StreamForTest(successor);
+        });
+
+        Assert.Null(_pane.StreamForTest(s));
+        Assert.NotNull(published);
+        Assert.Same(published, _pane.StreamForTest(successor)); // not replaced by the old session's
+        _pane.SetSessionForTest(s);
+    }
+
+    [AvaloniaFact]
+    public void A_directory_reported_for_a_session_is_not_stored_in_the_tracker_of_the_session_that_replaced_it()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTrackerForTest(new ShellLifecycleTracker());
+        var successorTracker = new ShellLifecycleTracker();
+        var seen = new List<ShellIntegrationEvent>();
+        successorTracker.EventObserved += seen.Add;
+        var successor = new FakeTerminalSession();
+
+        // The pane lets go of the session and arms the next one's tracker after the callback found its session's state and
+        // before it wrote the tracker.
+        _pane.SetDirectoryCallbackHookForTest(() =>
+        {
+            _pane.SetDirectoryCallbackHookForTest(null);
+            _pane.SetSessionForTest(successor);
+            _pane.ArmShellIntegrationTrackerForTest(successorTracker);
+        });
+        _pane.RaiseDirectoryAsRestoreForTest(s, "/srv/old");
+        successorTracker.HandlePromptReady();
+
+        Assert.NotEmpty(seen);
+        Assert.All(seen, e => Assert.Null(e.WorkingDirectory));
+        _pane.SetSessionForTest(s);
     }
 
     [AvaloniaFact]
