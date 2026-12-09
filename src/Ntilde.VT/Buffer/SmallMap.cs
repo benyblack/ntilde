@@ -46,6 +46,24 @@ namespace Ntilde.VT.Storage
             }
         }
 
+        /// <summary>
+        /// Appends every key-value pair to <paramref name="destination"/>, in the same order as <see cref="ForEach"/>.
+        /// </summary>
+        public void CopyTo(ICollection<KeyValuePair<int, T>> destination)
+        {
+            ArgumentNullException.ThrowIfNull(destination);
+            if (_dictionary != null)
+            {
+                foreach (var kvp in _dictionary) destination.Add(kvp);
+                return;
+            }
+            if (_entries != null)
+            {
+                for (int i = 0; i < _count; i++)
+                    destination.Add(new KeyValuePair<int, T>(_entries[i].Key, _entries[i].Value));
+            }
+        }
+
         /// <summary>True when <paramref name="predicate"/> holds for any key (stops at the first); the state argument keeps callers allocation-free.</summary>
         public bool AnyKey<TState>(TState state, System.Func<TState, int, bool> predicate)
         {

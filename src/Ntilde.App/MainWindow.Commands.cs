@@ -134,7 +134,7 @@ namespace Ntilde
             foreach (var workspaceName in WorkspaceManager.ListWorkspaceNames())
             {
                 string capturedName = workspaceName;
-                CommandRegistry.Register($"Workspace: Load {capturedName}", "Workspace", () => LoadWorkspaceByName(capturedName), "");
+                CommandRegistry.Register($"Workspace: Load {capturedName}", "Workspace", () => _ = LoadWorkspaceByNameAsync(capturedName), "");
             }
             foreach (var templateName in WorkspaceManager.ListWorkspaceTemplateNames())
             {
