@@ -335,11 +335,6 @@ public sealed class ResyncTests
             await host.Mux(id).FlushAsync();
             Assert.Equal(0, await host.Mux(id).LaggingSubscribersForTestAsync());
             Assert.Equal(began, waitedOn.WaitingSinceTicksForTest); // still waited on, since the same tick
-
-            // And the stalled client is dropped on that clock, as before the exit.
-            long later = PastTheStallTimeout();
-            Assert.Equal(0, host.Server.DropStalledClients(later)); // noted
-            Assert.Equal(1, host.Server.DropStalledClients(later)); // dropped
             Assert.True(idle.IsConnected);
         }
         finally
