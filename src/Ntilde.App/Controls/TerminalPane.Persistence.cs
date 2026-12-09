@@ -559,7 +559,6 @@ namespace Ntilde.Controls
         }
 
         /// <summary>
-=======
         /// Delivery thread (MuxClientRead). Restores here, under the buffer's own lock - never
         /// marshalled to the UI thread and never blocking, because a cancelled attach can be waiting
         /// on this handler. Internal for tests.
@@ -571,15 +570,7 @@ namespace Ntilde.Controls
             {
                 buffer.Modes.KittyKeyboard.SetSupportedFlags(source.KittyKeyboardSupportedFlags);
                 buffer.Modes.ModifyOtherKeys.SetSupported(source.ModifyOtherKeysSupported);
-
-                // Under the gate the pane's reset for a new session takes, and checked again there: a snapshot of a
-                // session the pane has let go of must not install its marks and input window after the reset cleared them
-                // (the reset clears them under the same gate). Nothing under it waits for the UI thread.
-                lock (_restoreWriteGate)
-                {
-                    if (!IsCurrentMux(source)) return;
-                    TerminalStateTransfer.Restore(buffer, parser, snapshot);
-                }
+                TerminalStateTransfer.Restore(buffer, parser, snapshot);
             }
             catch (Exception ex)
             {
@@ -603,6 +594,7 @@ namespace Ntilde.Controls
             // The snapshot stands in for bytes this pane's parser did not see (all of them on an attach, the skipped
             // stretch on a resync): what its callbacks would have set is brought to where the daemon's parser is.
             // Guarded like every stream handler: a fault here must not reach the mux delivery thread.
+            ApplyRestoredTitle(source, snapshot);
             try
             {
                 ReconcileStreamState(source, parser, buffer, snapshot);

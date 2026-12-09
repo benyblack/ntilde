@@ -421,74 +421,80 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void A_reset_for_a_new_session_waits_for_a_restore_that_is_writing_the_directory()
+    public void A_restore_does_not_wait_on_a_delivery_that_holds_the_buffers_write_lock_and_reports_a_directory()
     {
+        // The interleaving a reconnect that reuses the buffer can make: an earlier connection's delivery is parsing (it holds
+        // the buffer's write lock) and its OSC 7 callback runs while the new connection's snapshot is waiting for that same
+        // lock. A restore that held a lock of the pane's across the import would make the callback wait for it: neither
+        // could finish.
         MuxClientSession s = StartPane();
-        _pane!.ArmShellIntegrationTracker();
-        using var inside = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        // The tracker's event is raised inside the directory callback's gated section: the delivery is held there.
-        _pane.ShellLifecycleTrackerForTest!.EventObserved += _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
-
-        Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/the-old-session" }));
-        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the restore is writing the directory");
-        Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
-        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
-        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the restore");
-
-        release.Set();
-        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
-        Assert.Null(_pane.StreamWorkingDirectoryForTest); // the new stream starts with none, not the old restore's
-    }
-
-    [AvaloniaFact]
-    public void A_reset_for_a_new_session_waits_for_a_restore_that_is_raising_the_prompt()
-    {
-        MuxClientSession s = StartPane();
-        Emit(s.Id, PromptStart + "$ " + PromptEnd + "typed"); // the pane's buffer is at its input window
-        Settle(s.Id);
-        using var inside = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        _pane!.Parser!.OnCommandStarted += _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
-
-        // The restore raises the prompt's B (held here).
-        Task delivery = Task.Run(() => _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot()));
-        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the restore is raising the prompt");
-        Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
-        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
-        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the restore");
-
-        release.Set();
-        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
-    }
-
-    [AvaloniaFact]
-    public void A_snapshot_of_a_session_the_pane_is_letting_go_of_is_not_imported_after_the_reset_cleared_the_marks()
-    {
-        MuxClientSession s = StartPane();
+        TerminalBuffer buffer = _pane!.Buffer!;
         var source = new TerminalBuffer(80, 24);
         var sourceParser = new AnsiParser(source, forceConPtyFiltering: false) { ImageDecoder = null };
-        sourceParser.Process(PromptStart + "$ " + PromptEnd + "typed");
+        sourceParser.Process("what the daemon holds\r\n");
         TerminalStateSnapshot snapshot = source.ExportState(int.MaxValue);
         snapshot.Parser = sourceParser.ExportState();
-        Assert.NotNull(snapshot.Shell);
+        snapshot.WorkingDirectory = "/srv/new";
 
-        using var inside = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        _pane!.Buffer!.OnInvalidate += () => { inside.Set(); release.Wait(TimeSpan.FromSeconds(30)); };
+        using var holding = new ManualResetEventSlim();
+        using var report = new ManualResetEventSlim();
+        Task earlier = Task.Run(() =>
+        {
+            buffer.EnterBatchWrite();
+            try
+            {
+                holding.Set();
+                report.Wait(TimeSpan.FromSeconds(30));
+                _pane.Parser!.OnWorkingDirectoryChanged?.Invoke("/srv/earlier");
+            }
+            finally
+            {
+                buffer.ExitBatchWrite();
+            }
+        });
+        Assert.True(holding.Wait(TimeSpan.FromSeconds(30)));
 
-        // The delivery is importing (held there, under the gate) when the pane resets for a new session: the reset waits
-        // for the import and then clears the marks it installed.
-        Task delivery = Task.Run(() => _pane.HandleMuxSnapshot(s, snapshot));
-        Assert.True(inside.Wait(TimeSpan.FromSeconds(30)), "the import is under way");
-        Task reset = Task.Run(() => _pane.ResetRestoreStateForTest());
-        // Short on purpose: nothing is awaited here, the test asserts the reset does not finish while the gate is held.
-        Assert.False(reset.Wait(TimeSpan.FromMilliseconds(300)), "the reset waited for the import");
+        Task restore = Task.Run(() => _pane.HandleMuxSnapshot(s, snapshot));
+        var waited = Stopwatch.StartNew();
+        while (buffer.Lock.WaitingWriteCount == 0)
+        {
+            if (waited.ElapsedMilliseconds > 30_000) Assert.Fail("the restore never waited for the buffer's write lock");
+            Thread.Sleep(5);
+        }
 
-        release.Set();
-        Assert.True(Task.WhenAll(delivery, reset).Wait(TimeSpan.FromSeconds(30)));
-        Assert.Null(_pane.Buffer.CommandStartMark);
-        Assert.False(_pane.Buffer.IsAcceptingCommandInput);
+        report.Set(); // the earlier delivery's directory callback runs now
+        Assert.True(Task.WhenAll(earlier, restore).Wait(TimeSpan.FromSeconds(30)), "the restore and the earlier delivery deadlocked");
+    }
+
+    [AvaloniaFact]
+    public void A_restore_of_a_session_the_pane_let_go_of_leaves_the_state_of_the_one_it_has()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/current" });
+        Assert.EndsWith("current", _pane.StreamWorkingDirectoryForTest, StringComparison.Ordinal);
+
+        // A restore for another session (the one the pane let go of) finds the state is not its own and writes nothing.
+        _pane.RaiseDirectoryAsRestoreForTest(new FakeTerminalSession(), "/srv/old");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.EndsWith("current", _pane.StreamWorkingDirectoryForTest, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void A_session_that_has_not_run_a_command_has_no_unknown_text_whatever_its_input_window_says()
+    {
+        // A fresh attach before the first prompt, and a restore between a D and the next B, both have a closed input
+        // window with no command running: what starts next is heard starting.
+        MuxClientSession s = StartPane();
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot());
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+
+        Emit(s.Id, PromptStart + "$ " + PromptEnd + "first" + Accepted + "\r\nout\r\n");
+        Settle(s.Id);
+        FloodThenEmitUnseen(s.Id, "\u001b]133;D;0\u0007"); // the command ended; the next prompt's B has not come
+        ReleaseAndSettle(s);
+        Assert.False(_pane.Buffer!.IsAcceptingCommandInput);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
     }
 
     [AvaloniaFact]
@@ -569,12 +575,12 @@ public sealed class MuxPaneResyncTests : IDisposable
         Assert.Null(_pane!.CurrentOscTitle);
 
         // No title was ever requested: the parser's empty title is the default, and the pane's unset one stays unset.
-        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
         Dispatcher.UIThread.RunJobs();
         Assert.Null(_pane.CurrentOscTitle);
 
         // An empty title was requested (and skipped): the pane has it, as it would have from the callback.
-        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = true });
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = true });
         PumpUntil(() => _pane.CurrentOscTitle == string.Empty, "the explicitly empty title was restored");
 
         // A pane with a title that finds a shell which never asked for one has none (unset, not empty).
@@ -582,9 +588,10 @@ public sealed class MuxPaneResyncTests : IDisposable
         PumpUntil(() => _pane.CurrentOscTitle == "a title", "the pane's own title");
         // (A snapshot that does not say whether a title was requested, with an empty one, is ambiguous: the pane's stays.)
         _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, WorkingDirectory = "/srv/legacy" });
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
         PumpUntil(() => _pane.CurrentWorkingDirectory is { } legacy && legacy.EndsWith("legacy", StringComparison.Ordinal), "the rest of the restore still applied");
         Assert.Equal("a title", _pane.CurrentOscTitle);
-        _pane.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = false });
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = false });
         PumpUntil(() => _pane.CurrentOscTitle is null, "the unset title was restored as unset");
     }
 }

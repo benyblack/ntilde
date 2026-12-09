@@ -111,6 +111,21 @@ public partial class TerminalBuffer
         finally { if (lockTaken) Lock.ExitReadLock(); }
     }
 
+    /// <summary>Whether any row of the current prompt carries a right-prompt boundary. Caller holds the buffer's read lock.</summary>
+    internal bool RightPromptBoundaryActiveNoLock()
+    {
+        lock (_trackedMarkGate)
+        {
+            if (_promptPartCycle == null || _partPrimary is not { } primary ||
+                !ShellMarkAnchorResolver.TryResolveLiveRowLocked(this, primary, out int first)) return false;
+            for (int row = Math.Max(0, first); row < Rows; row++)
+                if (_viewport[row].PromptParts is { } parts && parts.Cycle == _promptPartCycle)
+                    foreach (var boundary in parts.Boundaries)
+                        if (boundary.Kind == "r") return true;
+            return false;
+        }
+    }
+
     internal int? RightPromptColumn(int absoluteRow)
     {
         if (GetRowAbsolute(absoluteRow)?.PromptParts is not { } parts) return null;

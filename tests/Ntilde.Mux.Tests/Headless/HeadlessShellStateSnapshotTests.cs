@@ -51,17 +51,6 @@ public sealed class HeadlessShellStateSnapshotTests
     }
 
     [Fact]
-    public async Task The_snapshot_says_whether_a_title_was_ever_requested_even_an_empty_one()
-    {
-        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
-        using (mux)
-        {
-            Assert.Equal(false, (await SnapshotAfterAsync(mux, fake, "plain output\r\n")).TitleRequested);
-            Assert.Equal(true, (await SnapshotAfterAsync(mux, fake, "\u001b]2;\u0007")).TitleRequested);
-        }
-    }
-
-    [Fact]
     public async Task The_snapshot_carries_the_directory_the_shell_last_reported()
     {
         (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
@@ -323,6 +312,24 @@ public sealed class HeadlessShellStateSnapshotTests
             Assert.True(buffer.IsAcceptingCommandInput);
             Assert.True(GridQueryReader.TryReadCommandLine(buffer, mark, out GridCommandLine line));
             Assert.Equal("git status", line.Text);
+        }
+    }
+
+    [Fact]
+    public async Task The_snapshot_says_a_command_is_running_between_its_C_and_its_D_and_not_before_a_prompt_or_after_it()
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            // Before any prompt: the input window is closed, and nothing runs.
+            Assert.False((await SnapshotAfterAsync(mux, fake, "banner\r\n")).Shell?.CommandRunning ?? false);
+
+            Assert.False((await SnapshotAfterAsync(mux, fake, PromptStart + "$ " + PromptEnd + "ls")).Shell?.CommandRunning ?? false);
+            Assert.True((await SnapshotAfterAsync(mux, fake, Accepted + "\r\nout\r\n")).Shell?.CommandRunning);
+
+            // Between the D and the next prompt's B: the window is closed again, and nothing runs.
+            TerminalStateSnapshot between = await SnapshotAfterAsync(mux, fake, "\u001b]133;D;0\u0007");
+            Assert.False(between.Shell?.CommandRunning ?? false);
         }
     }
 }

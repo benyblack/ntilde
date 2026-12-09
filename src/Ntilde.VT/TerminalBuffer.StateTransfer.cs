@@ -351,6 +351,16 @@ namespace Ntilde.VT
                 accepting = _isAcceptingCommandInput;
             }
 
+            // A prompt with a right-prompt boundary (OSC 133;P;k=r) is not carried: the boundary is per-row prompt-part state
+            // that is deliberately not exported, and without it the line read from the restored mark would take the right
+            // prompt's text for part of the command. No input mark and a closed window leave Command Assist inert until the
+            // next prompt, as before marks were carried.
+            if (accepting && start is not null && RightPromptBoundaryActiveNoLock())
+            {
+                start = null;
+                accepting = false;
+            }
+
             TerminalShellMarkState? exportedStart = ExportMarkNoLock(start, snapshot, clampToFirstRow: false);
             TerminalShellMarkState? exportedOutput = ExportMarkNoLock(output, snapshot, clampToFirstRow: true);
             if (exportedStart is null && exportedOutput is null && !accepting) return null;

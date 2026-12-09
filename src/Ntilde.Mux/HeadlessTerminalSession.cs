@@ -680,7 +680,11 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         // (Not in a readScreen capture, whose reply carries the directory itself and counts the snapshot against a size cap.)
         // Bounded: it is optional, and a long OSC 7 must not push an otherwise valid snapshot over the frame cap.
         if (includeStreamState && _cwdReported && Cwd is { Length: <= MaxSnapshotDirectoryChars } reportedDirectory) snapshot.WorkingDirectory = reportedDirectory;
-        if (includeStreamState) snapshot.TitleRequested = _titleRequested;
+        if (includeStreamState)
+        {
+            snapshot.TitleRequested = _titleRequested;
+            if (_commandRunning) (snapshot.Shell ??= new TerminalShellIntegrationState()).CommandRunning = true;
+        }
         else snapshot.Shell = null; // a readScreen reader has no use for the marks either
 
         return snapshot;
@@ -738,6 +742,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         return json;
     }
 
+    private bool _commandRunning; // parse thread: a 133;C has been parsed and its D has not
     private bool _cwdReported;   // parse thread: the stream has reported a working directory (OSC 7) at least once
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
 
@@ -750,9 +755,16 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     private void TrackShellIntegration()
     {
         _parser.OnCommandAccepted = _ =>
+        {
+            _commandRunning = true;
             _buffer.CommandOutputStartMark =
                 CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
-        _parser.OnCommandFinishedDetailed = (_, _) => _buffer.ClearTrackedShellMarks();
+        };
+        _parser.OnCommandFinishedDetailed = (_, _) =>
+        {
+            _commandRunning = false;
+            _buffer.ClearTrackedShellMarks();
+        };
     }
 
     private readonly object _flightOwnersGate = new();

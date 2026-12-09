@@ -323,15 +323,16 @@ namespace Ntilde.Controls
             {
                 // A restore's report for a session the pane has let go of is nobody's: neither the cache the next snapshot is
                 // compared with, nor the tracker, nor the UI hears it.
-                ITerminalSession? reportedBy;
-                lock (_restoreWriteGate)
+                // The state written is that of the session the report is for: a restore's (t_restoringSession), else the pane's
+                // own. A report for a session the pane has let go of has no state to write.
+                ITerminalSession? reportedBy = t_restoringSession ?? Session;
+                if (reportedBy is not null)
                 {
-                    // The check and the writes are one step against the reset for a new session (ResetRestoreState).
-                    if (t_restoringSession is { } restoring && !ReferenceEquals(restoring, Session)) return;
-                    _streamWorkingDirectory = cwd;
-                    _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
-                    reportedBy = t_restoringSession ?? Session;
+                    if (StreamFor(reportedBy) is not { } stream) return;
+                    stream.WorkingDirectory = cwd;
                 }
+
+                _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
 
                 this.Dispatcher.Post(() =>
                 {
@@ -484,7 +485,7 @@ namespace Ntilde.Controls
 
                 // The command that ran at a restore has no text this pane knows (_restoredCommandTextUnknown): its failure
                 // insight is told so, and is not left to read whatever text the pane holds when the post below runs.
-                bool textUnknown = _restoredCommandTextUnknown;
+                bool textUnknown = StreamFor(Session)?.CommandTextUnknown ?? false;
 
                 this.Dispatcher.Post(() =>
                 {
@@ -529,11 +530,11 @@ namespace Ntilde.Controls
                     : startedAt.HasValue ? DateTimeOffset.UtcNow - startedAt.Value : null;
                 if (duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
-                    var commandText = _restoredCommandTextUnknown ? null : _lastRelevantCommandText;
+                    var commandText = StreamFor(Session)?.CommandTextUnknown == true ? null : _lastRelevantCommandText;
                     this.Dispatcher.Post(() => LongCommandCompleted?.Invoke(this, commandText, exitCode, d));
                 }
 
-                _restoredCommandTextUnknown = false; // that command is over
+                if (StreamFor(Session) is { } finished) finished.CommandTextUnknown = false; // that command is over
             };
         }
 
@@ -556,7 +557,7 @@ namespace Ntilde.Controls
         /// <c>InitializeSession</c> alongside <see cref="CreateAndWireParser"/>; no behaviour change.
         internal void InitializeSessionCore(string effectiveShell, string args, TerminalProfile? profile, int cols, int rows)
         {
-            ResetRestoreState();
+            _shellLifecycleTracker = null;
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;

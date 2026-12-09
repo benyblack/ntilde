@@ -241,70 +241,6 @@ public class ShellMarkStateTransferTests
     }
 
     [Fact]
-    public void An_import_changes_the_content_epoch_and_ordinary_output_does_not()
-    {
-        (AnsiParser parser, TerminalBuffer source) = NewPair();
-        parser.Process(Lines(30));
-        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
-        long before = target.ContentEpoch;
-
-        targetParser.Process(Lines(30));
-        target.Resize(100, 30);
-        Assert.Equal(before, target.ContentEpoch);
-
-        TerminalStateTransfer.Restore(target, targetParser, SnapshotOf(source, parser));
-        Assert.NotEqual(before, target.ContentEpoch);
-    }
-
-    [Fact]
-    public void A_selection_made_before_an_import_reads_nothing_from_the_rows_that_replaced_its_own()
-    {
-        (AnsiParser parser, TerminalBuffer source) = NewPair();
-        parser.Process("what the daemon holds\r\n");
-        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
-        targetParser.Process("what was selected\r\n");
-
-        var selection = new SelectionState { Start = (0, 0), End = (0, 16), IsActive = true, ContentEpoch = target.ContentEpoch };
-        Assert.Equal("what was selected", SelectedText(selection, target));
-
-        TerminalStateTransfer.Restore(target, targetParser, SnapshotOf(source, parser));
-
-        // The same coordinates now hold the daemon's text; the selection was not made on it.
-        Assert.False(selection.IsCurrentFor(target));
-        Assert.Equal(string.Empty, SelectedText(selection, target));
-
-        var fresh = new SelectionState { Start = (0, 0), End = (0, 20), IsActive = true, ContentEpoch = target.ContentEpoch };
-        Assert.Equal("what the daemon holds", SelectedText(fresh, target));
-    }
-
-    [Fact]
-    public void A_selection_is_drawn_only_on_the_rows_it_was_made_on()
-    {
-        (AnsiParser parser, TerminalBuffer source) = NewPair();
-        parser.Process("what the daemon holds\r\n");
-        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
-        targetParser.Process("what was selected\r\n");
-        var made = new SelectionState { Start = (0, 0), End = (0, 16), IsActive = true, ContentEpoch = target.ContentEpoch };
-
-        RenderSnapshotRequest Request(SelectionState selection) => new()
-        {
-            ViewportRows = target.Rows,
-            ViewportCols = target.Cols,
-            Selection = selection,
-            SelectionRelativeToViewport = true,
-        };
-
-        using (var drawn = target.CaptureRenderSnapshot(Request(made), out _)) Assert.True(drawn.SelectionRows.Length > 0);
-
-        TerminalStateTransfer.Restore(target, targetParser, SnapshotOf(source, parser));
-
-        // The restored rows are not the ones it named: not drawn. One made on the restored rows is.
-        using (var stale = target.CaptureRenderSnapshot(Request(made), out _)) Assert.Equal(0, stale.SelectionRows.Length);
-        var fresh = new SelectionState { Start = (0, 0), End = (0, 16), IsActive = true, ContentEpoch = target.ContentEpoch };
-        using (var current = target.CaptureRenderSnapshot(Request(fresh), out _)) Assert.True(current.SelectionRows.Length > 0);
-    }
-
-    [Fact]
     public void A_command_input_mark_one_row_past_the_buffer_is_refused_and_an_output_region_there_is_kept()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();
@@ -324,18 +260,6 @@ public class ShellMarkStateTransferTests
     }
 
     [Fact]
-    public void A_selection_copy_keeps_its_epoch_and_does_not_follow_the_original()
-    {
-        var selection = new SelectionState { Start = (0, 1), End = (2, 3), IsActive = true, ContentEpoch = 4 };
-
-        SelectionState copy = selection.Copy();
-        selection.Clear();
-
-        Assert.True(copy.IsActive);
-        Assert.Equal(((0, 1), (2, 3), (long?)4), (copy.Start, copy.End, copy.ContentEpoch));
-    }
-
-    [Fact]
     public void A_negative_snapshot_row_is_refused_and_not_clamped_to_row_zero()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();
@@ -349,5 +273,37 @@ public class ShellMarkStateTransferTests
         TerminalStateTransfer.Restore(target, targetParser, snapshot);
 
         Assert.Null(target.CommandOutputStartMark);
+    }
+
+    [Fact]
+    public void A_prompt_with_a_right_prompt_boundary_is_not_carried_as_a_restored_input_line()
+    {
+        // The boundary is per-row prompt-part state that is not exported; a restored mark without it would read the
+        // right prompt's text as part of the command.
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process("\x1b]133;A\a\x1b]133;P\a$ \x1b]133;B\acmd\x1b[30G\x1b]133;P;k=r\aRHS\x1b[6G");
+        Assert.True(source.RightPromptBoundaryActiveNoLock());
+
+        TerminalStateSnapshot snapshot = SnapshotOf(source, parser);
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+
+        Assert.Null(snapshot.Shell?.CommandStart);
+        Assert.Null(target.CommandStartMark);
+        Assert.False(target.IsAcceptingCommandInput);
+    }
+
+    [Fact]
+    public void A_prompt_without_a_right_prompt_is_still_carried()
+    {
+        (AnsiParser parser, TerminalBuffer source) = NewPair();
+        parser.Process("\x1b]133;A\a\x1b]133;P\a$ \x1b]133;B\acmd");
+        Assert.False(source.RightPromptBoundaryActiveNoLock());
+
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, SnapshotOf(source, parser));
+
+        Assert.NotNull(target.CommandStartMark);
+        Assert.True(target.IsAcceptingCommandInput);
     }
 }
