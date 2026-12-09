@@ -88,22 +88,6 @@ public class PaneGridCommandLineTests
     }
 
     [AvaloniaFact]
-    public void ARead_ForACallerThatPassedTheGate_IsRefusedOnceTheInputWindowIsClosed()
-    {
-        // The gate and the mark are separate facts, and a mux resync can close the window (a running command restored
-        // with its mark) between a caller's gate check and its read: the read has to see the window itself.
-        using var pane = new TerminalPane();
-        pane.CreateAndWireParser();
-
-        pane.Parser!.Process("\x1b]133;A\x07$ " + PromptEnd + "git status");
-        Assert.NotNull(pane.TryReadAssistQuerySnapshotWhileAcceptingInput());
-
-        pane.Parser!.Process(CommandExecuted);
-        Assert.NotNull(pane.TryReadAssistQuerySnapshot()); // the raw seam keeps the mark across C
-        Assert.Null(pane.TryReadAssistQuerySnapshotWhileAcceptingInput());
-    }
-
-    [AvaloniaFact]
     public void AResizeOnTheFirstPromptDoesNotCostTheMark()
     {
         // The whole of the "first prompt of a session is dead" report. A width change reflows

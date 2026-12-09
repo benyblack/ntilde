@@ -1,5 +1,3 @@
-using Ntilde.Mux;
-using Ntilde.Pty;
 using Ntilde.Shell;
 using Ntilde.VT;
 using Ntilde.CommandAssist.ShellIntegration.Contracts;
@@ -207,21 +205,8 @@ namespace Ntilde.Controls
             // cross-thread Avalonia write inside Command Assist initialization could break the assist
             // overlay's content with no error anywhere (the post-3a blank-overlay regression, fixed in
             // BindCommandAssistViews). One log line is the difference between that and a mystery.
-            //
-            // An event a restore raised belongs to the session the restore is for: dropped when the dispatcher gets to it if
-            // the pane has let go of that session, so an old snapshot's directory cannot reach the new session's context.
-            ITerminalSession? raisedFor = t_restoringSession;
             _ = _shellIntegrationEventDispatcher
-                .EnqueueAsync(() =>
-                {
-                    if (raisedFor is not null && !ReferenceEquals(raisedFor, Session))
-                    {
-                        Interlocked.Increment(ref _restoredEventsDropped);
-                        return Task.CompletedTask;
-                    }
-
-                    return HandleShellIntegrationEventAsync(shellEvent);
-                })
+                .EnqueueAsync(() => HandleShellIntegrationEventAsync(shellEvent))
                 .ContinueWith(
                     static task => TerminalLogger.Log(
                         LogLevel.Error,
@@ -245,152 +230,6 @@ namespace Ntilde.Controls
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[TerminalPane] Shell integration event handling failed: {ex.Message}");
-            }
-        }
-
-        // ── What a restore brings in step ────────────────────────────────────────
-        //
-        // A snapshot stands in for bytes the pane's parser never saw (all of them on an attach, the skipped stretch on a
-        // resync). State that only the parser's callbacks set - the tab title, the working directory, and Command Assist's
-        // knowledge that a prompt is up - therefore stayed where it was. The snapshot carries what the daemon's parser
-        // knows of each, and the pane applies it right after every restore, on the delivery thread and in stream order.
-
-        /// <summary>The directory this pane's parser last reported (OSC 7), parse thread: a snapshot's is applied when it differs.</summary>
-        private string? _streamWorkingDirectory;
-
-        /// <summary>
-        /// The session a restore is applying a directory for, while it does (the delivery thread): the callback binds its
-        /// UI update to it, not to whichever session the pane has by the time the callback reads <see cref="Session"/>.
-        /// </summary>
-        [ThreadStatic] private static ITerminalSession? t_restoringSession;
-
-        /// <summary>
-        /// Set by a restore that leaves a command running: the pane may never have heard it start, so its text is not the
-        /// one the pane remembers, and its failure insight and long-command notice are told so. Nothing but the command's
-        /// own <c>D</c> clears it (parse thread), which is why no Enter or <c>C</c> handling has to judge whose text a line
-        /// is.
-        /// </summary>
-        private bool _restoredCommandTextUnknown;
-
-        internal void ReconcileStreamStateForTest(MuxClientSession source, TerminalStateSnapshot snapshot) =>
-            ReconcileStreamState(source, Parser!, Buffer!, snapshot);
-
-        internal bool RestoredCommandTextUnknownForTest => _restoredCommandTextUnknown;
-
-        internal string? StreamWorkingDirectoryForTest => _streamWorkingDirectory;
-        internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
-        internal void ResetRestoreStateForTest() => ResetRestoreState();
-
-        /// <summary>
-        /// Held by the directory callback for its session check and the writes after it, and by <see cref="ResetRestoreState"/>:
-        /// a restore for a session the pane let go of finishes before the reset, or finds its session no longer the pane's.
-        /// Nothing under it waits for the UI thread.
-        /// </summary>
-        private readonly object _restoreWriteGate = new();
-
-        /// <summary>UI thread, with every new session: what the last stream left (tracker, directory, text) goes.</summary>
-        private void ResetRestoreState()
-        {
-            lock (_restoreWriteGate)
-            {
-                _shellLifecycleTracker = null;
-                _streamWorkingDirectory = null; // the next stream has reported none yet
-                _restoredCommandTextUnknown = false;
-                Buffer?.ClearTrackedShellMarks(); // what the last stream's snapshot installed: the next one's prompt is not that
-            }
-        }
-
-        private int _restoredEventsDropped;
-        internal int RestoredEventsDroppedForTest => Volatile.Read(ref _restoredEventsDropped);
-
-        /// <summary>Tests: queues <paramref name="work"/> on the dispatcher Command Assist's events go through, to hold it.</summary>
-        internal Task EnqueueShellEventBarrierForTest(Func<Task> work) => _shellIntegrationEventDispatcher.EnqueueAsync(work);
-
-        internal void RaiseDirectoryAsRestoreForTest(ITerminalSession restoring, string cwd)
-        {
-            t_restoringSession = restoring;
-            try { Parser!.OnWorkingDirectoryChanged?.Invoke(cwd); }
-            finally { t_restoringSession = null; }
-        }
-
-        /// <summary>
-        /// Parse thread, right after a snapshot was restored into this pane's buffer and parser: the tab title, the
-        /// working directory, and the prompt the restored buffer shows.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// <b>The prompt.</b> The buffer already holds what Command Assist reads at a prompt: the tracked <c>B</c> mark,
-        /// re-anchored by <c>TerminalBuffer.ImportState</c>, and the command-input window it gates the grid read on
-        /// (<c>AssistSessionContext.IsAcceptingCommandInput</c> is the buffer's flag). What it does not have is the
-        /// <c>B</c> event: Command Assist learns that the session is instrumented, and where the prompt's anchor is, from
-        /// it, and a pane that was not there for the mark never heard it. So when the restored buffer is at its input
-        /// window the pane raises the parser's <c>B</c> callback once, with the mark the restore placed. That is all: the
-        /// other lifecycle marks (a prompt's <c>A</c>, a command's <c>C</c> and <c>D</c>) in skipped output are not
-        /// replayed, so the pane's exit code and its notion of a running command wait for the next command.
-        /// </para>
-        /// </remarks>
-        private void ReconcileStreamState(MuxClientSession source, AnsiParser parser, TerminalBuffer buffer, TerminalStateSnapshot snapshot)
-        {
-            // A reconnect can replace the pane's session while this snapshot was still being restored (a session's
-            // disposal does not wait for a delivery in progress): what it says is then not about what the pane shows.
-            if (!IsCurrentMux(source)) return;
-
-            // The title needs no parse-thread copy: the pane's own is UI-thread state, every title the parser raised
-            // before this restore was posted before this, and every later one is posted after.
-            // A snapshot from a daemon that does not say whether a title was requested (no `title_set`), with an empty title,
-            // is ambiguous: the pane's title stays.
-            bool? requested = snapshot.TitleRequested;
-            if (snapshot.Parser?.WindowTitle is string title && (requested is not null || title.Length > 0)) // null: longer than the parser retains, so unknown here
-            {
-                // The pane's title is unset (null) when none was requested, and an explicitly empty one is "".
-                string? target = requested == true || title.Length > 0 ? title : null;
-                this.Dispatcher.Post(() =>
-                {
-                    if (!IsCurrentMux(source) || string.Equals(CurrentOscTitle, target, StringComparison.Ordinal)) return;
-                    CurrentOscTitle = target;
-                    TitleChanged?.Invoke(this, target ?? string.Empty); // an empty one clears the tab's title, as a live one does
-                });
-            }
-
-            // Through the parser's own callback, so the lifecycle tracker and the UI hear it as they hear an OSC 7. Compared
-            // with what the parser last reported, which is nothing after a reconnect: the snapshot's is applied then.
-            //
-            // Everything the restore raises is bound to the session it is for (t_restoringSession): the UI update, and the
-            // events the lifecycle tracker queues for Command Assist, are dropped if the pane has let go of that session.
-            lock (_restoreWriteGate)
-            {
-                // Rechecked under the gate the reset for a new session takes: the check and everything the restore writes
-                // below are one step against it.
-                if (!IsCurrentMux(source)) return;
-                t_restoringSession = source;
-                try
-                {
-                    if (snapshot.WorkingDirectory is string cwd && !string.Equals(cwd, _streamWorkingDirectory, StringComparison.Ordinal))
-                    {
-                        parser.OnWorkingDirectoryChanged?.Invoke(cwd);
-                    }
-
-                    RaiseRestoredPromptAndCommandState(parser, buffer);
-                }
-                finally
-                {
-                    t_restoringSession = null;
-                }
-            }
-        }
-
-        private void RaiseRestoredPromptAndCommandState(AnsiParser parser, TerminalBuffer buffer)
-        {
-            // A command that runs at the snapshot (the input window is closed) may be one the pane never heard start, its C
-            // having fallen in skipped output: the text the pane remembers is then some earlier command's, and must not be
-            // paired with that command's output by a failure insight or a long-command notice. Its end is told so, and the
-            // remembered text itself stays, for a failure the pane already saw. A restore at a prompt has no such command:
-            // whatever starts after it is heard starting.
-            _restoredCommandTextUnknown = !buffer.IsAcceptingCommandInput;
-
-            if (buffer.IsAcceptingCommandInput && buffer.CommandStartMark is ShellIntegrationMark commandStart)
-            {
-                parser.OnCommandStarted?.Invoke(commandStart);
             }
         }
     }

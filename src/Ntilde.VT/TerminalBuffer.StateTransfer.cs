@@ -105,7 +105,6 @@ namespace Ntilde.VT
                 ExportSixelState(snapshot);
                 if (includeImages) ExportImageState(snapshot);
                 ExportTextSizingState(snapshot, mainRows, exportedAltRows);
-                snapshot.Shell = ExportShellIntegrationNoLock(snapshot);
                 return snapshot;
             }
             finally
@@ -125,9 +124,7 @@ namespace Ntilde.VT
         /// <para>
         /// Old image handles and tracked OSC 133 marks are cleared rather than left anchored to
         /// rows this call replaces. Bounded SIXEL source/placement state is then restored from the
-        /// snapshot, and so are the tracked marks it carries (<see cref="TerminalStateSnapshot.Shell"/>),
-        /// anchored again in this buffer's own numbering; decoder-owned bitmap handles and the
-        /// exporter's process-local mark anchors are never carried.
+        /// snapshot; decoder-owned bitmap handles and process-local command marks are never carried.
         /// </para>
         /// <para>
         /// Malformed payloads are refused before the write lock is taken, per
@@ -264,14 +261,6 @@ namespace Ntilde.VT
 
                 ImportPlacementsNoLock(snapshot, prepared);
 
-                // The destination's own marks point into rows this call just replaced, so they never
-                // survive. The snapshot's (TerminalStateSnapshot.Shell) take their place, anchored
-                // again in this buffer's row numbering and scrollback generation; a payload without
-                // them leaves none. Inside the write lock, so a reader holding the read lock never
-                // pairs the new rows with the old marks, and a B parsed right after this import is
-                // not overwritten by it.
-                ImportShellIntegrationNoLock(snapshot);
-
                 // Every row now holds other content: whatever names rows by position from outside
                 // (a selection) was made on what this replaced.
                 System.Threading.Interlocked.Increment(ref _contentEpoch);
@@ -289,6 +278,12 @@ namespace Ntilde.VT
             }
 
             DisposeRetiredHeadlessSixelSources();
+
+            // Also excluded from the payload (see TerminalStateSnapshot's remarks: the marks carry
+            // a process-local scrollback generation and a 133;B re-arms them). Cleared outside the
+            // write lock because it takes its own gate, and after it because a mark pointing into
+            // the replaced screen is exactly what must not survive.
+            ClearTrackedShellMarks();
 
             Invalidate();
 
@@ -322,7 +317,7 @@ namespace Ntilde.VT
             return links;
         }
 
-        // ── OSC 133 marks ────────────────────────────────────────────────────────
+        // ── Content epoch ────────────────────────────────────────────────────────
 
         private long _contentEpoch;
 
@@ -333,106 +328,6 @@ namespace Ntilde.VT
         /// Ordinary output, scrolling and resizing do not change it.
         /// </summary>
         public long ContentEpoch => System.Threading.Interlocked.Read(ref _contentEpoch);
-
-        /// <summary>
-        /// The tracked marks as rows of <paramref name="snapshot"/>, whose scrollback section is already exported.
-        /// Null when there is nothing to carry, so a session without shell integration exports what it always did.
-        /// A mark whose line is not in the exported rows (older than the row cap, or from another scrollback
-        /// generation) is left out: the importer then has no mark, which is what its readers refuse on.
-        /// </summary>
-        private TerminalShellIntegrationState? ExportShellIntegrationNoLock(TerminalStateSnapshot snapshot)
-        {
-            ShellIntegrationMark? start, output;
-            bool accepting;
-            lock (_trackedMarkGate)
-            {
-                start = _commandStartMark;
-                output = _commandOutputStartMark;
-                accepting = _isAcceptingCommandInput;
-            }
-
-            TerminalShellMarkState? exportedStart = ExportMarkNoLock(start, snapshot, clampToFirstRow: false);
-            TerminalShellMarkState? exportedOutput = ExportMarkNoLock(output, snapshot, clampToFirstRow: true);
-            if (exportedStart is null && exportedOutput is null && !accepting) return null;
-            return new TerminalShellIntegrationState
-            {
-                CommandStart = exportedStart,
-                CommandOutputStart = exportedOutput,
-                IsAcceptingCommandInput = accepting,
-            };
-        }
-
-        /// <param name="clampToFirstRow">
-        /// For the output region's start: a region whose first rows the snapshot does not carry still has its tail in
-        /// it, and its readers already take an aged-out start as the oldest surviving row (<see cref="CommandOutputReader"/>).
-        /// A command-input mark above the carried rows names a line that is gone, and is left out.
-        /// </param>
-        private TerminalShellMarkState? ExportMarkNoLock(ShellIntegrationMark? mark, TerminalStateSnapshot snapshot, bool clampToFirstRow)
-        {
-            if (mark is not ShellIntegrationMark live || live.Generation != _scrollback.Generation) return null;
-            if (live.Column < 0 || live.Column > Cols) return null;
-            if (live.IsAltScreen)
-            {
-                return live.Row >= 0 && live.Row < Rows
-                    ? new TerminalShellMarkState { Row = live.Row, Column = live.Column, IsAltScreen = true }
-                    : null;
-            }
-
-            // The row as it is addressed now (evictions since the mark was taken moved it up), then counted from the
-            // first row the snapshot carries.
-            // One past the last row is a position too, but only for the output region: one that starts below a command line
-            // on the bottom row has no row yet (CommandOutputReader.TryCaptureOutputStart). A command-input mark names a
-            // prompt cell, and there is none there.
-            long row = live.AbsoluteRow - _scrollback.TotalRowsEvicted - snapshot.ScrollbackRowsDropped;
-            if (row > (long)snapshot.ScrollbackRowCount + Rows - (clampToFirstRow ? 0 : 1)) return null;
-            if (row < 0) return clampToFirstRow ? new TerminalShellMarkState { Row = 0, Column = 0 } : null;
-            return new TerminalShellMarkState { Row = (int)row, Column = live.Column };
-        }
-
-        /// <summary>Write lock held, scrollback and screens already imported. Replaces the tracked marks; never throws on a mark it cannot place.</summary>
-        private void ImportShellIntegrationNoLock(TerminalStateSnapshot snapshot)
-        {
-            TerminalShellIntegrationState? shell = snapshot.Shell;
-
-            // History rows this buffer's budget could not keep are gone, and the rows after them moved up by as many.
-            int expiredRows = Math.Max(0, snapshot.ScrollbackRowCount - _scrollback.Count);
-            ShellIntegrationMark? start = ImportMarkNoLock(shell?.CommandStart, expiredRows, clampToFirstRow: false);
-            ShellIntegrationMark? output = ImportMarkNoLock(shell?.CommandOutputStart, expiredRows, clampToFirstRow: true);
-            lock (_trackedMarkGate)
-            {
-                _commandStartMark = start;
-                _commandOutputStartMark = output;
-                // The window never opens onto the alternate screen (BeginCommandInput).
-                _isAcceptingCommandInput = shell is { IsAcceptingCommandInput: true } && !_isAltScreen;
-                ClearClickPromptLocked();
-            }
-        }
-
-        private ShellIntegrationMark? ImportMarkNoLock(TerminalShellMarkState? mark, int expiredRows, bool clampToFirstRow)
-        {
-            // A row before the snapshot's first never goes on the wire (the exporter sends an aged-out region's start as row
-            // zero): only rows the importer itself had to evict are clamped, below.
-            if (mark is null || mark.Row < 0 || mark.Column < 0 || mark.Column > Cols) return null;
-            long generation = _scrollback.Generation;
-            if (mark.IsAltScreen)
-            {
-                // The alternate screen has no scrollback: its marks are addressed by viewport row alone.
-                return mark.Row >= 0 && mark.Row < Rows
-                    ? new ShellIntegrationMark(mark.Row, mark.Column, mark.Row, IsAltScreen: true, generation)
-                    : null;
-            }
-
-            long row = (long)mark.Row - expiredRows;
-            if (row > (long)_scrollback.Count + Rows - (clampToFirstRow ? 0 : 1)) return null; // one past the end is a position for the output region only, as on export
-            int column = mark.Column;
-            if (row < 0)
-            {
-                if (!clampToFirstRow) return null;
-                (row, column) = (0, 0); // the rows this buffer could not keep took the region's start with them
-            }
-
-            return new ShellIntegrationMark((int)row, column, _scrollback.TotalRowsEvicted + row, IsAltScreen: false, generation);
-        }
 
         private void ValidatePreparedNativeImport(TerminalStateSnapshot snapshot, PreparedStateImport prepared)
         {
