@@ -228,10 +228,12 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         };
         _parser.OnWorkingDirectoryChanged = cwd =>
         {
+            _cwdReported = true; // even a report equal to the directory the session was seeded with
             if (cwd == _cwd) return;
             Volatile.Write(ref _cwd, cwd);
             MarkSessionChanged();
         };
+        TrackShellIntegration();
         ProgramResume = options.ProgramResume;
         if (ProgramResume is { } resume) _parser.OnProgramResumeReport = resume.Receive;
         _queues = [_control, _data];
@@ -658,7 +660,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         TryEnqueue(_data, WorkItem.ForExit(null, terminal: true));
     }
 
-    internal TerminalStateSnapshot CaptureSnapshot(int maxScrollbackRows, bool includeImages = true)
+    internal TerminalStateSnapshot CaptureSnapshot(int maxScrollbackRows, bool includeImages = true, bool includeStreamState = true)
     {
         if (Thread.CurrentThread != _parseThread)
         {
@@ -670,14 +672,88 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         snapshot.DecoderTail = _parser.PendingOutputBytes.ToArray();
         snapshot.StreamSeq = Interlocked.Read(ref _rawOffset) - snapshot.DecoderTail.Length;
 
-        // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes (an
-        // attach, and a resync above all): whether it asked for a title, which AnsiParserState.WindowTitle cannot say (it is
-        // empty both for no request and for an explicitly empty one). Taken with the rest, between two chunks.
-        snapshot.TitleRequested = _titleRequested;
+        // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes
+        // (an attach, and a resync above all): the directory the shell last reported, and whether it asked for a title.
+        // Taken with the rest, between two chunks, so all of it describes one stream position.
+        // Only a directory the stream reported: a restored session's is seeded with its starting directory, which a
+        // pane that parsed the stream would never have been told.
+        // (Not in a readScreen capture, whose reply carries the directory itself and counts the snapshot against a size cap.)
+        // Bounded: it is optional, and a long OSC 7 must not push an otherwise valid snapshot over the frame cap.
+        if (includeStreamState && _cwdReported && Cwd is { Length: <= MaxSnapshotDirectoryChars } reportedDirectory) snapshot.WorkingDirectory = reportedDirectory;
+        if (includeStreamState) snapshot.TitleRequested = _titleRequested;
+        else snapshot.Shell = null; // a readScreen reader has no use for the marks either
+
         return snapshot;
     }
 
+    /// <summary>The longest working directory a snapshot carries.</summary>
+    internal const int MaxSnapshotDirectoryChars = 4096;
+
+    /// <summary>
+    /// More than the optional metadata the snapshot carries can add to its serialized size: a directory at worst a
+    /// six-byte JSON escape per character (at most <see cref="MaxSnapshotDirectoryChars"/>), the flag and the marks a few
+    /// hundred bytes. Nothing for what is absent.
+    /// </summary>
+    internal static int OptionalMetadataBound(TerminalStateSnapshot snapshot) =>
+        (snapshot.WorkingDirectory is { } directory ? directory.Length * 6 + 64 : 0)
+        + (snapshot.TitleRequested is not null ? 64 : 0)
+        + (snapshot.Shell is not null ? 1024 : 0);
+
+    /// <summary>
+    /// The snapshot as bytes. The working directory, the title flag and the tracked marks are optional: when they are
+    /// what pushes the snapshot over <paramref name="limit"/>, it is serialized again without them (one at a time),
+    /// rather than refusing a screen that fits.
+    /// </summary>
+    internal static byte[] SerializeWithinLimit(TerminalStateSnapshot snapshot, int limit)
+    {
+        byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+
+        // Shedding the metadata can only help when it is what pushes the snapshot over: when the rows and images alone
+        // are over by more than what is present of it could weigh, the answer is the same however often it is serialized
+        // again, and this runs on the session's parse thread.
+        if (json.Length - OptionalMetadataBound(snapshot) > limit)
+        {
+            return json;
+        }
+
+        // The metadata a client can do without, the least valuable first; never rows.
+        if (json.Length > limit && snapshot.WorkingDirectory is not null)
+        {
+            snapshot.WorkingDirectory = null;
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        if (json.Length > limit && snapshot.TitleRequested is not null)
+        {
+            snapshot.TitleRequested = null;
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        if (json.Length > limit && snapshot.Shell is not null)
+        {
+            snapshot.Shell = null; // an import then clears the marks, as before they were carried
+            json = TerminalStateSerializer.ToBytes(snapshot);
+        }
+
+        return json;
+    }
+
+    private bool _cwdReported;   // parse thread: the stream has reported a working directory (OSC 7) at least once
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
+
+    /// <summary>
+    /// Keeps the buffer's tracked OSC 133 marks as a window's pane keeps them from the same callbacks, so that a
+    /// snapshot carries what that pane's buffer would hold had it parsed the same bytes (parse thread, the parser's
+    /// mark callbacks): the output region is taken at <c>C</c>, and both marks go at <c>D</c> (the parser itself sets
+    /// the command-start mark at <c>B</c> and never clears it). Nothing else in this process reads them.
+    /// </summary>
+    private void TrackShellIntegration()
+    {
+        _parser.OnCommandAccepted = _ =>
+            _buffer.CommandOutputStartMark =
+                CommandOutputReader.TryCaptureOutputStart(_buffer, _buffer.CommandStartMark, out ShellIntegrationMark outputStart) ? outputStart : null;
+        _parser.OnCommandFinishedDetailed = (_, _) => _buffer.ClearTrackedShellMarks();
+    }
 
     private readonly object _flightOwnersGate = new();
     private readonly HashSet<Guid> _flightOwners = new();
@@ -1187,13 +1263,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             }
         }
 
+        // No caller can allow more than one frame carries: past that, MuxFrames.Snapshot throws.
+        int limit = Math.Min(maxSnapshotBytes, MuxProtocol.MaxFrameBytes - MuxFrames.SnapshotHeaderBytes);
         byte[] json;
         long seq;
         try
         {
             TerminalStateSnapshot snapshot = CaptureSnapshot(maxScrollbackRows);
             seq = snapshot.StreamSeq;
-            json = TerminalStateSerializer.ToBytes(snapshot);
+            json = SerializeWithinLimit(snapshot, limit);
         }
         catch (Exception ex)
         {
@@ -1201,8 +1279,6 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             return;
         }
 
-        // No caller can allow more than one frame carries: past that, MuxFrames.Snapshot throws.
-        int limit = Math.Min(maxSnapshotBytes, MuxProtocol.MaxFrameBytes - MuxFrames.SnapshotHeaderBytes);
         if (json.Length > limit)
         {
             Reply(sink, requestId, MuxErrorCodes.SnapshotTooLarge,
@@ -1294,7 +1370,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             // No Kitty or iTerm2 images: readScreen's readers (the agent host, the CLI) read text and have no renderer for
             // them. Left out of the export, their bytes are never copied on this thread, and cannot push the read toward its
             // size limit. SIXEL stays, as before #838.
-            json = TerminalStateSerializer.ToBytes(CaptureSnapshot(maxScrollbackRows, includeImages: false));
+            json = TerminalStateSerializer.ToBytes(CaptureSnapshot(maxScrollbackRows, includeImages: false, includeStreamState: false));
         }
         catch (Exception ex)
         {
@@ -1808,7 +1884,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             (int rows, int limit) = _snapshotLimits[sink];
             TerminalStateSnapshot snapshot = CaptureSnapshot(rows);
             seq = snapshot.StreamSeq;
-            byte[] json = TerminalStateSerializer.ToBytes(snapshot);
+            byte[] json = SerializeWithinLimit(snapshot, limit);
             if (json.Length > limit) throw new InvalidOperationException($"the snapshot is {json.Length} bytes; the limit is {limit}");
             return MuxFrames.Snapshot(MuxProtocol.ResyncRequestId, Id, seq, json);
         }

@@ -229,22 +229,59 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   import within one buffer, so the view clears its selection, and ends a drag in progress, when it is given another buffer (a reconnect that
   changes the SIXEL policy), and a frame is drawn from a copy of the selection, so the epoch it is checked
   against and the coordinates it draws are one moment's.
-  **What a restore brings in step (added 2026-12-07).** The tab title is set only by the pane's parser
-  callback, so after a restore it stayed where it was. The snapshot carries whether the stream ever asked
-  for a title (`title_set`, additive JSON: a peer that does not know the member skips it, and a payload
-  without it restores as before), taken on the parse thread with the rest, and the pane applies the
-  snapshot's parser title right after the restore (`TerminalPane.ApplyRestoredTitle`; the pane's own title
-  is UI-thread state, so every title the parser raised before the restore was posted before it and every
-  later one is posted after, with no parse-thread copy). A title longer than the parser retains (8 Ki
-  characters) is not in the snapshot (and one a peer sends over that bound is not applied), and the tab keeps its old one until the next title. `title_set` is
-  needed because the parser's title is empty both for no request and for an explicitly empty one: a pane
-  that finds a shell which never asked for a title has none (unset), not an empty one; a snapshot from a
-  daemon that does not say, with an empty title, is ambiguous, and the pane's stays.
-  **What it does not bring in step:** the working directory, the tracked OSC 133 marks and the prompt (the
-  buffer's import still clears the marks, so a prompt whose marks fell in the skipped output has no Command
-  Assist until the next prompt), and the lifecycle marks in skipped output. They are separate work (PR
-  "Restore a mux pane's working directory, tracked marks and prompt after a resync"), which needs a way to
-  bind a restore to its session that does not hold a lock across the write.
+  **What a restore brings in step (added 2026-12-07).** A pane's parser callbacks set state the
+  buffer does not hold: the tab title, the working directory, and Command Assist's knowledge that a
+  prompt is up. A snapshot stands in for bytes the pane's parser never saw (all of them on an attach,
+  the skipped stretch on a resync), so it carries what the daemon's parser knows of each, taken on
+  the parse thread with the rest, and the pane applies it right after the restore, on the delivery
+  thread and in stream order (`TerminalPane.ReconcileStreamState`). All of it is additive JSON in the
+  snapshot payload: a peer that does not know a member skips it, and a payload without it restores as
+  before.
+  *Title:* from the parser state the snapshot already had (`AnsiParserState.WindowTitle`); a title longer
+  than the parser retains (8 Ki characters) is not in it, and the tab keeps its old one until the next title.
+  Whether a title was requested at all (`title_set`) travels with it, since the parser's title is empty both
+  for no request and for an explicitly empty one; a pane that finds a shell which never asked for a title
+  has none (unset), not an empty one; a snapshot from a daemon that does not say (no `title_set`) with an empty title
+  is ambiguous, and the pane's stays. A command-input (`B`) mark one row past the buffer is refused on
+  import, since there is no prompt cell there (only an output region's start may be), and so is a negative
+  row (the exporter sends an aged-out region's start as row zero).
+  *Working directory:* `TerminalStateSnapshot.WorkingDirectory` (`cwd`), the session's last OSC 7
+  directory the stream reported (a restored session's seed is not a report, so a snapshot carries none until
+  the stream reports one), applied when it differs from what the pane's parser last reported (nothing, after a
+  reconnect) and bound to the session the restore is for: a report for a session the pane has let go of reaches neither
+  the cache it is compared with, the lifecycle tracker nor the UI (the check and everything the restore
+  writes, the prompt and command state included, are one step against the pane's reset for a new session). A directory longer than 4096 characters is left out of a snapshot, and, when a snapshot is over its limit,
+  the optional metadata is shed one piece at a time by serializing again (the directory, then the title flag,
+  then the tracked marks; never rows), and only when that can bring it under: a snapshot over its limit by more than the
+  metadata it carries could weigh is not serialized again (that runs on the parse thread). A `readScreen` capture carries none of it (its reply carries the directory itself, its readers have no
+  use for the marks, and it counts the snapshot against a size cap), and a long OSC 7 therefore cannot make
+  an attach fail or a resync drop the client. `sessionChanged` reports the same value but is coalesced and not positioned in the
+  stream, so it can arrive on either side of the snapshot; the pane does not take it from there.
+  *OSC 133 marks:* `TerminalStateSnapshot.Shell` (`shell`) carries the buffer's tracked marks (the
+  `B` mark, the output region's start, the input-window flag) as rows of the snapshot, counted from
+  its first exported scrollback row. The exporter's scrollback generation and absolute row are
+  process-local and are not sent: the importer anchors each mark again with its own
+  (`TerminalBuffer.ImportState`), and drops one whose line the snapshot does not carry. So that the
+  marks are the ones a pane would hold, the daemon keeps them as a pane does from the same parser
+  callbacks: the output region is taken at `C`, and both marks go at `D`
+  (`HeadlessTerminalSession.TrackShellIntegration`). Command Assist reads the command line from the
+  buffer's mark and input window (the window is the buffer's flag), so a restored prompt reads as it
+  did before; what the buffer cannot carry is the `B` event, by which Command Assist learns that the
+  session is instrumented and where the prompt's anchor is. The pane therefore raises the parser's `B`
+  callback once after a restore that ends at the input window, with the mark the restore placed. A restore that leaves a command running (the input window is closed: a command the pane may never
+  have heard start) marks that command's text as unknown, and nothing but the command's own `D` clears it: the `D` hands
+  its failure insight and its long-command notice no text, so that another command's remembered text is never
+  paired with that command's output. The remembered text itself stays, for a failure the pane already saw. A restore at a prompt marks nothing: whatever starts
+  after it is heard starting. (There is no Enter or `C` handling that judges whose text a line is: it cost more races than it was worth, and the price is the failure hint of one
+  command after a resync that landed mid-command.) Command Assist's grid read is refused when a restore closed the input window or replaced the buffer's content while it ran (both are compared against the buffer's content epoch). A directory report and the `B` the restore
+  raises are bound to the session it is for, including the events the lifecycle tracker queues for
+  Command Assist.
+  *What the pane does not replay:* the other lifecycle marks in skipped output (a prompt's `A`, a
+  command's `C` and `D`). A command whose end fell in skipped output still shows as running in the
+  agent status and its output panel, and the pane's last exit code stays stale, until the next command
+  starts or ends. Replaying them is separate work (PR "Replay skipped command marks after a mux
+  resync"): the daemon would carry a bounded list of the marks its parser raised, and the pane would
+  raise those it has not seen.
   **Known limits.** (1) *Scrollback past the attach's row count.* The window's scrollback after a
   resync, as after an attach, is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000
   by default), so a pane that keeps more history than that has less than the daemon does. Keeping
@@ -258,12 +295,14 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   parse thread, and a way to put older rows at the front of a live scrollback. The second part is
   why this is not done here: the scrollback store only appends and evicts, and image placements,
   text-sizing rectangles, tracked marks, the render row cache and the selection all number rows
-  from its front. It would serve a plain attach as well, which has the same limit. (2) *State and
-  effects of the skipped output the restore does not bring:* snapshot import clears OSC 133 marks, so
-  a prompt whose marks fell in the skipped output has no Command Assist until the next prompt; the
-  working directory stays as it was until the stream reports one; and a bell, a desktop notification
-  (OSC 9/99/777), an OSC 52 clipboard write and a progress report (OSC 9;4) do not happen in the
-  window. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  from its front. It would serve a plain attach as well, which has the same limit. (2) *Effects
+  that are events, not state:* a bell, a desktop notification (OSC 9/99/777), an OSC 52 clipboard
+  write and a progress report (OSC 9;4) in the skipped output do not happen in the window, and the
+  failure insight is not raised for a command the window never saw accepted (its text is not known),
+  and a long-command notice for one is raised without the command's name. An event the restore queued for
+  Command Assist is checked against its session when the dispatcher runs it, not atomically with the
+  controller's write: a reconnect that lands between the two is not excluded (a session-owned assist context
+  would close it). (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
   charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
   reserves a second owner for every image in the snapshot first. A pane showing more than half the

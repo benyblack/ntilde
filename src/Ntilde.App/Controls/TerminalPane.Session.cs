@@ -321,9 +321,22 @@ namespace Ntilde.Controls
             };
             Parser.OnWorkingDirectoryChanged += cwd =>
             {
-                _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                // A restore's report for a session the pane has let go of is nobody's: neither the cache the next snapshot is
+                // compared with, nor the tracker, nor the UI hears it.
+                ITerminalSession? reportedBy;
+                lock (_restoreWriteGate)
+                {
+                    // The check and the writes are one step against the reset for a new session (ResetRestoreState).
+                    if (t_restoringSession is { } restoring && !ReferenceEquals(restoring, Session)) return;
+                    _streamWorkingDirectory = cwd;
+                    _shellLifecycleTracker?.HandleWorkingDirectoryChanged(cwd);
+                    reportedBy = t_restoringSession ?? Session;
+                }
+
                 this.Dispatcher.Post(() =>
                 {
+                    // Not after the pane let go of the session that reported it (a reconnect): the next one says its own.
+                    if (!ReferenceEquals(reportedBy, Session)) return;
                     HandleWorkingDirectoryChanged(cwd);
                 });
             };
@@ -469,6 +482,10 @@ namespace Ntilde.Controls
                 string? outputTail = TryCaptureFailureOutputTail(exitCode);
                 _lastFailureOutputTailForTest = outputTail;
 
+                // The command that ran at a restore has no text this pane knows (_restoredCommandTextUnknown): its failure
+                // insight is told so, and is not left to read whatever text the pane holds when the post below runs.
+                bool textUnknown = _restoredCommandTextUnknown;
+
                 this.Dispatcher.Post(() =>
                 {
                     if (exitCode.HasValue)
@@ -477,7 +494,7 @@ namespace Ntilde.Controls
                     }
 
                     CommandFinished?.Invoke(this, exitCode);
-                    _ = HandleCommandAssistCompletionAsync(exitCode, outputTail);
+                    _ = HandleCommandAssistCompletionAsync(exitCode, outputTail, commandText: null, commandTextKnown: textUnknown);
                 });
             };
             Parser.OnCommandFinishedDetailed += (exitCode, durationMs) =>
@@ -512,9 +529,11 @@ namespace Ntilde.Controls
                     : startedAt.HasValue ? DateTimeOffset.UtcNow - startedAt.Value : null;
                 if (duration is { } d && LongCommandNotificationPolicy.QualifiesAsLong(d))
                 {
-                    var commandText = _lastRelevantCommandText;
+                    var commandText = _restoredCommandTextUnknown ? null : _lastRelevantCommandText;
                     this.Dispatcher.Post(() => LongCommandCompleted?.Invoke(this, commandText, exitCode, d));
                 }
+
+                _restoredCommandTextUnknown = false; // that command is over
             };
         }
 
@@ -537,7 +556,7 @@ namespace Ntilde.Controls
         /// <c>InitializeSession</c> alongside <see cref="CreateAndWireParser"/>; no behaviour change.
         internal void InitializeSessionCore(string effectiveShell, string args, TerminalProfile? profile, int cols, int rows)
         {
-            _shellLifecycleTracker = null;
+            ResetRestoreState();
             _isShellIntegrationActive = false;
             _hasObservedShellIntegrationMark = false;
             _shellIntegrationEnvOverrides = null;
