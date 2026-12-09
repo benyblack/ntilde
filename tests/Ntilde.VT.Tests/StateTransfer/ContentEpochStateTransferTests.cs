@@ -52,6 +52,26 @@ public class ContentEpochStateTransferTests
     }
 
     [Fact]
+    public void A_restore_that_reflows_the_buffer_first_changes_the_epoch_before_the_rows_can_be_read()
+    {
+        (AnsiParser parser, TerminalBuffer source) = NewPair(cols: 100, rows: 30);
+        parser.Process(Lines(40));
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair(cols: 80, rows: 24);
+        targetParser.Process(Lines(40));
+        long before = target.ContentEpoch;
+
+        // The resize that makes the geometry the snapshot's reflows the rows, then signals; the import comes after. A copy
+        // that runs in between must already find a selection made on the old rows out of date.
+        long? atTheResize = null;
+        target.OnInvalidate += () => atTheResize ??= target.ContentEpoch;
+
+        TerminalStateTransfer.Restore(target, targetParser, SnapshotOf(source, parser));
+
+        Assert.NotNull(atTheResize);
+        Assert.NotEqual(before, atTheResize);
+    }
+
+    [Fact]
     public void A_selection_made_before_an_import_reads_nothing_from_the_rows_that_replaced_its_own()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();

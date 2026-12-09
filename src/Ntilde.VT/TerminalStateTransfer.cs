@@ -103,7 +103,7 @@ namespace Ntilde.VT
             // at its old size and import into it.
             if (snapshot.Cols != buffer.Cols || snapshot.Rows != buffer.Rows)
             {
-                buffer.Resize(snapshot.Cols, snapshot.Rows);
+                buffer.Resize(snapshot.Cols, snapshot.Rows, replacesContent: true);
             }
 
             IReadOnlyList<Hyperlink> links = buffer.ImportPreparedState(snapshot, prepared);

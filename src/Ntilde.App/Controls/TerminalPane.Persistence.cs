@@ -539,7 +539,9 @@ namespace Ntilde.Controls
             try
             {
                 bool? requested = snapshot.TitleRequested;
-                if (snapshot.Parser?.WindowTitle is not string title || (requested is null && title.Length == 0)) return; // null: longer than the parser retains, so unknown here
+                // Null: longer than the parser retains, so unknown here. The same bound the parser's import keeps, applied to
+                // what a peer sent: a longer one is not retained there, and must not reach the tab or the saved session.
+                if (snapshot.Parser?.WindowTitle is not string title || title.Length > AnsiParser.MaxSavedTitleChars || (requested is null && title.Length == 0)) return;
 
                 // The pane's title is unset (null) when none was requested, and an explicitly empty one is "".
                 string? target = requested == true || title.Length > 0 ? title : null;

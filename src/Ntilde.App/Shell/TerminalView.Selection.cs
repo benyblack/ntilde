@@ -22,6 +22,15 @@ namespace Ntilde.Shell
             StampSelection(_buffer?.ContentEpoch ?? 0);
         }
 
+        /// <summary>Test-only: a drag selection in progress that is auto-scrolling, as an edge drag leaves it.</summary>
+        internal void BeginEdgeDragForTest()
+        {
+            _isSelecting = true;
+            StartAutoScroll(-1);
+        }
+
+        internal bool IsDraggingSelectionForTest => _isSelecting || (_autoScrollTimer?.IsEnabled ?? false);
+
         /// <summary>
         /// UI thread, wherever a selection is begun: ties it to the rows the buffer holds now. A restore of the
         /// buffer (a mux snapshot, on another thread) replaces every row and clears the selection in a posted

@@ -29,7 +29,14 @@ namespace Ntilde.VT
         /// <summary>
         /// Reshapes/reflows the terminal and irreversibly crops native domain loss; identical geometry is not a crop operation.
         /// </summary>
-        public void Resize(int newCols, int newRows)
+        /// <param name="newCols">The new width.</param>
+        /// <param name="newRows">The new height.</param>
+        /// <param name="replacesContent">
+        /// The resize is the first step of replacing the buffer's content wholesale (a state restore): the
+        /// <see cref="ContentEpoch"/> advances under this write lock, so a selection made before it is refused from the
+        /// moment the reflowed rows can be read, not from when the import that follows lands.
+        /// </param>
+        public void Resize(int newCols, int newRows, bool replacesContent = false)
         {
             // Ignore degenerate dimensions. A transient 0/negative size (e.g. a window
             // momentarily reporting zero width) must not corrupt the buffer or throw; keep the
@@ -43,6 +50,7 @@ namespace Ntilde.VT
             try
             {
                 if (newCols == Cols && newRows == Rows) return;
+                if (replacesContent) System.Threading.Interlocked.Increment(ref _contentEpoch);
                 lock (_trackedMarkGate) _promptPartCycle = null; // Wait for fresh P coordinates after a resize.
                 PrepareTextSizingResize(newCols, newRows);
 

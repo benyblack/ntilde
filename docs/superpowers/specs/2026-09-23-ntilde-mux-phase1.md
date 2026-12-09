@@ -224,9 +224,9 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   account makes such a subscriber lag in the same way, where it disconnects any other client. A
   restore in the window clears a selection made on the rows it replaced; the selection is tied to
   the buffer contents it was made on (`TerminalBuffer.ContentEpoch`, changed under the write lock by
-  every state import), and a copy compares that under the read lock, so one that runs before the
+  every state import, and by the resize a restore makes to the snapshot's geometry before it imports), and a copy compares that under the read lock, so one that runs before the
   clear copies nothing instead of reading the old coordinates out of the new rows. The epoch identifies an
-  import within one buffer, so the view clears its selection when it is given another buffer (a reconnect that
+  import within one buffer, so the view clears its selection, and ends a drag in progress, when it is given another buffer (a reconnect that
   changes the SIXEL policy), and a frame is drawn from a copy of the selection, so the epoch it is checked
   against and the coordinates it draws are one moment's.
   **What a restore brings in step (added 2026-12-07).** The tab title is set only by the pane's parser
@@ -236,7 +236,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   snapshot's parser title right after the restore (`TerminalPane.ApplyRestoredTitle`; the pane's own title
   is UI-thread state, so every title the parser raised before the restore was posted before it and every
   later one is posted after, with no parse-thread copy). A title longer than the parser retains (8 Ki
-  characters) is not in the snapshot, and the tab keeps its old one until the next title. `title_set` is
+  characters) is not in the snapshot (and one a peer sends over that bound is not applied), and the tab keeps its old one until the next title. `title_set` is
   needed because the parser's title is empty both for no request and for an explicitly empty one: a pane
   that finds a shell which never asked for a title has none (unset), not an empty one; a snapshot from a
   daemon that does not say, with an empty title, is ambiguous, and the pane's stays.

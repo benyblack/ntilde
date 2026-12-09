@@ -208,6 +208,37 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_drag_selection_ends_with_the_buffer_it_was_made_on()
+    {
+        StartPane();
+        _pane!.TermView.SetSelectionForTest(0, 0, 0, 3);
+        _pane.TermView.BeginEdgeDragForTest();
+        Assert.True(_pane.TermView.IsDraggingSelectionForTest);
+
+        _pane.TermView.SetBuffer(new TerminalBuffer(80, 24));
+
+        // No auto-scroll of the new buffer for a selection that is gone.
+        Assert.False(_pane.TermView.IsDraggingSelectionForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_title_longer_than_the_parser_retains_is_not_applied_from_a_snapshot()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.Parser!.Process("\u001b]2;a title\u0007");
+        PumpUntil(() => _pane.CurrentOscTitle == "a title", "the pane's own title");
+
+        // The parser's import does not keep it, so the tab and the saved session must not take it either.
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = new string('x', AnsiParser.MaxSavedTitleChars + 1) }, TitleRequested = true });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("a title", _pane.CurrentOscTitle);
+
+        string limit = new('y', AnsiParser.MaxSavedTitleChars);
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = limit }, TitleRequested = true });
+        PumpUntil(() => _pane.CurrentOscTitle == limit, "a title at the limit is applied");
+    }
+
+    [AvaloniaFact]
     public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
     {
         MuxClientSession s = StartPane();
