@@ -208,6 +208,21 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_frame_with_nothing_selected_allocates_no_selection_and_one_with_a_selection_gets_a_copy()
+    {
+        StartPane();
+        SelectionState none = _pane!.TermView.SelectionForFrame();
+        Assert.False(none.IsActive);
+        Assert.Same(none, _pane.TermView.SelectionForFrame()); // the same shared instance every frame
+
+        _pane.TermView.SetSelectionForTest(0, 0, 0, 3);
+        SelectionState made = _pane.TermView.SelectionForFrame();
+        Assert.True(made.IsActive);
+        Assert.NotSame(made, _pane.TermView.SelectionForFrame()); // a copy as of now, not the view's own
+        Assert.NotSame(none, made);
+    }
+
+    [AvaloniaFact]
     public void A_drag_selection_ends_with_the_buffer_it_was_made_on()
     {
         StartPane();

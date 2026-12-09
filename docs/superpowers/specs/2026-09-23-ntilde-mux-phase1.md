@@ -250,8 +250,10 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   by default), so a pane that keeps more history than that has less than the daemon does. Keeping
   the pane's own older rows across the restore does not close this: the rows that are missing are
   the ones between what the pane had parsed and the snapshot's first row, which the pane never
-  held (a flood that makes a window lag skips far more than 20 000 rows between two snapshots), so
-  what would be kept is a history with a hole in it. They have to be fetched: a paged request for
+  held (a flood that makes a window lag can skip far more than 20 000 rows between two snapshots, and
+  the older rows kept leave a hole whenever the snapshot starts after the last row the pane saw; where the
+  snapshot overlaps what the pane holds, they would not), so what would be kept is, in general, a history
+  with a hole in it. They have to be fetched: a paged request for
   the rows before a given row (a few thousand per reply, charged like a snapshot), answered on the
   parse thread, and a way to put older rows at the front of a live scrollback. The second part is
   why this is not done here: the scrollback store only appends and evicts, and image placements,

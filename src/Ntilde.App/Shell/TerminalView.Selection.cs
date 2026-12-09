@@ -22,6 +22,15 @@ namespace Ntilde.Shell
             StampSelection(_buffer?.ContentEpoch ?? 0);
         }
 
+        /// <summary>The selection of a frame with nothing selected: shared, since a frame only reads it.</summary>
+        private static readonly SelectionState s_noSelection = new();
+
+        /// <summary>
+        /// The selection a frame is drawn from (UI thread): a copy of the view's as it is now, so the epoch it is judged
+        /// against and the coordinates it draws are one moment's. Nothing selected, which is nearly every frame, allocates nothing.
+        /// </summary>
+        internal SelectionState SelectionForFrame() => _selection.IsActive ? _selection.Copy() : s_noSelection;
+
         /// <summary>Test-only: a drag selection in progress that is auto-scrolling, as an edge drag leaves it.</summary>
         internal void BeginEdgeDragForTest()
         {
