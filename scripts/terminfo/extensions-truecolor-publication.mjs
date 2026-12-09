@@ -3,8 +3,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runInNewContext } from 'node:vm';
 import { gunzipSync } from 'node:zlib';
+import { pinnedExtensionTruecolorCallback } from './extensions-truecolor-pinned-callback.mjs';
 import { buildSgrTruecolorGradingReport } from './sgr-truecolor-grading.mjs';
 
 export const sourcePublication = '2026-11-15-kitty-color-control';
@@ -19,12 +19,14 @@ const check = (ok, message) => { if (!ok) throw new Error(`extensions.truecolor 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Hashes pin the relevant spans as well as the complete upstream bundle. The
-// receipt-bound adapter must contain the identical callback and helpers.
+// receipt-bound adapter must contain the identical callback and helpers, and the
+// statically imported module must be exactly those spans, so what runs is the pinned code.
 const spans = [
     ['function parserStateResult(', '\nfunction notTestedResult(', '48ab0585a1b40452904cb9b65445258b99a6aadef60a8e6e189e55c624bb385e'],
     ['function sameRgbCells(', '\nfunction probeForeground(', 'f4e7cfbfa9efbce3dcb2fc60f56f0cfc1fae298ccf4bb176d585459497d8406f'],
     ['      ...probe("extensions.truecolor", (ctx) => {', '\n      }, async (ctx) => {', '17ba743f933dc3a58e69669ddf1d3258ba80805929359d1695c821f9cb49ba3e'],
 ];
+const pinnedCallbackModule = new URL('./extensions-truecolor-pinned-callback.mjs', import.meta.url);
 function extract(source, [start, end, digest]) {
     const from = source.indexOf(start), to = source.indexOf(end, from + start.length);
     check(from >= 0 && to > from && source.indexOf(start, from + start.length) < 0, 'pinned source seam missing or duplicated');
@@ -34,7 +36,8 @@ function extract(source, [start, end, digest]) {
 }
 
 /** Run the exact pinned termless callback and helper bodies on journaled cells. */
-export function replayExtensionTruecolor(source, fixture, cells, archive = readFileSync(new URL('../../docs/qa/terminfo/2026-11-16-extensions-truecolor/terminfo-dev-4.0.0.bundle.mjs.gz', import.meta.url))) {
+export function replayExtensionTruecolor(source, fixture, cells, archive = readFileSync(new URL('../../docs/qa/terminfo/2026-11-16-extensions-truecolor/terminfo-dev-4.0.0.bundle.mjs.gz', import.meta.url)),
+    imported = readFileSync(pinnedCallbackModule, 'utf8')) {
     const bundle = gunzipSync(archive, { maxOutputLength: 1_000_000 });
     check(sha(bundle) === 'aa5f2bf9956fb16870b581157e6bac8c5f11242d6eeee7975be1d92b61d5e1f6', 'upstream bundle differs');
     const original = bundle.toString('utf8');
@@ -42,11 +45,13 @@ export function replayExtensionTruecolor(source, fixture, cells, archive = readF
     check(spans.every((span, index) => extract(original, span) === measured[index]), 'pinned and measured source differ');
     const [resultHelper, compareHelper, registration] = measured;
     const callback = registration.slice(registration.indexOf('(ctx) => {')) + '\n}';
+    const header = imported.slice(0, imported.indexOf('function parserStateResult('));
+    check(/^(\/\/[^\n]*\n)+$/.test(header) && imported === `${header}${resultHelper}\n${compareHelper}\nexport const pinnedExtensionTruecolorCallback = ${callback};\n`,
+        'imported callback module differs from pinned source');
     let fed = 0;
     const ctx = { feed(bytes) { check(fed++ === 0 && bytes === fixture, 'pinned feed differs from measured fixture'); },
         getCell(row, col) { check(fed === 1 && row === 0 && Number.isInteger(col) && col >= 0 && col < 5, 'unexpected pinned read'); return cells[col]; } };
-    const fn = runInNewContext(`${resultHelper}\n${compareHelper}\n(${callback})`, Object.create(null), { timeout: 1000 });
-    const result = fn(ctx);
+    const result = pinnedExtensionTruecolorCallback(ctx);
     check(fed === 1, 'pinned callback did not feed fixture');
     return JSON.parse(JSON.stringify(result));
 }

@@ -65,6 +65,12 @@ test('exact callback preserves conclusive mismatch and inconclusive mimic behavi
     bundle[50] ^= 1;
     assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, gzipSync(bundle)), /upstream bundle differs/);
     assert.throws(() => replayExtensionTruecolor(raw.replace('The preceding color can mimic an ignored RGB request', 'changed'), fixture, cells), /pinned source bytes differ/);
+    const module = readFileSync(new URL('./extensions-truecolor-pinned-callback.mjs', import.meta.url), 'utf8');
+    const archive = read(destination, 'terminfo-dev-4.0.0.bundle.mjs.gz');
+    assert.equal(replayExtensionTruecolor(raw, fixture, cells, archive, module).observation.outcome, 'supported');
+    assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, module.replace('same(targetFirst.fg, first)', 'true')), /imported callback module differs/);
+    assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, 'globalThis.x = 1;\n' + module), /imported callback module differs/);
+    assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, module + 'export const extra = 1;\n'), /imported callback module differs/);
 }));
 
 test('projection rejects altered source, journal, receipt, or run identity', () => withRun(root => {

@@ -5809,6 +5809,9 @@ fn create_test_session_with_event(kind: NovaSshEventKind, payload: &[u8]) -> usi
 mod tests {
     use super::*;
 
+    /// The plain hidden sign-in question a server sends as keyboard-interactive.
+    const LOGIN_PROMPT: &str = "Password: ";
+
     fn test_hop() -> AuthHop<'static> {
         AuthHop { host: "target.internal", port: 22, user: "nova", is_jump_hop: false }
     }
@@ -5846,7 +5849,7 @@ mod tests {
         answer(&shared, NovaSshResponseKind::Password, r#"{"text":"bastion-secret"}"#);
         let mut rounds = SessionRounds { shared: &shared, hop: AuthHop::jump(&bastion), follows_refusal: true };
 
-        let password = rounds.password("Password: ").ok().expect("a queued answer");
+        let password = rounds.password(LOGIN_PROMPT).ok().expect("a queued answer");
 
         assert_eq!("bastion-secret", password.as_str());
         let EventRead::Ready(event) = shared.take_event_if_fits(usize::MAX) else {
@@ -5854,7 +5857,7 @@ mod tests {
         };
         assert_eq!(NovaSshEventKind::PasswordPrompt, event.kind);
         let payload: serde_json::Value = serde_json::from_slice(&event.payload).expect("a JSON payload");
-        assert_eq!(serde_json::json!("Password: "), payload["prompt"]);
+        assert_eq!(serde_json::json!(LOGIN_PROMPT), payload["prompt"]);
         assert_eq!(serde_json::json!("bastion-one"), payload["host"]);
         assert_eq!(serde_json::json!(true), payload["isJumpHop"]);
         assert_eq!(serde_json::json!(true), payload["followsRefusal"]);
@@ -5883,9 +5886,9 @@ mod tests {
     #[test]
     fn only_a_round_of_one_hidden_password_question_is_the_password() {
         let ask = |prompt: &str, echo: bool| client::Prompt { prompt: prompt.to_owned(), echo };
-        assert_eq!(Some("Password: "), password_question(&[ask("Password: ", false)]));
-        assert_eq!(None, password_question(&[ask("Password: ", true)]));
-        assert_eq!(None, password_question(&[ask("Password: ", false), ask("Verification code:", false)]));
+        assert_eq!(Some(LOGIN_PROMPT), password_question(&[ask(LOGIN_PROMPT, false)]));
+        assert_eq!(None, password_question(&[ask(LOGIN_PROMPT, true)]));
+        assert_eq!(None, password_question(&[ask(LOGIN_PROMPT, false), ask("Verification code:", false)]));
         assert_eq!(None, password_question(&[]));
     }
 
@@ -9271,6 +9274,9 @@ mod exec_session_e2e_tests {
     const PROXY_COMMAND: &str = "ntilde-mux proxy --stdio";
     const DETECT_COMMAND: &str = "detect-login-shell";
     const REFUSED_COMMAND: &str = "refuse-me";
+    /// The hidden sign-in question the test server asks, and the one it asks after an expired login.
+    const LOGIN_PROMPT: &str = "Password: ";
+    const EXPIRED_CHANGE_PROMPT: &str = "New password:";
 
     #[derive(Default)]
     struct ServerSeen {
@@ -9489,20 +9495,20 @@ mod exec_session_e2e_tests {
             Ok(match (&self.auth, self.keyboard_round) {
                 (ServerAuth::Password | ServerAuth::NoneAccepted, _) => Auth::reject(),
 
-                (ServerAuth::KeyboardOnly, 0) => ask(&["Password: "]),
+                (ServerAuth::KeyboardOnly, 0) => ask(&[LOGIN_PROMPT]),
                 (ServerAuth::KeyboardOnly, 1) if right(PASSWORD) => ask(&[]),
                 (ServerAuth::KeyboardOnly, 1) => refuse_answer(),
                 (ServerAuth::KeyboardOnly, _) => Auth::Accept,
 
                 (ServerAuth::KeyboardEmptyRoundFirst, 0) => ask(&[]),
-                (ServerAuth::KeyboardEmptyRoundFirst, 1) => ask(&["Password: "]),
+                (ServerAuth::KeyboardEmptyRoundFirst, 1) => ask(&[LOGIN_PROMPT]),
                 (ServerAuth::KeyboardEmptyRoundFirst, 2) if right(PASSWORD) => ask(&[]),
                 (ServerAuth::KeyboardEmptyRoundFirst, 2) => refuse_answer(),
                 (ServerAuth::KeyboardEmptyRoundFirst, _) => Auth::Accept,
 
-                (ServerAuth::KeyboardExpiredPassword, 0) => ask(&["Password: "]),
+                (ServerAuth::KeyboardExpiredPassword, 0) => ask(&[LOGIN_PROMPT]),
                 (ServerAuth::KeyboardExpiredPassword, 1) if right(PASSWORD) => {
-                    ask(&["New password:"])
+                    ask(&[EXPIRED_CHANGE_PROMPT])
                 }
                 (ServerAuth::KeyboardExpiredPassword, 1) => refuse_answer(),
                 (ServerAuth::KeyboardExpiredPassword, _) => Auth::Accept,
@@ -9511,7 +9517,7 @@ mod exec_session_e2e_tests {
                 (ServerAuth::KeyboardSecondFactor, _) if right("123456") => Auth::Accept,
                 (ServerAuth::KeyboardSecondFactor, _) => refuse_answer(),
 
-                (ServerAuth::KeyboardRefusalListsOnlyPublicKey, 0) => ask(&["Password: "]),
+                (ServerAuth::KeyboardRefusalListsOnlyPublicKey, 0) => ask(&[LOGIN_PROMPT]),
                 (ServerAuth::KeyboardRefusalListsOnlyPublicKey, 1) if right(PASSWORD) => ask(&[]),
                 (ServerAuth::KeyboardRefusalListsOnlyPublicKey, 1) => Auth::Reject {
                     proceed_with_methods: Some(MethodSet::from(&[MethodKind::PublicKey][..])),
@@ -9521,12 +9527,12 @@ mod exec_session_e2e_tests {
 
                 // After a refused password, the client retries through this exchange: its hidden
                 // `Password: ` question is the retry window.
-                (ServerAuth::PasswordAndKeyboard, 0) => ask(&["Password: "]),
+                (ServerAuth::PasswordAndKeyboard, 0) => ask(&[LOGIN_PROMPT]),
                 (ServerAuth::PasswordAndKeyboard, 1) if right(PASSWORD) => ask(&[]),
                 (ServerAuth::PasswordAndKeyboard, 1) => refuse_answer(),
                 (ServerAuth::PasswordAndKeyboard, _) => Auth::Accept,
 
-                (ServerAuth::PasswordAndKeyboardTwoFactor, 0) => ask(&["Password: "]),
+                (ServerAuth::PasswordAndKeyboardTwoFactor, 0) => ask(&[LOGIN_PROMPT]),
                 (ServerAuth::PasswordAndKeyboardTwoFactor, 1) if right(PASSWORD) => {
                     ask(&["Verification code:"])
                 }
@@ -10035,7 +10041,7 @@ mod exec_session_e2e_tests {
         assert!(!has(&events, NovaSshEventKind::KeyboardInteractivePrompt), "{events:?}");
         let prompts = json_payloads(&events, NovaSshEventKind::PasswordPrompt);
         assert_eq!(1, prompts.len(), "{prompts:?}");
-        assert_eq!(serde_json::json!("Password: "), prompts[0]["prompt"]);
+        assert_eq!(serde_json::json!(LOGIN_PROMPT), prompts[0]["prompt"]);
         assert_eq!(serde_json::json!(false), prompts[0]["followsRefusal"]);
 
         let seen = lock(&seen);
@@ -10055,7 +10061,7 @@ mod exec_session_e2e_tests {
         assert!(!has(&events, NovaSshEventKind::KeyboardInteractivePrompt), "{events:?}");
         let prompts = json_payloads(&events, NovaSshEventKind::PasswordPrompt);
         assert_eq!(1, prompts.len(), "{prompts:?}");
-        assert_eq!(serde_json::json!("Password: "), prompts[0]["prompt"]);
+        assert_eq!(serde_json::json!(LOGIN_PROMPT), prompts[0]["prompt"]);
         assert_eq!(serde_json::json!(false), prompts[0]["followsRefusal"]);
 
         assert_eq!(answers(&[&[], &[PASSWORD], &[]]), lock(&seen).keyboard_answers);
@@ -10112,7 +10118,7 @@ mod exec_session_e2e_tests {
         assert_eq!(1, json_payloads(&events, NovaSshEventKind::PasswordPrompt).len(), "{events:?}");
         let keyboard = json_payloads(&events, NovaSshEventKind::KeyboardInteractivePrompt);
         assert_eq!(1, keyboard.len(), "{keyboard:?}");
-        assert_eq!(serde_json::json!("New password:"), keyboard[0]["prompts"][0]["prompt"]);
+        assert_eq!(serde_json::json!(EXPIRED_CHANGE_PROMPT), keyboard[0]["prompts"][0]["prompt"]);
         assert!(
             position(&events, NovaSshEventKind::PasswordPrompt)
                 < position(&events, NovaSshEventKind::KeyboardInteractivePrompt),
@@ -10147,7 +10153,7 @@ mod exec_session_e2e_tests {
 
         let prompts = json_payloads(&events, NovaSshEventKind::PasswordPrompt);
         assert_eq!(1, prompts.len(), "{prompts:?}");
-        assert_eq!(serde_json::json!("Password: "), prompts[0]["prompt"], "the converted question");
+        assert_eq!(serde_json::json!(LOGIN_PROMPT), prompts[0]["prompt"], "the converted question");
         let message = error_message(&events);
         assert!(message.contains("SSH prompt canceled"), "{message}");
         assert!(!has(&events, NovaSshEventKind::KeyboardInteractivePrompt), "{events:?}");
@@ -10240,7 +10246,7 @@ mod exec_session_e2e_tests {
         assert_eq!(serde_json::json!(false), prompts[0]["followsRefusal"]);
         assert_eq!(serde_json::json!(true), prompts[1]["followsRefusal"]);
         assert_eq!(
-            serde_json::json!("Password: "),
+            serde_json::json!(LOGIN_PROMPT),
             prompts[1]["prompt"],
             "the server's keyboard-interactive question"
         );
