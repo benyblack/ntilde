@@ -115,7 +115,7 @@ namespace Ntilde
             CommandRegistry.Register("Workspace: Save Current", "Workspace", () => _ = SaveWorkspaceInteractiveAsync(), "");
             CommandRegistry.Register("Continue Work…", "Workspace", () => _ = ShowContinueWorkAsync(), "");
             CommandRegistry.Register("Agent Inbox…", "Agent", () => _ = ShowAgentInboxAsync(), "");
-            CommandRegistry.Register("Workspace: Load...", "Workspace", () => _ = LoadWorkspaceInteractiveAsync(), "");
+            CommandRegistry.Register("Workspace: Load...", "Workspace", () => _ = ExecuteUiCommandAsync(LoadWorkspaceInteractiveAsync, "Workspace: Load..."), "");
             CommandRegistry.Register("Workspace Template: Save Current", "Workspace", () => _ = SaveWorkspaceTemplateInteractiveAsync(), "");
             CommandRegistry.Register("Workspace Template: Apply...", "Workspace", () => _ = LoadWorkspaceTemplateInteractiveAsync(), "");
             CommandRegistry.Register("Tab Rule: Set Template for Current Profile...", "Workspace", () => _ = SetTemplateRuleForCurrentPaneProfileAsync(), "");
@@ -134,7 +134,7 @@ namespace Ntilde
             foreach (var workspaceName in WorkspaceManager.ListWorkspaceNames())
             {
                 string capturedName = workspaceName;
-                CommandRegistry.Register($"Workspace: Load {capturedName}", "Workspace", () => _ = LoadWorkspaceByNameAsync(capturedName), "");
+                CommandRegistry.Register($"Workspace: Load {capturedName}", "Workspace", () => _ = ExecuteUiCommandAsync(() => LoadWorkspaceByNameAsync(capturedName), $"Workspace: Load {capturedName}"), "");
             }
             foreach (var templateName in WorkspaceManager.ListWorkspaceTemplateNames())
             {
