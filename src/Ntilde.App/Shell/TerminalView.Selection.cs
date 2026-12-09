@@ -19,7 +19,39 @@ namespace Ntilde.Shell
             _selection.Start = (startRow, startCol);
             _selection.End = (endRow, endCol);
             _selection.IsActive = true;
+            StampSelection(_buffer?.ContentEpoch ?? 0);
         }
+
+        /// <summary>The selection of a frame with nothing selected: shared, since a frame only reads it.</summary>
+        private static readonly SelectionState s_noSelection = new();
+
+        /// <summary>
+        /// The selection a frame is drawn from (UI thread): a copy of the view's as it is now, so the epoch it is judged
+        /// against and the coordinates it draws are one moment's. Nothing selected, which is nearly every frame, allocates nothing.
+        /// </summary>
+        internal SelectionState SelectionForFrame() => _selection.IsActive ? _selection.Copy() : s_noSelection;
+
+        /// <summary>Test-only: a drag selection in progress that is auto-scrolling, as an edge drag leaves it.</summary>
+        internal void BeginEdgeDragForTest()
+        {
+            _isSelecting = true;
+            StartAutoScroll(-1);
+        }
+
+        internal bool IsDraggingSelectionForTest => _isSelecting || (_autoScrollTimer?.IsEnabled ?? false);
+
+        /// <summary>
+        /// UI thread, wherever a selection is begun: ties it to the rows the buffer holds now. A restore of the
+        /// buffer (a mux snapshot, on another thread) replaces every row and clears the selection in a posted
+        /// callback; a copy that runs before that callback finds the stamp out of date under the read lock and
+        /// copies nothing, where it used to read the old coordinates out of the new rows.
+        /// </summary>
+        /// <remarks>
+        /// The epoch is read no later than the coordinates are: before them, or under the same hold of the read lock.
+        /// A restore that lands between the two then leaves coordinates of the new rows with the old epoch, which reads
+        /// as stale and copies nothing; the other order would give old coordinates the new epoch.
+        /// </remarks>
+        private void StampSelection(long epoch) => _selection.ContentEpoch = epoch;
 
         // Selection state
         private readonly SelectionState _selection = new SelectionState();
@@ -108,14 +140,18 @@ namespace Ntilde.Shell
         }
 
         /// <summary>
-        /// Checks if there's an active selection.
+        /// Checks if there's an active selection. One made on rows a state import has since replaced still is one until
+        /// its clear (already on its way, see <see cref="StampSelection"/>) runs: it is still on screen, and Ctrl+C
+        /// still means "copy" to the user (off macOS), not the interrupt byte. What it copies is nothing
+        /// (<see cref="SelectionState.GetSelectedText"/> compares the epoch), so the stale rows are never read.
         /// </summary>
         public bool HasSelection() => _selection.IsActive;
 
         /// <summary>
-        /// Selects a word at the given position (double-click behavior).
+        /// Selects a word at the given position (double-click behavior). <paramref name="epoch"/> is the buffer's
+        /// content epoch read before <paramref name="row"/> was worked out (see <see cref="StampSelection"/>).
         /// </summary>
-        private void SelectWord(int row, int col)
+        private void SelectWord(int row, int col, long epoch)
         {
             if (_buffer == null) return;
 
@@ -142,18 +178,20 @@ namespace Ntilde.Shell
             _selection.Start = (row, startCol);
             _selection.End = (row, endCol);
             _selection.IsActive = true;
+            StampSelection(epoch);
         }
 
         /// <summary>
         /// Selects an entire line (triple-click behavior).
         /// </summary>
-        private void SelectLine(int row)
+        private void SelectLine(int row, long epoch)
         {
             if (_buffer == null) return;
 
             _selection.Start = (row, 0);
             _selection.End = (row, _buffer.Cols - 1);
             _selection.IsActive = true;
+            StampSelection(epoch);
         }
 
         /// <summary>

@@ -80,6 +80,9 @@ public sealed class MuxServer : IDisposable
 
     public MuxServerOptions Options { get; }
     public int ConnectionCount => _connections.Count;
+
+    /// <summary>Tests: the live connections.</summary>
+    internal IReadOnlyCollection<MuxServerConnection> ConnectionsForTest => _connections.Values.ToArray();
     /// <summary>A snapshot of the ids of the sessions this server hosts right now (a copy, hence a method).</summary>
     public IReadOnlyCollection<Guid> GetSessionIds() => _sessions.Keys.ToArray();
 

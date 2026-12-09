@@ -291,6 +291,9 @@ namespace Ntilde.Shell
                 LastCompletedResizeDispatch = default;
                 _pendingPromptClick = null;
                 ClearHoveredLink();
+                _selection.Clear(); // the epoch identifies an import within one buffer, not the buffer: another one's rows are not its
+                _isSelecting = false; // and a drag on the old one ends with it: no auto-scroll of the new one for a selection that is gone
+                StopAutoScroll();
             }
             _buffer = buffer;
             if (changed) ResetPointerShapes();

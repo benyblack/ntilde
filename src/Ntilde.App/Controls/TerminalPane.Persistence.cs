@@ -525,6 +525,40 @@ namespace Ntilde.Controls
         private bool IsCurrentMux(MuxClientSession source) => !Volatile.Read(ref _disposed) && ReferenceEquals(Session, source);
 
         /// <summary>
+        /// Brings the tab's title to the one the daemon's parser holds after a restore, as the OSC 0/2 callback would have.
+        /// </summary>
+        /// <remarks>
+        /// The pane's own title is UI-thread state: every title the parser raised before this restore was posted before
+        /// this, and every later one is posted after, so no parse-thread copy is needed. The snapshot's
+        /// <see cref="TerminalStateSnapshot.TitleRequested"/> says whether one was asked for at all (an empty
+        /// <c>WindowTitle</c> cannot); a snapshot that does not say, with an empty title, leaves the pane's alone.
+        /// A fault here must not reach the mux delivery thread.
+        /// </remarks>
+        internal void ApplyRestoredTitle(MuxClientSession source, TerminalStateSnapshot snapshot)
+        {
+            try
+            {
+                bool? requested = snapshot.TitleRequested;
+                // Null: longer than the parser retains, so unknown here. The same bound the parser's import keeps, applied to
+                // what a peer sent: a longer one is not retained there, and must not reach the tab or the saved session.
+                if (snapshot.Parser?.WindowTitle is not string title || title.Length > AnsiParser.MaxSavedTitleChars || (requested is null && title.Length == 0)) return;
+
+                // The pane's title is unset (null) when none was requested, and an explicitly empty one is "".
+                string? target = requested == true || title.Length > 0 ? title : null;
+                this.Dispatcher.Post(() =>
+                {
+                    if (!IsCurrentMux(source) || string.Equals(CurrentOscTitle, target, StringComparison.Ordinal)) return;
+                    CurrentOscTitle = target;
+                    TitleChanged?.Invoke(this, target ?? string.Empty); // an empty one clears the tab's title, as a live one does
+                });
+            }
+            catch (Exception ex)
+            {
+                TerminalLogger.Log($"[TerminalPane] applying the restored title for {source.Id} failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Delivery thread (MuxClientRead). Restores here, under the buffer's own lock - never
         /// marshalled to the UI thread and never blocking, because a cancelled attach can be waiting
         /// on this handler. Internal for tests.
@@ -556,11 +590,17 @@ namespace Ntilde.Controls
             }
 
             Volatile.Write(ref _muxRestoredSession, source);
+
+            // The snapshot stands in for bytes this pane's parser did not see (all of them on an attach, the skipped
+            // stretch on a resync): the title its callback would have set is brought to where the daemon's parser is.
+            ApplyRestoredTitle(source, snapshot);
+
             this.Dispatcher.Post(() =>
             {
                 if (!IsCurrentMux(source)) return;
                 // The restore replaced every row, scrollback included: a selection made before it names rows by
-                // position, and those positions now hold other text.
+                // position, and those positions now hold other text. A copy that runs before this callback is
+                // refused under the buffer's read lock (TerminalBuffer.ContentEpoch).
                 TermView.ClearSelection();
                 TermView.NotifySessionResizedBuffer();
             });

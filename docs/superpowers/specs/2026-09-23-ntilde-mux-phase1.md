@@ -218,17 +218,57 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   so it cannot keep an exited session from being reaped. A reader that is slow but advancing is not
   affected (writes are sliced, so a large frame on a slow link shows progress). The wait runs from
   the refused frame until the resync snapshot that answers it is written, and is timed from its own
-  start, not from an idle connection's last write. A FileTransfer frame that does not fit the snapshot
+  start, not from an idle connection's last write. The snapshot takes the place of the catch-up
+  entry it answers, including when the child's exit resynchronises a subscriber before that
+  entry's callback has come, so the wait is one wait and is not timed anew from the exit. A FileTransfer frame that does not fit the snapshot
   account makes such a subscriber lag in the same way, where it disconnects any other client. A
-  restore in the window clears a selection made on the rows it replaced. **Known limits,**
-  each the limit of any snapshot, met here without a reattach: (1) the window's scrollback after a
-  resync is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000 by default), so a pane
-  that keeps more history than that loses the rows beyond it, although the daemon still has them;
-  (2) snapshot import clears OSC 133 marks, so a prompt whose marks fell in the skipped output has no
-  Command Assist until the next prompt; (3) pane state that only the window's own parser callbacks
-  set (tab title, working directory, and other effects of the skipped output such as a bell, a
-  notification or an OSC 52 write) is not replayed, and stays as it was until the stream sets it
-  again. Reconciling (2) and (3) from the daemon's state after a resync is open work. A client that did not offer `resync` (an older build, a hand-written one) is disconnected
+  restore in the window clears a selection made on the rows it replaced; the selection is tied to
+  the buffer contents it was made on (`TerminalBuffer.ContentEpoch`, changed under the write lock by
+  every state import, and by the resize a restore makes to the snapshot's geometry before it imports), and a copy compares that under the read lock, so one that runs before the
+  clear copies nothing instead of reading the old coordinates out of the new rows. The epoch identifies an
+  import within one buffer, so the view clears its selection, and ends a drag in progress, when it is given another buffer (a reconnect that
+  changes the SIXEL policy), and a frame is drawn from a copy of the selection, so the epoch it is checked
+  against and the coordinates it draws are one moment's.
+  **What a restore brings in step (added 2026-12-07).** The tab title is set only by the pane's parser
+  callback, so after a restore it stayed where it was. The snapshot carries whether the stream ever asked
+  for a title (`title_set`, additive JSON: a peer that does not know the member skips it, and a payload
+  without it restores as before), taken on the parse thread with the rest, and the pane applies the
+  snapshot's parser title right after the restore (`TerminalPane.ApplyRestoredTitle`; the pane's own title
+  is UI-thread state, so every title the parser raised before the restore was posted before it and every
+  later one is posted after, with no parse-thread copy). A title longer than the parser retains (8 Ki
+  characters) is not in the snapshot (and one a peer sends over that bound is not applied), and the tab keeps its old one until the next title. `title_set` is
+  needed because the parser's title is empty both for no request and for an explicitly empty one: a pane
+  that finds a shell which never asked for a title has none (unset), not an empty one; a snapshot from a
+  daemon that does not say, with an empty title, is ambiguous, and the pane's stays.
+  **What it does not bring in step:** the working directory, the tracked OSC 133 marks and the prompt (the
+  buffer's import still clears the marks, so a prompt whose marks fell in the skipped output has no Command
+  Assist until the next prompt), and the lifecycle marks in skipped output. They are separate work (PR
+  "Restore a mux pane's working directory, tracked marks and prompt after a resync"), which needs a way to
+  bind a restore to its session that does not hold a lock across the write.
+  **Known limits.** (1) *Scrollback past the attach's row count.* The window's scrollback after a
+  resync, as after an attach, is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000
+  by default), so a pane that keeps more history than that has less than the daemon does. Keeping
+  the pane's own older rows across the restore does not close this: the rows that are missing are
+  the ones between what the pane had parsed and the snapshot's first row, which the pane never
+  held (a flood that makes a window lag can skip far more than 20 000 rows between two snapshots, and
+  the older rows kept leave a hole whenever the snapshot starts after the last row the pane saw; where the
+  snapshot overlaps what the pane holds, they would not), so what would be kept is, in general, a history
+  with a hole in it. They have to be fetched: a paged request for
+  the rows before a given row (a few thousand per reply, charged like a snapshot), answered on the
+  parse thread, and a way to put older rows at the front of a live scrollback. The second part is
+  why this is not done here: the scrollback store only appends and evicts, and image placements,
+  text-sizing rectangles, tracked marks, the render row cache and the selection all number rows
+  from its front. It would serve a plain attach as well, which has the same limit. (2) *State and
+  effects of the skipped output the restore does not bring:* snapshot import clears OSC 133 marks, so
+  a prompt whose marks fell in the skipped output has no Command Assist until the next prompt; the
+  working directory stays as it was until the stream reports one; and a bell, a desktop notification
+  (OSC 9/99/777), an OSC 52 clipboard write and a progress report (OSC 9;4) do not happen in the
+  window. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
+  snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
+  charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
+  reserves a second owner for every image in the snapshot first. A pane showing more than half the
+  budget (129 placements) therefore cannot restore a snapshot of the very images it shows, and on
+  a resync lets go of its session. Fixing that is separate work (PR to follow this one). A client that did not offer `resync` (an older build, a hand-written one) is disconnected
   exactly as above. Rejected alternatives: reconnecting the dropped client on its own (every pane of
   the window pays for one pane's flood, and the client cannot tell this drop from a dead daemon), and
   slowing the pty read to the slowest client (one stuck client would stall the shell).

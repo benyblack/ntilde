@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Ntilde.Controls;
+using Ntilde.Mux;
+using Ntilde.Mux.Contracts;
+using Ntilde.Mux.Tests.Support;
+using Ntilde.Shell;
+using Ntilde.Shell.Mux;
+using Ntilde.Tests;
+using Ntilde.Tests.Shell.Mux;
+using Ntilde.VT;
+using Ntilde.VT.Tests.StateTransfer;
+using Xunit;
+
+namespace Ntilde.Tests.Controls;
+
+/// <summary>
+/// A pane that its daemon resynchronised by snapshot (Phase 1 spec §7, "Resync instead of a drop") did not parse the
+/// output in between. The tab title, which only its parser's callback sets, must end where it would be had the pane
+/// parsed every byte, and a plain reattach, which is the same restore, must do the same; and a selection made before the
+/// restore must not read or draw the rows that replaced its own.
+/// </summary>
+/// <remarks>
+/// The resyncs here are real: a <see cref="MuxServer"/> with a small send budget, and the pane's delivery thread held
+/// in an output handler until the test lets it go, so the daemon parses what the pane is never sent.
+/// </remarks>
+public sealed class MuxPaneResyncTests : IDisposable
+{
+
+    private readonly MuxTestHost _mux = new(
+        new MuxServerOptions { ClientSendBudgetBytes = 64 * 1024, ForceConPtyFiltering = false }, pipeCapacityBytes: 16 * 1024);
+    private readonly MuxConnectionHost _host;
+    private readonly MuxTerminalSessionFactory _factory;
+    private readonly ManualResetEventSlim _gate = new(true);
+    private TerminalPane? _pane;
+    private Avalonia.Controls.Window? _window;
+
+    public MuxPaneResyncTests()
+    {
+        _host = new MuxConnectionHost(ct => MuxClient.ConnectAsync(_mux.Listener.Connect(), null, ct), "test", null);
+        _factory = new MuxTerminalSessionFactory(_host, new RecordingSessionFactory(new FakeTerminalSession()), null);
+    }
+
+    public void Dispose()
+    {
+        _gate.Set(); // never leave the delivery thread held
+        if (_window is not null)
+        {
+            _window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        _pane?.Dispose();
+        _host.Dispose();
+        _mux.Dispose();
+        _gate.Dispose();
+    }
+
+    private static void PumpUntil(Func<bool> condition, string because, bool runJobs = true, int timeoutMs = 20_000)
+    {
+        var sw = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (sw.ElapsedMilliseconds > timeoutMs) Assert.Fail($"Timed out waiting until {because}.");
+            if (runJobs) Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+    }
+
+    private static T OffThread<T>(Func<Task<T>> work) => Task.Run(work).GetAwaiter().GetResult();
+
+    private MuxClientSession StartPane()
+    {
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+
+        _pane.SessionFactory = _factory;
+        _pane.CreateAndWireParser();
+        _pane.InitializeSessionCore("scripted", string.Empty, profile: null, cols: 80, rows: 24);
+        var session = Assert.IsType<MuxClientSession>(_pane.Session);
+        PumpUntil(() => session.IsAttached, "the pane attached");
+        Settle(session.Id); // the attach's own snapshot has been delivered: a test that injects one does not race it
+        HoldDeliveryAtTheGate(session);
+        return session;
+    }
+
+    /// <summary>After the pane's own handler: the delivery thread parses a chunk, then waits here while the gate is closed.</summary>
+    private void HoldDeliveryAtTheGate(MuxClientSession session) =>
+        session.OutputBytesReceived += _ => _gate.Wait(TimeSpan.FromSeconds(60));
+
+    private void Settle(Guid id)
+    {
+        MuxClient client = _host.CurrentClient!;
+        Task.Run(() => _mux.SettleAsync(id, client)).GetAwaiter().GetResult();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void Emit(Guid id, string output)
+    {
+        _mux.Fake(id).Emit(output);
+        HeadlessTerminalSession m = _mux.Mux(id);
+        Task.Run(() => m.FlushAsync()).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Makes the pane fall a send budget behind, then has the daemon parse <paramref name="skipped"/> while it lags: output
+    /// the pane is never sent. The pane's delivery thread is still held when this returns.
+    /// </summary>
+    private void FloodThenEmitUnseen(Guid id, string skipped)
+    {
+        HeadlessTerminalSession m = _mux.Mux(id);
+        _gate.Reset();
+        for (int i = 0; i < 4000; i++) // ~400 KiB against a 64 KiB budget and a 16 KiB pipe
+        {
+            _mux.Fake(id).Emit($"\u001b[3{i % 8}m{i:D6}\u001b[0m a line of output that a window parsing more slowly than its daemon falls behind on\r\n");
+        }
+
+        Task.Run(() => m.FlushAsync()).GetAwaiter().GetResult();
+        Assert.Equal(1, OffThread(() => m.LaggingSubscribersForTestAsync()));
+        Emit(id, skipped);
+    }
+
+    private void ReleaseAndSettle(MuxClientSession session)
+    {
+        _gate.Set();
+        Settle(session.Id);
+        // The catch-up resync is posted to the control queue, which the settle does not fence: wait for it.
+        PumpUntil(() => session.ResyncCount >= 1, "the requested resync was applied");
+        // The count goes up before the snapshot handler runs: a further settle waits out the delivery that is applying it.
+        Settle(session.Id);
+        Assert.Equal(1, session.ResyncCount);
+    }
+
+    [AvaloniaFact]
+    public void A_resync_brings_the_title_to_where_the_daemon_is()
+    {
+        MuxClientSession s = StartPane();
+
+        // What the pane parses itself: a title.
+        Emit(s.Id, "\u001b]2;before the flood\u0007");
+        Settle(s.Id);
+        Assert.Equal("before the flood", _pane!.CurrentOscTitle);
+
+        // What it never parses: a new title.
+        FloodThenEmitUnseen(s.Id, "\u001b]2;after the flood\u0007\r\n");
+        ReleaseAndSettle(s);
+
+        PumpUntil(() => _pane.CurrentOscTitle == "after the flood", "the tab title followed the daemon");
+        Assert.Equal("after the flood", _pane.GetBaseTabTitle());
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        TerminalStateAssert.AssertEquivalent("[after the resync]", m.Buffer, m.Parser, _pane.Buffer!, _pane.Parser!);
+
+        // And the stream goes on from there as if nothing had been skipped.
+        Emit(s.Id, "\u001b]2;and on\u0007");
+        Settle(s.Id);
+        PumpUntil(() => _pane.CurrentOscTitle == "and on", "the pane's own parser went on from the snapshot");
+        Assert.Equal(1, s.ResyncCount);
+    }
+
+    [AvaloniaFact]
+    public void A_reattach_restores_the_title_the_shell_set_meanwhile()
+    {
+        _pane = new TerminalPane();
+        PaneSpawnTestHelpers.DisableShellIntegration(_pane);
+        _pane.SessionFactory = _factory;
+        _window = new Avalonia.Controls.Window { Content = _pane, Width = 900, Height = 500 };
+        _window.Show();
+        PumpUntil(() => _pane.Session is MuxClientSession { IsAttached: true }, "the hosted pane attached");
+        var first = (MuxClientSession)_pane.Session!;
+
+        Emit(first.Id, "\u001b]2;while attached\u0007");
+        Settle(first.Id);
+        Assert.Equal("while attached", _pane.CurrentOscTitle);
+
+        _host.CurrentClient!.Dispose();
+        PumpUntil(() => MuxTestText.VisibleText(_pane.Buffer!).Contains("[Multiplexer disconnected]"), "the disconnect banner appeared");
+
+        // The shell goes on in the daemon while no window follows it.
+        Emit(first.Id, "\u001b]2;while away\u0007");
+
+        _pane.TermView.Focus();
+        _window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        Dispatcher.UIThread.RunJobs();
+        var again = Assert.IsType<MuxClientSession>(_pane.Session);
+        Assert.Equal(first.Id, again.Id);
+        PumpUntil(() => again.IsAttached && _pane.CurrentOscTitle == "while away", "the reattach restored the title");
+    }
+
+    [AvaloniaFact]
+    public void A_selection_does_not_follow_the_view_to_another_buffer()
+    {
+        StartPane();
+        _pane!.TermView.SetSelectionForTest(0, 0, 0, 3);
+        Assert.True(_pane.TermView.HasSelection());
+
+        // A reconnect that changes the SIXEL policy replaces the buffer, whose epoch is not this one's identity.
+        _pane.TermView.SetBuffer(new TerminalBuffer(80, 24));
+
+        Assert.False(_pane.TermView.HasSelection());
+    }
+
+    [AvaloniaFact]
+    public void A_frame_with_nothing_selected_allocates_no_selection_and_one_with_a_selection_gets_a_copy()
+    {
+        StartPane();
+        SelectionState none = _pane!.TermView.SelectionForFrame();
+        Assert.False(none.IsActive);
+        Assert.Same(none, _pane.TermView.SelectionForFrame()); // the same shared instance every frame
+
+        _pane.TermView.SetSelectionForTest(0, 0, 0, 3);
+        SelectionState made = _pane.TermView.SelectionForFrame();
+        Assert.True(made.IsActive);
+        Assert.NotSame(made, _pane.TermView.SelectionForFrame()); // a copy as of now, not the view's own
+        Assert.NotSame(none, made);
+    }
+
+    [AvaloniaFact]
+    public void A_drag_selection_ends_with_the_buffer_it_was_made_on()
+    {
+        StartPane();
+        _pane!.TermView.SetSelectionForTest(0, 0, 0, 3);
+        _pane.TermView.BeginEdgeDragForTest();
+        Assert.True(_pane.TermView.IsDraggingSelectionForTest);
+
+        _pane.TermView.SetBuffer(new TerminalBuffer(80, 24));
+
+        // No auto-scroll of the new buffer for a selection that is gone.
+        Assert.False(_pane.TermView.IsDraggingSelectionForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_title_longer_than_the_parser_retains_is_not_applied_from_a_snapshot()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.Parser!.Process("\u001b]2;a title\u0007");
+        PumpUntil(() => _pane.CurrentOscTitle == "a title", "the pane's own title");
+
+        // The parser's import does not keep it, so the tab and the saved session must not take it either.
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = new string('x', AnsiParser.MaxSavedTitleChars + 1) }, TitleRequested = true });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("a title", _pane.CurrentOscTitle);
+
+        string limit = new('y', AnsiParser.MaxSavedTitleChars);
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = limit }, TitleRequested = true });
+        PumpUntil(() => _pane.CurrentOscTitle == limit, "a title at the limit is applied");
+    }
+
+    [AvaloniaFact]
+    public void A_copy_that_runs_before_a_resyncs_selection_clear_copies_nothing()
+    {
+        MuxClientSession s = StartPane();
+        Emit(s.Id, "selected text\r\n");
+        Settle(s.Id);
+        TerminalBuffer buffer = _pane!.Buffer!;
+        _pane.TermView.SetSelectionForTest(0, 0, 0, 7);
+        Assert.Equal("selected", _pane.TermView.GetSelectedText());
+        long epoch = buffer.ContentEpoch;
+
+        // The restore runs on the delivery thread. This thread is the UI thread and runs no posted work until it is
+        // told to, so the pane's "clear the selection" callback is still queued when the copy below is made: the
+        // window in which a copy used to read the selection's old coordinates out of the new rows.
+        FloodThenEmitUnseen(s.Id, "the end of the flood\r\n");
+        _gate.Set();
+        PumpUntil(() => buffer.ContentEpoch != epoch, "the resync was restored", runJobs: false);
+
+        Assert.True(string.IsNullOrEmpty(_pane.TermView.GetSelectedText()));
+        Assert.True(_pane.TermView.HasSelection()); // still on screen until the clear runs: Ctrl+C still means copy, not interrupt
+
+        Settle(s.Id);
+        Assert.Equal(1, s.ResyncCount);
+        Assert.False(_pane.TermView.HasSelection());
+
+        // A selection made on the new rows copies them.
+        _pane.TermView.SetSelectionForTest(buffer.Scrollback.Count, 0, buffer.Scrollback.Count, 5);
+        Assert.False(string.IsNullOrEmpty(_pane.TermView.GetSelectedText()));
+    }
+
+    [AvaloniaFact]
+    public void An_explicitly_empty_title_in_skipped_output_is_restored_and_a_title_never_asked_for_is_not_invented()
+    {
+        MuxClientSession s = StartPane();
+        Assert.Null(_pane!.CurrentOscTitle);
+
+        // No title was ever requested: the parser's empty title is the default, and the pane's unset one stays unset.
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(_pane.CurrentOscTitle);
+
+        // An empty title was requested (and skipped): the pane has it, as it would have from the callback.
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = true });
+        PumpUntil(() => _pane.CurrentOscTitle == string.Empty, "the explicitly empty title was restored");
+
+        // A pane with a title that finds a shell which never asked for one has none (unset, not empty).
+        _pane.Parser!.Process("\u001b]2;a title\u0007");
+        PumpUntil(() => _pane.CurrentOscTitle == "a title", "the pane's own title");
+        // (A snapshot that does not say whether a title was requested, with an empty one, is ambiguous: the pane's stays.)
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty } });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("a title", _pane.CurrentOscTitle);
+        _pane.ApplyRestoredTitle(s, new TerminalStateSnapshot { Parser = new AnsiParserState { WindowTitle = string.Empty }, TitleRequested = false });
+        PumpUntil(() => _pane.CurrentOscTitle is null, "the unset title was restored as unset");
+    }
+}

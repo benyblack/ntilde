@@ -173,6 +173,15 @@ namespace Ntilde.VT
         [JsonPropertyName("iterm_images"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<TerminalITermImageState>? ITermImages { get; set; }
 
+        /// <summary>
+        /// Whether the stream has requested a window title at all (OSC 0/2), which <see cref="AnsiParserState.WindowTitle"/>
+        /// cannot say: it is empty both for no request and for an explicitly empty one. Left for the caller to fill, as
+        /// <see cref="Parser"/> is. Null when the exporter does not say (one from before it was carried), which leaves an
+        /// empty title ambiguous; false when none was requested.
+        /// </summary>
+        [JsonPropertyName("title_set"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? TitleRequested { get; set; }
+
     }
 
     /// <summary>A retained Kitty image: what was sent, and the size its header declared.</summary>

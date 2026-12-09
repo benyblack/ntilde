@@ -221,6 +221,7 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         _sessionChangedIntervalMs = (long)Math.Max(0, options.SessionChangedInterval.TotalMilliseconds);
         _parser.OnTitleChanged = title =>
         {
+            _titleRequested = true; // even an empty one, and one the host already shows: a snapshot says a title was asked for
             if (title == _title) return; // a shell re-sending its title at every prompt is no change
             Volatile.Write(ref _title, title);
             MarkSessionChanged();
@@ -668,8 +669,15 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         snapshot.Parser = _parser.ExportState();
         snapshot.DecoderTail = _parser.PendingOutputBytes.ToArray();
         snapshot.StreamSeq = Interlocked.Read(ref _rawOffset) - snapshot.DecoderTail.Length;
+
+        // What only a parser of the whole stream knows, for a client that is handed this state in place of the bytes (an
+        // attach, and a resync above all): whether it asked for a title, which AnsiParserState.WindowTitle cannot say (it is
+        // empty both for no request and for an explicitly empty one). Taken with the rest, between two chunks.
+        snapshot.TitleRequested = _titleRequested;
         return snapshot;
     }
+
+    private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once
 
     private readonly object _flightOwnersGate = new();
     private readonly HashSet<Guid> _flightOwners = new();
@@ -1760,8 +1768,11 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// </summary>
     private void Resync(IMuxFrameSink sink, bool announceExit, bool last = false)
     {
-        if (!_laggingSinks.TryGetValue(sink, out (long Token, long FromOffset) lag)) return;
-        EndLag(sink); // at the exit its callback has not come yet: the wait is over all the same
+        // At the exit the sink's callback has not come yet, and the lag is over all the same. Its wait is not cancelled
+        // here, though: the offer below takes that wait's place on the sink (IMuxFrameSink.OfferResync), so a connection
+        // that has stood still since the lag began goes on being timed from then. A sink that is dropped instead is told
+        // by Forget.
+        if (!_laggingSinks.Remove(sink, out (long Token, long FromOffset) lag)) return;
         if (BuildResyncFrame(sink, out long seq) is not { } frame) return;
 
         MuxOfferResult result;

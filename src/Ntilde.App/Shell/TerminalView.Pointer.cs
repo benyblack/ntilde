@@ -45,20 +45,21 @@ namespace Ntilde.Shell
                     return;
                 }
 
-                // Normal mode: Handle selection
+                // Normal mode: Handle selection. The epoch first, then the coordinates it vouches for (StampSelection).
+                long selectionEpoch = _buffer?.ContentEpoch ?? 0;
                 var (row, col) = ScreenToTerminal(point.Position);
 
                 // Check for double/triple-click
                 if (e.ClickCount == 2)
                 {
                     // Double-click: Select word
-                    SelectWord(row, col);
+                    SelectWord(row, col, selectionEpoch);
                     _isSelecting = false; // Don't start drag selection
                 }
                 else if (e.ClickCount >= 3)
                 {
                     // Triple-click: Select line
-                    SelectLine(row);
+                    SelectLine(row, selectionEpoch);
                     _isSelecting = false; // Don't start drag selection
                 }
                 else
@@ -67,6 +68,7 @@ namespace Ntilde.Shell
                     _selection.Start = (row, col);
                     _selection.End = (row, col);
                     _selection.IsActive = true;
+                    StampSelection(selectionEpoch);
                     _isSelecting = true;
                     if (_promptClicksEnabled && e.Pointer.Type == PointerType.Mouse && e.KeyModifiers == KeyModifiers.None
                         && point.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed

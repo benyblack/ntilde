@@ -266,7 +266,7 @@ namespace Ntilde.Shell
                 Bounds,
                 buffer,
                 ScrollOffset,
-                _selection,
+                SelectionForFrame(),
                 _searchMatches,
                 _activeSearchIndex,
                 _metrics,

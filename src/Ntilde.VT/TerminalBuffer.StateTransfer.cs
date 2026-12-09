@@ -261,6 +261,10 @@ namespace Ntilde.VT
 
                 ImportPlacementsNoLock(snapshot, prepared);
 
+                // Every row now holds other content: whatever names rows by position from outside
+                // (a selection) was made on what this replaced.
+                System.Threading.Interlocked.Increment(ref _contentEpoch);
+
                 // Derived, never carried: the packed style cache is rebuilt from the SGR fields
                 // above on the next write, and the render-diff cache stays cold so the first
                 // CaptureRenderSnapshot is a full repaint rather than a diff against rows that
@@ -312,6 +316,18 @@ namespace Ntilde.VT
 
             return links;
         }
+
+        // ── Content epoch ────────────────────────────────────────────────────────
+
+        private long _contentEpoch;
+
+        /// <summary>
+        /// Changes whenever the buffer's rows are replaced wholesale (<see cref="ImportState"/>), under the write
+        /// lock. A holder of row positions taken from this buffer (a selection) records it, and compares it under
+        /// the read lock before reading those positions: a different value means they name other text now.
+        /// Ordinary output, scrolling and resizing do not change it.
+        /// </summary>
+        public long ContentEpoch => System.Threading.Interlocked.Read(ref _contentEpoch);
 
         private void ValidatePreparedNativeImport(TerminalStateSnapshot snapshot, PreparedStateImport prepared)
         {

@@ -54,8 +54,8 @@ namespace Ntilde.VT
         /// <summary>xterm's <c>MAX_SAVED_TITLES</c>.</summary>
         internal const int MaxSavedTitles = 10;
 
-        /// <summary>The longest title or icon name retained for the stack.</summary>
-        internal const int MaxSavedTitleChars = 8 * 1024;
+        /// <summary>The longest title or icon name retained for the stack (and the longest a state import keeps).</summary>
+        public const int MaxSavedTitleChars = 8 * 1024;
 
         // null means "too long to retain" (or, in an entry, "not saved and nothing below").
         private string? _windowTitle = string.Empty;
