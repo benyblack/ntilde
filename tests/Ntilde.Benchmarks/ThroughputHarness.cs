@@ -14,8 +14,9 @@ namespace Ntilde.Benchmarks
     /// </summary>
     /// <remarks>
     /// Each payload also prints a checksum of the final buffer's exported state (<see cref="TerminalBuffer.ExportState(int, bool)"/>,
-    /// all of history included, images and clock readings left out). Two builds that print the same checksum left
-    /// the buffer in the same state, which is how a write-path optimisation is checked against the path it replaces.
+    /// all of history included, images and clock readings left out) and of the rows a prompt click reaches. Two
+    /// builds that print the same checksum left the buffer in the same state, which is how a write-path optimisation
+    /// is checked against the path it replaces.
     /// </remarks>
     internal static class ThroughputHarness
     {
@@ -114,6 +115,17 @@ namespace Ntilde.Benchmarks
             state.LastSyncStartUtcTicks = 0;
             var hash = new Fnv1a();
             foreach (byte b in TerminalStateSerializer.ToBytes(state)) hash.Add(b);
+
+            // Not in the export: which rows a click reaches the shell's prompt on (OSC 133 click_events), and as which
+            // row it is reported. A write moves that.
+            for (int row = 0; row < buffer.Rows; row++)
+            {
+                bool clickable = buffer.TryGetPromptClickRow(row, out int wireRow, out _);
+                hash.Add((byte)(clickable ? 1 : 0));
+                hash.Add((byte)wireRow);
+                hash.Add((byte)(wireRow >> 8));
+            }
+
             return hash.Value;
         }
 
