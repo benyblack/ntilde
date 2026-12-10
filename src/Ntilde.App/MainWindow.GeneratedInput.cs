@@ -37,7 +37,7 @@ public partial class MainWindow
             && pane.TermView.MatchesGeneratedInputContext(registration.Buffer, session)
             // A wheel notch while reporting is inactive is the view's own scroll: it sends no bytes and cannot activate a link, so it is the one pointer event routed then (#999 viewport control).
             && (!pointer || input.Kind == "mouseWheel" || registration.Buffer.IsMouseReportingActive());
-        bool Matches() => MatchesTarget() && pane!.TermView.CanGenerateInputSynchronously(!pointer);
+        bool Matches() => MatchesTarget() && pane.TermView.CanGenerateInputSynchronously(!pointer);
         if (_agentGeneratedInputInProgress || _agentPaneResizeInProgress || pane == null || !Matches()) return null;
         var view = pane.TermView;
         // Without reporting a press can activate a hyperlink. This bounded QA API does not authorize host actions.
@@ -62,9 +62,9 @@ public partial class MainWindow
         }
         finally { _agentGeneratedInputInProgress = false; }
         if (!accepted && !inputSubmitted) return null;
-        var facts = GeneratedDispatchFacts(input, args, cell, position, inputSubmitted) with { TextHandled = followUp?.Handled };
+        var facts = GeneratedDispatchFacts(args, cell, position, inputSubmitted) with { TextHandled = followUp?.Handled };
         if (!TryNotifyGeneratedSubmission(inputSubmitted, onInputSubmitted)) return facts;
-        return ObserveGeneratedInputAfterDispatch(view, registration, input, args, cell, position, facts, Matches);
+        return ObserveGeneratedInputAfterDispatch(view, registration, input, cell, position, facts, Matches);
     }
 
     private static bool TryNotifyGeneratedSubmission(bool submitted, Action onInputSubmitted)
@@ -108,7 +108,7 @@ public partial class MainWindow
         return true;
     }
 
-    private static GeneratePaneInputResult GeneratedDispatchFacts(GeneratePaneInputParams input, RoutedEventArgs args,
+    private static GeneratePaneInputResult GeneratedDispatchFacts(RoutedEventArgs args,
         (int Column, int Row)? cell, Point? position, bool inputSubmitted)
     {
         var modifiers = args switch { KeyEventArgs key => key.KeyModifiers, PointerEventArgs pointer => pointer.KeyModifiers, _ => KeyModifiers.None };
@@ -125,12 +125,13 @@ public partial class MainWindow
         };
     }
 
+    // facts.Handled is the dispatched event's Handled, captured once the dispatch returned (GeneratedDispatchFacts).
     private static GeneratePaneInputResult ObserveGeneratedInputAfterDispatch(TerminalView view, AgentSessionRegistration registration,
-        GeneratePaneInputParams input, RoutedEventArgs args, (int Column, int Row)? cell, Point? position, GeneratePaneInputResult facts, Func<bool> isCurrent)
+        GeneratePaneInputParams input, (int Column, int Row)? cell, Point? position, GeneratePaneInputResult facts, Func<bool> isCurrent)
     {
         try
         {
-            if (!isCurrent() || !TryObserveGeneratedInput(view, registration, input, cell, args.Handled, position, out var observed)
+            if (!isCurrent() || !TryObserveGeneratedInput(view, registration, input, cell, facts.Handled, position, out var observed)
                 || observed == null || !isCurrent()) return facts;
             return observed with { Modifiers = facts.Modifiers, InputSubmitted = facts.InputSubmitted, TextHandled = facts.TextHandled };
         }

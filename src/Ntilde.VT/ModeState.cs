@@ -175,10 +175,30 @@ namespace Ntilde.VT
         }
 
         /// <summary>The active tracking selector: 0 for none, otherwise the mode that selects it (9, 1000, 1002 or 1003).</summary>
-        internal int MouseTrackingSelector => MouseModeX10PressOnly ? 9 : MouseModeX10 ? 1000 : MouseModeButtonEvent ? 1002 : MouseModeAnyEvent ? 1003 : 0;
+        internal int MouseTrackingSelector
+        {
+            get
+            {
+                if (MouseModeX10PressOnly) return 9;
+                if (MouseModeX10) return 1000;
+                if (MouseModeButtonEvent) return 1002;
+                if (MouseModeAnyEvent) return 1003;
+                return 0;
+            }
+        }
 
         /// <summary>The active coordinate encoding selector: 0 for the default, otherwise 1005, 1006, 1015 or 1016.</summary>
-        internal int MouseEncodingSelector => MouseModeUtf8 ? 1005 : MouseModeSGR ? 1006 : MouseModeUrxvt ? 1015 : MouseModePixel ? 1016 : 0;
+        internal int MouseEncodingSelector
+        {
+            get
+            {
+                if (MouseModeUtf8) return 1005;
+                if (MouseModeSGR) return 1006;
+                if (MouseModeUrxvt) return 1015;
+                if (MouseModePixel) return 1016;
+                return 0;
+            }
+        }
 
         internal void SetMouseTrackingSelector(int selector) => SetMouseTrackingMode(selector == 0 ? 1000 : selector, selector != 0);
 

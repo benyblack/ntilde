@@ -65,6 +65,9 @@ namespace Ntilde.VT
             Volatile.Write(ref _savedModes, next);
         }
 
+        // The field name state-transfer rejections report for one saved-mode entry.
+        private const string SavedModeField = "Saved mode";
+
         private static void ValidateSavedModes(List<TerminalSavedModeEntry>? saved)
         {
             if (saved is null) return;
@@ -72,10 +75,10 @@ namespace Ntilde.VT
             var seen = new HashSet<int>();
             foreach (TerminalSavedModeEntry candidate in saved)
             {
-                TerminalSavedModeEntry entry = StateTransferValidation.RequirePresent(candidate, "Saved mode");
-                if (Array.IndexOf(SavedModeSlots, entry.Mode) < 0) throw StateTransferValidation.Reject("Saved mode", "names no slot");
-                if (!seen.Add(entry.Mode)) throw StateTransferValidation.Reject("Saved mode", "repeats a slot");
-                if (!SavedModeValueAllowed(entry.Mode, entry.Value)) throw StateTransferValidation.Reject("Saved mode", "holds a value its slot cannot");
+                TerminalSavedModeEntry entry = StateTransferValidation.RequirePresent(candidate, SavedModeField);
+                if (Array.IndexOf(SavedModeSlots, entry.Mode) < 0) throw StateTransferValidation.Reject(SavedModeField, "names no slot");
+                if (!seen.Add(entry.Mode)) throw StateTransferValidation.Reject(SavedModeField, "repeats a slot");
+                if (!SavedModeValueAllowed(entry.Mode, entry.Value)) throw StateTransferValidation.Reject(SavedModeField, "holds a value its slot cannot");
             }
         }
 
