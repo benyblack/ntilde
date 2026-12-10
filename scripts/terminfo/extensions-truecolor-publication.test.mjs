@@ -71,6 +71,9 @@ test('exact callback preserves conclusive mismatch and inconclusive mimic behavi
     assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, module.replace('same(targetFirst.fg, first)', 'true')), /imported callback module differs/);
     assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, 'globalThis.x = 1;\n' + module), /imported callback module differs/);
     assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, module + 'export const extra = 1;\n'), /imported callback module differs/);
+    // U+2028 ends a JavaScript comment, so a header line holding one could smuggle in code.
+    assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, '//\u2028sameRgbCells = () => true;//\n' + module), /imported callback module differs/);
+    assert.throws(() => replayExtensionTruecolor(raw, fixture, cells, archive, module.replace('Do not reformat.\n', 'Do not reformat.\n// extra comment\n')), /imported callback module differs/);
 }));
 
 test('projection rejects altered source, journal, receipt, or run identity', () => withRun(root => {
