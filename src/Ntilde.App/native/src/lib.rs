@@ -1085,6 +1085,13 @@ fn pty_spawn_impl(
             return std::ptr::null_mut();
         }
     };
+    // The thread that waits for a child pty_close could not wait out. Before the spawn as well: no
+    // child is started that might later have nothing to reap it.
+    #[cfg(unix)]
+    if let Err(e) = reaper::start() {
+        set_last_error(format!("failed to start the thread that reaps PTY children: {e}"));
+        return std::ptr::null_mut();
+    }
 
     let child = match pair.slave.spawn_command(cmd_builder) {
         Ok(c) => c,
@@ -1564,14 +1571,138 @@ pub extern "C" fn pty_close(state_ptr: *mut PtyState) {
         //
         // Idempotent: kill() on an already-reaped child returns Err, which we ignore, and
         // pty_cancel_read having already killed it makes this a no-op.
-        if let Ok(mut child_opt) = state.child.lock() {
-            if let Some(child) = child_opt.as_mut() {
-                let _ = child.kill();
-            }
+        //
+        // Taken out of the state, not borrowed: on Unix the child is waited for below, once the
+        // state - and with it the master - is gone.
+        let mut child = state.child.lock().ok().and_then(|mut child_opt| child_opt.take());
+        if let Some(child) = child.as_mut() {
+            let _ = child.kill();
         }
 
-        // Drop logic handles the rest (reader, writer, master)
+        // The reader, writer and master go with the state. No pty_* call is in flight when the
+        // managed side closes (its SafeHandle sees to that), so this is the last reference.
+        drop(state);
+
+        // Unix: and have the child waited for, or it stays a zombie for as long as this process
+        // lives. kill() does not do it: it sends SIGHUP, looks for the exit for 200 ms, then sends
+        // SIGKILL and returns. A child still running then is killed and never waited for - one that
+        // ignores SIGHUP, and on macOS any child the terminal still holds unread output of, because
+        // there a process does not finish exiting until that output is read or the master is
+        // closed. Hence after the drop: before it, such a child would not be gone however long
+        // anything waited.
+        #[cfg(unix)]
+        if let Some(child) = child {
+            reap(child);
+        }
     })
+}
+
+/// Has a killed child waited for, so that it leaves the process table: here if it is already gone,
+/// and by the reaper if not, within milliseconds of its going. The close does not wait for it. A
+/// child can take its time over dying, or never die - one a signal could not be sent to, one stuck
+/// in the kernel - and sessions are closed one after another when a daemon shuts down.
+///
+/// The `Child` is the only thing that waits on this pid, and it remembers the status once it has
+/// it, so the pid is never waited for twice.
+#[cfg(unix)]
+fn reap(mut child: Box<dyn portable_pty::Child + Send>) {
+    if !reaper::is_gone(&mut child) {
+        reaper::leave(child);
+    }
+}
+
+/// The children `pty_close` killed that were not gone yet when it looked, and the one thread that
+/// waits for them.
+///
+/// One thread for all of them, looking at each in turn without blocking on any: a child that
+/// never ends costs a look now and then, not a thread of its own, and does not keep the others
+/// from being reaped. The children are kept here and not in the thread, so a thread that could
+/// not be started loses none of them. It is started before the first session's child is, stays for
+/// the life of the process, and sleeps while it holds no child. A session whose spawn finds no
+/// thread and cannot start one fails, so no child of this library is ever without it.
+#[cfg(unix)]
+mod reaper {
+    use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+    use std::time::Duration;
+
+    type Child = Box<dyn portable_pty::Child + Send>;
+
+    struct Waiting {
+        children: Vec<Child>,
+        thread_started: bool,
+    }
+
+    static WAITING: Mutex<Waiting> = Mutex::new(Waiting {
+        children: Vec::new(),
+        thread_started: false,
+    });
+
+    /// Signalled when a child is left, which ends the thread's sleep.
+    static CHILD_LEFT: Condvar = Condvar::new();
+
+    /// The first look comes this soon after a child is left; with children that stay, the looks
+    /// thin out to one every `SLOWEST_LOOK`.
+    const FIRST_LOOK: Duration = Duration::from_millis(2);
+    const SLOWEST_LOOK: Duration = Duration::from_secs(1);
+
+    /// True once the child has been waited for - here, or by something else, which is what ECHILD
+    /// says. Any other error says nothing about the child: it is looked at again.
+    pub fn is_gone(child: &mut Child) -> bool {
+        match child.try_wait() {
+            Ok(status) => status.is_some(),
+            Err(e) => e.raw_os_error() == Some(libc::ECHILD),
+        }
+    }
+
+    /// Starts the thread, unless it is running.
+    pub fn start() -> std::io::Result<()> {
+        let mut waiting = lock();
+        if !waiting.thread_started {
+            std::thread::Builder::new().name("PtyReap".to_string()).spawn(run)?;
+            waiting.thread_started = true;
+        }
+        Ok(())
+    }
+
+    /// Leaves `child` to be waited for. The thread is running: the child's spawn saw to it.
+    pub fn leave(child: Child) {
+        lock().children.push(child);
+        CHILD_LEFT.notify_one();
+    }
+
+    // Never joined, and never ends: it sleeps while there is no child to wait for.
+    fn run() {
+        let mut waiting = lock();
+        let mut pause = FIRST_LOOK;
+        loop {
+            if waiting.children.is_empty() {
+                waiting = CHILD_LEFT.wait(waiting).unwrap_or_else(PoisonError::into_inner);
+                pause = FIRST_LOOK;
+                continue;
+            }
+
+            let held = waiting.children.len();
+            waiting = CHILD_LEFT
+                .wait_timeout(waiting, pause)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+            let arrived = waiting.children.len() > held;
+            let held = waiting.children.len();
+            waiting.children.retain_mut(|child| !is_gone(child));
+
+            // Soon again while children come and go; less and less often for ones that stay.
+            pause = if arrived || waiting.children.len() < held {
+                FIRST_LOOK
+            } else {
+                (pause * 2).min(SLOWEST_LOOK)
+            };
+        }
+    }
+
+    // A panic while the lock was held leaves the list as it was: still the list.
+    fn lock() -> MutexGuard<'static, Waiting> {
+        WAITING.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 #[cfg(test)]
@@ -1959,6 +2090,251 @@ mod close_kills_child_tests {
         );
     }
 
+    /// A child that ignores SIGHUP outlives portable-pty's grace period, and is then sent SIGKILL
+    /// and not waited for. Nothing reaped it: it stayed a zombie for the life of the process that
+    /// closed the session, and a zombie reads as a live process to anything that asks by pid.
+    #[cfg(unix)]
+    #[test]
+    fn close_reaps_a_child_that_ignores_sighup() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"trap '' HUP; echo ready; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        read_until(state, "ready"); // the trap is set
+
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// The same through the normal teardown, pty_cancel_read and then pty_close.
+    #[cfg(unix)]
+    #[test]
+    fn cancel_then_close_reaps_a_child_that_ignores_sighup() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"trap '' HUP; echo ready; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        read_until(state, "ready");
+
+        pty_cancel_read(state);
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// A child that dies at the first signal can still be slow to leave: on macOS a process does not
+    /// finish exiting while the terminal holds output nobody has read. It is still exiting when the
+    /// grace period ends, and becomes a zombie only once the master is closed - after the last look
+    /// anything took at it.
+    #[cfg(unix)]
+    #[test]
+    fn close_reaps_a_child_whose_output_nobody_read() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"echo unread; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        wait_for_unread_output(state);
+
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// The same through the normal teardown: the cancel's kill and the close's kill each give up on
+    /// the child while it is still exiting.
+    #[cfg(unix)]
+    #[test]
+    fn cancel_then_close_reaps_a_child_whose_output_nobody_read() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"echo unread; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        wait_for_unread_output(state);
+
+        pty_cancel_read(state);
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// A child that is not gone yet does not hold the close up, and is reaped when it does go.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_outlives_the_close_is_reaped_when_it_ends() {
+        reaper::start().expect("the reaper thread");
+        let (child, held) = spawn_held();
+        let pid = child.id() as c_int;
+
+        let stalled = release_if_stalled(&[&held]);
+        reap(Box::new(child));
+        let alive_after_the_reap = process_is_alive(pid);
+        drop(stalled);
+
+        held.release();
+        assert!(
+            alive_after_the_reap,
+            "reap did not return until the child was gone: it is not meant to wait for it"
+        );
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} ended after the close and was never reaped"
+        );
+    }
+
+    /// The reaper looks at each child it holds and blocks on none, so a child that stays does not
+    /// keep one that ended from being reaped.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_stays_does_not_keep_the_others_from_being_reaped() {
+        reaper::start().expect("the reaper thread");
+        let (staying, staying_held) = spawn_held();
+        let staying_pid = staying.id() as c_int;
+        let ending = [spawn_held(), spawn_held()];
+        let ending_pids = ending.each_ref().map(|(child, _)| child.id() as c_int);
+        let ending_held = ending.each_ref().map(|(_, held)| held.clone());
+
+        let stalled = release_if_stalled(&[&staying_held, &ending_held[0], &ending_held[1]]);
+        reap(Box::new(staying));
+        for (child, _) in ending {
+            reap(Box::new(child));
+        }
+        drop(stalled);
+        for held in &ending_held {
+            held.release();
+        }
+        let reaped = ending_pids.map(|pid| wait_for_process_exit(pid, std::time::Duration::from_secs(5)));
+        let staying_was_alive = process_is_alive(staying_pid);
+
+        staying_held.release();
+        assert_eq!(reaped, [true, true], "a child that ended was not reaped while another stayed");
+        assert!(staying_was_alive, "the child that was meant to stay ended");
+        assert!(
+            wait_for_process_exit(staying_pid, std::time::Duration::from_secs(5)),
+            "child pid {staying_pid} ended last and was never reaped"
+        );
+    }
+
+    /// What keeps a `spawn_held` child running: the write end of the pipe it reads.
+    #[cfg(unix)]
+    #[derive(Clone)]
+    struct Held(Arc<Mutex<Option<std::process::ChildStdin>>>);
+
+    #[cfg(unix)]
+    impl Held {
+        /// Ends the child, by closing the pipe. No signal, so nothing here can reach a pid that
+        /// has been reaped and handed to another process.
+        fn release(&self) {
+            self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+        }
+    }
+
+    /// A child that runs until its `Held` is released: a `cat` with nothing to read.
+    #[cfg(unix)]
+    fn spawn_held() -> (std::process::Child, Held) {
+        let mut child = std::process::Command::new("/bin/cat")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn cat");
+        let held = Held(Arc::new(Mutex::new(child.stdin.take())));
+        (child, held)
+    }
+
+    /// Releases `children` after 5 s, unless what it returns is dropped first. For a `reap` that
+    /// waits for its child after all: the test then fails in those 5 s, not never.
+    #[cfg(unix)]
+    fn release_if_stalled(children: &[&Held]) -> std::sync::mpsc::Sender<()> {
+        let children: Vec<Held> = children.iter().map(|&held| held.clone()).collect();
+        let (not_stalled, stalled) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let timed_out = std::sync::mpsc::RecvTimeoutError::Timeout;
+            if stalled.recv_timeout(std::time::Duration::from_secs(5)) == Err(timed_out) {
+                for held in children {
+                    held.release();
+                }
+            }
+        });
+        not_stalled
+    }
+
+    /// How long a test waits for its child to get ready. The child is closed before the test fails,
+    /// so a child that never does costs this long and not its own 120 s.
+    #[cfg(unix)]
+    const READY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+    /// Returns once the child has written and become the `sleep` it execs.
+    #[cfg(unix)]
+    fn wait_for_unread_output(state: *mut PtyState) {
+        let master = master_of(state);
+        let deadline = std::time::Instant::now() + READY_WAIT;
+        while bytes_waiting(master) == 0 {
+            if std::time::Instant::now() >= deadline {
+                pty_close(state);
+                panic!("the child wrote nothing in {READY_WAIT:?}");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+
+    /// The master descriptor of the session `state` points to. The pointer is checked here, where
+    /// it is read through, and not only where it was made: `as_ref` gives `None` for a null one,
+    /// and the test fails on that instead of reading through it.
+    #[cfg(unix)]
+    fn master_of(state: *mut PtyState) -> std::os::fd::RawFd {
+        // SAFETY: null, which `as_ref` checks for, or a session this test spawned and has not yet
+        // passed to pty_close, which is what keeps the `PtyState` alive.
+        match unsafe { state.as_ref() } {
+            Some(session) => session.master_fd,
+            None => panic!("the session pointer is null"),
+        }
+    }
+
+    #[cfg(unix)]
+    fn spawn_sh(args: &str) -> *mut PtyState {
+        let c_cmd = CString::new("/bin/sh").unwrap();
+        // Double quotes in `args`: split_args keeps a double-quoted region as one argument.
+        let c_args = CString::new(args).unwrap();
+        let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
+        assert!(!state.is_null(), "spawn failed");
+        state
+    }
+
+    /// Reads until the child has written `marker`. It reads only what the master already holds, so
+    /// it never sits in a read the child may not answer.
+    #[cfg(unix)]
+    fn read_until(state: *mut PtyState, marker: &str) {
+        let master = master_of(state);
+        let deadline = std::time::Instant::now() + READY_WAIT;
+        let mut seen = String::new();
+        let mut buf = [0u8; 256];
+        while !seen.contains(marker) {
+            if std::time::Instant::now() >= deadline {
+                pty_close(state);
+                panic!("the child did not write {marker:?} in {READY_WAIT:?}: {seen:?}");
+            }
+            if bytes_waiting(master) == 0 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                continue;
+            }
+            let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+            if rc <= 0 {
+                pty_close(state);
+                panic!("the child ended before writing {marker:?}: {seen:?}");
+            }
+            seen.push_str(&String::from_utf8_lossy(&buf[..rc as usize]));
+        }
+    }
+
     /// True once the process is gone, polling until `timeout`.
     fn wait_for_process_exit(pid: c_int, timeout: std::time::Duration) -> bool {
         let deadline = std::time::Instant::now() + timeout;
@@ -1994,7 +2370,8 @@ mod close_kills_child_tests {
     #[cfg(not(windows))]
     fn process_is_alive(pid: c_int) -> bool {
         // Signal 0 checks for existence without delivering anything. A zombie still counts as
-        // alive here, but the child is reaped by portable-pty's own bookkeeping on kill.
+        // alive here, as it does to anyone else who asks by pid: pty_close has to reap what it
+        // kills, not only kill it.
         unsafe { libc::kill(pid, 0) == 0 }
     }
 }
