@@ -6,6 +6,23 @@ namespace Ntilde.Tests.CommandAssist.ShellIntegration;
 public sealed class ShellLifecycleTrackerTests
 {
     [Fact]
+    public void A_seeded_directory_raises_no_event_and_is_carried_by_the_events_after_it()
+    {
+        var tracker = new ShellLifecycleTracker();
+        var events = new List<ShellIntegrationEvent>();
+        tracker.EventObserved += events.Add;
+
+        tracker.HandleWorkingDirectoryChanged("/before");
+        events.Clear();
+        tracker.SeedWorkingDirectory("/restored");
+        Assert.Empty(events);
+
+        tracker.HandlePromptReady();
+        ShellIntegrationEvent prompt = Assert.Single(events);
+        Assert.Equal("/restored", prompt.WorkingDirectory);
+    }
+
+    [Fact]
     public void HandleCommandStartedThenFinished_EmitsStructuredEventsWithDuration()
     {
         DateTimeOffset now = new(2026, 3, 9, 12, 0, 0, TimeSpan.Zero);

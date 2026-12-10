@@ -182,6 +182,14 @@ namespace Ntilde.VT
         [JsonPropertyName("title_set"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? TitleRequested { get; set; }
 
+        /// <summary>
+        /// The directory the shell last reported (OSC 7), for a client that is handed this state in place of the bytes
+        /// that carried the report. Absent when the stream never reported one (a session restored from its starting
+        /// directory is not a report), when it is too long to carry, or when it would push the snapshot over its size limit.
+        /// </summary>
+        [JsonPropertyName("cwd"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? WorkingDirectory { get; set; }
+
     }
 
     /// <summary>A retained Kitty image: what was sent, and the size its header declared.</summary>
