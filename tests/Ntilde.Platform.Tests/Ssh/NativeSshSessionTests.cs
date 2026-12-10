@@ -268,17 +268,17 @@ public sealed class NativeSshSessionTests
     public async Task OutputBytesAreDecodedIncrementallyAcrossPollEvents()
     {
         var interop = new FakeNativeSshInterop();
+        var outputs = new List<string>();
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Subscribe before scripting events (#797), so this always tests live delivery.
+        using var session = new NativeSshSession(CreateProfile(), interop: interop);
+        session.OnOutputReceived += outputs.Add;
+        session.OnExit += code => exit.TrySetResult(code);
         interop.Enqueue(NativeSshEvent.Data(new byte[] { 0xE2, 0x82 }));
         interop.Enqueue(NativeSshEvent.Data(new byte[] { 0xAC }));
         interop.Enqueue(NativeSshEvent.ExitStatus(0));
         interop.Enqueue(NativeSshEvent.Closed(Array.Empty<byte>()));
-
-        var outputs = new List<string>();
-        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        using var session = new NativeSshSession(CreateProfile(), interop: interop);
-        session.OnOutputReceived += outputs.Add;
-        session.OnExit += code => exit.TrySetResult(code);
 
         Assert.Equal(0, await exit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         Assert.Equal(EuroSignOnly, outputs);
@@ -398,18 +398,19 @@ public sealed class NativeSshSessionTests
     public async Task ExitAndClosedEventsOnlyRaiseOnExitOnce()
     {
         var interop = new FakeNativeSshInterop();
-        interop.Enqueue(NativeSshEvent.ExitStatus(23));
-        interop.Enqueue(NativeSshEvent.Closed(Array.Empty<byte>()));
-
         var exits = new List<int>();
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        // Subscribe before scripting events (#797): a live subscriber is the one that could be
+        // raised twice; LateOnExitSubscriberReceivesRecordedExitCode covers the replay.
         using var session = new NativeSshSession(CreateProfile(), interop: interop);
         session.OnExit += code =>
         {
             exits.Add(code);
             exit.TrySetResult(code);
         };
+        interop.Enqueue(NativeSshEvent.ExitStatus(23));
+        interop.Enqueue(NativeSshEvent.Closed(Array.Empty<byte>()));
 
         Assert.Equal(23, await exit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         await WaitUntilAsync(() => interop.CloseCallCount > 0);
@@ -679,16 +680,18 @@ public sealed class NativeSshSessionTests
     public async Task RawOutputCarriesTheWireBytesInOrder_IncludingSplitCodePoints()
     {
         var interop = new FakeNativeSshInterop();
-        interop.Enqueue(NativeSshEvent.Data(new byte[] { 0xE2, 0x82 }));
-        interop.Enqueue(NativeSshEvent.Data(new byte[] { 0xAC, (byte)'!' }));
-        interop.Enqueue(NativeSshEvent.ExitStatus(0));
-        interop.Enqueue(NativeSshEvent.Closed(Array.Empty<byte>()));
-
         using var session = new NativeSshSession(CreateProfile(), interop: interop);
         var raw = new ConcurrentQueue<byte[]>();
         session.OnRawOutputReceived += m => raw.Enqueue(m.ToArray());
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.OnExit += code => exit.TrySetResult(code);
+
+        // Scripted only now that both subscribers are attached (#797): this test is about live
+        // delivery, and RawOutputProducedBeforeAnySubscriber_IsReplayedWithTheExit about replay.
+        interop.Enqueue(NativeSshEvent.Data(new byte[] { 0xE2, 0x82 }));
+        interop.Enqueue(NativeSshEvent.Data(new byte[] { 0xAC, (byte)'!' }));
+        interop.Enqueue(NativeSshEvent.ExitStatus(0));
+        interop.Enqueue(NativeSshEvent.Closed(Array.Empty<byte>()));
 
         await exit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         Assert.Equal(new byte[] { 0xE2, 0x82, 0xAC, (byte)'!' }, raw.SelectMany(b => b).ToArray());
@@ -698,15 +701,16 @@ public sealed class NativeSshSessionTests
     public async Task RawOutputCarriesSessionWrittenText_SoItMatchesTheStringStream()
     {
         var interop = new FakeNativeSshInterop();
-        interop.Enqueue(new NativeSshEvent(NativeSshEventKind.Error, Encoding.UTF8.GetBytes("auth failed"), statusCode: 5));
-
         using var session = new NativeSshSession(CreateProfile(), interop: interop);
         var raw = new ConcurrentQueue<byte[]>();
         session.OnRawOutputReceived += m => raw.Enqueue(m.ToArray());
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.OnExit += code => exit.TrySetResult(code);
 
-        await exit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        // Scripted only now that both subscribers are attached (#797).
+        interop.Enqueue(new NativeSshEvent(NativeSshEventKind.Error, Encoding.UTF8.GetBytes("auth failed"), statusCode: 5));
+
+        Assert.Equal(5, await exit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         Assert.Equal("auth failed" + Environment.NewLine, Encoding.UTF8.GetString(raw.SelectMany(b => b).ToArray()));
     }
 
@@ -718,9 +722,6 @@ public sealed class NativeSshSessionTests
         // string stream must say exactly the same, or the two terminal states diverge right when
         // the connection fails.
         var interop = new FakeNativeSshInterop();
-        interop.Enqueue(NativeSshEvent.Data(new byte[] { (byte)'x', 0xE2, 0x82 }));
-        interop.Enqueue(new NativeSshEvent(NativeSshEventKind.Error, Encoding.UTF8.GetBytes("auth failed"), statusCode: 5));
-
         using var session = new NativeSshSession(CreateProfile(), interop: interop);
         var raw = new ConcurrentQueue<byte[]>();
         var text = new ConcurrentQueue<string>();
@@ -729,12 +730,41 @@ public sealed class NativeSshSessionTests
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.OnExit += code => exit.TrySetResult(code);
 
+        // Scripted only now that every subscriber is attached (#797).
+        interop.Enqueue(NativeSshEvent.Data(new byte[] { (byte)'x', 0xE2, 0x82 }));
+        interop.Enqueue(new NativeSshEvent(NativeSshEventKind.Error, Encoding.UTF8.GetBytes("auth failed"), statusCode: 5));
+
         await exit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => string.Concat(text).Contains("auth failed", StringComparison.Ordinal));
 
         string decodedRaw = Encoding.UTF8.GetString(raw.SelectMany(b => b).ToArray());
         Assert.Equal(decodedRaw, string.Concat(text));
         Assert.Contains('�', decodedRaw);
+    }
+
+    [Fact]
+    public async Task RawOutputProducedBeforeAnySubscriber_IsReplayedWithTheExit()
+    {
+        // #797 suspected that a fast poll loop consuming the scripted events before the test
+        // subscribed would lose them. Force exactly that order: the session processes wire bytes
+        // and its own failure banner, exits and closes its handle, and only then does anyone
+        // subscribe. The raw tap retains for its first subscriber and OnExit replays a recorded
+        // exit, so both arrive in full during the subscribe calls themselves; nothing is waited for.
+        var interop = new FakeNativeSshInterop();
+        interop.Enqueue(NativeSshEvent.Data(new byte[] { (byte)'x', 0xE2, 0x82 }));
+        interop.Enqueue(new NativeSshEvent(NativeSshEventKind.Error, Encoding.UTF8.GetBytes("auth failed"), statusCode: 5));
+
+        using var session = new NativeSshSession(CreateProfile(), interop: interop);
+        await WaitUntilAsync(() => interop.CloseCallCount > 0);
+
+        var raw = new ConcurrentQueue<byte[]>();
+        session.OnRawOutputReceived += m => raw.Enqueue(m.ToArray());
+        int? exitCode = null;
+        session.OnExit += code => exitCode = code;
+
+        byte[] expected = [(byte)'x', 0xE2, 0x82, .. Encoding.UTF8.GetBytes("auth failed" + Environment.NewLine)];
+        Assert.Equal(expected, raw.SelectMany(b => b).ToArray());
+        Assert.Equal(5, exitCode);
     }
 
     [Fact]
