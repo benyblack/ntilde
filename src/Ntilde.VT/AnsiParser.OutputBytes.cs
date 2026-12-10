@@ -39,6 +39,68 @@ public partial class AnsiParser
     public bool ProcessBytes(ReadOnlySpan<byte> bytes, Action<int, RecordedColumnResize?> record) =>
         !bytes.IsEmpty && ProcessOutput(default, bytes, fromBytes: true, record);
 
+    /// <summary>
+    /// Whether runs of printable ASCII go to the buffer straight from the output bytes (<see cref="TryWriteAsciiRun"/>).
+    /// On except in the tests that compare the two paths.
+    /// </summary>
+    internal bool BulkAsciiWrite { get; set; } = true;
+
+    private readonly char[] _asciiRun = new char[1024];
+
+    /// <summary>
+    /// Writes the run of printable ASCII at the head of <paramref name="bytes"/> to the buffer and consumes it, when
+    /// each of those bytes would otherwise have been read, mapped through an ASCII GL set unchanged, appended to the
+    /// text run and flushed with it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only at a point where the text run is empty, so the run written here starts where a flush would have started:
+    /// after a control, a sequence or the start of the chunk. Splitting a flush between two ASCII characters cannot
+    /// split a grapheme cluster, but splitting one before a character outside ASCII can (a combining mark belongs to
+    /// the character before it), so when such a byte ends the run its last character is left for the ordinary path,
+    /// which flushes it together with what follows.
+    /// </para>
+    /// <para>
+    /// The effects of <see cref="FlushText"/> are kept: a pending post-image newline swallow ends, and REP repeats the
+    /// run's last character.
+    /// </para>
+    /// </remarks>
+    private bool TryWriteAsciiRun(ref ReadOnlySpan<byte> bytes)
+    {
+        // The caller has checked that the parser is between sequences and that the first byte is printable ASCII.
+        if (!BulkAsciiWrite || _textBuffer.Length != 0 || _outputTailLength != 0) return false;
+        if (_singleShift != 0 || _buffer.Modes.IsVt52 || ResolveCharset(_gl) != Charset.Ascii) return false;
+
+        int run = bytes.IndexOfAnyExceptInRange((byte)0x20, (byte)0x7E);
+        if (run < 0) run = bytes.Length;
+        else if (bytes[run] >= 0x80) run--;
+        if (run <= 0) return false;
+
+        _swallowNextNewline = false;
+        // A field, not stackalloc: a cell-by-cell repaint makes a run of one character per SGR, and clearing a stack
+        // buffer for each of those cost more than the run saved.
+        Span<char> chars = _asciiRun;
+        ReadOnlySpan<byte> rest = bytes[..run];
+        while (!rest.IsEmpty)
+        {
+            int take = Math.Min(rest.Length, chars.Length);
+            if (take <= 16)
+            {
+                for (int i = 0; i < take; i++) chars[i] = (char)rest[i];
+            }
+            else
+            {
+                Encoding.Latin1.GetChars(rest[..take], chars);
+            }
+            _buffer.WriteContent(chars[..take]);
+            rest = rest[take..];
+        }
+
+        _lastGraphicChar = (char)bytes[run - 1];
+        bytes = bytes[run..];
+        return true;
+    }
+
     private bool TryReadOutputByte(ref ReadOnlySpan<byte> bytes, ref char lowSurrogate, out char c, out bool rawGraphic)
     {
         rawGraphic = false;

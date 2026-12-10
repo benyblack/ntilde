@@ -665,6 +665,15 @@ namespace Ntilde.VT
                 int textIndex = 0;
                 while (true)
                 {
+                    // The cheap half of TryWriteAsciiRun's test is made here, so that a byte it cannot take (inside a
+                    // sequence, or outside ASCII) does not pay for a call.
+                    if (fromBytes && _state == State.Normal && lowSurrogate == '\0' && !bytes.IsEmpty
+                        && (uint)(bytes[0] - 0x20) <= 0x7E - 0x20 && TryWriteAsciiRun(ref bytes))
+                    {
+                        processed = true;
+                        continue;
+                    }
+
                     char c;
                     bool rawGraphic = false;
                     if (fromBytes)

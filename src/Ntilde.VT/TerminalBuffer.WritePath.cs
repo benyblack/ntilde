@@ -176,6 +176,16 @@ namespace Ntilde.VT
         public void WriteContent(string text, bool ignored = false)
         {
             if (string.IsNullOrEmpty(text)) return;
+            WriteContent(text.AsSpan());
+        }
+
+        /// <summary>
+        /// <see cref="WriteContent(string, bool)"/> for text the caller holds as a span: the parser hands over a run of
+        /// printable ASCII straight from the output bytes, with no string made for it.
+        /// </summary>
+        public void WriteContent(ReadOnlySpan<char> text)
+        {
+            if (text.IsEmpty) return;
 
             bool lockTaken = EnterWriteLockIfNeeded();
             try
@@ -186,7 +196,92 @@ namespace Ntilde.VT
             Invalidate();
         }
 
-        private void WriteContentCore(string text)
+        /// <summary>
+        /// Whether a run of printable ASCII may be stored in one pass (<see cref="TryWriteAsciiRun"/>). On except in the
+        /// tests that compare the two paths: off, every character takes <see cref="WriteGraphemeInternal"/>.
+        /// </summary>
+        internal bool BulkAsciiWrite { get; set; } = true;
+
+        /// <summary>
+        /// Stores the leading run of printable ASCII of <paramref name="text"/> into consecutive cells of the cursor row
+        /// and returns how many characters it took, or 0 when the next character has to take
+        /// <see cref="WriteGraphemeInternal"/>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Most output is printable ASCII written with one pen onto a plain row, and for such a character nearly all of
+        /// <see cref="WriteGraphemeInternal"/> is checks that find nothing to do: it is one column wide, attaches to
+        /// nothing, and has no extended text. This is that path with the checks made once per run instead of once per
+        /// character, and it must leave the buffer exactly as the per-character path would
+        /// (<c>BulkAsciiWriteTests</c> compares the two).
+        /// </para>
+        /// <para>
+        /// It declines, and the character takes the full path, whenever that path would do more than store a cell and
+        /// advance: a pending wrap (the wrap itself stays there), insert mode, autowrap off, horizontal margins, a
+        /// double-size row, text sizing, protection, an open hyperlink, a styled underline, prompt bookkeeping on the
+        /// row, or a row that holds any side-table entry (the full path clears those cell by cell).
+        /// </para>
+        /// <para>
+        /// A character followed by one outside ASCII is left to the full path too: the two may be one grapheme cluster
+        /// (a combining mark, a variation selector), and segmentation has to see them together.
+        /// </para>
+        /// </remarks>
+        private int TryWriteAsciiRun(ReadOnlySpan<char> text)
+        {
+            // The caller has checked that the first character is printable ASCII and is not followed by one outside ASCII.
+            if (!BulkAsciiWrite) return 0;
+            if (_isPendingWrap || _isAfterZwj || _textSizingBlocks != null || _currentHyperlink != null) return 0;
+            if (_state.IsCharacterProtected || HasHorizontalMargins) return 0;
+            if (!Modes.IsAutoWrapMode || Modes.IsInsertMode) return 0;
+
+            int cursorRow = _cursorRow;
+            int col = _cursorCol;
+            int cols = Cols;
+            if ((uint)cursorRow >= (uint)Rows || (uint)col >= (uint)cols) return 0;
+
+            TerminalRow row = _viewport[cursorRow];
+            if (row.Cells.Length != cols || row.LineSize != LineSize.SingleWidth) return 0;
+            if (row.HasRowMetadata || row.PromptParts != null || row.PromptTextSpans != null) return 0;
+            if (UnderlineForWrite != null) return 0;
+
+            int room = Math.Min(text.Length, cols - col);
+            int count = 1;
+            while (count < room && IsPrintableAscii(text[count])) count++;
+            if (count > 1 && count < text.Length && text[count] >= 0x80) count--;
+
+            SyncPackedState();
+            uint fg = _packedFg;
+            uint bg = _packedBg;
+            ushort flags = _packedFlags;
+            Span<TerminalCell> cells = row.Cells.AsSpan(col, count);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                cells[i] = new TerminalCell(text[i], fg, bg, flags);
+            }
+
+            // What the per-character path leaves behind, for the whole run at once: each character notes its column
+            // written and touches the revision once, and the cursor waits at the last column to wrap.
+            row.NoteColumnsWritten(col + count);
+            row.Revision += (uint)count;
+            _lastCharCol = col + count - 1;
+            _lastCharRow = cursorRow;
+
+            int next = col + count;
+            if (next >= cols)
+            {
+                _isPendingWrap = true;
+                next = cols - 1;
+            }
+            _cursorCol = next;
+            if (next > _maxColThisRow) _maxColThisRow = next;
+            _prevCursorCol = next;
+            _prevCursorRow = cursorRow;
+            return count;
+        }
+
+        private static bool IsPrintableAscii(char c) => (uint)(c - 0x20) <= 0x7E - 0x20;
+
+        private void WriteContentCore(ReadOnlySpan<char> text)
         {
             FlushGrapheme(); // Ensure any single char buffered by WriteChar is handled
             long firstPromptRow = _promptClickMode != PromptClickMode.Disabled
@@ -200,9 +295,20 @@ namespace Ntilde.VT
             // GetNextTextElementLength gives the same segmentation over a span without allocating,
             // and WriteGraphemeInternal now takes a span, so a string is only materialized when one
             // actually has to be stored (an extended-grapheme side-table entry).
-            ReadOnlySpan<char> remaining = text.AsSpan();
+            ReadOnlySpan<char> remaining = text;
             while (!remaining.IsEmpty)
             {
+                // Only where a run of at least one character can start: text outside ASCII does not pay for the call.
+                if (IsPrintableAscii(remaining[0]) && (remaining.Length == 1 || remaining[1] < 0x80))
+                {
+                    int stored = TryWriteAsciiRun(remaining);
+                    if (stored > 0)
+                    {
+                        remaining = remaining.Slice(stored);
+                        continue;
+                    }
+                }
+
                 int length = NextTextElementLength(remaining);
                 WriteGraphemeInternal(remaining.Slice(0, length));
                 remaining = remaining.Slice(length);
