@@ -2077,8 +2077,27 @@ mod close_kills_child_tests {
     // the Rust FFI Tests job.
     #[test]
     fn close_without_cancel_terminates_the_child() {
-        let _guard = crate::handle_test_lock();
-        let state = spawn_long_lived();
+            let _guard = crate::handle_test_lock();
+        // A child that would outlive the test by a wide margin if it were not killed.
+        #[cfg(windows)]
+        let (cmd, args) = ("cmd.exe", "/c timeout /t 120 /nobreak >NUL");
+        #[cfg(not(windows))]
+        let (cmd, args) = ("/bin/sh", "-c 'sleep 120'");
+
+        let c_cmd = CString::new(cmd).unwrap();
+        let c_args = CString::new(args).unwrap();
+        // force_portable: only the portable-pty path owns a `child`, and it is the one whose
+        // teardown this test is about.
+        let state = pty_spawn_impl(
+            c_cmd.as_ptr(),
+            c_args.as_ptr(),
+            std::ptr::null(),
+            80,
+            24,
+            &[],
+            true,
+        );
+        assert!(!state.is_null(), "spawn failed");
 
         let pid = pty_get_pid(state);
         assert!(pid > 0, "expected a real pid, got {pid}");
@@ -2092,30 +2111,6 @@ mod close_kills_child_tests {
         );
     }
 
-    /// A session whose child would outlive the test by a wide margin if it were not killed.
-    fn spawn_long_lived() -> *mut PtyState {
-        #[cfg(windows)]
-        let (cmd, args) = ("cmd.exe", "/c timeout /t 120 /nobreak >NUL");
-        #[cfg(not(windows))]
-        let (cmd, args) = ("/bin/sh", "-c 'sleep 120'");
-
-        let c_cmd = CString::new(cmd).unwrap();
-        let c_args = CString::new(args).unwrap();
-        // force_portable: only the portable-pty path owns a `child`, and it is the one whose
-        // teardown these tests are about.
-        let state = pty_spawn_impl(
-            c_cmd.as_ptr(),
-            c_args.as_ptr(),
-            std::ptr::null(),
-            80,
-            24,
-            &[],
-            true,
-        );
-        assert!(!state.is_null(), "spawn failed");
-        state
-    }
-
     /// A shell that ended by itself has been waited for before anything tears its session down:
     /// pty_try_get_exit_code reported the exit, and that report is the wait. From then on the pid
     /// is free, and the system may have given it to another process. portable-pty's kill() signals
@@ -2123,18 +2118,16 @@ mod close_kills_child_tests {
     /// is the order the managed side runs them in every time a shell exits (the exit watcher, then
     /// Dispose).
     ///
-    /// The child that exits is put in a session's place of its own child, so that nothing here
-    /// depends on a shell reading what is typed at it, or on a read being cancelled.
+    /// The session here has a child and no terminal, so nothing depends on a shell reading what is
+    /// typed at it, on a read being cancelled, or on a console closing.
     #[test]
     fn a_child_already_waited_for_is_not_killed() {
         let _guard = crate::handle_test_lock();
-        let state = spawn_long_lived();
         let kills = Arc::new(AtomicUsize::new(0));
-        let exiting = CountsKills {
+        let state = session_without_a_terminal(Box::new(CountsKills {
             child: Box::new(spawn_exiting_with_3()),
             kills: kills.clone(),
-        };
-        let mut own = replace_child(state, Box::new(exiting));
+        }));
 
         // The wait: as the exit watcher does it.
         let mut code: c_int = i32::MIN;
@@ -2152,18 +2145,6 @@ mod close_kills_child_tests {
         let after_cancel = kills.load(Ordering::SeqCst);
         pty_close(state);
 
-        // The session's own child was not the one torn down. It has not been waited for, so its
-        // pid is still its own.
-        let _ = own.kill();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        let mut own_is_gone = false;
-        while !own_is_gone && std::time::Instant::now() < deadline {
-            own_is_gone = matches!(own.try_wait(), Ok(Some(_)));
-            if !own_is_gone {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-        }
-
         assert_eq!((status, code), (1, 3), "the child's exit was never reported");
         assert_eq!(after_cancel, 0, "pty_cancel_read killed a child that had been waited for");
         assert_eq!(
@@ -2171,7 +2152,6 @@ mod close_kills_child_tests {
             0,
             "pty_close killed a child that had been waited for"
         );
-        assert!(own_is_gone, "the session's own child did not end when it was killed");
     }
 
     /// A process that exits with status 3 at once, by itself.
@@ -2192,16 +2172,27 @@ mod close_kills_child_tests {
             .expect("spawn a process that exits")
     }
 
-    /// Puts `child` in the place of the session's own child, and returns that one.
-    fn replace_child(
-        state: *mut PtyState,
-        child: Box<dyn portable_pty::Child + Send>,
-    ) -> Box<dyn portable_pty::Child + Send> {
-        // SAFETY: null, which `as_ref` checks for, or a session this test spawned and has not yet
-        // passed to pty_close, which is what keeps the `PtyState` alive.
-        let session = unsafe { state.as_ref() }.expect("the session pointer is null");
-        let mut child_opt = session.child.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        child_opt.replace(child).expect("the portable-pty path owns a child")
+    /// A session that is `child` and nothing else: no pseudoconsole, no master, nothing to read.
+    /// Enough for the calls that look at the child, which is all they find to act on.
+    fn session_without_a_terminal(child: Box<dyn portable_pty::Child + Send>) -> *mut PtyState {
+        let state = PtyState {
+            reader: Mutex::new(Box::new(std::io::empty())),
+            writer: Mutex::new(Box::new(std::io::sink())),
+            #[cfg(windows)]
+            h_pc: Mutex::new(None),
+            #[cfg(windows)]
+            h_process: Mutex::new(None),
+            master: Mutex::new(None),
+            child: Mutex::new(Some(child)),
+            #[cfg(windows)]
+            read_thread_id: AtomicU32::new(0),
+            #[cfg(unix)]
+            cancel: CancelPipe::new().expect("the cancel pipe"),
+            // No descriptor: a count of what it holds comes back as 0, and nothing reads it.
+            #[cfg(unix)]
+            master_fd: -1,
+        };
+        Arc::into_raw(Arc::new(state)) as *mut PtyState
     }
 
     /// A child with every kill() counted and none passed on: by the time one arrives the pid may
