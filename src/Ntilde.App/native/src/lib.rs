@@ -801,6 +801,32 @@ const TOP_UP_GAP: std::time::Duration = std::time::Duration::from_micros(30);
 #[cfg(unix)]
 const TOP_UP_LIMIT: std::time::Duration = std::time::Duration::from_micros(500);
 
+/// Whether a read may hold the end of a control string: BEL, ST as a C1 byte (bare, or as the
+/// second byte of its UTF-8 form), or ST as ESC `\`. A read that ends in ESC, or begins with `\`,
+/// may hold one half of that pair, with the other half in the read beside it.
+///
+/// Errs towards yes, and knows nothing more of the output than this: a backslash that opens a read
+/// and the continuation byte 0x9C of other UTF-8 characters count as well.
+#[cfg(unix)]
+fn may_end_a_control_string(read: &[u8]) -> bool {
+    let has = |byte: u8, from: usize| -> Option<usize> {
+        let rest = &read[from..];
+        let found = unsafe { libc::memchr(rest.as_ptr().cast(), c_int::from(byte), rest.len()) };
+        (!found.is_null()).then(|| from + (found as usize - rest.as_ptr() as usize))
+    };
+    if read.first() == Some(&b'\\') || has(0x07, 0).is_some() || has(0x9c, 0).is_some() {
+        return true;
+    }
+    let mut from = 0;
+    while let Some(esc) = has(0x1b, from) {
+        match read.get(esc + 1) {
+            None | Some(b'\\') => return true,
+            Some(_) => from = esc + 1,
+        }
+    }
+    false
+}
+
 /// Puts the master's flags back when a top-up ends, however it ends.
 #[cfg(unix)]
 struct RestoreFlags {
@@ -837,6 +863,14 @@ impl Drop for RestoreFlags {
 /// write is in flight when they change and none begins until they are back. With a write in flight
 /// there is no top-up; the bytes in hand go back as they are.
 ///
+/// Reads are joined only while none of them could end a control string
+/// (`may_end_a_control_string`); the first that could is the last one taken. A read is one chunk to
+/// everything downstream, and some of it counts per chunk what control strings ask for: the mux
+/// stages a bounded number of Kitty file transfers for one chunk, and a transfer is asked for where
+/// its string ends. So a chunk never holds the string ends of more than one read, and whatever is
+/// counted that way is counted as it was when each read was a chunk of its own. Plain output and
+/// output with only CSI sequences, which is what a flood is made of, is joined freely.
+///
 /// An error or EOF met while gathering is left for the next read to report; the bytes already taken
 /// are returned first.
 #[cfg(unix)]
@@ -848,7 +882,7 @@ fn top_up<W: ?Sized>(
     buf: &mut [u8],
     mut filled: usize,
 ) -> usize {
-    if filled >= buf.len() {
+    if filled >= buf.len() || may_end_a_control_string(&buf[..filled]) {
         return filled;
     }
     let Ok(_no_write_begins) = writer.try_lock() else {
@@ -865,9 +899,10 @@ fn top_up<W: ?Sized>(
     while filled < buf.len() && cancel.allowance().is_none() {
         match reader.read(&mut buf[filled..]) {
             Ok(n) if n > 0 => {
+                let ends_a_string = may_end_a_control_string(&buf[filled..filled + n]);
                 filled += n;
                 last = std::time::Instant::now();
-                if last.duration_since(started) >= TOP_UP_LIMIT {
+                if ends_a_string || last.duration_since(started) >= TOP_UP_LIMIT {
                     break;
                 }
             }
@@ -2589,6 +2624,54 @@ mod top_up_tests {
         let fd = read_end.as_raw_fd();
         assert_eq!(top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5), 5);
         assert!(!is_non_blocking(fd));
+    }
+
+    /// Hands out one scripted read at a time, then says there is nothing more for now.
+    struct Reads(std::collections::VecDeque<&'static [u8]>);
+    impl Read for Reads {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let Some(next) = self.0.pop_front() else {
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            };
+            buf[..next.len()].copy_from_slice(next);
+            Ok(next.len())
+        }
+    }
+
+    /// Tops up a read of `first` from the scripted `later` reads and returns what one chunk held.
+    fn chunk_of(first: &[u8], later: &[&'static [u8]]) -> Vec<u8> {
+        let _guard = handle_test_lock();
+        let (read_end, _write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
+        let mut buf = [0u8; 256];
+        buf[..first.len()].copy_from_slice(first);
+        let mut reads = Reads(later.iter().copied().collect());
+        let filled = top_up(read_end.as_raw_fd(), &cancel, &writer, &mut reads, &mut buf, first.len());
+        buf[..filled].to_vec()
+    }
+
+    #[test]
+    fn joins_reads_that_end_no_control_string() {
+        // Text, CSI sequences, the start of a string, and an ESC that is not half of ST.
+        assert_eq!(
+            chunk_of(b"plain ", &[b"\x1b[31mred\x1b[0m ", b"\x1b_Gt=f;AAAA", b"\x1bM back\\slash"]),
+            b"plain \x1b[31mred\x1b[0m \x1b_Gt=f;AAAA\x1bM back\\slash"
+        );
+    }
+
+    #[test]
+    fn the_first_read_that_may_end_a_control_string_is_the_last_one_joined() {
+        for end in [&b"\x1b_Ga=q\x1b\\"[..], b"title\x07", b"c1 \x9c", b"utf-8 \xc2\x9c", b"half \x1b", b"\\ other half"] {
+            assert_eq!(chunk_of(b"plain ", &[b"more ", end, b"next"]), [b"plain more ", end].concat(), "{end:?}");
+        }
+    }
+
+    #[test]
+    fn a_read_that_may_end_a_control_string_is_a_chunk_of_its_own() {
+        for end in [&b"\x1b_Ga=q\x1b\\"[..], b"title\x07", b"c1 \x9c", b"half \x1b", b"\\ other half"] {
+            assert_eq!(chunk_of(end, &[b"next"]), end, "{end:?}");
+        }
     }
 
     #[test]
