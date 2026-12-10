@@ -1085,6 +1085,13 @@ fn pty_spawn_impl(
             return std::ptr::null_mut();
         }
     };
+    // The thread that waits for a child pty_close could not wait out. Before the spawn as well: no
+    // child is started that might later have nothing to reap it.
+    #[cfg(unix)]
+    if let Err(e) = reaper::start() {
+        set_last_error(format!("failed to start the thread that reaps PTY children: {e}"));
+        return std::ptr::null_mut();
+    }
 
     let child = match pair.slave.spawn_command(cmd_builder) {
         Ok(c) => c,
@@ -1135,11 +1142,6 @@ fn pty_spawn_impl(
         #[cfg(unix)]
         master_fd,
     };
-
-    // The thread that waits for a child pty_close could not wait out. Started with the first
-    // session and not when a close first needs it, so that it is there by then.
-    #[cfg(unix)]
-    reaper::start();
 
     Arc::into_raw(Arc::new(state)) as *mut PtyState
 }
@@ -1630,9 +1632,9 @@ fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duratio
 /// One thread for all of them, looking at each in turn without blocking on any: a child that
 /// never ends costs a look now and then, not a thread of its own, and does not keep the others
 /// from being reaped. The children are kept here and not in the thread, so a thread that could
-/// not be started loses none of them. It is started with the first session, stays for the life of
-/// the process, and sleeps while it holds no child; if it could not be started then, every later
-/// session and every child left here tries again.
+/// not be started loses none of them. It is started before the first session's child is, stays for
+/// the life of the process, and sleeps while it holds no child. A session whose spawn finds no
+/// thread and cannot start one fails, so no child of this library is ever without it.
 #[cfg(unix)]
 mod reaper {
     use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
@@ -1665,25 +1667,19 @@ mod reaper {
     }
 
     /// Starts the thread, unless it is running.
-    pub fn start() {
-        start_thread(&mut lock());
-    }
-
-    /// Leaves `child` to be waited for.
-    pub fn leave(child: Child) {
+    pub fn start() -> std::io::Result<()> {
         let mut waiting = lock();
-        waiting.children.push(child);
-        start_thread(&mut waiting);
-        CHILD_LEFT.notify_one();
+        if !waiting.thread_started {
+            std::thread::Builder::new().name("PtyReap".to_string()).spawn(run)?;
+            waiting.thread_started = true;
+        }
+        Ok(())
     }
 
-    fn start_thread(waiting: &mut Waiting) {
-        if !waiting.thread_started {
-            waiting.thread_started = std::thread::Builder::new()
-                .name("PtyReap".to_string())
-                .spawn(run)
-                .is_ok();
-        }
+    /// Leaves `child` to be waited for. The thread is running: the child's spawn saw to it.
+    pub fn leave(child: Child) {
+        lock().children.push(child);
+        CHILD_LEFT.notify_one();
     }
 
     // Never joined, and never ends: it sleeps while there is no child to wait for.
@@ -2187,15 +2183,16 @@ mod close_kills_child_tests {
     #[cfg(unix)]
     #[test]
     fn a_child_that_outlives_the_wait_is_reaped_when_it_ends() {
-        let child = spawn_sleep();
+        reaper::start().expect("the reaper thread");
+        let (child, held) = spawn_held();
         let pid = child.id() as c_int;
 
-        let stalled = kill_if_stalled(&[pid]);
+        let stalled = release_if_stalled(&[&held]);
         reap(Box::new(child), std::time::Duration::from_millis(50));
         let alive_after_the_wait = process_is_alive(pid);
         drop(stalled);
 
-        unsafe { libc::kill(pid, libc::SIGKILL) };
+        held.release();
         assert!(
             alive_after_the_wait,
             "reap did not return until the child was gone: it is meant to stop waiting"
@@ -2211,24 +2208,26 @@ mod close_kills_child_tests {
     #[cfg(unix)]
     #[test]
     fn a_child_that_stays_does_not_keep_the_others_from_being_reaped() {
-        let staying = spawn_sleep();
+        reaper::start().expect("the reaper thread");
+        let (staying, staying_held) = spawn_held();
         let staying_pid = staying.id() as c_int;
-        let ending = [spawn_sleep(), spawn_sleep()];
-        let ending_pids = ending.each_ref().map(|child| child.id() as c_int);
+        let ending = [spawn_held(), spawn_held()];
+        let ending_pids = ending.each_ref().map(|(child, _)| child.id() as c_int);
+        let ending_held = ending.each_ref().map(|(_, held)| held.clone());
 
-        let stalled = kill_if_stalled(&[staying_pid, ending_pids[0], ending_pids[1]]);
+        let stalled = release_if_stalled(&[&staying_held, &ending_held[0], &ending_held[1]]);
         reap(Box::new(staying), std::time::Duration::ZERO);
-        for child in ending {
+        for (child, _) in ending {
             reap(Box::new(child), std::time::Duration::ZERO);
         }
         drop(stalled);
-        for pid in ending_pids {
-            unsafe { libc::kill(pid, libc::SIGKILL) };
+        for held in &ending_held {
+            held.release();
         }
         let reaped = ending_pids.map(|pid| wait_for_process_exit(pid, std::time::Duration::from_secs(5)));
         let staying_was_alive = process_is_alive(staying_pid);
 
-        unsafe { libc::kill(staying_pid, libc::SIGKILL) };
+        staying_held.release();
         assert_eq!(reaped, [true, true], "a child that ended was not reaped while another stayed");
         assert!(staying_was_alive, "the child that was meant to stay ended");
         assert!(
@@ -2237,30 +2236,47 @@ mod close_kills_child_tests {
         );
     }
 
-    /// Kills `pids` after 5 s, unless what it returns is dropped first. For a `reap` that waits for
-    /// its child after all: the test then fails in those 5 s and not in the child's own 120.
+    /// What keeps a `spawn_held` child running: the write end of the pipe it reads.
     #[cfg(unix)]
-    fn kill_if_stalled(pids: &[c_int]) -> std::sync::mpsc::Sender<()> {
-        let pids = pids.to_vec();
+    #[derive(Clone)]
+    struct Held(Arc<Mutex<Option<std::process::ChildStdin>>>);
+
+    #[cfg(unix)]
+    impl Held {
+        /// Ends the child, by closing the pipe. No signal, so nothing here can reach a pid that
+        /// has been reaped and handed to another process.
+        fn release(&self) {
+            self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+        }
+    }
+
+    /// A child that runs until its `Held` is released: a `cat` with nothing to read.
+    #[cfg(unix)]
+    fn spawn_held() -> (std::process::Child, Held) {
+        let mut child = std::process::Command::new("/bin/cat")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn cat");
+        let held = Held(Arc::new(Mutex::new(child.stdin.take())));
+        (child, held)
+    }
+
+    /// Releases `children` after 5 s, unless what it returns is dropped first. For a `reap` that
+    /// waits for its child after all: the test then fails in those 5 s, not never.
+    #[cfg(unix)]
+    fn release_if_stalled(children: &[&Held]) -> std::sync::mpsc::Sender<()> {
+        let children: Vec<Held> = children.iter().map(|&held| held.clone()).collect();
         let (not_stalled, stalled) = std::sync::mpsc::channel::<()>();
         std::thread::spawn(move || {
             let timed_out = std::sync::mpsc::RecvTimeoutError::Timeout;
             if stalled.recv_timeout(std::time::Duration::from_secs(5)) == Err(timed_out) {
-                for pid in pids {
-                    unsafe { libc::kill(pid, libc::SIGKILL) };
+                for held in children {
+                    held.release();
                 }
             }
         });
         not_stalled
-    }
-
-    #[cfg(unix)]
-    fn spawn_sleep() -> std::process::Child {
-        std::process::Command::new("/bin/sleep")
-            .arg("120")
-            .stdin(std::process::Stdio::null())
-            .spawn()
-            .expect("spawn sleep")
     }
 
     /// How long a test waits for its child to get ready. The child is closed before the test fails,
