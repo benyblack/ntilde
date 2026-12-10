@@ -1729,7 +1729,6 @@ mod reaper {
 mod child_exit_tests {
     use super::*;
     use std::ffi::CString;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// Types `exit 3` at a real shell and polls pty_try_get_exit_code until it reports the
     /// exit with that status. This is the signal the managed side relies on instead of pipe
@@ -1741,7 +1740,20 @@ mod child_exit_tests {
     /// switch and start interactively instead.
     #[test]
     fn reports_the_childs_real_exit_status() {
-        let state = spawn_shell(false);
+        #[cfg(windows)]
+        let shell = "cmd.exe";
+        #[cfg(not(windows))]
+        let shell = "/bin/sh";
+
+        let shell_c = CString::new(shell).unwrap();
+        let state = pty_spawn(
+            shell_c.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            80,
+            24,
+        );
+        assert!(!state.is_null(), "spawn failed: {}", take_last_error_for_test());
 
         // Alive before we ask it to leave: this is what makes the assertion below meaningful
         // rather than "the status was 1 all along".
@@ -1753,8 +1765,41 @@ mod child_exit_tests {
             "a freshly spawned shell must report as running"
         );
 
-        let reader = read_and_answer(state);
-        let (status, code) = type_exit_3(state);
+        // Drain output while we wait, and answer the one device report a real terminal must
+        // answer. Without this the shell (Clink-hooked cmd.exe here) blocks forever on its
+        // startup `ESC[6n` cursor-position query and never reads the `exit` below — the same
+        // trap that silently stalls any PTY harness that only reads.
+        let state_addr = state as usize;
+        let reader = std::thread::spawn(move || {
+            let sp = state_addr as *mut PtyState;
+            let mut buf = [0u8; 4096];
+            loop {
+                let n = pty_read(sp, buf.as_mut_ptr(), buf.len() as c_int);
+                if n <= 0 {
+                    return;
+                }
+                if buf[..n as usize].windows(4).any(|w| w == b"\x1b[6n") {
+                    let report = b"\x1b[1;1R";
+                    let _ = pty_write(sp, report.as_ptr(), report.len() as c_int);
+                }
+            }
+        });
+
+        let command = b"exit 3\r\n";
+        let written = pty_write(state, command.as_ptr(), command.len() as c_int);
+        assert_eq!(written, command.len() as c_int, "failed to write to the shell");
+
+        let mut status = 0;
+        // Generous: a cold shell on a loaded CI box takes a while to start, read and exit.
+        for _ in 0..300 {
+            // SAFETY: as above.
+            status = unsafe { pty_try_get_exit_code(state, &mut code) };
+            if status == 1 {
+                break;
+            }
+            assert_eq!(status, 0, "status must be 'running' until it is 'exited'");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
 
         assert_eq!(status, 1, "child never reported an exit");
         assert_eq!(code, 3, "the child's real status must be reported, not an assumed 0");
@@ -1770,150 +1815,6 @@ mod child_exit_tests {
         pty_cancel_read(state);
         let _ = reader.join();
         pty_close(state);
-    }
-
-    /// A shell that ended by itself has been waited for before anything tears its session down:
-    /// pty_try_get_exit_code reported the exit, and that report is the wait. From then on the pid
-    /// is free, and the system may have given it to another process. portable-pty's kill() signals
-    /// the pid before it looks at the child, so neither teardown call may get that far - this is
-    /// the order the managed side runs them in every time a shell exits (the exit watcher, then
-    /// Dispose).
-    #[test]
-    fn a_child_already_waited_for_is_not_killed() {
-        let _guard = crate::handle_test_lock();
-        // force_portable: only the portable-pty path owns a `child`.
-        let state = spawn_shell(true);
-        let reader = read_and_answer(state);
-        assert_eq!(type_exit_3(state), (1, 3), "the shell's exit was never reported");
-
-        let kills = count_kills(state);
-
-        pty_cancel_read(state);
-        let after_cancel = kills.load(Ordering::SeqCst);
-        let _ = reader.join();
-        pty_close(state);
-
-        assert_eq!(after_cancel, 0, "pty_cancel_read killed a child that had been waited for");
-        assert_eq!(
-            kills.load(Ordering::SeqCst),
-            0,
-            "pty_close killed a child that had been waited for"
-        );
-    }
-
-    fn spawn_shell(force_portable: bool) -> *mut PtyState {
-        #[cfg(windows)]
-        let shell = "cmd.exe";
-        #[cfg(not(windows))]
-        let shell = "/bin/sh";
-
-        let shell_c = CString::new(shell).unwrap();
-        let state = pty_spawn_impl(
-            shell_c.as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            80,
-            24,
-            &[],
-            force_portable,
-        );
-        assert!(!state.is_null(), "spawn failed: {}", take_last_error_for_test());
-        state
-    }
-
-    /// Drains the shell's output on a thread, and answers the one device report a real terminal
-    /// must answer. Without this the shell (Clink-hooked cmd.exe here) blocks forever on its
-    /// startup `ESC[6n` cursor-position query and never reads what is typed at it - the same
-    /// trap that silently stalls any PTY harness that only reads.
-    fn read_and_answer(state: *mut PtyState) -> std::thread::JoinHandle<()> {
-        let state_addr = state as usize;
-        std::thread::spawn(move || {
-            let sp = state_addr as *mut PtyState;
-            let mut buf = [0u8; 4096];
-            loop {
-                let n = pty_read(sp, buf.as_mut_ptr(), buf.len() as c_int);
-                if n <= 0 {
-                    return;
-                }
-                if buf[..n as usize].windows(4).any(|w| w == b"\x1b[6n") {
-                    let report = b"\x1b[1;1R";
-                    let _ = pty_write(sp, report.as_ptr(), report.len() as c_int);
-                }
-            }
-        })
-    }
-
-    /// Types `exit 3` at the shell and polls pty_try_get_exit_code until it reports an exit.
-    /// Returns what the last poll returned, and the exit code it gave.
-    fn type_exit_3(state: *mut PtyState) -> (c_int, c_int) {
-        let command = b"exit 3\r\n";
-        let written = pty_write(state, command.as_ptr(), command.len() as c_int);
-        assert_eq!(written, command.len() as c_int, "failed to write to the shell");
-
-        let mut code: c_int = i32::MIN;
-        let mut status = 0;
-        // Generous: a cold shell on a loaded CI box takes a while to start, read and exit.
-        for _ in 0..300 {
-            // SAFETY: `state` is live (the caller closes it) and `code` is a local.
-            status = unsafe { pty_try_get_exit_code(state, &mut code) };
-            if status == 1 {
-                break;
-            }
-            assert_eq!(status, 0, "status must be 'running' until it is 'exited'");
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-        (status, code)
-    }
-
-    /// Puts a `CountsKills` around the session's child, and returns its count.
-    fn count_kills(state: *mut PtyState) -> Arc<AtomicUsize> {
-        let kills = Arc::new(AtomicUsize::new(0));
-        // SAFETY: `state` is live, and the caller closes it only after this returns.
-        let mut child_opt = unsafe { (*state).child.lock().unwrap() };
-        let child = child_opt.take().expect("the portable-pty path owns a child");
-        *child_opt = Some(Box::new(CountsKills {
-            child,
-            kills: kills.clone(),
-        }));
-        kills
-    }
-
-    /// The session's child, with every kill() counted and none passed on: by the time one arrives
-    /// the pid may be another process's, and a test must not signal it either.
-    #[derive(Debug)]
-    struct CountsKills {
-        child: Box<dyn portable_pty::Child + Send>,
-        kills: Arc<AtomicUsize>,
-    }
-
-    impl portable_pty::ChildKiller for CountsKills {
-        fn kill(&mut self) -> std::io::Result<()> {
-            self.kills.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }
-
-        fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> {
-            self.child.clone_killer()
-        }
-    }
-
-    impl portable_pty::Child for CountsKills {
-        fn try_wait(&mut self) -> std::io::Result<Option<portable_pty::ExitStatus>> {
-            self.child.try_wait()
-        }
-
-        fn wait(&mut self) -> std::io::Result<portable_pty::ExitStatus> {
-            self.child.wait()
-        }
-
-        fn process_id(&self) -> Option<u32> {
-            self.child.process_id()
-        }
-
-        #[cfg(windows)]
-        fn as_raw_handle(&self) -> Option<std::os::windows::io::RawHandle> {
-            self.child.as_raw_handle()
-        }
     }
 
     #[test]
@@ -2159,6 +2060,7 @@ mod last_error_tests {
 mod close_kills_child_tests {
     use super::*;
     use std::ffi::CString;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     // #120 item 2: portable_pty::Child follows std::process::Child - dropping it does not kill the
     // process. pty_close only closed handles and let the child drop, so any caller reaching
@@ -2175,27 +2077,8 @@ mod close_kills_child_tests {
     // the Rust FFI Tests job.
     #[test]
     fn close_without_cancel_terminates_the_child() {
-            let _guard = crate::handle_test_lock();
-        // A child that would outlive the test by a wide margin if it were not killed.
-        #[cfg(windows)]
-        let (cmd, args) = ("cmd.exe", "/c timeout /t 120 /nobreak >NUL");
-        #[cfg(not(windows))]
-        let (cmd, args) = ("/bin/sh", "-c 'sleep 120'");
-
-        let c_cmd = CString::new(cmd).unwrap();
-        let c_args = CString::new(args).unwrap();
-        // force_portable: only the portable-pty path owns a `child`, and it is the one whose
-        // teardown this test is about.
-        let state = pty_spawn_impl(
-            c_cmd.as_ptr(),
-            c_args.as_ptr(),
-            std::ptr::null(),
-            80,
-            24,
-            &[],
-            true,
-        );
-        assert!(!state.is_null(), "spawn failed");
+        let _guard = crate::handle_test_lock();
+        let state = spawn_long_lived();
 
         let pid = pty_get_pid(state);
         assert!(pid > 0, "expected a real pid, got {pid}");
@@ -2207,6 +2090,154 @@ mod close_kills_child_tests {
             wait_for_process_exit(pid, std::time::Duration::from_secs(10)),
             "child pid {pid} survived pty_close - it has been orphaned"
         );
+    }
+
+    /// A session whose child would outlive the test by a wide margin if it were not killed.
+    fn spawn_long_lived() -> *mut PtyState {
+        #[cfg(windows)]
+        let (cmd, args) = ("cmd.exe", "/c timeout /t 120 /nobreak >NUL");
+        #[cfg(not(windows))]
+        let (cmd, args) = ("/bin/sh", "-c 'sleep 120'");
+
+        let c_cmd = CString::new(cmd).unwrap();
+        let c_args = CString::new(args).unwrap();
+        // force_portable: only the portable-pty path owns a `child`, and it is the one whose
+        // teardown these tests are about.
+        let state = pty_spawn_impl(
+            c_cmd.as_ptr(),
+            c_args.as_ptr(),
+            std::ptr::null(),
+            80,
+            24,
+            &[],
+            true,
+        );
+        assert!(!state.is_null(), "spawn failed");
+        state
+    }
+
+    /// A shell that ended by itself has been waited for before anything tears its session down:
+    /// pty_try_get_exit_code reported the exit, and that report is the wait. From then on the pid
+    /// is free, and the system may have given it to another process. portable-pty's kill() signals
+    /// the pid before it looks at the child, so neither teardown call may get that far - and this
+    /// is the order the managed side runs them in every time a shell exits (the exit watcher, then
+    /// Dispose).
+    ///
+    /// The child that exits is put in a session's place of its own child, so that nothing here
+    /// depends on a shell reading what is typed at it, or on a read being cancelled.
+    #[test]
+    fn a_child_already_waited_for_is_not_killed() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_long_lived();
+        let kills = Arc::new(AtomicUsize::new(0));
+        let exiting = CountsKills {
+            child: Box::new(spawn_exiting_with_3()),
+            kills: kills.clone(),
+        };
+        let mut own = replace_child(state, Box::new(exiting));
+
+        // The wait: as the exit watcher does it.
+        let mut code: c_int = i32::MIN;
+        let mut status = 0;
+        for _ in 0..200 {
+            // SAFETY: `state` is live until the pty_close below, and `code` is a local.
+            status = unsafe { pty_try_get_exit_code(state, &mut code) };
+            if status != 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+
+        pty_cancel_read(state);
+        let after_cancel = kills.load(Ordering::SeqCst);
+        pty_close(state);
+
+        // The session's own child was not the one torn down. It has not been waited for, so its
+        // pid is still its own.
+        let _ = own.kill();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut own_is_gone = false;
+        while !own_is_gone && std::time::Instant::now() < deadline {
+            own_is_gone = matches!(own.try_wait(), Ok(Some(_)));
+            if !own_is_gone {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }
+
+        assert_eq!((status, code), (1, 3), "the child's exit was never reported");
+        assert_eq!(after_cancel, 0, "pty_cancel_read killed a child that had been waited for");
+        assert_eq!(
+            kills.load(Ordering::SeqCst),
+            0,
+            "pty_close killed a child that had been waited for"
+        );
+        assert!(own_is_gone, "the session's own child did not end when it was killed");
+    }
+
+    /// A process that exits with status 3 at once, by itself.
+    fn spawn_exiting_with_3() -> std::process::Child {
+        #[cfg(windows)]
+        let (cmd, args) = ("cmd.exe", ["/c", "exit 3"]);
+        #[cfg(not(windows))]
+        let (cmd, args) = ("/bin/sh", ["-c", "exit 3"]);
+
+        std::process::Command::new(cmd)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn a process that exits")
+    }
+
+    /// Puts `child` in the place of the session's own child, and returns that one.
+    fn replace_child(
+        state: *mut PtyState,
+        child: Box<dyn portable_pty::Child + Send>,
+    ) -> Box<dyn portable_pty::Child + Send> {
+        // SAFETY: null, which `as_ref` checks for, or a session this test spawned and has not yet
+        // passed to pty_close, which is what keeps the `PtyState` alive.
+        let session = unsafe { state.as_ref() }.expect("the session pointer is null");
+        let mut child_opt = session.child.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        child_opt.replace(child).expect("the portable-pty path owns a child")
+    }
+
+    /// A child with every kill() counted and none passed on: by the time one arrives the pid may
+    /// be another process's, and a test must not signal it either.
+    #[derive(Debug)]
+    struct CountsKills {
+        child: Box<dyn portable_pty::Child + Send>,
+        kills: Arc<AtomicUsize>,
+    }
+
+    impl portable_pty::ChildKiller for CountsKills {
+        fn kill(&mut self) -> std::io::Result<()> {
+            self.kills.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> {
+            self.child.clone_killer()
+        }
+    }
+
+    impl portable_pty::Child for CountsKills {
+        fn try_wait(&mut self) -> std::io::Result<Option<portable_pty::ExitStatus>> {
+            self.child.try_wait()
+        }
+
+        fn wait(&mut self) -> std::io::Result<portable_pty::ExitStatus> {
+            self.child.wait()
+        }
+
+        fn process_id(&self) -> Option<u32> {
+            self.child.process_id()
+        }
+
+        #[cfg(windows)]
+        fn as_raw_handle(&self) -> Option<std::os::windows::io::RawHandle> {
+            self.child.as_raw_handle()
+        }
     }
 
     /// A child that ignores SIGHUP outlives portable-pty's grace period, and is then sent SIGKILL
