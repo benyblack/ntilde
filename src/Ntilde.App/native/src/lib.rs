@@ -1580,54 +1580,39 @@ pub extern "C" fn pty_close(state_ptr: *mut PtyState) {
         }
 
         // The reader, writer and master go with the state. No pty_* call is in flight when the
-        // managed side closes (its SafeHandle sees to that), so this is the last reference. Were
-        // it not, the master would outlive this call, and the wait below could run out.
+        // managed side closes (its SafeHandle sees to that), so this is the last reference.
         drop(state);
 
-        // Unix: and wait for the child, or it stays a zombie for as long as this process lives.
-        // kill() does not do it: it sends SIGHUP, looks for the exit for 200 ms, then sends SIGKILL
-        // and returns. A child still running then is killed and never waited for - one that ignores
-        // SIGHUP, and on macOS any child the terminal still holds unread output of, because there a
-        // process does not finish exiting until that output is read or the master is closed. Hence
-        // after the drop: before it, such a child would not be gone however long the wait.
+        // Unix: and have the child waited for, or it stays a zombie for as long as this process
+        // lives. kill() does not do it: it sends SIGHUP, looks for the exit for 200 ms, then sends
+        // SIGKILL and returns. A child still running then is killed and never waited for - one that
+        // ignores SIGHUP, and on macOS any child the terminal still holds unread output of, because
+        // there a process does not finish exiting until that output is read or the master is
+        // closed. Hence after the drop: before it, such a child would not be gone however long
+        // anything waited.
         #[cfg(unix)]
         if let Some(child) = child {
-            reap(child, REAP_WAIT);
+            reap(child);
         }
     })
 }
 
-/// How long `pty_close` waits for the child it killed. It is gone within milliseconds of the
-/// SIGKILL and of the master closing; this is the ceiling for a machine too busy to manage that.
-#[cfg(unix)]
-const REAP_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
-
-/// Waits for a killed child, so that it leaves the process table. For up to `wait` here; a child
-/// that is not gone by then is left to the reaper, which waits for as long as it takes, so a close
-/// is never held up by a child that will not die - one a signal could not be sent to, say, or one
-/// stuck in the kernel - and that child is still reaped when it does.
+/// Has a killed child waited for, so that it leaves the process table: here if it is already gone,
+/// and by the reaper if not, within milliseconds of its going. The close does not wait for it. A
+/// child can take its time over dying, or never die - one a signal could not be sent to, one stuck
+/// in the kernel - and sessions are closed one after another when a daemon shuts down.
 ///
 /// The `Child` is the only thing that waits on this pid, and it remembers the status once it has
 /// it, so the pid is never waited for twice.
 #[cfg(unix)]
-fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duration) {
-    let deadline = std::time::Instant::now() + wait;
-    let mut pause = std::time::Duration::from_millis(1);
-    loop {
-        if reaper::is_gone(&mut child) {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            break;
-        }
-        std::thread::sleep(pause);
-        pause = (pause * 2).min(std::time::Duration::from_millis(20));
+fn reap(mut child: Box<dyn portable_pty::Child + Send>) {
+    if !reaper::is_gone(&mut child) {
+        reaper::leave(child);
     }
-    reaper::leave(child);
 }
 
-/// The children `pty_close` killed that were not gone when it stopped waiting, and the one thread
-/// that goes on waiting for them.
+/// The children `pty_close` killed that were not gone yet when it looked, and the one thread that
+/// waits for them.
 ///
 /// One thread for all of them, looking at each in turn without blocking on any: a child that
 /// never ends costs a look now and then, not a thread of its own, and does not keep the others
@@ -1657,13 +1642,16 @@ mod reaper {
 
     /// The first look comes this soon after a child is left; with children that stay, the looks
     /// thin out to one every `SLOWEST_LOOK`.
-    const FIRST_LOOK: Duration = Duration::from_millis(20);
+    const FIRST_LOOK: Duration = Duration::from_millis(2);
     const SLOWEST_LOOK: Duration = Duration::from_secs(1);
 
-    /// True once the child has been waited for. An error counts: it leaves nothing to wait for
-    /// either (ECHILD: something else has reaped it).
+    /// True once the child has been waited for - here, or by something else, which is what ECHILD
+    /// says. Any other error says nothing about the child: it is looked at again.
     pub fn is_gone(child: &mut Child) -> bool {
-        !matches!(child.try_wait(), Ok(None))
+        match child.try_wait() {
+            Ok(status) => status.is_some(),
+            Err(e) => e.raw_os_error() == Some(libc::ECHILD),
+        }
     }
 
     /// Starts the thread, unless it is running.
@@ -2178,28 +2166,27 @@ mod close_kills_child_tests {
         );
     }
 
-    /// A child that is not gone within the wait does not hold the close up, and is reaped when it
-    /// does go.
+    /// A child that is not gone yet does not hold the close up, and is reaped when it does go.
     #[cfg(unix)]
     #[test]
-    fn a_child_that_outlives_the_wait_is_reaped_when_it_ends() {
+    fn a_child_that_outlives_the_close_is_reaped_when_it_ends() {
         reaper::start().expect("the reaper thread");
         let (child, held) = spawn_held();
         let pid = child.id() as c_int;
 
         let stalled = release_if_stalled(&[&held]);
-        reap(Box::new(child), std::time::Duration::from_millis(50));
-        let alive_after_the_wait = process_is_alive(pid);
+        reap(Box::new(child));
+        let alive_after_the_reap = process_is_alive(pid);
         drop(stalled);
 
         held.release();
         assert!(
-            alive_after_the_wait,
-            "reap did not return until the child was gone: it is meant to stop waiting"
+            alive_after_the_reap,
+            "reap did not return until the child was gone: it is not meant to wait for it"
         );
         assert!(
             wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
-            "child pid {pid} ended after the wait and was never reaped"
+            "child pid {pid} ended after the close and was never reaped"
         );
     }
 
@@ -2216,9 +2203,9 @@ mod close_kills_child_tests {
         let ending_held = ending.each_ref().map(|(_, held)| held.clone());
 
         let stalled = release_if_stalled(&[&staying_held, &ending_held[0], &ending_held[1]]);
-        reap(Box::new(staying), std::time::Duration::ZERO);
+        reap(Box::new(staying));
         for (child, _) in ending {
-            reap(Box::new(child), std::time::Duration::ZERO);
+            reap(Box::new(child));
         }
         drop(stalled);
         for held in &ending_held {
