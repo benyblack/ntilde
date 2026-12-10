@@ -3574,7 +3574,7 @@
       "rederivation": {
         "status": "passed",
         "command": "node --test scripts/terminfo/extensions-truecolor-publication.test.mjs",
-        "testSha256": "a7383b756e5957fa167f0e32b873fb33bab19093511dadfbc191bab7e6d07ce5"
+        "testSha256": "27aa7799db4c0ef749c51e9caf76410a1557a3a72080a1600b4cc073eca910ef"
       }
     },
     {
