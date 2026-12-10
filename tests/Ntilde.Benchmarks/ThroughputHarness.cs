@@ -13,9 +13,10 @@ namespace Ntilde.Benchmarks
     /// so the figure is the ceiling of the VT write path alone.
     /// </summary>
     /// <remarks>
-    /// Each payload also prints a checksum of the final buffer (every cell of history and screen, extended text,
-    /// hyperlinks, underlines, wrap bits and the cursor). Two builds that print the same checksum left the buffer in
-    /// the same state, which is how a write-path optimisation is checked against the path it replaces.
+    /// Each payload also prints a checksum of the final buffer: every cell of history and screen, extended text,
+    /// hyperlinks, underlines, each row's wrap bit and line size, the written and wrapped extents of the rows on
+    /// screen (history keeps none), and the cursor. Two builds that print the same checksum left the buffer in the
+    /// same state, which is how a write-path optimisation is checked against the path it replaces.
     /// </remarks>
     internal static class ThroughputHarness
     {
@@ -28,14 +29,15 @@ namespace Ntilde.Benchmarks
             int reps = 5;
             int chunk = 4096;
             var files = new System.Collections.Generic.List<string>();
-            for (int i = 0; i < args.Length; i++)
+            bool valid = true;
+            for (int i = 0; i < args.Length && valid; i++)
             {
-                if (args[i] == "--reps") reps = int.Parse(args[++i], CultureInfo.InvariantCulture);
-                else if (args[i] == "--chunk") chunk = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                if (args[i] == "--reps") valid = TryReadPositive(args, ++i, out reps);
+                else if (args[i] == "--chunk") valid = TryReadPositive(args, ++i, out chunk);
                 else files.Add(args[i]);
             }
 
-            if (files.Count == 0)
+            if (!valid || files.Count == 0)
             {
                 Console.Error.WriteLine("usage: --throughput [--reps N] [--chunk BYTES] <payload>...");
                 return 2;
@@ -66,11 +68,22 @@ namespace Ntilde.Benchmarks
                 }
 
                 Array.Sort(rates);
+                // Of an even count, the mean of the middle two: the upper one alone would flatter the build.
+                double median = reps % 2 == 1 ? rates[reps / 2] : (rates[reps / 2 - 1] + rates[reps / 2]) / 2;
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"{Path.GetFileName(file),-24} {payload.Length / (1024.0 * 1024.0),7:F1} {rates[reps / 2],13:F1} {rates[0],8:F1} {rates[^1],8:F1}  {checksum:x16}"));
+                    $"{Path.GetFileName(file),-24} {payload.Length / (1024.0 * 1024.0),7:F1} {median,13:F1} {rates[0],8:F1} {rates[^1],8:F1}  {checksum:x16}"));
             }
 
             return 0;
+        }
+
+        /// <summary>Reads a count that has to be at least one: no repetitions leave nothing to report, and a chunk of no bytes never gets through the payload.</summary>
+        private static bool TryReadPositive(string[] args, int index, out int value)
+        {
+            value = 0;
+            return index < args.Length
+                && int.TryParse(args[index], NumberStyles.None, CultureInfo.InvariantCulture, out value)
+                && value > 0;
         }
 
         private static TerminalBuffer Feed(byte[] payload, int chunk, out AnsiParser parser)
@@ -111,6 +124,13 @@ namespace Ntilde.Benchmarks
                     }
 
                     hash.Add(buffer.IsRowWrappedAbsolute(row) ? 1u : 0u);
+                    hash.Add((uint)buffer.GetLineSizeAbsolute(row));
+                    // Reflow reads these two, and nothing in the cells shows them. Only a row on screen has them.
+                    if (buffer.GetRowAbsolute(row) is { } onScreen)
+                    {
+                        hash.Add((uint)onScreen.WrittenColumns);
+                        hash.Add((uint)(onScreen.WrappedColumns ?? -1));
+                    }
                 }
             }
             finally
