@@ -266,7 +266,8 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   no input mark and a closed window, and Command Assist waits for the next prompt. A prompt that has not
   painted its right prompt yet at the cut is carried with the prompt's own first line (`shell.prompt`, a mark
   like the others, sheddable with them), and the importer anchors the prompt parts there, or at the input mark
-  when the snapshot has none, so a `P;k=r` painted after the cut is still recorded and still ends the command
+  when the snapshot has none (a snapshot that says `shell.noprompt` is of a buffer that had no anchor, and has none
+  restored: a `P;k=r` with no `A` is not recorded there either), so a `P;k=r` painted after the cut is still recorded and still ends the command
   line, also on a prompt of several lines whose input row is later edited.
   *Prompt:* Command Assist reads the command line from the buffer's mark and input window, so a restored
   prompt reads as it did before; what the buffer cannot carry is the `B` event, by which Command Assist
@@ -279,14 +280,15 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   and between a `D` and the next `B`). Absent means not said (an older daemon, or shed to fit), and a
   client leaves what it knows alone; present, it is the daemon's word. A restore that leaves a command
   running marks that command's text as unknown. The command's own `D` clears it, and so does a prompt the
-  stream itself starts (a main-screen `B`, as in the daemon: no command runs there, whatever became of the `D`), and so does a snapshot
-  that says none runs. The daemon's own flag follows the same rule: a `B` that opens the main screen's
+  stream itself starts (a main-screen `B`, as in the daemon: no command runs there, whatever became of the `D`), and so does a live `C` that supplies the command's text (the pane heard that command start), and so does a
+  snapshot that says none runs. The daemon's own flag follows the same rule: a `B` that opens the main screen's
   input window clears it, so a pane restored at that prompt is told what a pane that parsed it would know. While it is set the `D` hands its failure insight and its long-command notice no
   text, so that another command's remembered text is never paired with that command's output. The
   remembered text itself stays, for a failure the pane already saw. A restore at a prompt, or with
   nothing run, marks nothing.
   *Binding to the session, without a lock.* What a restore writes is bound to the session it is for by
-  identity: the pane keeps one `StreamState` (the directory last reported, the text-unknown flag) per
+  identity: the pane keeps one `StreamState` (the directory last reported, the text-unknown flag, whether a restore's `B` told Command Assist the session is
+  instrumented: the pane-wide latch is the stream's own) per
   session, begun the first time the pane's own session asks for it, and a restore, or a directory callback
   running for it, of a session that is not the pane's now (whether or not its state is still cached) finds
   there is no state for it and writes nothing. The question is asked after the published state is read, so

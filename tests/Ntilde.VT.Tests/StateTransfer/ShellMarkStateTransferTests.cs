@@ -342,6 +342,30 @@ public class ShellMarkStateTransferTests
     }
 
     [Fact]
+    public void A_buffer_with_no_prompt_anchor_has_none_restored_and_a_stray_right_prompt_is_not_recorded_in_either()
+    {
+        // A B with no A before it: the stream does not record a P;k=r that follows, and a restore must not start to.
+        const string NoA = "$ \x1b]133;B\acmd";
+        const string Right = "\x1b[30G\x1b]133;P;k=r\aRHS\x1b[6G";
+        (AnsiParser reference, TerminalBuffer whole) = NewPair();
+        reference.Process(NoA);
+        reference.Process(Right);
+        Assert.False(whole.RightPromptBoundaryActiveNoLock());
+
+        (AnsiParser source, TerminalBuffer sourceBuffer) = NewPair();
+        source.Process(NoA);
+        TerminalStateSnapshot snapshot = SnapshotOf(sourceBuffer, source);
+        Assert.NotNull(snapshot.Shell?.CommandStart);
+        Assert.Null(snapshot.Shell!.PromptStart);
+        Assert.True(snapshot.Shell.NoPromptStart);
+        (AnsiParser targetParser, TerminalBuffer target) = NewPair();
+        TerminalStateTransfer.Restore(target, targetParser, snapshot);
+        targetParser.Process(Right);
+
+        Assert.False(target.RightPromptBoundaryActiveNoLock());
+    }
+
+    [Fact]
     public void A_snapshot_without_the_prompts_own_anchor_anchors_at_the_input_mark()
     {
         (AnsiParser parser, TerminalBuffer source) = NewPair();

@@ -377,6 +377,7 @@ namespace Ntilde.VT
                 CommandOutputStart = exportedOutput,
                 IsAcceptingCommandInput = accepting,
                 PromptStart = exportedPrompt,
+                NoPromptStart = accepting && start is not null && promptStart is null,
             };
         }
 
@@ -431,8 +432,9 @@ namespace Ntilde.VT
                 // boundary on the input line or below it is recorded, as it would have been, and the line read from the
                 // mark stops at it. The snapshot carries the prompt's own first line when it can (a prompt of several lines
                 // has it above the input line, and an edit that inserts a line at the input row would otherwise drop an
-                // anchor placed there); the input mark is the fallback.
-                if (_isAcceptingCommandInput && start is { IsAltScreen: false } inputStart)
+                // anchor placed there); the input mark is the fallback, unless the snapshot says the buffer had none (and then a
+                // boundary with no prompt is not recorded here either).
+                if (_isAcceptingCommandInput && start is { IsAltScreen: false } inputStart && shell is not { NoPromptStart: true })
                 {
                     _partPrimary = promptStart is { IsAltScreen: false } anchor && anchor.AbsoluteRow <= inputStart.AbsoluteRow
                         ? anchor

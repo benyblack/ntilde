@@ -333,14 +333,14 @@ public sealed class MuxPaneResyncTests : IDisposable
     {
         MuxClientSession s = StartPane(commandAssist: true);
         _pane!.ArmShellIntegrationTracker();
-        Assert.False(_pane.HasObservedShellIntegrationMarkForTest); // the pane never heard a mark: the shell sent them while it lagged
+        Assert.False(_pane.ShellIntegrationObservedForTest); // the pane never heard a mark: the shell sent them while it lagged
 
         FloodThenEmitUnseen(s.Id, PromptStart + "$ " + PromptEnd + "next");
         ReleaseAndSettle(s);
 
         // The B the pane raises after the restore is what tells Command Assist the session is instrumented, and the
         // buffer's mark and input window are what it reads the command line from.
-        PumpUntil(() => _pane.HasObservedShellIntegrationMarkForTest, "Command Assist learned the session is instrumented");
+        PumpUntil(() => _pane.ShellIntegrationObservedForTest, "Command Assist learned the session is instrumented");
         PumpUntil(() => _pane.TryReadGatedAssistQuerySnapshotForTest() is { } query && query.Text == "next", "the gated query reads the restored command line");
     }
 
@@ -579,20 +579,47 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_live_C_that_supplies_text_ends_an_unknown_command_text_whose_D_and_B_never_came()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { CommandRunning = true });
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+
+        Emit(s.Id, "\u001b]133;C;Z2l0IHN0YXR1cw==\u0007"); // the next command's C, with its text, and no D or B between
+        Settle(s.Id);
+        Assert.False(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
+    public void A_live_C_without_text_leaves_the_unknown_command_text()
+    {
+        MuxClientSession s = StartPane(commandAssist: true);
+        _pane!.ReconcileStreamStateForTest(s, new TerminalStateSnapshot { CommandRunning = true });
+
+        Emit(s.Id, Accepted);
+        Settle(s.Id);
+        Assert.True(_pane.RestoredCommandTextUnknownForTest);
+    }
+
+    [AvaloniaFact]
     public void A_prompt_raised_for_a_restore_does_not_set_the_latch_of_a_pane_that_let_go_of_that_session()
     {
         MuxClientSession s = StartPane(commandAssist: true);
         var successor = new FakeTerminalSession();
-        Assert.False(_pane!.HasObservedShellIntegrationMarkForTest);
+        Assert.False(_pane!.ShellIntegrationObservedForTest);
 
         // A reconnect overtook the restore between its reading the prompt and raising the B.
         _pane.SetSessionForTest(successor);
         _pane.RaiseCommandStartedAsRestoreForTest(s, new ShellIntegrationMark(0, 2, 0, IsAltScreen: false, 0));
-        Assert.False(_pane.HasObservedShellIntegrationMarkForTest);
+        Assert.False(_pane.ShellIntegrationObservedForTest);
 
-        _pane.SetSessionForTest(s); // while one for the session the pane has still sets it
-        _pane.RaiseCommandStartedAsRestoreForTest(s, new ShellIntegrationMark(0, 2, 0, IsAltScreen: false, 0));
-        Assert.True(_pane.HasObservedShellIntegrationMarkForTest);
+        _pane.SetSessionForTest(s); // and what it did not write is not there when the pane is back on the session it was for
+        Assert.False(_pane.ShellIntegrationObservedForTest);
+        _pane.RaiseCommandStartedAsRestoreForTest(s, new ShellIntegrationMark(0, 2, 0, IsAltScreen: false, 0)); // one for the session the pane has sets it
+        Assert.True(_pane.ShellIntegrationObservedForTest);
+        _pane.SetSessionForTest(successor); // and is not the successor's
+        Assert.False(_pane.ShellIntegrationObservedForTest);
+        _pane.SetSessionForTest(s);
     }
 
     [AvaloniaFact]

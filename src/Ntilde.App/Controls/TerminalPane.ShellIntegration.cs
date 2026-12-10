@@ -59,20 +59,29 @@ namespace Ntilde.Controls
                 return;
             }
 
-            // The B a restore raises is for the session the restore is for: not the latch, nor the context update, of a pane
-            // that has let go of it (a reconnect overtook the restore between its reading the prompt and raising this).
+            // The B a restore raises is for the session the restore is for, so what it observed is kept with that session's
+            // state, not in the pane-wide latch a reconnect resets and a new session would then be read through: a restore a
+            // reconnect overtook (between its reading the prompt and raising this) finds the state is not the pane's and
+            // writes nothing, and a state that is the pane's is read as the latch is.
             ITerminalSession? raisedFor = t_restoringSession;
-            if (raisedFor is not null && !ReferenceEquals(raisedFor, Session))
+            if (raisedFor is not null)
             {
+                if (StreamFor(raisedFor) is not { } stream || stream.ShellIntegrationObserved)
+                {
+                    return;
+                }
+
+                stream.ShellIntegrationObserved = true;
+                this.Dispatcher.Post(() =>
+                {
+                    if (!ReferenceEquals(raisedFor, Session)) return;
+                    UpdateCommandAssistContext();
+                });
                 return;
             }
 
             _hasObservedShellIntegrationMark = true;
-            this.Dispatcher.Post(() =>
-            {
-                if (raisedFor is not null && !ReferenceEquals(raisedFor, Session)) return;
-                UpdateCommandAssistContext();
-            });
+            this.Dispatcher.Post(UpdateCommandAssistContext);
         }
 
         private void ApplyShellIntegrationLaunchPlan(
@@ -291,6 +300,9 @@ namespace Ntilde.Controls
             /// (a <c>B</c>: no command runs there, whatever became of the <c>D</c>), and by a snapshot that says none runs.
             /// </summary>
             internal bool CommandTextUnknown;
+
+            /// <summary>Set by the <c>B</c> a restore raised for this session: Command Assist learns that the session is instrumented.</summary>
+            internal volatile bool ShellIntegrationObserved;
         }
 
         private StreamState? _stream;
@@ -354,6 +366,12 @@ namespace Ntilde.Controls
 
         /// <summary>Tests: queues <paramref name="work"/> on the dispatcher Command Assist's events go through, to hold it.</summary>
         internal Task EnqueueShellEventBarrierForTest(Func<Task> work) => _shellIntegrationEventDispatcher.EnqueueAsync(work);
+
+        /// <summary>Tests: the latch as Command Assist reads it, the pane's own or the one a restore left for the pane's session.</summary>
+        internal bool ShellIntegrationObservedForTest => _hasObservedShellIntegrationMark || ObservedByRestoreForCurrentSession();
+
+        private bool ObservedByRestoreForCurrentSession() =>
+            Session is { } current && StreamFor(current)?.ShellIntegrationObserved == true;
 
         internal void RaiseCommandStartedAsRestoreForTest(ITerminalSession restoring, ShellIntegrationMark mark)
         {

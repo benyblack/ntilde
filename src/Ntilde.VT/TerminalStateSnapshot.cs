@@ -245,6 +245,14 @@ namespace Ntilde.VT
         [JsonPropertyName("prompt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public TerminalShellMarkState? PromptStart { get; set; }
 
+        /// <summary>
+        /// The buffer had no prompt anchor at the cut (a <c>P;k=r</c> with no <c>A</c> is not recorded there either), as
+        /// against <see cref="PromptStart"/> missing because its line is not in the snapshot's rows, or because the
+        /// exporter is an older one that does not say. Only the latter two take the importer's fallback anchor.
+        /// </summary>
+        [JsonPropertyName("noprompt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool NoPromptStart { get; set; }
+
     }
 
     /// <summary>

@@ -321,7 +321,7 @@ namespace Ntilde.Controls
                 // "We injected a bootstrap" is unreachable over SSH; "the shell is emitting marks"
                 // is what the V2 Phase 2b snippets buy, and it is equally good evidence - the parser
                 // has never cared who installed the thing writing OSC 133.
-                isShellIntegrated: _isShellIntegrationActive || _hasObservedShellIntegrationMark);
+                isShellIntegrated: _isShellIntegrationActive || _hasObservedShellIntegrationMark || ObservedByRestoreForCurrentSession());
         }
 
         private void UpdatePaneContextMenuState()

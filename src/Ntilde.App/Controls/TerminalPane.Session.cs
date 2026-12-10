@@ -424,6 +424,10 @@ namespace Ntilde.Controls
                 if (!string.IsNullOrWhiteSpace(commandText) && IsShellIntegrationConsumptionEnabled)
                 {
                     _lastRelevantCommandText = commandText.Trim();
+
+                    // A command whose text this C supplies is one the pane heard start: a resync that left the earlier
+                    // command's text unknown (and whose D, or whose prompt's B, never came) does not make this one's so.
+                    if (StreamFor(Session) is { } started) started.CommandTextUnknown = false;
                 }
 
                 _shellLifecycleTracker?.HandleCommandAccepted(commandText);
