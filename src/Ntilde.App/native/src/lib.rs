@@ -1520,7 +1520,7 @@ pub extern "C" fn pty_cancel_read(state_ptr: *mut PtyState) {
         // EOF; on Windows it reaps the child after the read has been cancelled.
         if let Ok(mut child_opt) = state.child.lock() {
             if let Some(child) = child_opt.as_mut() {
-                let _ = child.kill();
+                kill_unless_waited_for(child.as_mut());
             }
         }
 
@@ -1569,14 +1569,14 @@ pub extern "C" fn pty_close(state_ptr: *mut PtyState) {
         // exception-unwind branch deliberately skips the cancel - and any other caller that
         // reaches pty_close directly orphans the shell.
         //
-        // Idempotent: kill() on an already-reaped child returns Err, which we ignore, and
-        // pty_cancel_read having already killed it makes this a no-op.
+        // Idempotent: a child that has been waited for - one pty_cancel_read killed, or one that
+        // exited by itself and was seen to by pty_try_get_exit_code - is not killed again.
         //
         // Taken out of the state, not borrowed: on Unix the child is waited for below, once the
         // state - and with it the master - is gone.
         let mut child = state.child.lock().ok().and_then(|mut child_opt| child_opt.take());
         if let Some(child) = child.as_mut() {
-            let _ = child.kill();
+            kill_unless_waited_for(child.as_mut());
         }
 
         // The reader, writer and master go with the state. No pty_* call is in flight when the
@@ -1595,6 +1595,26 @@ pub extern "C" fn pty_close(state_ptr: *mut PtyState) {
             reap(child);
         }
     })
+}
+
+/// Kills the child, unless it has already been waited for.
+///
+/// A child that has been waited for has given its pid back, and the system may have handed that
+/// pid to a process that has nothing to do with this session. portable-pty's Unix kill() does not
+/// look first: it sends SIGHUP to the pid and only then asks whether the child has exited. And a
+/// waited-for child is the usual case, not a rare one - when a shell exits by itself the managed
+/// side learns of it from pty_try_get_exit_code, whose try_wait() is that wait, and calls
+/// pty_cancel_read and pty_close afterwards.
+///
+/// try_wait() answers from the status the `Child` kept, so asking again waits for nothing. When
+/// it says the child is still running, the kill that follows cannot miss: nothing else waits for
+/// this child, so its pid stays its own until a try_wait() here sees the exit - a child that ends
+/// in between is a zombie, and still holds the pid.
+fn kill_unless_waited_for(child: &mut (dyn portable_pty::Child + Send)) {
+    if matches!(child.try_wait(), Ok(Some(_))) {
+        return;
+    }
+    let _ = child.kill();
 }
 
 /// Has a killed child waited for, so that it leaves the process table: here if it is already gone,
@@ -2040,6 +2060,7 @@ mod last_error_tests {
 mod close_kills_child_tests {
     use super::*;
     use std::ffi::CString;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     // #120 item 2: portable_pty::Child follows std::process::Child - dropping it does not kill the
     // process. pty_close only closed handles and let the child drop, so any caller reaching
@@ -2088,6 +2109,128 @@ mod close_kills_child_tests {
             wait_for_process_exit(pid, std::time::Duration::from_secs(10)),
             "child pid {pid} survived pty_close - it has been orphaned"
         );
+    }
+
+    /// A shell that ended by itself has been waited for before anything tears its session down:
+    /// pty_try_get_exit_code reported the exit, and that report is the wait. From then on the pid
+    /// is free, and the system may have given it to another process. portable-pty's kill() signals
+    /// the pid before it looks at the child, so neither teardown call may get that far - and this
+    /// is the order the managed side runs them in every time a shell exits (the exit watcher, then
+    /// Dispose).
+    ///
+    /// The session here has a child and no terminal, so nothing depends on a shell reading what is
+    /// typed at it, on a read being cancelled, or on a console closing.
+    #[test]
+    fn a_child_already_waited_for_is_not_killed() {
+        let _guard = crate::handle_test_lock();
+        let kills = Arc::new(AtomicUsize::new(0));
+        let state = session_without_a_terminal(Box::new(CountsKills {
+            child: Box::new(spawn_exiting_with_3()),
+            kills: kills.clone(),
+        }));
+
+        // The wait: as the exit watcher does it.
+        let mut code: c_int = i32::MIN;
+        let mut status = 0;
+        for _ in 0..200 {
+            // SAFETY: `state` is live until the pty_close below, and `code` is a local.
+            status = unsafe { pty_try_get_exit_code(state, &mut code) };
+            if status != 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+
+        pty_cancel_read(state);
+        let after_cancel = kills.load(Ordering::SeqCst);
+        pty_close(state);
+
+        assert_eq!((status, code), (1, 3), "the child's exit was never reported");
+        assert_eq!(after_cancel, 0, "pty_cancel_read killed a child that had been waited for");
+        assert_eq!(
+            kills.load(Ordering::SeqCst),
+            0,
+            "pty_close killed a child that had been waited for"
+        );
+    }
+
+    /// A process that exits with status 3 at once, by itself.
+    fn spawn_exiting_with_3() -> std::process::Child {
+        // /d: without it cmd.exe first runs whatever the machine's AutoRun registry entry names
+        // (Clink installs itself there), and the test would be at the mercy of that.
+        #[cfg(windows)]
+        let (cmd, args): (&str, &[&str]) = ("cmd.exe", &["/d", "/c", "exit 3"]);
+        #[cfg(not(windows))]
+        let (cmd, args): (&str, &[&str]) = ("/bin/sh", &["-c", "exit 3"]);
+
+        std::process::Command::new(cmd)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn a process that exits")
+    }
+
+    /// A session that is `child` and nothing else: no pseudoconsole, no master, nothing to read.
+    /// Enough for the calls that look at the child, which is all they find to act on.
+    fn session_without_a_terminal(child: Box<dyn portable_pty::Child + Send>) -> *mut PtyState {
+        let state = PtyState {
+            reader: Mutex::new(Box::new(std::io::empty())),
+            writer: Mutex::new(Box::new(std::io::sink())),
+            #[cfg(windows)]
+            h_pc: Mutex::new(None),
+            #[cfg(windows)]
+            h_process: Mutex::new(None),
+            master: Mutex::new(None),
+            child: Mutex::new(Some(child)),
+            #[cfg(windows)]
+            read_thread_id: AtomicU32::new(0),
+            #[cfg(unix)]
+            cancel: CancelPipe::new().expect("the cancel pipe"),
+            // No descriptor: a count of what it holds comes back as 0, and nothing reads it.
+            #[cfg(unix)]
+            master_fd: -1,
+        };
+        Arc::into_raw(Arc::new(state)) as *mut PtyState
+    }
+
+    /// A child with every kill() counted and none passed on: by the time one arrives the pid may
+    /// be another process's, and a test must not signal it either.
+    #[derive(Debug)]
+    struct CountsKills {
+        child: Box<dyn portable_pty::Child + Send>,
+        kills: Arc<AtomicUsize>,
+    }
+
+    impl portable_pty::ChildKiller for CountsKills {
+        fn kill(&mut self) -> std::io::Result<()> {
+            self.kills.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> {
+            self.child.clone_killer()
+        }
+    }
+
+    impl portable_pty::Child for CountsKills {
+        fn try_wait(&mut self) -> std::io::Result<Option<portable_pty::ExitStatus>> {
+            self.child.try_wait()
+        }
+
+        fn wait(&mut self) -> std::io::Result<portable_pty::ExitStatus> {
+            self.child.wait()
+        }
+
+        fn process_id(&self) -> Option<u32> {
+            self.child.process_id()
+        }
+
+        #[cfg(windows)]
+        fn as_raw_handle(&self) -> Option<std::os::windows::io::RawHandle> {
+            self.child.as_raw_handle()
+        }
     }
 
     /// A child that ignores SIGHUP outlives portable-pty's grace period, and is then sent SIGKILL
