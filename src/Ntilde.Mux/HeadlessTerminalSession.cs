@@ -689,6 +689,8 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
     /// <summary>
     /// The snapshot as bytes. The working directory is optional: when it alone is what pushes the snapshot over
     /// <paramref name="limit"/>, the snapshot is serialized once more without it, rather than refusing a screen that fits.
+    /// Only the frame's limit: a snapshot that fits it but not what is left of the connection's queued-snapshot budget is
+    /// refused there with its directory, as any snapshot that just misses that budget is.
     /// </summary>
     internal static byte[] SerializeWithinLimit(TerminalStateSnapshot snapshot, int limit)
     {
@@ -698,10 +700,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
             return json;
         }
 
-        // Dropping it can only help when it is what pushes the snapshot over (at worst a six-byte JSON escape per
-        // character, and the member's own name): when the rows alone are over by more, the answer is the same, and this runs
-        // on the session's parse thread.
-        if (json.Length - (directory.Length * 6 + 16) > limit)
+        // Dropping it can only help when it is what pushes the snapshot over: when the rows alone are over, the answer is the
+        // same, and this runs on the session's parse thread, so the screen is not serialized again for nothing. What the
+        // member adds is measured as it is written (its escaped value, and `,"cwd":`), not estimated.
+        if (json.Length - WorkingDirectoryMemberBytes(directory) > limit)
         {
             return json;
         }
@@ -709,6 +711,10 @@ public sealed class HeadlessTerminalSession : IDisposable, IMuxLagObserver
         snapshot.WorkingDirectory = null;
         return TerminalStateSerializer.ToBytes(snapshot);
     }
+
+    /// <summary>The bytes the <c>cwd</c> member adds to a serialized snapshot: <c>,"cwd":</c> and the value as the serializer escapes it.</summary>
+    internal static int WorkingDirectoryMemberBytes(string directory) =>
+        7 + System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(directory, TerminalStateJsonContext.Default.String).Length;
 
     private bool _cwdReported;    // parse thread: the stream has reported a working directory (OSC 7) at least once
     private bool _titleRequested; // parse thread: the stream has asked for a window title (OSC 0/2) at least once

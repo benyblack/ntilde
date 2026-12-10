@@ -130,6 +130,47 @@ public sealed class HeadlessWorkingDirectorySnapshotTests
         }
     }
 
+    [Theory]
+    [InlineData("/srv/ok")]
+    [InlineData("/srv/caf\u00e9/\"quoted\"/back\\slash")]
+    [InlineData("/srv/\u65e5\u672c")]
+    public async Task The_directory_members_size_is_what_it_adds_to_the_serialized_snapshot(string directory)
+    {
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake, "output\r\n");
+            int without = TerminalStateSerializer.ToBytes(snapshot).Length;
+            snapshot.WorkingDirectory = directory;
+            int with = TerminalStateSerializer.ToBytes(snapshot).Length;
+
+            Assert.Equal(with - without, HeadlessTerminalSession.WorkingDirectoryMemberBytes(directory));
+        }
+    }
+
+    [Fact]
+    public async Task A_screen_just_over_the_limit_on_its_own_is_not_serialized_again_for_its_directory()
+    {
+        // An ordinary path is a few dozen bytes: a screen one byte over on its own is not helped by dropping it, and the
+        // directory stays (an estimate of six bytes a character would have dropped it, and serialized the screen again).
+        (HeadlessTerminalSession mux, ScriptedTerminalSession fake) = NewSession();
+        using (mux)
+        {
+            TerminalStateSnapshot snapshot = await SnapshotAfterAsync(mux, fake, "output\r\n");
+            int screenOnly = TerminalStateSerializer.ToBytes(snapshot).Length;
+            snapshot.WorkingDirectory = "/srv/ok";
+
+            byte[] json = HeadlessTerminalSession.SerializeWithinLimit(snapshot, screenOnly - 1);
+            Assert.True(json.Length > screenOnly - 1);
+            Assert.Equal("/srv/ok", snapshot.WorkingDirectory);
+
+            // And one that fits once it is dropped is still sent without it.
+            byte[] fits = HeadlessTerminalSession.SerializeWithinLimit(snapshot, screenOnly);
+            Assert.Equal(screenOnly, fits.Length);
+            Assert.Null(snapshot.WorkingDirectory);
+        }
+    }
+
     [Fact]
     public async Task A_screen_over_the_limit_on_its_own_keeps_its_directory_and_is_refused_as_before()
     {

@@ -247,8 +247,12 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   directory the stream reported: a restored session's is seeded with its starting directory, which a pane
   that parsed the stream would never have been told. It is bounded (4096 characters, on both ends), is
   not in a `readScreen` capture (whose reply carries the directory itself), and is dropped, never the rows,
-  when it alone is what pushes a snapshot over its limit (one extra serialization, and none when the rows
-  alone are over). Command Assist's lifecycle tracker is not told: it learns the directory from the next
+  when it alone is what pushes a snapshot over its frame limit (one extra serialization, and none when the
+  rows alone are over: what the member adds is measured as it is written, not estimated). Only the frame
+  limit: a snapshot that fits it, but fits what is left of the connection's queued-snapshot budget only
+  without its directory, is refused there with it, as any snapshot that just misses that budget is (the
+  connection closes as too slow). Dropping it there would need the connection to say whether a frame fits
+  without refusing it, which it does not. Command Assist's lifecycle tracker is not told: it learns the directory from the next
   report.
   **What it does not bring in step:** the tracked OSC 133 marks and the prompt (the buffer's import still
   clears the marks, so a prompt whose marks fell in the skipped output has no Command Assist until the next
