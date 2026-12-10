@@ -2274,7 +2274,7 @@ mod close_kills_child_tests {
     /// Returns once the child has written and become the `sleep` it execs.
     #[cfg(unix)]
     fn wait_for_unread_output(state: *mut PtyState) {
-        let master = unsafe { (*state).master_fd };
+        let master = master_of(state);
         let deadline = std::time::Instant::now() + READY_WAIT;
         while bytes_waiting(master) == 0 {
             if std::time::Instant::now() >= deadline {
@@ -2284,6 +2284,19 @@ mod close_kills_child_tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+
+    /// The master descriptor of the session `state` points to. The pointer is checked here, where
+    /// it is read through, and not only where it was made: `as_ref` gives `None` for a null one,
+    /// and the test fails on that instead of reading through it.
+    #[cfg(unix)]
+    fn master_of(state: *mut PtyState) -> std::os::fd::RawFd {
+        // SAFETY: null, which `as_ref` checks for, or a session this test spawned and has not yet
+        // passed to pty_close, which is what keeps the `PtyState` alive.
+        match unsafe { state.as_ref() } {
+            Some(session) => session.master_fd,
+            None => panic!("the session pointer is null"),
+        }
     }
 
     #[cfg(unix)]
@@ -2300,7 +2313,7 @@ mod close_kills_child_tests {
     /// it never sits in a read the child may not answer.
     #[cfg(unix)]
     fn read_until(state: *mut PtyState, marker: &str) {
-        let master = unsafe { (*state).master_fd };
+        let master = master_of(state);
         let deadline = std::time::Instant::now() + READY_WAIT;
         let mut seen = String::new();
         let mut buf = [0u8; 256];
