@@ -296,6 +296,11 @@ namespace Ntilde.VT
             // and WriteGraphemeInternal now takes a span, so a string is only materialized when one
             // actually has to be stored (an extended-grapheme side-table entry).
             ReadOnlySpan<char> remaining = text;
+            // The row a run was last refused on. Most of what refuses one stays as it is for the rest of this write or
+            // of this row (a mode, the pen, what the row already holds), so the characters that follow on that row go
+            // straight to the full path instead of asking again, each of them, and being refused again. Asking less
+            // often than a run would be taken costs only the run.
+            TerminalRow? refused = null;
             while (!remaining.IsEmpty)
             {
                 // The length of the next cluster, with a fast path for ASCII that is exact rather than approximate:
@@ -312,11 +317,17 @@ namespace Ntilde.VT
                 {
                     if (IsPrintableAscii(first))
                     {
-                        int stored = TryWriteAsciiRun(remaining);
-                        if (stored > 0)
+                        TerminalRow? cursorRow = (uint)_cursorRow < (uint)_viewport.Length ? _viewport[_cursorRow] : null;
+                        if (!ReferenceEquals(cursorRow, refused))
                         {
-                            remaining = remaining.Slice(stored);
-                            continue;
+                            int stored = TryWriteAsciiRun(remaining);
+                            if (stored > 0)
+                            {
+                                remaining = remaining.Slice(stored);
+                                continue;
+                            }
+
+                            refused = cursorRow;
                         }
                     }
 
