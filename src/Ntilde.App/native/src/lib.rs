@@ -1596,8 +1596,8 @@ pub extern "C" fn pty_close(state_ptr: *mut PtyState) {
 const REAP_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Waits for a killed child, so that it leaves the process table. For up to `wait` here; a child
-/// that is not gone by then is left to a thread that waits for as long as it takes, so a close is
-/// never held up by a child that will not die - one a signal could not be sent to, say, or one
+/// that is not gone by then is left to the reaper, which waits for as long as it takes, so a close
+/// is never held up by a child that will not die - one a signal could not be sent to, say, or one
 /// stuck in the kernel - and that child is still reaped when it does.
 ///
 /// The `Child` is the only thing that waits on this pid, and it remembers the status once it has
@@ -1607,11 +1607,11 @@ fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duratio
     let deadline = std::time::Instant::now() + wait;
     let mut pause = std::time::Duration::from_millis(1);
     loop {
-        match child.try_wait() {
-            Ok(None) => {}
-            // Reaped - or an error, which leaves nothing to wait for either (ECHILD: something
-            // else has reaped it).
-            Ok(Some(_)) | Err(_) => return,
+        if reaper::is_gone(&mut child) {
+            // Every close passes here: one whose own child went at once still gets the reaper
+            // started for children an earlier close could not start it for.
+            reaper::leave(None);
+            return;
         }
         if std::time::Instant::now() >= deadline {
             break;
@@ -1619,13 +1619,81 @@ fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duratio
         std::thread::sleep(pause);
         pause = (pause * 2).min(std::time::Duration::from_millis(20));
     }
+    reaper::leave(Some(child));
+}
 
-    // Not joined: it ends when the child does, or with the process.
-    let _ = std::thread::Builder::new()
-        .name("PtyReap".to_string())
-        .spawn(move || {
-            let _ = child.wait();
-        });
+/// The children `pty_close` killed that were not gone when it stopped waiting, and the one thread
+/// that goes on waiting for them.
+///
+/// One thread for all of them, looking at each in turn without blocking on any: a child that
+/// never ends costs a look now and then, not a thread of its own, and does not keep the others
+/// from being reaped. The children are kept here and not in the thread, so a thread that could
+/// not be started loses none of them: the next close tries again.
+#[cfg(unix)]
+mod reaper {
+    use std::sync::{Mutex, MutexGuard};
+    use std::time::Duration;
+
+    type Child = Box<dyn portable_pty::Child + Send>;
+
+    struct Waiting {
+        children: Vec<Child>,
+        thread_running: bool,
+    }
+
+    static WAITING: Mutex<Waiting> = Mutex::new(Waiting {
+        children: Vec::new(),
+        thread_running: false,
+    });
+
+    /// The first look comes this soon after a child is left; with children that stay, the looks
+    /// thin out to one every `SLOWEST_LOOK`.
+    const FIRST_LOOK: Duration = Duration::from_millis(20);
+    const SLOWEST_LOOK: Duration = Duration::from_secs(1);
+
+    /// True once the child has been waited for. An error counts: it leaves nothing to wait for
+    /// either (ECHILD: something else has reaped it).
+    pub fn is_gone(child: &mut Child) -> bool {
+        !matches!(child.try_wait(), Ok(None))
+    }
+
+    /// Leaves `child` to be waited for, and starts the thread if children are waiting without one.
+    pub fn leave(child: Option<Child>) {
+        let mut waiting = lock();
+        waiting.children.extend(child);
+        if !waiting.children.is_empty() && !waiting.thread_running {
+            waiting.thread_running = std::thread::Builder::new()
+                .name("PtyReap".to_string())
+                .spawn(run)
+                .is_ok();
+        }
+    }
+
+    // Not joined: it ends when the last child does, or with the process.
+    fn run() {
+        let mut pause = FIRST_LOOK;
+        loop {
+            std::thread::sleep(pause);
+            let mut waiting = lock();
+            let before = waiting.children.len();
+            waiting.children.retain_mut(|child| !is_gone(child));
+            if waiting.children.is_empty() {
+                // Under the lock, so a child left from here on finds no thread and starts one.
+                waiting.thread_running = false;
+                return;
+            }
+            pause = if waiting.children.len() < before {
+                FIRST_LOOK
+            } else {
+                (pause * 2).min(SLOWEST_LOOK)
+            };
+        }
+    }
+
+    // A panic while the lock was held leaves the list as it was: still the list.
+    fn lock() -> MutexGuard<'static, Waiting> {
+        WAITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 }
 
 #[cfg(test)]
@@ -2094,11 +2162,7 @@ mod close_kills_child_tests {
     #[cfg(unix)]
     #[test]
     fn a_child_that_outlives_the_wait_is_reaped_when_it_ends() {
-        let child = std::process::Command::new("/bin/sleep")
-            .arg("120")
-            .stdin(std::process::Stdio::null())
-            .spawn()
-            .expect("spawn sleep");
+        let child = spawn_sleep();
         let pid = child.id() as c_int;
 
         let start = std::time::Instant::now();
@@ -2118,13 +2182,59 @@ mod close_kills_child_tests {
         );
     }
 
+    /// The reaper looks at each child it holds and blocks on none, so a child that stays does not
+    /// keep one that ended from being reaped.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_stays_does_not_keep_the_others_from_being_reaped() {
+        let staying = spawn_sleep();
+        let staying_pid = staying.id() as c_int;
+        let ending = [spawn_sleep(), spawn_sleep()];
+        let ending_pids = ending.each_ref().map(|child| child.id() as c_int);
+
+        reap(Box::new(staying), std::time::Duration::ZERO);
+        for child in ending {
+            reap(Box::new(child), std::time::Duration::ZERO);
+        }
+        for pid in ending_pids {
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+        }
+        let reaped = ending_pids.map(|pid| wait_for_process_exit(pid, std::time::Duration::from_secs(5)));
+        let staying_was_alive = process_is_alive(staying_pid);
+
+        unsafe { libc::kill(staying_pid, libc::SIGKILL) };
+        assert_eq!(reaped, [true, true], "a child that ended was not reaped while another stayed");
+        assert!(staying_was_alive, "the child that was meant to stay ended");
+        assert!(
+            wait_for_process_exit(staying_pid, std::time::Duration::from_secs(5)),
+            "child pid {staying_pid} ended last and was never reaped"
+        );
+    }
+
+    #[cfg(unix)]
+    fn spawn_sleep() -> std::process::Child {
+        std::process::Command::new("/bin/sleep")
+            .arg("120")
+            .stdin(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn sleep")
+    }
+
+    /// How long a test waits for its child to get ready. The child is closed before the test fails,
+    /// so a child that never does costs this long and not its own 120 s.
+    #[cfg(unix)]
+    const READY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
     /// Returns once the child has written and become the `sleep` it execs.
     #[cfg(unix)]
     fn wait_for_unread_output(state: *mut PtyState) {
         let master = unsafe { (*state).master_fd };
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + READY_WAIT;
         while bytes_waiting(master) == 0 {
-            assert!(std::time::Instant::now() < deadline, "the child wrote nothing");
+            if std::time::Instant::now() >= deadline {
+                pty_close(state);
+                panic!("the child wrote nothing in {READY_WAIT:?}");
+            }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -2140,13 +2250,28 @@ mod close_kills_child_tests {
         state
     }
 
+    /// Reads until the child has written `marker`. It reads only what the master already holds, so
+    /// it never sits in a read the child may not answer.
     #[cfg(unix)]
     fn read_until(state: *mut PtyState, marker: &str) {
+        let master = unsafe { (*state).master_fd };
+        let deadline = std::time::Instant::now() + READY_WAIT;
         let mut seen = String::new();
         let mut buf = [0u8; 256];
         while !seen.contains(marker) {
+            if std::time::Instant::now() >= deadline {
+                pty_close(state);
+                panic!("the child did not write {marker:?} in {READY_WAIT:?}: {seen:?}");
+            }
+            if bytes_waiting(master) == 0 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                continue;
+            }
             let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
-            assert!(rc > 0, "the child ended before writing {marker:?}: {seen:?}");
+            if rc <= 0 {
+                pty_close(state);
+                panic!("the child ended before writing {marker:?}: {seen:?}");
+            }
             seen.push_str(&String::from_utf8_lossy(&buf[..rc as usize]));
         }
     }
