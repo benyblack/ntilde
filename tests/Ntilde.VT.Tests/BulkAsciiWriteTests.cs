@@ -80,8 +80,9 @@ public class BulkAsciiWriteTests
     [Fact]
     public void CharacterBeforeACombiningMark_IsLeftToSegmentation()
     {
-        // "e" + U+0301 is one cluster. The run must stop before the "e", or it would be stored alone and the mark
-        // attached afterwards, by a different route than the one a single flush takes.
+        // "e" + U+0301 is one cluster. The "e" must not be stored alone and the mark attached afterwards, by a
+        // different route than the one a single flush takes: text that runs on into a character outside ASCII is
+        // left to the flush whole.
         byte[] bytes = Encoding.UTF8.GetBytes("abcéfg");
         AssertSameAsPerCharacterPath("combining mark", bytes, cols: 20, rows: 3, chunk: 4096);
 
@@ -89,6 +90,38 @@ public class BulkAsciiWriteTests
         new AnsiParser(buffer).ProcessBytes(bytes);
         Assert.Equal("é", buffer.ViewportRows[0].GetExtendedText(3));
         Assert.Equal('f', buffer.ViewportRows[0].Cells[4].Character);
+    }
+
+    [Theory]
+    [InlineData("12345678é")]
+    [InlineData("12345678")]
+    [InlineData("1234567\r\n8é")]
+    public void ClickablePromptAboveAScrollingRegion_StaysClickable(string text)
+    {
+        // The prompt's clickable rows are extended once, at the end of a write. A run handed over in two writes
+        // extended them into the scrolling region before the rest of the text scrolled it, and the scroll then
+        // dropped the prompt; the per-character path, which makes one write of a flush, kept it.
+        byte[] bytes = Encoding.UTF8.GetBytes("\x1b]133;A;click_events=1\x07\x1b[2;3r\x1b[2;1H" + text);
+        AssertSameAsPerCharacterPath("clickable prompt", bytes, cols: 4, rows: 4, chunk: 4096);
+    }
+
+    [Theory]
+    [InlineData(1024)]
+    [InlineData(1025)]
+    [InlineData(5000)]
+    [InlineData(16 * 1024)]
+    [InlineData(16 * 1024 + 1)]
+    [InlineData(40_000)]
+    public void LongRun_IsOneWriteWhateverItsLength(int length)
+    {
+        // Past the parser's first buffer, and past the longest run it takes at all: the same state either way, with
+        // a clickable prompt above a scrolling region to show a run that reached the buffer in pieces.
+        var text = new StringBuilder("\x1b]133;A;click_events=1\x07\x1b[2;3r\x1b[2;1H");
+        for (int i = 0; i < length; i++) text.Append((char)('!' + i % 90));
+        // Nothing after the run: a line feed would scroll the region once more and drop the prompt on both paths.
+        byte[] bytes = Encoding.ASCII.GetBytes(text.ToString());
+        AssertSameAsPerCharacterPath($"run of {length}", bytes, cols: 7, rows: 4, chunk: bytes.Length);
+        AssertSameAsPerCharacterPath($"run of {length}, wide", bytes, cols: 120, rows: 40, chunk: bytes.Length);
     }
 
     [Fact]
@@ -146,6 +179,13 @@ public class BulkAsciiWriteTests
             Assert.True(expected.WrittenColumns == actual.WrittenColumns, $"{where} row {row} written columns: {expected.WrittenColumns} vs {actual.WrittenColumns}");
             Assert.True(expected.WrappedColumns == actual.WrappedColumns, $"{where} row {row} wrapped columns: {expected.WrappedColumns} vs {actual.WrappedColumns}");
             Assert.True(expected.IsWrapped == actual.IsWrapped, $"{where} row {row} wrap bit");
+
+            // Which rows a click reaches the shell's prompt on (OSC 133 click_events): kept beside the marks, and
+            // moved by the end of each write, so it shows a run that was handed over in more pieces than a flush.
+            bool expectedClick = expectedBuffer.TryGetPromptClickRow(row, out int expectedWireRow, out _);
+            bool actualClick = actualBuffer.TryGetPromptClickRow(row, out int actualWireRow, out _);
+            Assert.True(expectedClick == actualClick && expectedWireRow == actualWireRow,
+                $"{where} row {row} prompt click: {expectedClick}/{expectedWireRow} vs {actualClick}/{actualWireRow}");
         }
     }
 
@@ -194,6 +234,7 @@ public class BulkAsciiWriteTests
         "\x1b]133;C\x07", "\x1b]133;D;0\x07", "\x1b]66;s=2;hi\x07", "\x1b]66;w=2;x\x07", "\x1b%@", "\x1b%G", "\x1b[?2l", "\x1b<",
         "\x1b" + "7", "\x1b" + "8", "\x1bM", "\x1b" + "D", "\x1b" + "E", "\x1b" + "c", "\x1b[!p", "\x1b[?45h", "\x1b[?45l", "\x1b[20h", "\x1b[20l",
         "\x1b[1?J", "\x1b[?5h", "\x1b[?2026h", "\x1b[?2026l", "\x1b[?25l", "\x1b[?25h",
+        "\x1b]133;A;click_events=1\x07", "\x1b]133;A;click_events=2\x07", "\x1b]133;A;k=s\x07", "\x1b]133;A;click_events=1\x07",
     };
 
     private static byte[] RandomStream(Random rng, int tokens)
