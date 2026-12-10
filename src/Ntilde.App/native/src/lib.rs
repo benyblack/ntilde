@@ -1136,6 +1136,11 @@ fn pty_spawn_impl(
         master_fd,
     };
 
+    // The thread that waits for a child pty_close could not wait out. Started with the first
+    // session and not when a close first needs it, so that it is there by then.
+    #[cfg(unix)]
+    reaper::start();
+
     Arc::into_raw(Arc::new(state)) as *mut PtyState
 }
 
@@ -1608,9 +1613,6 @@ fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duratio
     let mut pause = std::time::Duration::from_millis(1);
     loop {
         if reaper::is_gone(&mut child) {
-            // Every close passes here: one whose own child went at once still gets the reaper
-            // started for children an earlier close could not start it for.
-            reaper::leave(None);
             return;
         }
         if std::time::Instant::now() >= deadline {
@@ -1619,7 +1621,7 @@ fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duratio
         std::thread::sleep(pause);
         pause = (pause * 2).min(std::time::Duration::from_millis(20));
     }
-    reaper::leave(Some(child));
+    reaper::leave(child);
 }
 
 /// The children `pty_close` killed that were not gone when it stopped waiting, and the one thread
@@ -1628,23 +1630,28 @@ fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duratio
 /// One thread for all of them, looking at each in turn without blocking on any: a child that
 /// never ends costs a look now and then, not a thread of its own, and does not keep the others
 /// from being reaped. The children are kept here and not in the thread, so a thread that could
-/// not be started loses none of them: the next close tries again.
+/// not be started loses none of them. It is started with the first session, stays for the life of
+/// the process, and sleeps while it holds no child; if it could not be started then, every later
+/// session and every child left here tries again.
 #[cfg(unix)]
 mod reaper {
-    use std::sync::{Mutex, MutexGuard};
+    use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
     use std::time::Duration;
 
     type Child = Box<dyn portable_pty::Child + Send>;
 
     struct Waiting {
         children: Vec<Child>,
-        thread_running: bool,
+        thread_started: bool,
     }
 
     static WAITING: Mutex<Waiting> = Mutex::new(Waiting {
         children: Vec::new(),
-        thread_running: false,
+        thread_started: false,
     });
+
+    /// Signalled when a child is left, which ends the thread's sleep.
+    static CHILD_LEFT: Condvar = Condvar::new();
 
     /// The first look comes this soon after a child is left; with children that stay, the looks
     /// thin out to one every `SLOWEST_LOOK`.
@@ -1657,32 +1664,50 @@ mod reaper {
         !matches!(child.try_wait(), Ok(None))
     }
 
-    /// Leaves `child` to be waited for, and starts the thread if children are waiting without one.
-    pub fn leave(child: Option<Child>) {
+    /// Starts the thread, unless it is running.
+    pub fn start() {
+        start_thread(&mut lock());
+    }
+
+    /// Leaves `child` to be waited for.
+    pub fn leave(child: Child) {
         let mut waiting = lock();
-        waiting.children.extend(child);
-        if !waiting.children.is_empty() && !waiting.thread_running {
-            waiting.thread_running = std::thread::Builder::new()
+        waiting.children.push(child);
+        start_thread(&mut waiting);
+        CHILD_LEFT.notify_one();
+    }
+
+    fn start_thread(waiting: &mut Waiting) {
+        if !waiting.thread_started {
+            waiting.thread_started = std::thread::Builder::new()
                 .name("PtyReap".to_string())
                 .spawn(run)
                 .is_ok();
         }
     }
 
-    // Not joined: it ends when the last child does, or with the process.
+    // Never joined, and never ends: it sleeps while there is no child to wait for.
     fn run() {
+        let mut waiting = lock();
         let mut pause = FIRST_LOOK;
         loop {
-            std::thread::sleep(pause);
-            let mut waiting = lock();
-            let before = waiting.children.len();
-            waiting.children.retain_mut(|child| !is_gone(child));
             if waiting.children.is_empty() {
-                // Under the lock, so a child left from here on finds no thread and starts one.
-                waiting.thread_running = false;
-                return;
+                waiting = CHILD_LEFT.wait(waiting).unwrap_or_else(PoisonError::into_inner);
+                pause = FIRST_LOOK;
+                continue;
             }
-            pause = if waiting.children.len() < before {
+
+            let held = waiting.children.len();
+            waiting = CHILD_LEFT
+                .wait_timeout(waiting, pause)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+            let arrived = waiting.children.len() > held;
+            let held = waiting.children.len();
+            waiting.children.retain_mut(|child| !is_gone(child));
+
+            // Soon again while children come and go; less and less often for ones that stay.
+            pause = if arrived || waiting.children.len() < held {
                 FIRST_LOOK
             } else {
                 (pause * 2).min(SLOWEST_LOOK)
@@ -1692,7 +1717,7 @@ mod reaper {
 
     // A panic while the lock was held leaves the list as it was: still the list.
     fn lock() -> MutexGuard<'static, Waiting> {
-        WAITING.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        WAITING.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -2165,16 +2190,15 @@ mod close_kills_child_tests {
         let child = spawn_sleep();
         let pid = child.id() as c_int;
 
-        let start = std::time::Instant::now();
+        let stalled = kill_if_stalled(&[pid]);
         reap(Box::new(child), std::time::Duration::from_millis(50));
-        let waited = start.elapsed();
         let alive_after_the_wait = process_is_alive(pid);
+        drop(stalled);
 
         unsafe { libc::kill(pid, libc::SIGKILL) };
-        assert!(alive_after_the_wait, "the child was meant to outlive the wait");
         assert!(
-            waited < std::time::Duration::from_secs(5),
-            "reap waited {waited:?} for a child that was not going to end"
+            alive_after_the_wait,
+            "reap did not return until the child was gone: it is meant to stop waiting"
         );
         assert!(
             wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
@@ -2192,10 +2216,12 @@ mod close_kills_child_tests {
         let ending = [spawn_sleep(), spawn_sleep()];
         let ending_pids = ending.each_ref().map(|child| child.id() as c_int);
 
+        let stalled = kill_if_stalled(&[staying_pid, ending_pids[0], ending_pids[1]]);
         reap(Box::new(staying), std::time::Duration::ZERO);
         for child in ending {
             reap(Box::new(child), std::time::Duration::ZERO);
         }
+        drop(stalled);
         for pid in ending_pids {
             unsafe { libc::kill(pid, libc::SIGKILL) };
         }
@@ -2209,6 +2235,23 @@ mod close_kills_child_tests {
             wait_for_process_exit(staying_pid, std::time::Duration::from_secs(5)),
             "child pid {staying_pid} ended last and was never reaped"
         );
+    }
+
+    /// Kills `pids` after 5 s, unless what it returns is dropped first. For a `reap` that waits for
+    /// its child after all: the test then fails in those 5 s and not in the child's own 120.
+    #[cfg(unix)]
+    fn kill_if_stalled(pids: &[c_int]) -> std::sync::mpsc::Sender<()> {
+        let pids = pids.to_vec();
+        let (not_stalled, stalled) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let timed_out = std::sync::mpsc::RecvTimeoutError::Timeout;
+            if stalled.recv_timeout(std::time::Duration::from_secs(5)) == Err(timed_out) {
+                for pid in pids {
+                    unsafe { libc::kill(pid, libc::SIGKILL) };
+                }
+            }
+        });
+        not_stalled
     }
 
     #[cfg(unix)]
