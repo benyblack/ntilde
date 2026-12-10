@@ -559,6 +559,34 @@ namespace Ntilde.Controls
         }
 
         /// <summary>
+        /// Brings the pane's working directory to the one the daemon's stream last reported after a restore, as the OSC 7
+        /// callback would have (the snapshot stands in for the bytes that carried the report).
+        /// </summary>
+        /// <remarks>
+        /// UI-thread state, like the title: every directory the parser reported before this restore was posted before it,
+        /// and every later one is posted after. Not after the pane has let go of the session (a reconnect): the next one
+        /// says its own. A directory the pane already shows is not announced again. Command Assist's lifecycle tracker
+        /// is not told: it learns the directory from the next report, as before.
+        /// </remarks>
+        internal void ApplyRestoredWorkingDirectory(MuxClientSession source, TerminalStateSnapshot snapshot)
+        {
+            try
+            {
+                // The bound the daemon keeps, applied to what a peer sent.
+                if (snapshot.WorkingDirectory is not { Length: > 0 and <= HeadlessTerminalSession.MaxSnapshotDirectoryChars } cwd) return;
+                this.Dispatcher.Post(() =>
+                {
+                    if (!IsCurrentMux(source) || string.Equals(CurrentWorkingDirectory, cwd, StringComparison.Ordinal)) return;
+                    HandleWorkingDirectoryChanged(cwd);
+                });
+            }
+            catch (Exception ex)
+            {
+                TerminalLogger.Log($"[TerminalPane] applying the restored working directory for {source.Id} failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Delivery thread (MuxClientRead). Restores here, under the buffer's own lock - never
         /// marshalled to the UI thread and never blocking, because a cancelled attach can be waiting
         /// on this handler. Internal for tests.
@@ -594,6 +622,7 @@ namespace Ntilde.Controls
             // The snapshot stands in for bytes this pane's parser did not see (all of them on an attach, the skipped
             // stretch on a resync): the title its callback would have set is brought to where the daemon's parser is.
             ApplyRestoredTitle(source, snapshot);
+            ApplyRestoredWorkingDirectory(source, snapshot);
 
             this.Dispatcher.Post(() =>
             {

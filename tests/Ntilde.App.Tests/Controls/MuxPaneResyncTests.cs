@@ -166,6 +166,83 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_resync_brings_the_working_directory_to_where_the_daemon_is()
+    {
+        MuxClientSession s = StartPane();
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+
+        // What the pane parses itself: a directory.
+        Emit(s.Id, "\u001b]7;file://localhost/srv/before\u0007");
+        Settle(s.Id);
+        string before = _pane!.CurrentWorkingDirectory!;
+        Assert.Equal(m.Cwd, before);
+
+        // What it never parses: a new one.
+        FloodThenEmitUnseen(s.Id, "\u001b]7;file://localhost/srv/after\u0007\r\n");
+        ReleaseAndSettle(s);
+
+        Assert.NotEqual(before, m.Cwd);
+        PumpUntil(() => _pane.CurrentWorkingDirectory == m.Cwd, "the pane's directory followed the daemon");
+
+        // And the stream goes on from there.
+        Emit(s.Id, "\u001b]7;file://localhost/srv/and-on\u0007");
+        Settle(s.Id);
+        PumpUntil(() => _pane.CurrentWorkingDirectory is { } cwd && cwd.EndsWith("and-on", StringComparison.Ordinal), "the pane's own parser went on");
+    }
+
+    [AvaloniaFact]
+    public void A_restored_directory_is_not_applied_to_a_pane_that_does_not_have_that_session()
+    {
+        MuxClientSession first = StartPane();
+        TerminalPane firstPane = _pane!;
+        try
+        {
+            MuxClientSession other = StartPane(); // another pane's session: what a reconnect leaves an old delivery holding
+            firstPane.Parser!.Process("\u001b]7;file://localhost/srv/mine\u0007");
+            PumpUntil(() => firstPane.CurrentWorkingDirectory is { } cwd && cwd.EndsWith("mine", StringComparison.Ordinal), "the pane's own directory");
+            string mine = firstPane.CurrentWorkingDirectory!;
+
+            firstPane.ApplyRestoredWorkingDirectory(other, new TerminalStateSnapshot { WorkingDirectory = "/srv/not-mine" });
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(mine, firstPane.CurrentWorkingDirectory);
+
+            firstPane.ApplyRestoredWorkingDirectory(first, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
+            PumpUntil(() => firstPane.CurrentWorkingDirectory == "/srv/restored", "its own session's directory is applied");
+        }
+        finally
+        {
+            firstPane.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_restored_directory_is_bounded_and_one_the_pane_shows_is_not_announced_again()
+    {
+        MuxClientSession s = StartPane();
+        var announced = new List<string>();
+        _pane!.WorkingDirectoryChanged += (_, cwd) => announced.Add(cwd);
+
+        // Longer than a daemon carries: what a peer sent is not taken.
+        _pane.ApplyRestoredWorkingDirectory(s, new TerminalStateSnapshot { WorkingDirectory = "/" + new string('d', HeadlessTerminalSession.MaxSnapshotDirectoryChars) });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(announced);
+
+        string atLimit = "/" + new string('d', HeadlessTerminalSession.MaxSnapshotDirectoryChars - 1);
+        _pane.ApplyRestoredWorkingDirectory(s, new TerminalStateSnapshot { WorkingDirectory = atLimit });
+        PumpUntil(() => _pane.CurrentWorkingDirectory == atLimit, "a directory at the limit is applied");
+
+        // The same again (a resync where the directory did not change): no second announcement.
+        _pane.ApplyRestoredWorkingDirectory(s, new TerminalStateSnapshot { WorkingDirectory = atLimit });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([atLimit], announced);
+
+        // None in the snapshot (never reported, or shed to fit): the pane keeps its own.
+        _pane.ApplyRestoredWorkingDirectory(s, new TerminalStateSnapshot());
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(atLimit, _pane.CurrentWorkingDirectory);
+    }
+
+    [AvaloniaFact]
     public void A_reattach_restores_the_title_the_shell_set_meanwhile()
     {
         _pane = new TerminalPane();
@@ -184,7 +261,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         PumpUntil(() => MuxTestText.VisibleText(_pane.Buffer!).Contains("[Multiplexer disconnected]"), "the disconnect banner appeared");
 
         // The shell goes on in the daemon while no window follows it.
-        Emit(first.Id, "\u001b]2;while away\u0007");
+        Emit(first.Id, "\u001b]2;while away\u0007\u001b]7;file://localhost/srv/while-away\u0007");
 
         _pane.TermView.Focus();
         _window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
@@ -192,6 +269,7 @@ public sealed class MuxPaneResyncTests : IDisposable
         var again = Assert.IsType<MuxClientSession>(_pane.Session);
         Assert.Equal(first.Id, again.Id);
         PumpUntil(() => again.IsAttached && _pane.CurrentOscTitle == "while away", "the reattach restored the title");
+        PumpUntil(() => _pane.CurrentWorkingDirectory == _mux.Mux(first.Id).Cwd, "the reattach restored the directory");
     }
 
     [AvaloniaFact]

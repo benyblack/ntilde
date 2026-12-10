@@ -240,11 +240,22 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   needed because the parser's title is empty both for no request and for an explicitly empty one: a pane
   that finds a shell which never asked for a title has none (unset), not an empty one; a snapshot from a
   daemon that does not say, with an empty title, is ambiguous, and the pane's stays.
-  **What it does not bring in step:** the working directory, the tracked OSC 133 marks and the prompt (the
-  buffer's import still clears the marks, so a prompt whose marks fell in the skipped output has no Command
-  Assist until the next prompt), and the lifecycle marks in skipped output. They are separate work (PR
-  "Restore a mux pane's working directory, tracked marks and prompt after a resync"), which needs a way to
-  bind a restore to its session that does not hold a lock across the write.
+  The working directory the stream last reported (OSC 7) is carried the same way (`cwd`, additive, added
+  2026-12-10), taken on the parse thread with the rest, and applied by the pane right after the restore
+  (`TerminalPane.ApplyRestoredWorkingDirectory`: a UI-thread post, like the title, dropped if the pane has
+  let go of that session by then, and not announced again when the pane already shows it). Only a
+  directory the stream reported: a restored session's is seeded with its starting directory, which a pane
+  that parsed the stream would never have been told. It is bounded (4096 characters, on both ends), is
+  not in a `readScreen` capture (whose reply carries the directory itself), and is dropped, never the rows,
+  when it alone is what pushes a snapshot over its limit (one extra serialization, and none when the rows
+  alone are over). Command Assist's lifecycle tracker is not told: it learns the directory from the next
+  report.
+  **What it does not bring in step:** the tracked OSC 133 marks and the prompt (the buffer's import still
+  clears the marks, so a prompt whose marks fell in the skipped output has no Command Assist until the next
+  prompt), and the lifecycle marks in skipped output. A design that carried the marks, the prompt-part
+  anchor and the command-text state in the snapshot (PRs #1181, #1185) was set aside after review kept
+  finding states at the cut where a restored pane would differ from one that parsed the stream: each is
+  derived state, and the pane and the daemon have to agree on it at every point the snapshot can land.
   **Known limits.** (1) *Scrollback past the attach's row count.* The window's scrollback after a
   resync, as after an attach, is at most the attach's row count (`MaxAttachScrollbackRows`, 20 000
   by default), so a pane that keeps more history than that has less than the daemon does. Keeping
@@ -260,8 +271,7 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   text-sizing rectangles, tracked marks, the render row cache and the selection all number rows
   from its front. It would serve a plain attach as well, which has the same limit. (2) *State and
   effects of the skipped output the restore does not bring:* snapshot import clears OSC 133 marks, so
-  a prompt whose marks fell in the skipped output has no Command Assist until the next prompt; the
-  working directory stays as it was until the stream reports one; and a bell, a desktop notification
+  a prompt whose marks fell in the skipped output has no Command Assist until the next prompt; and a bell, a desktop notification
   (OSC 9/99/777), an OSC 52 clipboard write and a progress report (OSC 9;4) do not happen in the
   window. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
