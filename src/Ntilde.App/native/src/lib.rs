@@ -1368,8 +1368,19 @@ pub extern "C" fn pty_get_pid(state_ptr: *mut PtyState) -> c_int {
 /// never noticed a shell exiting - it only noticed the host *crashing* (#313). The
 /// caller polls this instead, so a clean `exit` and a killed shell are both seen,
 /// with the shell's real status rather than an assumed 0.
+///
+/// # Safety
+///
+/// `state_ptr` must be null or a live pointer returned by `pty_spawn`, `pty_spawn_with_envs` or
+/// `pty_create` that has not yet been passed to `pty_close`. `out_code` must be null or point to
+/// a writable `c_int`; it is written only when 1 is returned. Either pointer being null returns
+/// -1 without dereferencing.
+/// The managed caller (`RustPtySession`) meets this through its `PtySafeHandle` and an `out int`.
 #[unsafe(no_mangle)]
-pub extern "C" fn pty_try_get_exit_code(state_ptr: *mut PtyState, out_code: *mut c_int) -> c_int {
+pub unsafe extern "C" fn pty_try_get_exit_code(
+    state_ptr: *mut PtyState,
+    out_code: *mut c_int,
+) -> c_int {
     ffi_guard(-1, || {
         if state_ptr.is_null() || out_code.is_null() {
             return -1;
@@ -1597,7 +1608,8 @@ mod child_exit_tests {
         // rather than "the status was 1 all along".
         let mut code: c_int = i32::MIN;
         assert_eq!(
-            pty_try_get_exit_code(state, &mut code),
+            // SAFETY: `state` is live (spawned above, closed at the end) and `code` is a local.
+            unsafe { pty_try_get_exit_code(state, &mut code) },
             0,
             "a freshly spawned shell must report as running"
         );
@@ -1629,7 +1641,8 @@ mod child_exit_tests {
         let mut status = 0;
         // Generous: a cold shell on a loaded CI box takes a while to start, read and exit.
         for _ in 0..300 {
-            status = pty_try_get_exit_code(state, &mut code);
+            // SAFETY: as above.
+            status = unsafe { pty_try_get_exit_code(state, &mut code) };
             if status == 1 {
                 break;
             }
@@ -1642,7 +1655,8 @@ mod child_exit_tests {
 
         // Idempotent: the watcher may poll again before the managed side tears down.
         let mut again: c_int = i32::MIN;
-        assert_eq!(pty_try_get_exit_code(state, &mut again), 1);
+        // SAFETY: as above.
+        assert_eq!(unsafe { pty_try_get_exit_code(state, &mut again) }, 1);
         assert_eq!(again, 3);
 
         // The pipe outlives the shell (that is the whole point), so the reader has to be
@@ -1655,7 +1669,11 @@ mod child_exit_tests {
     #[test]
     fn rejects_null_arguments() {
         let mut code: c_int = 0;
-        assert_eq!(pty_try_get_exit_code(std::ptr::null_mut(), &mut code), -1);
+        // SAFETY: a null state is part of the contract and is rejected before any dereference.
+        assert_eq!(
+            unsafe { pty_try_get_exit_code(std::ptr::null_mut(), &mut code) },
+            -1
+        );
 
         // A live state with a null out-pointer must not be written through.
         #[cfg(windows)]
@@ -1665,7 +1683,11 @@ mod child_exit_tests {
         let cmd_c = CString::new(cmd).unwrap();
         let state = pty_spawn(cmd_c.as_ptr(), std::ptr::null(), std::ptr::null(), 80, 24);
         assert!(!state.is_null());
-        assert_eq!(pty_try_get_exit_code(state, std::ptr::null_mut()), -1);
+        // SAFETY: `state` is live; a null out-pointer is rejected before any write.
+        assert_eq!(
+            unsafe { pty_try_get_exit_code(state, std::ptr::null_mut()) },
+            -1
+        );
         pty_close(state);
     }
 

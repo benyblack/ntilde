@@ -387,13 +387,25 @@ public sealed class TerminalViewKeyHandlingTests
         Assert.Equal(18, hint.Value.CellHeight);
     }
 
+    /// <remarks>
+    /// The test plays the shell: it moves the cursor with <c>SetCursorPosition</c> and reads the hint
+    /// back, so it has to be the buffer's only writer. The view's first arrange fires
+    /// <c>TermView.Ready</c>, which starts a session from <see cref="TerminalPane.SessionFactory"/>; left at its default
+    /// that is a real shell, whose output the PTY reader thread parses straight into the same
+    /// buffer. ConPTY's first repaint homes the cursor, and when it landed between a
+    /// <c>SetCursorPosition</c> and the read the hint came back at row 0 (Windows assist lane,
+    /// 2026-12-09). A fake session that never writes keeps the pane's session wiring and leaves
+    /// the cursor to the test.
+    /// </remarks>
     [AvaloniaFact]
     public void PromptHintAndPaneAnchorLayout_WhenCursorRowOrMetricsChange_UpdateWithoutBufferMutation()
     {
+        var session = new Ntilde.Tests.Controls.FakeTerminalSession();
         using var pane = new TerminalPane
         {
             Width = 900,
-            Height = 500
+            Height = 500,
+            SessionFactory = new Ntilde.Tests.Controls.RecordingSessionFactory(session)
         };
         pane.CommandAssistServices = TestCommandAssistServices.Instance;
         var settings = new TerminalSettings(); // constructed, not Load() - see #232
@@ -408,6 +420,7 @@ public sealed class TerminalViewKeyHandlingTests
         Assert.NotNull(pane.Buffer);
         view.Measure(new Avalonia.Size(900, 478));
         view.Arrange(new Avalonia.Rect(0, 0, 900, 478));
+        Assert.Same(session, pane.Session); // the view's first size fired Ready: no real shell is writing into the buffer
 
         view.SetMetricsForTest(10, 18);
         pane.Buffer.SetCursorPosition(0, 5);

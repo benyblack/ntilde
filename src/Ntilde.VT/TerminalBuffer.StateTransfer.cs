@@ -1766,7 +1766,7 @@ namespace Ntilde.VT
         private static List<KeyValuePair<int, T>> SortedEntries<T>(SmallMap<T> map) where T : class
         {
             var entries = new List<KeyValuePair<int, T>>(map.Count);
-            map.ForEach((col, value) => entries.Add(new KeyValuePair<int, T>(col, value)));
+            map.CopyTo(entries);
             entries.Sort(static (x, y) => x.Key.CompareTo(y.Key));
             return entries;
         }
