@@ -793,30 +793,6 @@ fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Re
     }
 }
 
-/// Whether a read of `fd` would return at once. Not a byte count (`bytes_waiting`): on macOS
-/// `FIONREAD` on a pty master counts the tty's input queue, not what the master can read, and
-/// `TIOCOUTQ` also counts output that flow control is holding back.
-#[cfg(all(unix, not(target_os = "macos")))]
-fn readable_now(fd: std::os::fd::RawFd) -> bool {
-    let mut fds = [libc::pollfd { fd, events: libc::POLLIN, revents: 0 }];
-    unsafe { libc::poll(fds.as_mut_ptr(), 1, 0) > 0 }
-}
-
-/// macOS: `select`, as in `wait_for_read`; a descriptor past its range is never topped up.
-#[cfg(target_os = "macos")]
-fn readable_now(fd: std::os::fd::RawFd) -> bool {
-    if fd >= libc::FD_SETSIZE as c_int {
-        return false;
-    }
-    let mut readable: libc::fd_set = unsafe { std::mem::zeroed() };
-    let mut now = libc::timeval { tv_sec: 0, tv_usec: 0 };
-    unsafe {
-        libc::FD_ZERO(&mut readable);
-        libc::FD_SET(fd, &mut readable);
-        libc::select(fd + 1, &mut readable, std::ptr::null_mut(), std::ptr::null_mut(), &mut now) > 0
-    }
-}
-
 /// How long a read that already holds bytes waits for the next ones before it returns.
 #[cfg(unix)]
 const TOP_UP_GAP: std::time::Duration = std::time::Duration::from_micros(30);
@@ -824,6 +800,20 @@ const TOP_UP_GAP: std::time::Duration = std::time::Duration::from_micros(30);
 /// The longest a read keeps gathering after its first bytes, whatever keeps arriving.
 #[cfg(unix)]
 const TOP_UP_LIMIT: std::time::Duration = std::time::Duration::from_micros(500);
+
+/// Puts the master's flags back when a top-up ends, however it ends.
+#[cfg(unix)]
+struct RestoreFlags {
+    fd: std::os::fd::RawFd,
+    flags: c_int,
+}
+
+#[cfg(unix)]
+impl Drop for RestoreFlags {
+    fn drop(&mut self) {
+        unsafe { libc::fcntl(self.fd, libc::F_SETFL, self.flags) };
+    }
+}
 
 /// After a read took `filled` bytes, keeps taking what the master has until `buf` is full, nothing
 /// has arrived for `TOP_UP_GAP`, `TOP_UP_LIMIT` has passed, or the read is cancelled. Returns the new
@@ -835,27 +825,44 @@ const TOP_UP_LIMIT: std::time::Duration = std::time::Duration::from_micros(500);
 /// parsing, set the ceiling on throughput. Waiting here for the refill costs a keystroke's echo at
 /// most `TOP_UP_GAP`, and a steady trickle at most `TOP_UP_LIMIT`.
 ///
-/// Never blocks: it reads only when the master is readable (`readable_now`). An error or EOF met
-/// while gathering is left for the next read to report; the bytes already taken are returned first.
+/// Never blocks, and so never holds back the bytes already taken: its reads are non-blocking. Asking
+/// first whether the master is readable would not do. Output can be stopped or flushed between the
+/// answer and the read (a job that stops the terminal, an interrupt that discards what is waiting),
+/// and a blocking read would then sit on those bytes until more output came (`read_without_blocking`
+/// has the same reason).
+///
+/// The master's flags are the writer's too, and a write that began while they say non-blocking
+/// would fail where it should wait for room - a paste into a busy terminal would lose text. So the
+/// flags change only while this holds `writer`, the lock every write holds from start to end: no
+/// write is in flight when they change and none begins until they are back. With a write in flight
+/// there is no top-up; the bytes in hand go back as they are.
+///
+/// An error or EOF met while gathering is left for the next read to report; the bytes already taken
+/// are returned first.
 #[cfg(unix)]
-fn top_up(
+fn top_up<W: ?Sized>(
     master: std::os::fd::RawFd,
     cancel: &CancelPipe,
+    writer: &Mutex<W>,
     reader: &mut dyn Read,
     buf: &mut [u8],
     mut filled: usize,
 ) -> usize {
+    if filled >= buf.len() {
+        return filled;
+    }
+    let Ok(_no_write_begins) = writer.try_lock() else {
+        return filled;
+    };
+    let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
+    if flags < 0 || unsafe { libc::fcntl(master, libc::F_SETFL, flags | libc::O_NONBLOCK) } != 0 {
+        return filled;
+    }
+    let _restore = RestoreFlags { fd: master, flags };
+
     let started = std::time::Instant::now();
     let mut last = started;
     while filled < buf.len() && cancel.allowance().is_none() {
-        if !readable_now(master) {
-            let now = std::time::Instant::now();
-            if now.duration_since(last) >= TOP_UP_GAP || now.duration_since(started) >= TOP_UP_LIMIT {
-                break;
-            }
-            std::hint::spin_loop();
-            continue;
-        }
         match reader.read(&mut buf[filled..]) {
             Ok(n) if n > 0 => {
                 filled += n;
@@ -863,6 +870,13 @@ fn top_up(
                 if last.duration_since(started) >= TOP_UP_LIMIT {
                     break;
                 }
+            }
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted) => {
+                let now = std::time::Instant::now();
+                if now.duration_since(last) >= TOP_UP_GAP || now.duration_since(started) >= TOP_UP_LIMIT {
+                    break;
+                }
+                std::hint::spin_loop();
             }
             _ => break,
         }
@@ -1296,7 +1310,7 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     let n = if counted || n == 0 {
                         n
                     } else {
-                        top_up(state.master_fd, &state.cancel, &mut *reader, buf, n)
+                        top_up(state.master_fd, &state.cancel, &state.writer, &mut *reader, buf, n)
                     };
                     n as c_int
                 }
@@ -2488,7 +2502,7 @@ mod top_up_tests {
     use super::*;
     use std::os::fd::{AsRawFd, FromRawFd};
 
-    /// A pipe stands in for the master: `top_up` only asks whether it is readable and reads it.
+    /// A pipe stands in for the master: `top_up` only reads it, and changes its flags to do so.
     fn pipe() -> (std::fs::File, std::fs::File) {
         let mut fds = [0 as c_int; 2];
         assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
@@ -2503,19 +2517,28 @@ mod top_up_tests {
         waiting as usize
     }
 
+    fn is_non_blocking(fd: std::os::fd::RawFd) -> bool {
+        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+        assert!(flags >= 0);
+        flags & libc::O_NONBLOCK != 0
+    }
+
     #[test]
     fn takes_what_is_waiting_and_returns_when_nothing_follows() {
         let _guard = handle_test_lock();
         let (mut read_end, mut write_end) = pipe();
         let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
         write_end.write_all(b"second").unwrap();
 
         let mut buf = [0u8; 64];
         buf[..5].copy_from_slice(b"first");
         let fd = read_end.as_raw_fd();
-        let filled = top_up(fd, &cancel, &mut read_end, &mut buf, 5);
+        // The write end stays open, so a blocking read of the emptied pipe would not come back.
+        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
 
         assert_eq!(&buf[..filled], b"firstsecond");
+        assert!(!is_non_blocking(fd), "the master blocks again once the top-up is over");
     }
 
     #[test]
@@ -2523,15 +2546,17 @@ mod top_up_tests {
         let _guard = handle_test_lock();
         let (mut read_end, mut write_end) = pipe();
         let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
         write_end.write_all(b"0123456789").unwrap();
 
         let mut buf = [0u8; 8];
         buf[..5].copy_from_slice(b"first");
         let fd = read_end.as_raw_fd();
-        let filled = top_up(fd, &cancel, &mut read_end, &mut buf, 5);
+        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
 
         assert_eq!(&buf[..filled], b"first012");
         assert_eq!(left_in_pipe(fd), 7, "what did not fit stays for the next read");
+        assert!(!is_non_blocking(fd));
     }
 
     #[test]
@@ -2539,15 +2564,17 @@ mod top_up_tests {
         let _guard = handle_test_lock();
         let (mut read_end, mut write_end) = pipe();
         let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
         write_end.write_all(b"late").unwrap();
         cancel.cancel(0);
 
         let mut buf = [0u8; 64];
         let fd = read_end.as_raw_fd();
-        let filled = top_up(fd, &cancel, &mut read_end, &mut buf, 5);
+        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
 
         assert_eq!(filled, 5, "a cancelled read drains only its allowance, which pty_read counts");
         assert_eq!(left_in_pipe(fd), 4);
+        assert!(!is_non_blocking(fd));
     }
 
     #[test]
@@ -2555,10 +2582,77 @@ mod top_up_tests {
         let _guard = handle_test_lock();
         let (mut read_end, write_end) = pipe();
         let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
         drop(write_end);
 
         let mut buf = [0u8; 64];
         let fd = read_end.as_raw_fd();
-        assert_eq!(top_up(fd, &cancel, &mut read_end, &mut buf, 5), 5);
+        assert_eq!(top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5), 5);
+        assert!(!is_non_blocking(fd));
+    }
+
+    #[test]
+    fn leaves_the_flags_alone_while_a_write_is_in_flight() {
+        let _guard = handle_test_lock();
+        let (mut read_end, mut write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
+        write_end.write_all(b"more").unwrap();
+
+        /// Fails the test if the master is non-blocking when it is read: a write in flight shares
+        /// those flags and would fail where it should wait.
+        struct ReadsOnlyWhileBlocking(std::fs::File);
+        impl Read for ReadsOnlyWhileBlocking {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                assert!(!is_non_blocking(self.0.as_raw_fd()), "the flags changed under a write");
+                self.0.read(buf)
+            }
+        }
+
+        let mut buf = [0u8; 64];
+        let fd = read_end.as_raw_fd();
+        let filled = {
+            // What pty_write holds for the length of its write.
+            let _write_in_flight = writer.lock().unwrap();
+            top_up(fd, &cancel, &writer, &mut ReadsOnlyWhileBlocking(read_end.try_clone().unwrap()), &mut buf, 5)
+        };
+
+        assert_eq!(filled, 5, "no top-up: the bytes in hand go back as they are");
+        assert!(!is_non_blocking(fd));
+        assert_eq!(left_in_pipe(fd), 4, "and what is waiting stays for the next read");
+
+        // With the write over, the same call gathers it.
+        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
+        assert_eq!(&buf[5..filled], b"more");
+    }
+
+    #[test]
+    fn a_write_cannot_begin_while_the_master_is_non_blocking() {
+        let _guard = handle_test_lock();
+        let (read_end, mut write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
+        write_end.write_all(b"more").unwrap();
+
+        /// Stands in for the master's reader, and looks at the writer's lock on every read.
+        struct SeesTheWriterLocked<'a>(std::fs::File, &'a Mutex<()>, usize);
+        impl Read for SeesTheWriterLocked<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                assert!(is_non_blocking(self.0.as_raw_fd()), "a top-up read does not block");
+                assert!(self.1.try_lock().is_err(), "no write can begin while the flags say non-blocking");
+                self.2 += 1;
+                self.0.read(buf)
+            }
+        }
+
+        let mut buf = [0u8; 64];
+        let fd = read_end.as_raw_fd();
+        let mut reader = SeesTheWriterLocked(read_end, &writer, 0);
+        let filled = top_up(fd, &cancel, &writer, &mut reader, &mut buf, 5);
+
+        assert_eq!(&buf[5..filled], b"more");
+        assert!(reader.2 >= 2, "it read what was there and then found nothing more");
+        assert!(writer.try_lock().is_ok(), "and the writer is free again afterwards");
+        assert!(!is_non_blocking(fd));
     }
 }
