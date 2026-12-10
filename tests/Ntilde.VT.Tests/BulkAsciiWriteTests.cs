@@ -167,6 +167,12 @@ public class BulkAsciiWriteTests
         (TerminalBuffer expectedBuffer, AnsiParser expectedParser) = Run(bytes, cols, rows, chunk, bulk: false);
         (TerminalBuffer actualBuffer, AnsiParser actualParser) = Run(bytes, cols, rows, chunk, bulk: true);
 
+        // Synchronized output ends by itself 200 ms after it began, on the wall clock, so a run that was held up while
+        // it was on would differ from the other in that flag alone. It is no part of what is written where: both end
+        // it before they are compared.
+        expectedBuffer.EndSync();
+        actualBuffer.EndSync();
+
         TerminalStateAssert.AssertEquivalent(where, expectedBuffer, expectedParser, actualBuffer, actualParser);
 
         // Not part of the exported state, but read by rendering (the revision keys the row-picture cache) and by
