@@ -106,11 +106,12 @@ namespace Ntilde.Benchmarks
             // can see: the cells of history and screen with their side tables, and each row's wrap bit, line size and
             // written and wrapped extents, which reflow reads and no cell shows.
             //
-            // Less what a clock put there, which differs from one run to the next: when synchronized output last
-            // began is kept only as "it did", and images are left out, since a Kitty animation exports how long its
-            // frame has been up. Text is what this harness measures.
+            // Less what a clock decides, which differs from one run to the next: whether synchronized output is on
+            // (it ends by itself after a while) and when it began, and images, since a Kitty animation exports how
+            // long its frame has been up. Text is what this harness measures.
             TerminalStateSnapshot state = buffer.ExportState(int.MaxValue, includeImages: false);
-            state.LastSyncStartUtcTicks = state.LastSyncStartUtcTicks != 0 ? 1 : 0;
+            state.IsSynchronizedOutput = false;
+            state.LastSyncStartUtcTicks = 0;
             var hash = new Fnv1a();
             foreach (byte b in TerminalStateSerializer.ToBytes(state)) hash.Add(b);
             return hash.Value;
