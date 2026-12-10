@@ -665,10 +665,11 @@ namespace Ntilde.VT
                 int textIndex = 0;
                 while (true)
                 {
-                    // The cheap half of TryWriteAsciiRun's test is made here, so that a byte it cannot take (inside a
-                    // sequence, or outside ASCII) does not pay for a call.
-                    if (fromBytes && _state == State.Normal && lowSurrogate == '\0' && !bytes.IsEmpty
-                        && (uint)(bytes[0] - 0x20) <= 0x7E - 0x20 && TryWriteAsciiRun(ref bytes))
+                    // The cheap half of TryWriteAsciiRun's test is made here, so that a byte it cannot take (outside
+                    // ASCII, inside a sequence, or after text that is waiting to be flushed) does not pay for a call.
+                    // The byte comes first: it is what text outside ASCII fails on, once per character.
+                    if (fromBytes && !bytes.IsEmpty && (uint)(bytes[0] - 0x20) <= 0x7E - 0x20
+                        && _state == State.Normal && lowSurrogate == '\0' && _textBuffer.Length == 0 && TryWriteAsciiRun(ref bytes))
                     {
                         processed = true;
                         continue;
