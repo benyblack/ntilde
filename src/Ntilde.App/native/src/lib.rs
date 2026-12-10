@@ -1564,14 +1564,68 @@ pub extern "C" fn pty_close(state_ptr: *mut PtyState) {
         //
         // Idempotent: kill() on an already-reaped child returns Err, which we ignore, and
         // pty_cancel_read having already killed it makes this a no-op.
-        if let Ok(mut child_opt) = state.child.lock() {
-            if let Some(child) = child_opt.as_mut() {
-                let _ = child.kill();
-            }
+        //
+        // Taken out of the state, not borrowed: on Unix the child is waited for below, once the
+        // state - and with it the master - is gone.
+        let mut child = state.child.lock().ok().and_then(|mut child_opt| child_opt.take());
+        if let Some(child) = child.as_mut() {
+            let _ = child.kill();
         }
 
-        // Drop logic handles the rest (reader, writer, master)
+        // The reader, writer and master go with the state. No pty_* call is in flight when the
+        // managed side closes (its SafeHandle sees to that), so this is the last reference. Were
+        // it not, the master would outlive this call, and the wait below could run out.
+        drop(state);
+
+        // Unix: and wait for the child, or it stays a zombie for as long as this process lives.
+        // kill() does not do it: it sends SIGHUP, looks for the exit for 200 ms, then sends SIGKILL
+        // and returns. A child still running then is killed and never waited for - one that ignores
+        // SIGHUP, and on macOS any child the terminal still holds unread output of, because there a
+        // process does not finish exiting until that output is read or the master is closed. Hence
+        // after the drop: before it, such a child would not be gone however long the wait.
+        #[cfg(unix)]
+        if let Some(child) = child {
+            reap(child, REAP_WAIT);
+        }
     })
+}
+
+/// How long `pty_close` waits for the child it killed. It is gone within milliseconds of the
+/// SIGKILL and of the master closing; this is the ceiling for a machine too busy to manage that.
+#[cfg(unix)]
+const REAP_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Waits for a killed child, so that it leaves the process table. For up to `wait` here; a child
+/// that is not gone by then is left to a thread that waits for as long as it takes, so a close is
+/// never held up by a child that will not die - one a signal could not be sent to, say, or one
+/// stuck in the kernel - and that child is still reaped when it does.
+///
+/// The `Child` is the only thing that waits on this pid, and it remembers the status once it has
+/// it, so the pid is never waited for twice.
+#[cfg(unix)]
+fn reap(mut child: Box<dyn portable_pty::Child + Send>, wait: std::time::Duration) {
+    let deadline = std::time::Instant::now() + wait;
+    let mut pause = std::time::Duration::from_millis(1);
+    loop {
+        match child.try_wait() {
+            Ok(None) => {}
+            // Reaped - or an error, which leaves nothing to wait for either (ECHILD: something
+            // else has reaped it).
+            Ok(Some(_)) | Err(_) => return,
+        }
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(std::time::Duration::from_millis(20));
+    }
+
+    // Not joined: it ends when the child does, or with the process.
+    let _ = std::thread::Builder::new()
+        .name("PtyReap".to_string())
+        .spawn(move || {
+            let _ = child.wait();
+        });
 }
 
 #[cfg(test)]
@@ -1959,6 +2013,144 @@ mod close_kills_child_tests {
         );
     }
 
+    /// A child that ignores SIGHUP outlives portable-pty's grace period, and is then sent SIGKILL
+    /// and not waited for. Nothing reaped it: it stayed a zombie for the life of the process that
+    /// closed the session, and a zombie reads as a live process to anything that asks by pid.
+    #[cfg(unix)]
+    #[test]
+    fn close_reaps_a_child_that_ignores_sighup() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"trap '' HUP; echo ready; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        read_until(state, "ready"); // the trap is set
+
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// The same through the normal teardown, pty_cancel_read and then pty_close.
+    #[cfg(unix)]
+    #[test]
+    fn cancel_then_close_reaps_a_child_that_ignores_sighup() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"trap '' HUP; echo ready; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        read_until(state, "ready");
+
+        pty_cancel_read(state);
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// A child that dies at the first signal can still be slow to leave: on macOS a process does not
+    /// finish exiting while the terminal holds output nobody has read. It is still exiting when the
+    /// grace period ends, and becomes a zombie only once the master is closed - after the last look
+    /// anything took at it.
+    #[cfg(unix)]
+    #[test]
+    fn close_reaps_a_child_whose_output_nobody_read() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"echo unread; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        wait_for_unread_output(state);
+
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// The same through the normal teardown: the cancel's kill and the close's kill each give up on
+    /// the child while it is still exiting.
+    #[cfg(unix)]
+    #[test]
+    fn cancel_then_close_reaps_a_child_whose_output_nobody_read() {
+        let _guard = crate::handle_test_lock();
+        let state = spawn_sh("-c \"echo unread; exec sleep 120\"");
+        let pid = pty_get_pid(state);
+        wait_for_unread_output(state);
+
+        pty_cancel_read(state);
+        pty_close(state);
+
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} is still in the process table after pty_close: killed, never reaped"
+        );
+    }
+
+    /// A child that is not gone within the wait does not hold the close up, and is reaped when it
+    /// does go.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_outlives_the_wait_is_reaped_when_it_ends() {
+        let child = std::process::Command::new("/bin/sleep")
+            .arg("120")
+            .stdin(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn sleep");
+        let pid = child.id() as c_int;
+
+        let start = std::time::Instant::now();
+        reap(Box::new(child), std::time::Duration::from_millis(50));
+        let waited = start.elapsed();
+        let alive_after_the_wait = process_is_alive(pid);
+
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+        assert!(alive_after_the_wait, "the child was meant to outlive the wait");
+        assert!(
+            waited < std::time::Duration::from_secs(5),
+            "reap waited {waited:?} for a child that was not going to end"
+        );
+        assert!(
+            wait_for_process_exit(pid, std::time::Duration::from_secs(5)),
+            "child pid {pid} ended after the wait and was never reaped"
+        );
+    }
+
+    /// Returns once the child has written and become the `sleep` it execs.
+    #[cfg(unix)]
+    fn wait_for_unread_output(state: *mut PtyState) {
+        let master = unsafe { (*state).master_fd };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while bytes_waiting(master) == 0 {
+            assert!(std::time::Instant::now() < deadline, "the child wrote nothing");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+
+    #[cfg(unix)]
+    fn spawn_sh(args: &str) -> *mut PtyState {
+        let c_cmd = CString::new("/bin/sh").unwrap();
+        // Double quotes in `args`: split_args keeps a double-quoted region as one argument.
+        let c_args = CString::new(args).unwrap();
+        let state = pty_spawn(c_cmd.as_ptr(), c_args.as_ptr(), std::ptr::null(), 80, 24);
+        assert!(!state.is_null(), "spawn failed");
+        state
+    }
+
+    #[cfg(unix)]
+    fn read_until(state: *mut PtyState, marker: &str) {
+        let mut seen = String::new();
+        let mut buf = [0u8; 256];
+        while !seen.contains(marker) {
+            let rc = pty_read(state, buf.as_mut_ptr(), buf.len() as c_int);
+            assert!(rc > 0, "the child ended before writing {marker:?}: {seen:?}");
+            seen.push_str(&String::from_utf8_lossy(&buf[..rc as usize]));
+        }
+    }
+
     /// True once the process is gone, polling until `timeout`.
     fn wait_for_process_exit(pid: c_int, timeout: std::time::Duration) -> bool {
         let deadline = std::time::Instant::now() + timeout;
@@ -1994,7 +2186,8 @@ mod close_kills_child_tests {
     #[cfg(not(windows))]
     fn process_is_alive(pid: c_int) -> bool {
         // Signal 0 checks for existence without delivering anything. A zombie still counts as
-        // alive here, but the child is reaped by portable-pty's own bookkeeping on kill.
+        // alive here, as it does to anyone else who asks by pid: pty_close has to reap what it
+        // kills, not only kill it.
         unsafe { libc::kill(pid, 0) == 0 }
     }
 }
