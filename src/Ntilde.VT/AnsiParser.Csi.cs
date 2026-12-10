@@ -28,6 +28,9 @@ namespace Ntilde.VT
             return string.IsNullOrWhiteSpace(version) ? "0.0.0" : version.Split('+')[0].Trim();
         }
 
+        /// <summary>Parameters a control sequence may carry before its arguments move from the stack to rented arrays.</summary>
+        private const int StackCsiArgs = 32;
+
         private void HandleCsi(char finalByte, ReadOnlySpan<char> parameters)
         {
             // CSI format: CSI [leader] [params] [intermediates] final
@@ -90,8 +93,6 @@ namespace Ntilde.VT
 
             int[]? rentedArgs = null;
             char[]? rentedSeparators = null;
-            Span<int> args;
-            Span<char> separators;
 
             // Reserve enough room for all parameters in this CSI so trailing reset
             // codes (for example 24 = no underline) are never dropped.
@@ -103,10 +104,17 @@ namespace Ntilde.VT
             }
             estimatedArgs = Math.Clamp(estimatedArgs, 1, _paramBuffer.Length + 1);
 
-            rentedArgs = ArrayPool<int>.Shared.Rent(estimatedArgs);
-            rentedSeparators = ArrayPool<char>.Shared.Rent(estimatedArgs);
-            args = rentedArgs.AsSpan(0, estimatedArgs);
-            separators = rentedSeparators.AsSpan(0, estimatedArgs);
+            // On the stack for all but the longest sequences. The shared pool keeps its arrays per thread, and under
+            // NativeAOT each rent and each return reaches them through a thread-static lookup that is a call, not the
+            // inline access the JIT emits: two rents and two returns per control sequence were about 7% of parsing.
+            Span<int> args = estimatedArgs <= StackCsiArgs
+                ? stackalloc int[StackCsiArgs]
+                : (rentedArgs = ArrayPool<int>.Shared.Rent(estimatedArgs));
+            Span<char> separators = estimatedArgs <= StackCsiArgs
+                ? stackalloc char[StackCsiArgs]
+                : (rentedSeparators = ArrayPool<char>.Shared.Rent(estimatedArgs));
+            args = args.Slice(0, estimatedArgs);
+            separators = separators.Slice(0, estimatedArgs);
 
             int argCount = 0;
             int currentVal = 0;
