@@ -801,6 +801,10 @@ const TOP_UP_GAP: std::time::Duration = std::time::Duration::from_micros(30);
 #[cfg(unix)]
 const TOP_UP_LIMIT: std::time::Duration = std::time::Duration::from_micros(500);
 
+/// The most a macOS pty master hands over in one read, whatever the room.
+#[cfg(unix)]
+const MASTER_READ: usize = 1024;
+
 /// Whether a read may hold the end of a control string: BEL, ST as a C1 byte (bare, or as the
 /// second byte of its UTF-8 form), or ST as ESC `\`. A read that ends in ESC, or begins with `\`,
 /// may hold one half of that pair, with the other half in the read beside it.
@@ -871,6 +875,13 @@ impl Drop for RestoreFlags {
 /// counted that way is counted as it was when each read was a chunk of its own. Plain output and
 /// output with only CSI sequences, which is what a flood is made of, is joined freely.
 ///
+/// For the same reason a read is joined whole or not at all: no read is made into less room than
+/// the master may fill (`MASTER_READ`). Taking only the head of what waited would leave its tail to
+/// arrive with whatever came next, as one read that never was.
+///
+/// macOS only (`pty_read`). Elsewhere a read already returns all that is waiting, up to the caller's
+/// buffer, so there is nothing to join and no read that would be sure to fit.
+///
 /// An error or EOF met while gathering is left for the next read to report; the bytes already taken
 /// are returned first.
 #[cfg(unix)]
@@ -880,9 +891,27 @@ fn top_up<W: ?Sized>(
     writer: &Mutex<W>,
     reader: &mut dyn Read,
     buf: &mut [u8],
-    mut filled: usize,
+    filled: usize,
 ) -> usize {
-    if filled >= buf.len() || may_end_a_control_string(&buf[..filled]) {
+    let started = std::time::Instant::now();
+    top_up_with(master, cancel, writer, reader, buf, filled, MASTER_READ, &mut || started.elapsed())
+}
+
+/// `top_up`, with the size of a full read and the clock given: the tests pass a read small enough
+/// for a small buffer and a clock that does not depend on how the test thread is scheduled.
+#[cfg(unix)]
+#[allow(clippy::too_many_arguments)]
+fn top_up_with<W: ?Sized>(
+    master: std::os::fd::RawFd,
+    cancel: &CancelPipe,
+    writer: &Mutex<W>,
+    reader: &mut dyn Read,
+    buf: &mut [u8],
+    mut filled: usize,
+    full_read: usize,
+    elapsed: &mut dyn FnMut() -> std::time::Duration,
+) -> usize {
+    if buf.len() - filled < full_read || may_end_a_control_string(&buf[..filled]) {
         return filled;
     }
     let Ok(_no_write_begins) = writer.try_lock() else {
@@ -894,21 +923,20 @@ fn top_up<W: ?Sized>(
     }
     let _restore = RestoreFlags { fd: master, flags };
 
-    let started = std::time::Instant::now();
-    let mut last = started;
-    while filled < buf.len() && cancel.allowance().is_none() {
+    let mut last = std::time::Duration::ZERO;
+    while buf.len() - filled >= full_read && cancel.allowance().is_none() {
         match reader.read(&mut buf[filled..]) {
             Ok(n) if n > 0 => {
                 let ends_a_string = may_end_a_control_string(&buf[filled..filled + n]);
                 filled += n;
-                last = std::time::Instant::now();
-                if ends_a_string || last.duration_since(started) >= TOP_UP_LIMIT {
+                last = elapsed();
+                if ends_a_string || last >= TOP_UP_LIMIT {
                     break;
                 }
             }
             Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted) => {
-                let now = std::time::Instant::now();
-                if now.duration_since(last) >= TOP_UP_GAP || now.duration_since(started) >= TOP_UP_LIMIT {
+                let now = elapsed();
+                if now.saturating_sub(last) >= TOP_UP_GAP || now >= TOP_UP_LIMIT {
                     break;
                 }
                 std::hint::spin_loop();
@@ -1341,8 +1369,9 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                         state.cancel.drained(n);
                     }
                     // A read the cancel is counting takes its allowance and no more; EOF has nothing to add.
+                    // Only macOS hands a read over in pieces that are worth joining (`top_up`).
                     #[cfg(unix)]
-                    let n = if counted || n == 0 {
+                    let n = if counted || n == 0 || !cfg!(target_os = "macos") {
                         n
                     } else {
                         top_up(state.master_fd, &state.cancel, &state.writer, &mut *reader, buf, n)
@@ -2537,6 +2566,9 @@ mod top_up_tests {
     use super::*;
     use std::os::fd::{AsRawFd, FromRawFd};
 
+    /// The size of a full read in these tests: small, so that a small buffer has room for several.
+    const FULL_READ: usize = 8;
+
     /// A pipe stands in for the master: `top_up` only reads it, and changes its flags to do so.
     fn pipe() -> (std::fs::File, std::fs::File) {
         let mut fds = [0 as c_int; 2];
@@ -2558,6 +2590,25 @@ mod top_up_tests {
         flags & libc::O_NONBLOCK != 0
     }
 
+    /// `top_up` on a clock that moves a microsecond each time it is read, so that how many reads a
+    /// test sees does not depend on how its thread is scheduled: nothing in these tests comes near
+    /// the limit, and the gap passes after thirty looks at an empty master.
+    fn top_up_on_a_test_clock(
+        master: std::os::fd::RawFd,
+        cancel: &CancelPipe,
+        writer: &Mutex<()>,
+        reader: &mut dyn Read,
+        buf: &mut [u8],
+        filled: usize,
+    ) -> usize {
+        let mut micros = 0;
+        let mut clock = || {
+            micros += 1;
+            std::time::Duration::from_micros(micros)
+        };
+        top_up_with(master, cancel, writer, reader, buf, filled, FULL_READ, &mut clock)
+    }
+
     #[test]
     fn takes_what_is_waiting_and_returns_when_nothing_follows() {
         let _guard = handle_test_lock();
@@ -2570,28 +2621,39 @@ mod top_up_tests {
         buf[..5].copy_from_slice(b"first");
         let fd = read_end.as_raw_fd();
         // The write end stays open, so a blocking read of the emptied pipe would not come back.
-        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
+        let filled = top_up_on_a_test_clock(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
 
         assert_eq!(&buf[..filled], b"firstsecond");
         assert!(!is_non_blocking(fd), "the master blocks again once the top-up is over");
     }
 
     #[test]
-    fn stops_at_the_end_of_the_buffer() {
+    fn makes_no_read_into_less_room_than_a_full_read_may_need() {
         let _guard = handle_test_lock();
         let (mut read_end, mut write_end) = pipe();
         let cancel = CancelPipe::new().unwrap();
         let writer = Mutex::new(());
         write_end.write_all(b"0123456789").unwrap();
 
-        let mut buf = [0u8; 8];
+        // Room for seven, and a full read is eight: taking seven would leave "789" to arrive with
+        // whatever came next, as one read that never was.
+        let mut buf = [0u8; 12];
         buf[..5].copy_from_slice(b"first");
         let fd = read_end.as_raw_fd();
-        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
+        let filled = top_up_on_a_test_clock(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
 
-        assert_eq!(&buf[..filled], b"first012");
-        assert_eq!(left_in_pipe(fd), 7, "what did not fit stays for the next read");
+        assert_eq!(filled, 5);
+        assert_eq!(left_in_pipe(fd), 10, "the read stays whole for the next one");
         assert!(!is_non_blocking(fd));
+    }
+
+    #[test]
+    fn stops_once_another_full_read_might_not_fit() {
+        // Room for two full reads after the first, by a byte; the third is left where it is.
+        let reads: [&'static [u8]; 3] = [b"22222222", b"3333", b"44"];
+        let mut left = Reads(reads.into_iter().collect());
+        assert_eq!(chunk_from(b"1111", &mut left, 4 + 2 * FULL_READ - 1), b"111122222222");
+        assert_eq!(left.0.len(), 2, "what might not fit was not read");
     }
 
     #[test]
@@ -2605,7 +2667,7 @@ mod top_up_tests {
 
         let mut buf = [0u8; 64];
         let fd = read_end.as_raw_fd();
-        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
+        let filled = top_up_on_a_test_clock(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
 
         assert_eq!(filled, 5, "a cancelled read drains only its allowance, which pty_read counts");
         assert_eq!(left_in_pipe(fd), 4);
@@ -2622,7 +2684,7 @@ mod top_up_tests {
 
         let mut buf = [0u8; 64];
         let fd = read_end.as_raw_fd();
-        assert_eq!(top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5), 5);
+        assert_eq!(top_up_on_a_test_clock(fd, &cancel, &writer, &mut read_end, &mut buf, 5), 5);
         assert!(!is_non_blocking(fd));
     }
 
@@ -2638,17 +2700,20 @@ mod top_up_tests {
         }
     }
 
-    /// Tops up a read of `first` from the scripted `later` reads and returns what one chunk held.
-    fn chunk_of(first: &[u8], later: &[&'static [u8]]) -> Vec<u8> {
+    /// Tops up a read of `first` from `later`, into a buffer of `room` bytes, and returns the chunk.
+    fn chunk_from(first: &[u8], later: &mut Reads, room: usize) -> Vec<u8> {
         let _guard = handle_test_lock();
         let (read_end, _write_end) = pipe();
         let cancel = CancelPipe::new().unwrap();
         let writer = Mutex::new(());
-        let mut buf = [0u8; 256];
+        let mut buf = vec![0u8; room];
         buf[..first.len()].copy_from_slice(first);
-        let mut reads = Reads(later.iter().copied().collect());
-        let filled = top_up(read_end.as_raw_fd(), &cancel, &writer, &mut reads, &mut buf, first.len());
+        let filled = top_up_on_a_test_clock(read_end.as_raw_fd(), &cancel, &writer, later, &mut buf, first.len());
         buf[..filled].to_vec()
+    }
+
+    fn chunk_of(first: &[u8], later: &[&'static [u8]]) -> Vec<u8> {
+        chunk_from(first, &mut Reads(later.iter().copied().collect()), 256)
     }
 
     #[test]
@@ -2697,7 +2762,8 @@ mod top_up_tests {
         let filled = {
             // What pty_write holds for the length of its write.
             let _write_in_flight = writer.lock().unwrap();
-            top_up(fd, &cancel, &writer, &mut ReadsOnlyWhileBlocking(read_end.try_clone().unwrap()), &mut buf, 5)
+            let mut reader = ReadsOnlyWhileBlocking(read_end.try_clone().unwrap());
+            top_up_on_a_test_clock(fd, &cancel, &writer, &mut reader, &mut buf, 5)
         };
 
         assert_eq!(filled, 5, "no top-up: the bytes in hand go back as they are");
@@ -2705,7 +2771,7 @@ mod top_up_tests {
         assert_eq!(left_in_pipe(fd), 4, "and what is waiting stays for the next read");
 
         // With the write over, the same call gathers it.
-        let filled = top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
+        let filled = top_up_on_a_test_clock(fd, &cancel, &writer, &mut read_end, &mut buf, 5);
         assert_eq!(&buf[5..filled], b"more");
     }
 
@@ -2731,12 +2797,24 @@ mod top_up_tests {
         let mut buf = [0u8; 64];
         let fd = read_end.as_raw_fd();
         let mut reader = SeesTheWriterLocked(read_end, &writer, 0);
-        let filled = top_up(fd, &cancel, &writer, &mut reader, &mut buf, 5);
+        let filled = top_up_on_a_test_clock(fd, &cancel, &writer, &mut reader, &mut buf, 5);
 
         assert_eq!(&buf[5..filled], b"more");
-        // One read is all that is certain: a thread held up past the deadline makes no second one.
-        assert!(reader.2 >= 1, "the reader was read, with the checks above");
+        assert!(reader.2 >= 2, "it read what was there, and looked again before the gap had passed");
         assert!(writer.try_lock().is_ok(), "and the writer is free again afterwards");
+        assert!(!is_non_blocking(fd));
+    }
+
+    #[test]
+    fn the_clock_it_runs_on_is_the_one_that_ends_it() {
+        // On the real clock: an empty master ends the top-up after the gap, not never.
+        let _guard = handle_test_lock();
+        let (mut read_end, _write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        let writer = Mutex::new(());
+        let mut buf = [0u8; 4096];
+        let fd = read_end.as_raw_fd();
+        assert_eq!(top_up(fd, &cancel, &writer, &mut read_end, &mut buf, 5), 5);
         assert!(!is_non_blocking(fd));
     }
 }
