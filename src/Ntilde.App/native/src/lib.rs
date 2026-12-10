@@ -793,6 +793,83 @@ fn wait_for_read(master: std::os::fd::RawFd, cancel: &CancelPipe) -> std::io::Re
     }
 }
 
+/// Whether a read of `fd` would return at once. Not a byte count (`bytes_waiting`): on macOS
+/// `FIONREAD` on a pty master counts the tty's input queue, not what the master can read, and
+/// `TIOCOUTQ` also counts output that flow control is holding back.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn readable_now(fd: std::os::fd::RawFd) -> bool {
+    let mut fds = [libc::pollfd { fd, events: libc::POLLIN, revents: 0 }];
+    unsafe { libc::poll(fds.as_mut_ptr(), 1, 0) > 0 }
+}
+
+/// macOS: `select`, as in `wait_for_read`; a descriptor past its range is never topped up.
+#[cfg(target_os = "macos")]
+fn readable_now(fd: std::os::fd::RawFd) -> bool {
+    if fd >= libc::FD_SETSIZE as c_int {
+        return false;
+    }
+    let mut readable: libc::fd_set = unsafe { std::mem::zeroed() };
+    let mut now = libc::timeval { tv_sec: 0, tv_usec: 0 };
+    unsafe {
+        libc::FD_ZERO(&mut readable);
+        libc::FD_SET(fd, &mut readable);
+        libc::select(fd + 1, &mut readable, std::ptr::null_mut(), std::ptr::null_mut(), &mut now) > 0
+    }
+}
+
+/// How long a read that already holds bytes waits for the next ones before it returns.
+#[cfg(unix)]
+const TOP_UP_GAP: std::time::Duration = std::time::Duration::from_micros(30);
+
+/// The longest a read keeps gathering after its first bytes, whatever keeps arriving.
+#[cfg(unix)]
+const TOP_UP_LIMIT: std::time::Duration = std::time::Duration::from_micros(500);
+
+/// After a read took `filled` bytes, keeps taking what the master has until `buf` is full, nothing
+/// has arrived for `TOP_UP_GAP`, `TOP_UP_LIMIT` has passed, or the read is cancelled. Returns the new
+/// count.
+///
+/// A macOS pty hands over at most 1024 bytes a read, and the writer refills it only once it is
+/// drained, within a few microseconds. Returning each of those to the caller made every kibibyte of
+/// a flood pay for a `select`, a wake-up of the consumer and a queue hand-off, and that, not
+/// parsing, set the ceiling on throughput. Waiting here for the refill costs a keystroke's echo at
+/// most `TOP_UP_GAP`, and a steady trickle at most `TOP_UP_LIMIT`.
+///
+/// Never blocks: it reads only when the master is readable (`readable_now`). An error or EOF met
+/// while gathering is left for the next read to report; the bytes already taken are returned first.
+#[cfg(unix)]
+fn top_up(
+    master: std::os::fd::RawFd,
+    cancel: &CancelPipe,
+    reader: &mut dyn Read,
+    buf: &mut [u8],
+    mut filled: usize,
+) -> usize {
+    let started = std::time::Instant::now();
+    let mut last = started;
+    while filled < buf.len() && cancel.allowance().is_none() {
+        if !readable_now(master) {
+            let now = std::time::Instant::now();
+            if now.duration_since(last) >= TOP_UP_GAP || now.duration_since(started) >= TOP_UP_LIMIT {
+                break;
+            }
+            std::hint::spin_loop();
+            continue;
+        }
+        match reader.read(&mut buf[filled..]) {
+            Ok(n) if n > 0 => {
+                filled += n;
+                last = std::time::Instant::now();
+                if last.duration_since(started) >= TOP_UP_LIMIT {
+                    break;
+                }
+            }
+            _ => break,
+        }
+    }
+    filled
+}
+
 // Tokenize an argument string the way a POSIX-ish shell would: split on
 // whitespace, but keep a double-quoted region as a single token and drop
 // the surrounding quotes. Backslash escapes inside quotes are passed
@@ -1214,6 +1291,13 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     if counted {
                         state.cancel.drained(n);
                     }
+                    // A read the cancel is counting takes its allowance and no more; EOF has nothing to add.
+                    #[cfg(unix)]
+                    let n = if counted || n == 0 {
+                        n
+                    } else {
+                        top_up(state.master_fd, &state.cancel, &mut *reader, buf, n)
+                    };
                     n as c_int
                 }
                 Err(e) => {
@@ -2397,4 +2481,84 @@ mod cancel_read_tests {
         pty_close(state);
     }
 
+}
+
+#[cfg(all(test, unix))]
+mod top_up_tests {
+    use super::*;
+    use std::os::fd::{AsRawFd, FromRawFd};
+
+    /// A pipe stands in for the master: `top_up` only asks whether it is readable and reads it.
+    fn pipe() -> (std::fs::File, std::fs::File) {
+        let mut fds = [0 as c_int; 2];
+        assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+        unsafe { (std::fs::File::from_raw_fd(fds[0]), std::fs::File::from_raw_fd(fds[1])) }
+    }
+
+    /// What the pipe still holds. Not `bytes_waiting`: on macOS that asks a tty for its output queue,
+    /// which a pipe does not have.
+    fn left_in_pipe(read_end: std::os::fd::RawFd) -> usize {
+        let mut waiting: c_int = 0;
+        assert_eq!(unsafe { libc::ioctl(read_end, libc::FIONREAD, &mut waiting) }, 0);
+        waiting as usize
+    }
+
+    #[test]
+    fn takes_what_is_waiting_and_returns_when_nothing_follows() {
+        let _guard = handle_test_lock();
+        let (mut read_end, mut write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        write_end.write_all(b"second").unwrap();
+
+        let mut buf = [0u8; 64];
+        buf[..5].copy_from_slice(b"first");
+        let fd = read_end.as_raw_fd();
+        let filled = top_up(fd, &cancel, &mut read_end, &mut buf, 5);
+
+        assert_eq!(&buf[..filled], b"firstsecond");
+    }
+
+    #[test]
+    fn stops_at_the_end_of_the_buffer() {
+        let _guard = handle_test_lock();
+        let (mut read_end, mut write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        write_end.write_all(b"0123456789").unwrap();
+
+        let mut buf = [0u8; 8];
+        buf[..5].copy_from_slice(b"first");
+        let fd = read_end.as_raw_fd();
+        let filled = top_up(fd, &cancel, &mut read_end, &mut buf, 5);
+
+        assert_eq!(&buf[..filled], b"first012");
+        assert_eq!(left_in_pipe(fd), 7, "what did not fit stays for the next read");
+    }
+
+    #[test]
+    fn takes_nothing_more_once_the_read_is_cancelled() {
+        let _guard = handle_test_lock();
+        let (mut read_end, mut write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        write_end.write_all(b"late").unwrap();
+        cancel.cancel(0);
+
+        let mut buf = [0u8; 64];
+        let fd = read_end.as_raw_fd();
+        let filled = top_up(fd, &cancel, &mut read_end, &mut buf, 5);
+
+        assert_eq!(filled, 5, "a cancelled read drains only its allowance, which pty_read counts");
+        assert_eq!(left_in_pipe(fd), 4);
+    }
+
+    #[test]
+    fn returns_what_it_holds_when_the_writer_is_gone() {
+        let _guard = handle_test_lock();
+        let (mut read_end, write_end) = pipe();
+        let cancel = CancelPipe::new().unwrap();
+        drop(write_end);
+
+        let mut buf = [0u8; 64];
+        let fd = read_end.as_raw_fd();
+        assert_eq!(top_up(fd, &cancel, &mut read_end, &mut buf, 5), 5);
+    }
 }

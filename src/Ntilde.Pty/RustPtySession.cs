@@ -1081,10 +1081,12 @@ namespace Ntilde.Pty
 
         private void ReadLoop()
         {
-            byte[] buffer = new byte[4096];
+            // Room for the native read to gather what keeps arriving (rusty_pty's top_up): a macOS pty hands over
+            // 1024 bytes at a time, and a chunk per kibibyte made the hand-offs below the ceiling on throughput.
+            byte[] buffer = new byte[16 * 1024];
             // Sized via GetMaxCharCount, NOT buffer.Length: the stateful decoder can carry
-            // up to 3 pending bytes from the previous read, so a full 4096-byte read can
-            // decode to 4097 chars. With a same-sized buffer GetChars threw
+            // up to 3 pending bytes from the previous read, so a full read can
+            // decode to one char more than its bytes. With a same-sized buffer GetChars threw
             // ArgumentException and the catch-all below terminated the loop — the session
             // went silently mute mid-stream (#168).
             char[] charBuffer = new char[Utf8ChunkDecoder.GetMaxCharCount(buffer.Length)];
