@@ -1676,6 +1676,18 @@ public sealed class CommandAssistLayoutTests
         // injected the same way MainWindow injects it in production.
         pane.CommandAssistServices = TestCommandAssistServices.Instance;
 
+        // A session that never writes, unless the test picked its own. These tests play the shell: they
+        // set the cursor and the marks and then assert on the layout placed from them. Arranging TermView
+        // fires Ready, and with the default factory that starts a real local shell (the SSH profiles here
+        // do not change that), whose output the PTY reader thread parses into the same buffer. ConPTY's
+        // repaint homes the cursor, so landing between a test's SetCursorPosition and its read moved the
+        // prompt row out from under the assertion. Same race as the prompt-hint test in
+        // TerminalViewKeyHandlingTests.
+        if (pane.SessionFactory is DefaultTerminalSessionFactory)
+        {
+            pane.SessionFactory = new Ntilde.Tests.Controls.RecordingSessionFactory(new Ntilde.Tests.Controls.FakeTerminalSession());
+        }
+
         // Constructed, not TerminalSettings.Load() (#232). Load() reads the *developer's* settings
         // file, so the font family and size a test runs against were whatever this machine happened to
         // have configured - 18pt here, 14pt on a CI runner with no settings file at all. That is the
