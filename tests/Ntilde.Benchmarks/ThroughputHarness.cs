@@ -13,10 +13,9 @@ namespace Ntilde.Benchmarks
     /// so the figure is the ceiling of the VT write path alone.
     /// </summary>
     /// <remarks>
-    /// Each payload also prints a checksum of the final buffer: every cell of history and screen, extended text,
-    /// hyperlinks, underlines, each row's wrap bit and line size, the written and wrapped extents of the rows on
-    /// screen (history keeps none), and the cursor. Two builds that print the same checksum left the buffer in the
-    /// same state, which is how a write-path optimisation is checked against the path it replaces.
+    /// Each payload also prints a checksum of the final buffer's exported state (<see cref="TerminalBuffer.ExportState(int)"/>,
+    /// all of history included). Two builds that print the same checksum left the buffer in the same state, which is
+    /// how a write-path optimisation is checked against the path it replaces.
     /// </remarks>
     internal static class ThroughputHarness
     {
@@ -103,48 +102,15 @@ namespace Ntilde.Benchmarks
 
         private static ulong Checksum(TerminalBuffer buffer)
         {
+            // The exported state is the one view of a buffer that carries everything a later read, resize or attach
+            // can see: the cells of history and screen with their side tables, and each row's wrap bit, line size and
+            // written and wrapped extents, which reflow reads and no cell shows.
             var hash = new Fnv1a();
-            buffer.Lock.EnterReadLock();
-            try
-            {
-                int total = buffer.TotalLines;
-                for (int row = 0; row < total; row++)
-                {
-                    for (int col = 0; col < buffer.Cols; col++)
-                    {
-                        TerminalCell cell = buffer.GetCellAbsolute(col, row);
-                        hash.Add(cell.Character);
-                        // The Dirty bit is render bookkeeping, not content.
-                        hash.Add((uint)(cell.Flags & ~(ushort)TerminalCellFlags.Dirty));
-                        hash.Add(cell.Fg);
-                        hash.Add(cell.Bg);
-                        if (cell.HasExtendedText) hash.Add(buffer.GetGraphemeAbsolute(col, row));
-                        if (buffer.GetHyperlinkAbsolute(col, row) is { } link) hash.Add("L" + link);
-                        if (buffer.GetUnderlineAbsolute(col, row) is { } underline) hash.Add("U" + underline);
-                    }
-
-                    hash.Add(buffer.IsRowWrappedAbsolute(row) ? 1u : 0u);
-                    hash.Add((uint)buffer.GetLineSizeAbsolute(row));
-                    // Reflow reads these two, and nothing in the cells shows them. Only a row on screen has them.
-                    if (buffer.GetRowAbsolute(row) is { } onScreen)
-                    {
-                        hash.Add((uint)onScreen.WrittenColumns);
-                        hash.Add((uint)(onScreen.WrappedColumns ?? -1));
-                    }
-                }
-            }
-            finally
-            {
-                buffer.Lock.ExitReadLock();
-            }
-
-            hash.Add((uint)buffer.CursorCol);
-            hash.Add((uint)buffer.CursorRow);
-            hash.Add(buffer.IsPendingWrap ? 1u : 0u);
+            foreach (byte b in TerminalStateSerializer.ToBytes(buffer.ExportState(int.MaxValue))) hash.Add(b);
             return hash.Value;
         }
 
-        /// <summary>FNV-1a over 32-bit words: enough to tell two buffers apart, with no package to reference.</summary>
+        /// <summary>FNV-1a: enough to tell two buffers apart, with no package to reference.</summary>
         private struct Fnv1a
         {
             private ulong _state;
@@ -153,13 +119,7 @@ namespace Ntilde.Benchmarks
 
             public readonly ulong Value => _state;
 
-            public void Add(uint word) => _state = (_state ^ word) * 1099511628211UL;
-
-            public void Add(string text)
-            {
-                foreach (char c in text) Add(c);
-                Add((uint)text.Length);
-            }
+            public void Add(byte value) => _state = (_state ^ value) * 1099511628211UL;
         }
     }
 }
