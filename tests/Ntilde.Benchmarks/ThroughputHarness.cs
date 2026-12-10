@@ -13,9 +13,9 @@ namespace Ntilde.Benchmarks
     /// so the figure is the ceiling of the VT write path alone.
     /// </summary>
     /// <remarks>
-    /// Each payload also prints a checksum of the final buffer's exported state (<see cref="TerminalBuffer.ExportState(int)"/>,
-    /// all of history included). Two builds that print the same checksum left the buffer in the same state, which is
-    /// how a write-path optimisation is checked against the path it replaces.
+    /// Each payload also prints a checksum of the final buffer's exported state (<see cref="TerminalBuffer.ExportState(int, bool)"/>,
+    /// all of history included, images and clock readings left out). Two builds that print the same checksum left
+    /// the buffer in the same state, which is how a write-path optimisation is checked against the path it replaces.
     /// </remarks>
     internal static class ThroughputHarness
     {
@@ -105,8 +105,14 @@ namespace Ntilde.Benchmarks
             // The exported state is the one view of a buffer that carries everything a later read, resize or attach
             // can see: the cells of history and screen with their side tables, and each row's wrap bit, line size and
             // written and wrapped extents, which reflow reads and no cell shows.
+            //
+            // Less what a clock put there, which differs from one run to the next: when synchronized output last
+            // began is kept only as "it did", and images are left out, since a Kitty animation exports how long its
+            // frame has been up. Text is what this harness measures.
+            TerminalStateSnapshot state = buffer.ExportState(int.MaxValue, includeImages: false);
+            state.LastSyncStartUtcTicks = state.LastSyncStartUtcTicks != 0 ? 1 : 0;
             var hash = new Fnv1a();
-            foreach (byte b in TerminalStateSerializer.ToBytes(buffer.ExportState(int.MaxValue))) hash.Add(b);
+            foreach (byte b in TerminalStateSerializer.ToBytes(state)) hash.Add(b);
             return hash.Value;
         }
 
