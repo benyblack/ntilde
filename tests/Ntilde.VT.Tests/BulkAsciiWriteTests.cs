@@ -175,6 +175,11 @@ public class BulkAsciiWriteTests
 
         TerminalStateAssert.AssertEquivalent(where, expectedBuffer, expectedParser, actualBuffer, actualParser);
 
+        // That assertion names what diverged, for the parts of the state it knows. The export carries more that a
+        // write decides: which cells are protected, and the style and colour of each cell's underline. So the whole
+        // of it is compared as well, as it is serialized.
+        Assert.True(Exported(expectedBuffer) == Exported(actualBuffer), $"{where}: the exported state differs in a part the named comparisons do not cover");
+
         // Not part of the exported state, but read by rendering (the revision keys the row-picture cache) and by
         // reflow (the written and wrapped extents).
         for (int row = 0; row < rows; row++)
@@ -193,6 +198,15 @@ public class BulkAsciiWriteTests
             Assert.True(expectedClick == actualClick && expectedWireRow == actualWireRow,
                 $"{where} row {row} prompt click: {expectedClick}/{expectedWireRow} vs {actualClick}/{actualWireRow}");
         }
+    }
+
+    private static string Exported(TerminalBuffer buffer)
+    {
+        // Images have their own comparison above, and a clock in what they export; so has the start of
+        // synchronized output.
+        TerminalStateSnapshot state = buffer.ExportState(int.MaxValue, includeImages: false);
+        state.LastSyncStartUtcTicks = 0;
+        return Encoding.UTF8.GetString(TerminalStateSerializer.ToBytes(state));
     }
 
     private static (TerminalBuffer, AnsiParser) Run(byte[] bytes, int cols, int rows, int chunk, bool bulk)
