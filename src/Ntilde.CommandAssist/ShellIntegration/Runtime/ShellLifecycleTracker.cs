@@ -22,6 +22,16 @@ public sealed class ShellLifecycleTracker
         Emit(ShellIntegrationEventType.WorkingDirectoryChanged, commandText: null, exitCode: null, duration: null);
     }
 
+    /// <summary>
+    /// Takes <paramref name="workingDirectory"/> as the directory the events after this carry, without raising an event of
+    /// its own. For a directory the host learned in place of a report (a restored snapshot): the host brings its own context
+    /// in step itself, and an event queued for it could be applied after the host has moved on to another session.
+    /// </summary>
+    public void SeedWorkingDirectory(string? workingDirectory)
+    {
+        _workingDirectory = workingDirectory;
+    }
+
     public void HandlePromptReady()
     {
         Emit(ShellIntegrationEventType.PromptReady, commandText: null, exitCode: null, duration: null);

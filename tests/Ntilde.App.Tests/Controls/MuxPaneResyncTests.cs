@@ -232,7 +232,9 @@ public sealed class MuxPaneResyncTests : IDisposable
         FloodThenEmitUnseen(s.Id, "\u001b]7;file://localhost/srv/after\u0007\r\n");
         ReleaseAndSettle(s);
 
-        // Told on the delivery thread, before anything after the snapshot is parsed: the next prompt's events carry it.
+        // Seeded on the delivery thread, before anything after the snapshot is parsed: the next prompt's events carry it.
+        // The restore raises no directory event of its own (one queued for Command Assist could outlive the session).
+        Assert.DoesNotContain(seen, e => e.Type == ShellIntegrationEventType.WorkingDirectoryChanged && e.WorkingDirectory == m.Cwd);
         seen.Clear();
         tracker.HandlePromptReady();
         ShellIntegrationEvent prompt = Assert.Single(seen);
@@ -254,11 +256,14 @@ public sealed class MuxPaneResyncTests : IDisposable
             tracker.EventObserved += seen.Add;
 
             firstPane.ApplyRestoredWorkingDirectory(other, new TerminalStateSnapshot { WorkingDirectory = "/srv/not-mine" });
-            Assert.Empty(seen);
-
-            firstPane.ApplyRestoredWorkingDirectory(first, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
             tracker.HandlePromptReady();
-            Assert.Equal("/srv/restored", seen[^1].WorkingDirectory);
+            Assert.Null(Assert.Single(seen).WorkingDirectory);
+
+            seen.Clear();
+            firstPane.ApplyRestoredWorkingDirectory(first, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
+            Assert.Empty(seen); // seeded: no event of its own
+            tracker.HandlePromptReady();
+            Assert.Equal("/srv/restored", Assert.Single(seen).WorkingDirectory);
         }
         finally
         {

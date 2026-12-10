@@ -255,9 +255,12 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   dropping it there would need the connection to say whether a frame fits without refusing it, which it does
   not. A resync's snapshot is not refused that way: one that does not fit beside the resync snapshots still
   queued waits, and a new one is taken when they have been written; a session's final one is taken over the
-  bound (`MuxServerConnection.OfferResync`). Command Assist's lifecycle tracker is told on the delivery thread, as the OSC 7
-  callback tells it, before the next chunk is parsed: the prompt and command events that follow carry the
-  restored directory, and history is saved under it. The tracker is read before the pane is asked whether it
+  bound (`MuxServerConnection.OfferResync`). Command Assist's lifecycle tracker is seeded on the delivery thread, before the next
+  chunk is parsed (`ShellLifecycleTracker.SeedWorkingDirectory`): the prompt and command events that follow
+  carry the restored directory, and history is saved under it. Seeded, not told as an OSC 7 tells it: that
+  raises an event of its own, queued for Command Assist, which a reconnect could overtake and the next
+  session's context take; Command Assist's context gets the directory from the pane's UI post, which is
+  dropped after a reconnect. The tracker is read before the pane is asked whether it
   still has the session (a new session's tracker is armed only after the pane has let go of the old one).
   **What it does not bring in step:** the tracked OSC 133 marks and the prompt (the buffer's import still
   clears the marks, so a prompt whose marks fell in the skipped output has no Command Assist until the next
