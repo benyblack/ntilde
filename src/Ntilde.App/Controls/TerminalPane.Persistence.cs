@@ -4,6 +4,7 @@ using Ntilde.Mux;
 using Ntilde.Mux.Contracts;
 using Ntilde.Shell.Mux;
 using Ntilde.Shell.Mux.Remote;
+using Ntilde.CommandAssist.ShellIntegration.Runtime;
 
 namespace Ntilde.Controls
 {
@@ -565,8 +566,10 @@ namespace Ntilde.Controls
         /// <remarks>
         /// UI-thread state, like the title: every directory the parser reported before this restore was posted before it,
         /// and every later one is posted after. Not after the pane has let go of the session (a reconnect): the next one
-        /// says its own. A directory the pane already shows is not announced again. Command Assist's lifecycle tracker
-        /// is not told: it learns the directory from the next report, as before.
+        /// says its own. A directory the pane already shows is not announced again.
+        /// Command Assist's lifecycle tracker is told here, on the delivery thread, as the OSC 7 callback tells it: before
+        /// the next chunk is parsed, so the prompt and command events that follow carry the restored directory (the
+        /// tracker stamps each event with the last directory it heard, and history is saved under it).
         /// </remarks>
         internal void ApplyRestoredWorkingDirectory(MuxClientSession source, TerminalStateSnapshot snapshot)
         {
@@ -574,6 +577,14 @@ namespace Ntilde.Controls
             {
                 // The bound the daemon keeps, applied to what a peer sent.
                 if (snapshot.WorkingDirectory is not { Length: > 0 and <= HeadlessTerminalSession.MaxSnapshotDirectoryChars } cwd) return;
+
+                // The tracker is read before the session is asked about: a new session's tracker is armed only after the
+                // pane has let go of this one (InitializeSessionCore clears it first), so what is read here is this
+                // session's or none, never a successor's that this snapshot's directory would be stored in.
+                ShellLifecycleTracker? tracker = Volatile.Read(ref _shellLifecycleTracker);
+                if (!IsCurrentMux(source)) return;
+                tracker?.HandleWorkingDirectoryChanged(cwd);
+
                 this.Dispatcher.Post(() =>
                 {
                     if (!IsCurrentMux(source) || string.Equals(CurrentWorkingDirectory, cwd, StringComparison.Ordinal)) return;

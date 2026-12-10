@@ -122,6 +122,9 @@ namespace Ntilde.Controls
         /// drive the real parser to tracker to dispatcher to controller path without spawning a
         /// shell.
         /// </remarks>
+        /// <summary>Tests: the armed lifecycle tracker, if any.</summary>
+        internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
+
         internal void ArmShellIntegrationTracker()
         {
             _shellLifecycleTracker = new ShellLifecycleTracker();

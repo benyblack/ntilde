@@ -8,6 +8,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Ntilde.CommandAssist.ShellIntegration.Contracts;
+using Ntilde.CommandAssist.ShellIntegration.Runtime;
 using Ntilde.Controls;
 using Ntilde.Mux;
 using Ntilde.Mux.Contracts;
@@ -208,6 +210,55 @@ public sealed class MuxPaneResyncTests : IDisposable
 
             firstPane.ApplyRestoredWorkingDirectory(first, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
             PumpUntil(() => firstPane.CurrentWorkingDirectory == "/srv/restored", "its own session's directory is applied");
+        }
+        finally
+        {
+            firstPane.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_resync_tells_Command_Assists_tracker_the_directory_so_the_events_after_it_carry_it()
+    {
+        MuxClientSession s = StartPane();
+        HeadlessTerminalSession m = _mux.Mux(s.Id);
+        _pane!.ArmShellIntegrationTracker();
+        ShellLifecycleTracker tracker = _pane.ShellLifecycleTrackerForTest!;
+        var seen = new List<ShellIntegrationEvent>();
+        tracker.EventObserved += seen.Add;
+
+        Emit(s.Id, "\u001b]7;file://localhost/srv/before\u0007");
+        Settle(s.Id);
+        FloodThenEmitUnseen(s.Id, "\u001b]7;file://localhost/srv/after\u0007\r\n");
+        ReleaseAndSettle(s);
+
+        // Told on the delivery thread, before anything after the snapshot is parsed: the next prompt's events carry it.
+        seen.Clear();
+        tracker.HandlePromptReady();
+        ShellIntegrationEvent prompt = Assert.Single(seen);
+        Assert.Equal(m.Cwd, prompt.WorkingDirectory);
+        Assert.EndsWith("after", prompt.WorkingDirectory, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void A_restored_directory_is_not_told_to_the_tracker_of_a_pane_that_does_not_have_that_session()
+    {
+        MuxClientSession first = StartPane();
+        TerminalPane firstPane = _pane!;
+        try
+        {
+            MuxClientSession other = StartPane();
+            firstPane.ArmShellIntegrationTracker();
+            ShellLifecycleTracker tracker = firstPane.ShellLifecycleTrackerForTest!;
+            var seen = new List<ShellIntegrationEvent>();
+            tracker.EventObserved += seen.Add;
+
+            firstPane.ApplyRestoredWorkingDirectory(other, new TerminalStateSnapshot { WorkingDirectory = "/srv/not-mine" });
+            Assert.Empty(seen);
+
+            firstPane.ApplyRestoredWorkingDirectory(first, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
+            tracker.HandlePromptReady();
+            Assert.Equal("/srv/restored", seen[^1].WorkingDirectory);
         }
         finally
         {

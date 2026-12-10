@@ -249,11 +249,16 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   not in a `readScreen` capture (whose reply carries the directory itself), and is dropped, never the rows,
   when it alone is what pushes a snapshot over its frame limit (one extra serialization, and none when the
   rows alone are over: what the member adds is measured as it is written, not estimated). Only the frame
-  limit: a snapshot that fits it, but fits what is left of the connection's queued-snapshot budget only
-  without its directory, is refused there with it, as any snapshot that just misses that budget is (the
-  connection closes as too slow). Dropping it there would need the connection to say whether a frame fits
-  without refusing it, which it does not. Command Assist's lifecycle tracker is not told: it learns the directory from the next
-  report.
+  limit sheds it, not the connection's queued-snapshot budget. An attach's snapshot that fits the frame but
+  fits what is left of that budget only without its directory is refused with it, as any attach snapshot
+  that just misses the budget is (`MuxServerConnection.TryEnqueue`: the connection closes as too slow);
+  dropping it there would need the connection to say whether a frame fits without refusing it, which it does
+  not. A resync's snapshot is not refused that way: one that does not fit beside the resync snapshots still
+  queued waits, and a new one is taken when they have been written; a session's final one is taken over the
+  bound (`MuxServerConnection.OfferResync`). Command Assist's lifecycle tracker is told on the delivery thread, as the OSC 7
+  callback tells it, before the next chunk is parsed: the prompt and command events that follow carry the
+  restored directory, and history is saved under it. The tracker is read before the pane is asked whether it
+  still has the session (a new session's tracker is armed only after the pane has let go of the old one).
   **What it does not bring in step:** the tracked OSC 133 marks and the prompt (the buffer's import still
   clears the marks, so a prompt whose marks fell in the skipped output has no Command Assist until the next
   prompt), and the lifecycle marks in skipped output. A design that carried the marks, the prompt-part
