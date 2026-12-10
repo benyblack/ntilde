@@ -663,13 +663,16 @@ namespace Ntilde.VT
                 _recordColumnResize = record;
                 char lowSurrogate = '\0';
                 int textIndex = 0;
+                // Whether text is waiting to be flushed, as far as this loop knows: set where it appends a character,
+                // cleared where it flushes. TryWriteAsciiRun asks the text buffer itself, so this only spares the
+                // characters of a run of text, one after another, the rest of the test below.
+                bool textPending = !fromBytes;
                 while (true)
                 {
-                    // The cheap half of TryWriteAsciiRun's test is made here, so that a byte it cannot take (outside
-                    // ASCII, inside a sequence, or after text that is waiting to be flushed) does not pay for a call.
-                    // The byte comes first: it is what text outside ASCII fails on, once per character.
-                    if (fromBytes && !bytes.IsEmpty && (uint)(bytes[0] - 0x20) <= 0x7E - 0x20
-                        && _state == State.Normal && lowSurrogate == '\0' && _textBuffer.Length == 0 && TryWriteAsciiRun(ref bytes))
+                    // The cheap half of TryWriteAsciiRun's test is made here, so that a byte it cannot take (after text
+                    // that is waiting to be flushed, outside ASCII, or inside a sequence) does not pay for a call.
+                    if (!textPending && !bytes.IsEmpty && (uint)(bytes[0] - 0x20) <= 0x7E - 0x20
+                        && _state == State.Normal && lowSurrogate == '\0' && TryWriteAsciiRun(ref bytes))
                     {
                         processed = true;
                         continue;
@@ -698,11 +701,13 @@ namespace Ntilde.VT
                                 if (c == '\x1b')
                                 {
                                     FlushText();
+                                    textPending = !fromBytes;
                                     _state = State.Esc;
                                 }
                                 else if (c >= 0x80 && c <= 0x9F) // C1 Controls
                                 {
                                     FlushText();
+                                    textPending = !fromBytes;
                                     if (_buffer.Modes.IsVt52) break;
                                     switch (c)
                                     {
@@ -733,11 +738,13 @@ namespace Ntilde.VT
                                 else if (c < 0x20 || (c == 0x7F && !IsLatin1LeftGraphic)) // C0 Controls & DEL
                                 {
                                     FlushText();
+                                    textPending = !fromBytes;
                                     ExecuteC0Control(c);
                                 }
                                 else
                                 {
                                     _textBuffer.Append(TranslateGraphic(c, rawGraphic));
+                                    textPending = true;
                                 }
                                 break;
 

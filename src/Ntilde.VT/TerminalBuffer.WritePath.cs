@@ -298,44 +298,40 @@ namespace Ntilde.VT
             ReadOnlySpan<char> remaining = text;
             while (!remaining.IsEmpty)
             {
-                // Only where a run of at least one character can start: text outside ASCII does not pay for the call.
-                if (IsPrintableAscii(remaining[0]) && (remaining.Length == 1 || remaining[1] < 0x80))
+                // The length of the next cluster, with a fast path for ASCII that is exact rather than approximate:
+                // every character that can extend a cluster (combining marks, variation selectors, ZWJ, regional
+                // indicators, surrogates) is at U+0300 or above, so an ASCII character followed by another is always
+                // a complete cluster on its own. That covers the overwhelming majority of terminal output without
+                // consulting the segmentation tables at all.
+                //
+                // Only there can a run start, too: text outside ASCII fails the first comparison and pays for
+                // nothing more than it did before there was a run to look for.
+                int length;
+                char first = remaining[0];
+                if (first < 0x80 && (remaining.Length == 1 || remaining[1] < 0x80))
                 {
-                    int stored = TryWriteAsciiRun(remaining);
-                    if (stored > 0)
+                    if (IsPrintableAscii(first))
                     {
-                        remaining = remaining.Slice(stored);
-                        continue;
+                        int stored = TryWriteAsciiRun(remaining);
+                        if (stored > 0)
+                        {
+                            remaining = remaining.Slice(stored);
+                            continue;
+                        }
                     }
+
+                    length = 1;
+                }
+                else
+                {
+                    length = StringInfo.GetNextTextElementLength(remaining);
                 }
 
-                int length = NextTextElementLength(remaining);
                 WriteGraphemeInternal(remaining.Slice(0, length));
                 remaining = remaining.Slice(length);
             }
             if (firstPromptRow >= 0 && _lastCharCol >= 0)
                 ExtendClickPromptThroughRows(firstPromptRow, _lastCharRow, _lastCharCol + 1);
-        }
-
-        /// <summary>
-        /// Length of the grapheme cluster starting at index 0, with a fast path for ASCII.
-        /// </summary>
-        /// <remarks>
-        /// The fast path is exact rather than approximate: every character that can extend a cluster
-        /// — combining marks, variation selectors, ZWJ, regional indicators, surrogates — is at
-        /// U+0300 or above, so an ASCII character followed by another ASCII character is always a
-        /// complete cluster on its own. That covers the overwhelming majority of terminal output
-        /// without consulting the segmentation tables at all.
-        /// </remarks>
-        private static int NextTextElementLength(ReadOnlySpan<char> text)
-        {
-            char first = text[0];
-            if (first < 0x80 && (text.Length == 1 || text[1] < 0x80))
-            {
-                return 1;
-            }
-
-            return StringInfo.GetNextTextElementLength(text);
         }
 
         // Span, not string: WriteContentCore segments without allocating, and a string is only
