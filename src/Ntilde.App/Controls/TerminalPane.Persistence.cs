@@ -4,6 +4,7 @@ using Ntilde.Mux;
 using Ntilde.Mux.Contracts;
 using Ntilde.Shell.Mux;
 using Ntilde.Shell.Mux.Remote;
+using Ntilde.CommandAssist.ShellIntegration.Contracts;
 using Ntilde.CommandAssist.ShellIntegration.Runtime;
 
 namespace Ntilde.Controls
@@ -569,9 +570,9 @@ namespace Ntilde.Controls
         /// says its own. A directory the pane already shows is not announced again.
         /// Command Assist's lifecycle tracker is seeded here, on the delivery thread, before the next chunk is parsed, so the
         /// prompt and command events that follow carry the restored directory (the tracker stamps each event with the last
-        /// directory it heard, and history is saved under it). Seeded, not told as an OSC 7 tells it: that raises an event
-        /// of its own, queued for Command Assist, which a reconnect could overtake and the next session's context take.
-        /// Command Assist's context gets the directory from the UI post below, which is dropped after a reconnect.
+        /// directory it heard, and history is saved under it). Seeded, not told as an OSC 7 tells it: the event that raises
+        /// is not checked against the session when it runs. Command Assist's context gets the directory through its own
+        /// event queue instead (<see cref="QueueRestoredDirectoryForCommandAssist"/>), in order with the events before it.
         /// </remarks>
         internal void ApplyRestoredWorkingDirectory(MuxClientSession source, TerminalStateSnapshot snapshot)
         {
@@ -585,7 +586,11 @@ namespace Ntilde.Controls
                 // session's or none, never a successor's that this snapshot's directory would be stored in.
                 ShellLifecycleTracker? tracker = Volatile.Read(ref _shellLifecycleTracker);
                 if (!IsCurrentMux(source)) return;
-                tracker?.SeedWorkingDirectory(cwd);
+                if (tracker is not null)
+                {
+                    tracker.SeedWorkingDirectory(cwd);
+                    QueueRestoredDirectoryForCommandAssist(source, cwd);
+                }
 
                 this.Dispatcher.Post(() =>
                 {
@@ -597,6 +602,26 @@ namespace Ntilde.Controls
             {
                 TerminalLogger.Log($"[TerminalPane] applying the restored working directory for {source.Id} failed: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Command Assist's context takes the restored directory in order with the shell events queued for it: one the stream
+        /// raised before the snapshot can still be waiting (behind a history write), and would otherwise write its older
+        /// directory over the restored one. Checked against the session when it runs, so a reconnect that overtook it leaves
+        /// the next session's context alone.
+        /// </summary>
+        private void QueueRestoredDirectoryForCommandAssist(MuxClientSession source, string cwd)
+        {
+            var restored = new ShellIntegrationEvent(
+                ShellIntegrationEventType.WorkingDirectoryChanged, DateTimeOffset.UtcNow, CommandText: null, cwd,
+                ExitCode: null, Duration: null);
+            _ = _shellIntegrationEventDispatcher
+                .EnqueueAsync(() => IsCurrentMux(source) ? HandleShellIntegrationEventAsync(restored) : Task.CompletedTask)
+                .ContinueWith(
+                    static task => TerminalLogger.Log(LogLevel.Error, "Restored directory dispatch failed: " + task.Exception),
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
         }
 
         /// <summary>

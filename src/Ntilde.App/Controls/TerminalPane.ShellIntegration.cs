@@ -122,6 +122,17 @@ namespace Ntilde.Controls
         /// drive the real parser to tracker to dispatcher to controller path without spawning a
         /// shell.
         /// </remarks>
+        private Action<ShellIntegrationEvent>? _shellEventHandledHookForTest;
+
+        /// <summary>Tests: sees each event Command Assist's queue hands on, in the order it does.</summary>
+        internal void SetShellEventHandledHookForTest(Action<ShellIntegrationEvent>? hook) => _shellEventHandledHookForTest = hook;
+
+        /// <summary>Tests: queues <paramref name="work"/> on the dispatcher Command Assist's events go through, to hold it.</summary>
+        internal Task EnqueueShellEventBarrierForTest(Func<Task> work) => _shellIntegrationEventDispatcher.EnqueueAsync(work);
+
+        /// <summary>Tests: the pane follows <paramref name="session"/>, as a reconnect makes it, without the rest of a reconnect.</summary>
+        internal void SetSessionForTest(Ntilde.Pty.ITerminalSession? session) => Session = session;
+
         /// <summary>Tests: the armed lifecycle tracker, if any.</summary>
         internal ShellLifecycleTracker? ShellLifecycleTrackerForTest => _shellLifecycleTracker;
 
@@ -221,6 +232,7 @@ namespace Ntilde.Controls
 
         private async Task HandleShellIntegrationEventAsync(ShellIntegrationEvent shellEvent)
         {
+            _shellEventHandledHookForTest?.Invoke(shellEvent);
             if (!EnsureCommandAssistInitialized())
             {
                 return;

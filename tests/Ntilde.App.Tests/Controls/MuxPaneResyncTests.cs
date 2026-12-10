@@ -272,6 +272,57 @@ public sealed class MuxPaneResyncTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_restored_directory_reaches_Command_Assist_after_the_events_queued_before_it()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        ShellLifecycleTracker tracker = _pane.ShellLifecycleTrackerForTest!;
+        var handled = new List<ShellIntegrationEvent>();
+        _pane.SetShellEventHandledHookForTest(e => { lock (handled) handled.Add(e); });
+
+        // Command Assist's queue is held (a history write), and an event the stream raised before the snapshot waits in it.
+        var hold = new TaskCompletionSource();
+        Task barrier = _pane.EnqueueShellEventBarrierForTest(() => hold.Task);
+        tracker.HandleWorkingDirectoryChanged("/srv/before");
+        _pane.ApplyRestoredWorkingDirectory(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
+        hold.SetResult();
+        barrier.GetAwaiter().GetResult();
+
+        // The restored directory is handed on after it, so it is the one Command Assist is left with.
+        PumpUntil(() => { lock (handled) return handled.Count >= 2; }, "both events were handed on");
+        lock (handled)
+        {
+            Assert.Equal(["/srv/before", "/srv/restored"], handled.Select(e => e.WorkingDirectory));
+            Assert.Equal(ShellIntegrationEventType.WorkingDirectoryChanged, handled[1].Type);
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_restored_directory_still_queued_when_the_pane_moves_to_another_session_is_not_handed_on()
+    {
+        MuxClientSession s = StartPane();
+        _pane!.ArmShellIntegrationTracker();
+        var handled = new List<ShellIntegrationEvent>();
+        _pane.SetShellEventHandledHookForTest(e => { lock (handled) handled.Add(e); });
+
+        var hold = new TaskCompletionSource();
+        Task barrier = _pane.EnqueueShellEventBarrierForTest(() => hold.Task);
+        _pane.ApplyRestoredWorkingDirectory(s, new TerminalStateSnapshot { WorkingDirectory = "/srv/restored" });
+
+        // A reconnect overtakes it while it waits.
+        _pane.SetSessionForTest(new FakeTerminalSession());
+        bool drained = false;
+        Task after = _pane.EnqueueShellEventBarrierForTest(() => { drained = true; return Task.CompletedTask; });
+        hold.SetResult();
+        barrier.GetAwaiter().GetResult();
+        after.GetAwaiter().GetResult();
+
+        Assert.True(drained);
+        lock (handled) Assert.Empty(handled);
+        _pane.SetSessionForTest(s);
+    }
+
+    [AvaloniaFact]
     public void A_restored_directory_is_bounded_and_one_the_pane_shows_is_not_announced_again()
     {
         MuxClientSession s = StartPane();

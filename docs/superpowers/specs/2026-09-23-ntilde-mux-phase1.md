@@ -257,10 +257,11 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   queued waits, and a new one is taken when they have been written; a session's final one is taken over the
   bound (`MuxServerConnection.OfferResync`). Command Assist's lifecycle tracker is seeded on the delivery thread, before the next
   chunk is parsed (`ShellLifecycleTracker.SeedWorkingDirectory`): the prompt and command events that follow
-  carry the restored directory, and history is saved under it. Seeded, not told as an OSC 7 tells it: that
-  raises an event of its own, queued for Command Assist, which a reconnect could overtake and the next
-  session's context take; Command Assist's context gets the directory from the pane's UI post, which is
-  dropped after a reconnect. The tracker is read before the pane is asked whether it
+  carry the restored directory, and history is saved under it. Seeded, not told as an OSC 7 tells it, whose event is not
+  checked against the session when it runs: Command Assist's context takes the directory through its own
+  ordered event queue instead (`TerminalPane.QueueRestoredDirectoryForCommandAssist`), after any shell event
+  still waiting there from before the snapshot (which would otherwise write its older directory over the
+  restored one), and not at all if the pane has let go of the session by the time it runs. The tracker is read before the pane is asked whether it
   still has the session (a new session's tracker is armed only after the pane has let go of the old one).
   **What it does not bring in step:** the tracked OSC 133 marks and the prompt (the buffer's import still
   clears the marks, so a prompt whose marks fell in the skipped output has no Command Assist until the next
