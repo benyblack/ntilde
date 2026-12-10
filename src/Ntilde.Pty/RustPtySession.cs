@@ -1081,11 +1081,6 @@ namespace Ntilde.Pty
 
         private void ReadLoop()
         {
-            // The native read fills this when output keeps arriving (rusty_pty's top_up): a macOS pty hands over 1024
-            // bytes at a time, and a chunk per kibibyte made the hand-offs below the ceiling on throughput. Not larger
-            // than it has always been, though: a read is one chunk to everything downstream, and the mux bounds what
-            // one chunk may stage (MuxFrames.MaxFileTransfersPerChunk), so a larger read would turn away Kitty file
-            // transfers that arrive together and used to be spread over several chunks.
             byte[] buffer = new byte[4096];
             // Sized via GetMaxCharCount, NOT buffer.Length: the stateful decoder can carry
             // up to 3 pending bytes from the previous read, so a full 4096-byte read can
