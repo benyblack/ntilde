@@ -39,6 +39,73 @@ public partial class AnsiParser
     public bool ProcessBytes(ReadOnlySpan<byte> bytes, Action<int, RecordedColumnResize?> record) =>
         !bytes.IsEmpty && ProcessOutput(default, bytes, fromBytes: true, record);
 
+    /// <summary>
+    /// Whether runs of printable ASCII go to the buffer straight from the output bytes (<see cref="TryWriteAsciiRun"/>).
+    /// On except in the tests that compare the two paths.
+    /// </summary>
+    internal bool BulkAsciiWrite { get; set; } = true;
+
+    /// <summary>The longest run <see cref="TryWriteAsciiRun"/> takes; a longer one goes through the text run.</summary>
+    private const int MaxAsciiRun = 16 * 1024;
+
+    private char[] _asciiRun = new char[1024];
+
+    /// <summary>
+    /// Writes the run of printable ASCII at the head of <paramref name="bytes"/> to the buffer and consumes it, when
+    /// each of those bytes would otherwise have been read, mapped through an ASCII GL set unchanged, appended to the
+    /// text run and flushed with it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The run is taken only when it is, start to end, what one <see cref="FlushText"/> would have written, and it
+    /// goes to the buffer in one write as that flush does. It starts where the text run is empty (after a control, a
+    /// sequence or the start of the chunk) and ends where the text run would be flushed: at a C0 control or DEL, or
+    /// at the end of the chunk. The buffer does work once per write (it extends a clickable prompt through the rows
+    /// the write covered), so text handed over in more or other pieces than the flush is not the same output.
+    /// </para>
+    /// <para>
+    /// A run that ends at a byte outside ASCII is therefore left alone, whole: that byte may be a character that
+    /// continues the text, and the flush then covers both. Such a character may also join the one before it in a
+    /// grapheme cluster (a combining mark, a variation selector), which segmentation has to see together.
+    /// </para>
+    /// <para>
+    /// The effects of <see cref="FlushText"/> are kept: a pending post-image newline swallow ends, and REP repeats the
+    /// run's last character.
+    /// </para>
+    /// </remarks>
+    private bool TryWriteAsciiRun(ref ReadOnlySpan<byte> bytes)
+    {
+        // The caller has checked that the parser is between sequences and that the first byte is printable ASCII.
+        if (!BulkAsciiWrite || _textBuffer.Length != 0 || _outputTailLength != 0) return false;
+        // With these, DEL is a control too (IsLatin1LeftGraphic is false), so every byte below 0x80 that ends the
+        // run flushes the text.
+        if (_singleShift != 0 || _buffer.Modes.IsVt52 || ResolveCharset(_gl) != Charset.Ascii) return false;
+
+        int run = bytes.IndexOfAnyExceptInRange((byte)0x20, (byte)0x7E);
+        if (run < 0) run = bytes.Length;
+        else if (bytes[run] >= 0x80) return false;
+        if (run > MaxAsciiRun) return false;
+
+        _swallowNextNewline = false;
+        // A field, not stackalloc: a cell-by-cell repaint makes a run of one character per SGR, and clearing a stack
+        // buffer for each of those cost more than the run saved.
+        if (run > _asciiRun.Length) _asciiRun = new char[Math.Min(MaxAsciiRun, Math.Max(run, _asciiRun.Length * 2))];
+        Span<char> chars = _asciiRun.AsSpan(0, run);
+        if (run <= 16)
+        {
+            for (int i = 0; i < run; i++) chars[i] = (char)bytes[i];
+        }
+        else
+        {
+            Encoding.Latin1.GetChars(bytes[..run], chars);
+        }
+
+        _buffer.WriteContent(chars);
+        _lastGraphicChar = (char)bytes[run - 1];
+        bytes = bytes[run..];
+        return true;
+    }
+
     private bool TryReadOutputByte(ref ReadOnlySpan<byte> bytes, ref char lowSurrogate, out char c, out bool rawGraphic)
     {
         rawGraphic = false;

@@ -21,6 +21,13 @@ namespace Ntilde.Benchmarks
                 return;
             }
 
+            // Headless throughput over the scripts/perf payloads; see ThroughputHarness.
+            if (args.Length > 0 && args[0] == "--throughput")
+            {
+                Environment.ExitCode = ThroughputHarness.Run(args[1..]);
+                return;
+            }
+
             BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
         }
     }
