@@ -2176,10 +2176,12 @@ mod close_kills_child_tests {
 
     /// A process that exits with status 3 at once, by itself.
     fn spawn_exiting_with_3() -> std::process::Child {
+        // /d: without it cmd.exe first runs whatever the machine's AutoRun registry entry names
+        // (Clink installs itself there), and the test would be at the mercy of that.
         #[cfg(windows)]
-        let (cmd, args) = ("cmd.exe", ["/c", "exit 3"]);
+        let (cmd, args): (&str, &[&str]) = ("cmd.exe", &["/d", "/c", "exit 3"]);
         #[cfg(not(windows))]
-        let (cmd, args) = ("/bin/sh", ["-c", "exit 3"]);
+        let (cmd, args): (&str, &[&str]) = ("/bin/sh", &["-c", "exit 3"]);
 
         std::process::Command::new(cmd)
             .args(args)
