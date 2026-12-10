@@ -17,6 +17,11 @@ public partial class TerminalBuffer
     private ulong _clickPromptVersion;
     private readonly List<SecondaryClickPrompt> _secondaryClickPrompts = new();
 
+    // The write of text in progress while a prompt is clickable: the row it began on (-1 outside one), and whether
+    // it has stored a character yet. Not state of the terminal: a write begins and ends under one hold of the lock.
+    private long _clickWriteFirstRow = -1;
+    private bool _clickWriteStoredText;
+
     internal void BeginClickPrompt(ShellIntegrationMark mark, PromptClickMode mode)
     {
         lock (_trackedMarkGate)
@@ -191,10 +196,30 @@ public partial class TerminalBuffer
         }
     }
 
+    /// <summary>
+    /// Brings the clickable prompt's extent up to the text the write in progress has stored so far, before something
+    /// looks at that extent in the middle of the write.
+    /// </summary>
+    /// <remarks>
+    /// The extent is extended once a write is over (<c>WriteContentCore</c>). A write that wraps at the bottom of a
+    /// scrolling region scrolls it part-way through, and the scroll drops a prompt whose extent reaches into the
+    /// region. With the extension left to the end, that depended on where the text happened to be cut into writes:
+    /// text that arrived in two pieces had the first piece in the extent when the second scrolled, and lost the
+    /// prompt; the same text in one piece scrolled while the extent was still what it was before, kept the prompt,
+    /// and then stretched it over rows whose text had moved. Where output is cut is an accident of how it was read,
+    /// so the answer is now the one each character written on its own would give.
+    /// </remarks>
+    private void ExtendClickPromptForTextStoredSoFar()
+    {
+        if (_clickWriteFirstRow >= 0 && _clickWriteStoredText && _lastCharCol >= 0)
+            ExtendClickPromptThroughRows(_clickWriteFirstRow, _lastCharRow, _lastCharCol + 1);
+    }
+
     // The grid write lock is held while rows are moved or selectively erased.
     internal void InvalidateClickPromptInRows(int top, int bottom, bool preserveParts = false, int left = 0, int right = int.MaxValue)
     {
         if (_isAltScreen || (!_clickPrompt.HasValue && !_partPrimary.HasValue)) return;
+        ExtendClickPromptForTextStoredSoFar();
         lock (_trackedMarkGate)
         {
             if (!preserveParts && _partPrimary is { } part && part.Column >= left && part.Column <= right
