@@ -734,6 +734,13 @@ public sealed class CapturePipelineTests
     /// compacts, and a compaction failure throws after that. The <c>C</c> that replaces it must
     /// supersede that record rather than sit beside it as a duplicate with no exit code.
     /// </summary>
+    /// <remarks>
+    /// The <c>C</c>'s own append is held as well. The failed heuristic append releases the <c>C</c>
+    /// onto the thread pool, so without that hold its takeover write races the test's read of the
+    /// heuristic id: an upsert landing while <c>Assert.Single</c> walks the store's list fails the
+    /// test with "Collection was modified", and one landing just before it means the read sees the
+    /// <c>C</c>'s record instead of the heuristic one it is there to check.
+    /// </remarks>
     [Fact]
     public async Task CommandAccepted_AfterAHeuristicAppendThatPersistedAndThenThrew_SupersedesIt()
     {
@@ -742,11 +749,15 @@ public sealed class CapturePipelineTests
         TaskCompletionSource heldAppend = store.HoldAppends(recordEvenIfItFails: true);
 
         Task capture = pipeline.CaptureSubmissionAsync("git status", isSubmissionSuppressed: false);
+        TaskCompletionSource heldTakeover = store.HoldAppends();
         Task accepted = pipeline.HandleShellIntegrationEventAsync(Accepted("git status"));
 
         heldAppend.SetException(new InvalidOperationException("simulated compaction failure"));
         await capture;
         string heuristicId = Assert.Single(store.Entries).Id;
+        Assert.False(accepted.IsCompleted, "The C's takeover must still be held when the heuristic id is read.");
+
+        heldTakeover.SetResult();
         await accepted;
         await pipeline.HandleShellIntegrationEventAsync(Finished(exitCode: 2, duration: TimeSpan.FromMilliseconds(40)));
 
@@ -940,6 +951,7 @@ public sealed class CapturePipelineTests
         /// <summary>
         /// Makes the next append - only the next one - wait until the returned source completes, and
         /// fail if it faults: an append held in flight, the window the completion race lives in.
+        /// Calling it again once that append has started holds the one after it as well.
         /// </summary>
         /// <remarks>
         /// Continuations run inline on the thread that completes the source, so the test thread
@@ -958,7 +970,10 @@ public sealed class CapturePipelineTests
 
         public async Task AppendAsync(CommandHistoryEntry entry, CancellationToken cancellationToken = default)
         {
+            // The flag is read with the hold it belongs to, so a later HoldAppends - one holding the
+            // append after this - cannot change what this one does when it fails.
             TaskCompletionSource? held = _heldAppend;
+            bool recordEvenIfItFails = _recordHeldAppendEvenIfItFails;
             _heldAppend = null;
             if (held != null)
             {
@@ -966,7 +981,7 @@ public sealed class CapturePipelineTests
                 {
                     await held.Task;
                 }
-                catch when (_recordHeldAppendEvenIfItFails)
+                catch when (recordEvenIfItFails)
                 {
                     Upsert(entry);
                     throw;
