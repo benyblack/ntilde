@@ -810,6 +810,23 @@ const TOP_UP_LIMIT: std::time::Duration = std::time::Duration::from_micros(500);
 #[cfg(unix)]
 const MASTER_READ: usize = 1024;
 
+/// The longest a wait for output takes when the output was there already: the call itself, with
+/// room for a thread that was slow to come back from it.
+#[cfg(unix)]
+const WAS_WAITING: std::time::Duration = std::time::Duration::from_micros(20);
+
+/// Whether a full read is part of a burst, going by how long the wait before it took.
+///
+/// A full read alone does not say so: a program that writes a kibibyte now and then fills a read
+/// each time. What tells a burst from that is which side is ahead. If the output was waiting
+/// when the read was asked for, the program is writing faster than this side reads, and the
+/// master will be refilled within microseconds: worth the wait for it. If the read had to wait
+/// for the output, the next write is as far off as this one was, and a look for it would only spin.
+#[cfg(unix)]
+fn is_a_burst(waited: std::time::Duration) -> bool {
+    waited < WAS_WAITING
+}
+
 /// Whether a read may hold the end of a control string: BEL, ST as a C1 byte (bare, or as the
 /// second byte of its UTF-8 form), or ST as ESC `\`. A read that ends in ESC, or begins with `\`,
 /// may hold one half of that pair, with the other half in the read beside it.
@@ -859,10 +876,11 @@ impl Drop for RestoreFlags {
 /// a flood pay for a `select`, a wake-up of the consumer and a queue hand-off, and that, not
 /// parsing, set the ceiling on throughput.
 ///
-/// Only a burst is gathered: the read before must have been a full one, and a short one ends the
-/// gathering. A read that leaves the master with less than it can hand over is the end of what was
-/// written, a line of a log or the echo of a keystroke, and goes back at once: no wait for more and
-/// no looking for it, which for output that comes a line at a time would cost a spin per line.
+/// Only a burst is gathered: the read before must have been a full one that was waiting when it
+/// was asked for (`is_a_burst`, which `pty_read` decides), and a short one ends the gathering. A
+/// read that leaves the master with less than it can hand over is the end of what was written, a
+/// line of a log or the echo of a keystroke, and goes back at once: no wait for more and no looking
+/// for it, which for output that comes a piece at a time would cost a spin per piece.
 /// After a full read the wait for the refill is at most `TOP_UP_GAP`, and a steady flood is handed
 /// over at least every `TOP_UP_LIMIT`.
 ///
@@ -1376,6 +1394,8 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
             #[cfg(unix)]
             let mut counted = false;
             #[cfg(unix)]
+            let asked = std::time::Instant::now();
+            #[cfg(unix)]
             let buf = match wait_for_read(state.master_fd, &state.cancel) {
                 Ok(ReadWait::Ready) => match state.cancel.allowance() {
                     None => buf,
@@ -1392,6 +1412,8 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     return -1;
                 }
             };
+            #[cfg(unix)]
+            let burst = is_a_burst(asked.elapsed());
             // macOS: the drain a cancel allows must not block, whatever the count said.
             #[cfg(target_os = "macos")]
             let read = if counted {
@@ -1410,7 +1432,7 @@ pub extern "C" fn pty_read(state_ptr: *mut PtyState, buffer: *mut u8, len: c_int
                     // A read the cancel is counting takes its allowance and no more; EOF has nothing to add.
                     // Only macOS hands a read over in pieces that are worth joining (`top_up`).
                     #[cfg(unix)]
-                    let n = if counted || n == 0 || !cfg!(target_os = "macos") {
+                    let n = if counted || n == 0 || !burst || !cfg!(target_os = "macos") {
                         n
                     } else {
                         match state.carried.lock() {
@@ -3202,6 +3224,15 @@ mod top_up_tests {
         let filled = top_up_on_a_test_clock(fd, &cancel, &writer, &mut reads, &mut buf, first.len(), &mut carried);
         assert!(!is_non_blocking(fd), "the master blocks again once the top-up is over");
         Gathered { chunk: buf[..filled].to_vec(), carried, left: reads.0.len() }
+    }
+
+    #[test]
+    fn a_read_that_had_to_wait_for_its_output_is_not_part_of_a_burst() {
+        // Output that was there when it was asked for took the call and no more; output a hundred
+        // microseconds away, as from a program that writes now and then, took that long.
+        assert!(is_a_burst(std::time::Duration::from_micros(2)));
+        assert!(!is_a_burst(std::time::Duration::from_micros(100)));
+        assert!(!is_a_burst(WAS_WAITING));
     }
 
     #[test]
