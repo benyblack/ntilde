@@ -9,8 +9,8 @@ namespace Ntilde.Shell
     /// </summary>
     public partial class TerminalView
     {
-        // The end, in UTC ticks, of the hold that hides the cursor in the frame last asked for, or 0 when that
-        // frame draws it. UI thread only.
+        // The end, in UTC ticks, of the hold that hid the cursor in the frame last drawn, or 0 when that frame drew
+        // it. Render sets it, where it decides to hide the cursor. UI thread only.
         private long _cursorHeldUntilUtcTicks;
 
         /// <summary>
@@ -33,7 +33,9 @@ namespace Ntilde.Shell
 
         private void OnRenderTimerTick(object? sender, EventArgs e)
         {
-            if (TakeCursorHoldExpiry(DateTime.UtcNow.Ticks)) _isDirty = true;
+            // Not during synchronized output: a frame now would show an update the program has not finished. The
+            // frame that ends it, or its timeout, draws the cursor; a hold still on then is noted again by that frame.
+            if (_buffer?.IsSynchronizedOutput != true && TakeCursorHoldExpiry(DateTime.UtcNow.Ticks)) _isDirty = true;
 
             // SGR text blink uses this existing tick, independently of cursor focus/mode.
             // No reported ink means no animation invalidations or additional timers.
@@ -77,10 +79,6 @@ namespace Ntilde.Shell
                     finally { _buffer.Lock.ExitReadLock(); }
 
                     RefreshCursorBlinkTimerState(blinkEnabled);
-
-                    // The frame asked for below hides the cursor while the hold lasts: remember when it ends, so
-                    // that a later tick asks for the frame that shows it again.
-                    _cursorHeldUntilUtcTicks = cursorSuppressedUntil > DateTime.UtcNow.Ticks ? cursorSuppressedUntil : 0;
 
                     if (cursorRow != _lastCursorRow || cursorCol != _lastCursorCol)
                     {

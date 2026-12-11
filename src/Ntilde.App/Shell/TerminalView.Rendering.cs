@@ -225,6 +225,7 @@ namespace Ntilde.Shell
             // Snapshot state under lock to prevent race conditions during resize
             int snapshotRows, snapshotCols, totalLines, cursorRow, cursorCol;
             bool cursorVisibleMode, cursorBlinkMode, cursorSuppressedTemporarily;
+            long cursorSuppressedUntil;
             buffer.Lock.EnterReadLock();
             try
             {
@@ -235,9 +236,14 @@ namespace Ntilde.Shell
                 cursorCol = buffer.InternalCursorCol;
                 cursorVisibleMode = buffer.Modes.IsCursorVisible;
                 cursorBlinkMode = ResolveCursorBlinkEnabled(buffer.Modes);
-                cursorSuppressedTemporarily = buffer.CursorSuppressedUntilUtcTicks > nowTicks;
+                cursorSuppressedUntil = buffer.CursorSuppressedUntilUtcTicks;
+                cursorSuppressedTemporarily = cursorSuppressedUntil > nowTicks;
             }
             finally { buffer.Lock.ExitReadLock(); }
+
+            // This is where a frame hides the cursor for the parser's hold, so this is where the end of that hold is
+            // noted for the render tick to follow up (TakeCursorHoldExpiry). A screenshot's pass is no frame of the view.
+            if (_offscreenRenderDepth == 0) _cursorHeldUntilUtcTicks = cursorSuppressedTemporarily ? cursorSuppressedUntil : 0;
 
             if (!cursorVisibleMode) hideCursor = true;
             if (cursorBlinkMode && !_cursorBlinkPhase) hideCursor = true;
