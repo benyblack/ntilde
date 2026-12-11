@@ -44,7 +44,7 @@ function extractRegistration(source, caseId) {
     const [start, digest] = seams[caseId];
     const from = source.indexOf(start);
     const to = from >= 0 ? source.indexOf(spanEnd, from) : -1;
-    check(from >= 0 && to > from && source.indexOf(start, from + start.length) < 0, 'pinned source seam missing or duplicated');
+    check(from >= 0 && to > from && !source.includes(start, from + start.length), 'pinned source seam missing or duplicated');
     const text = source.slice(from, to + spanEnd.length);
     check(sha(Buffer.from(text, 'utf8')) === digest, 'pinned source bytes differ');
     return { text, digest };

@@ -490,8 +490,8 @@ namespace Ntilde.Shell
         /// <summary>As the square-scale form, with the scale of each axis: a mux client's is the session's cell size over its own logical cell.</summary>
         internal static (int X, int Y) ToMouseReportPixel(Point position, double scaleX, double scaleY, double cellWidth, double cellHeight, int cols, int rows)
         {
-            if (!TryGetTextAreaPixels(scaleX, scaleY, cellWidth, cellHeight, cols, rows, out scaleX, out scaleY, out int width, out int height)) return (1, 1);
-            return (PixelOffset(position.X, scaleX, width) + 1, PixelOffset(position.Y, scaleY, height) + 1);
+            if (!TryGetTextAreaPixels(scaleX, scaleY, cellWidth, cellHeight, cols, rows, out TextAreaPixels area)) return (1, 1);
+            return (PixelOffset(position.X, area.ScaleX, area.Width) + 1, PixelOffset(position.Y, area.ScaleY, area.Height) + 1);
         }
 
         private static int PixelOffset(double logical, double scale, int extent)
@@ -504,24 +504,25 @@ namespace Ntilde.Shell
             return double.IsNaN(pixels) ? 0 : (int)Math.Clamp(pixels, 0, extent - 1);
         }
 
-        /// <summary>The text area in whole device pixels (the largest pixel offset is one less), or false for a grid without a measurable size.</summary>
-        internal static bool TryGetTextAreaPixels(double scale, double cellWidth, double cellHeight, int cols, int rows,
-            out double effectiveScale, out int width, out int height) =>
-            TryGetTextAreaPixels(scale, scale, cellWidth, cellHeight, cols, rows, out effectiveScale, out _, out width, out height);
+        /// <summary>
+        /// The device-pixel scale actually applied on each axis (a non-finite or non-positive request falls back to 1) and the text area in
+        /// whole device pixels; the largest pixel offset is one less than each extent.
+        /// </summary>
+        internal readonly record struct TextAreaPixels(double ScaleX, double ScaleY, int Width, int Height);
 
+        /// <summary>The text area in whole device pixels, or false for a grid without a measurable size (the extents are then 0).</summary>
         internal static bool TryGetTextAreaPixels(double scaleX, double scaleY, double cellWidth, double cellHeight, int cols, int rows,
-            out double effectiveScaleX, out double effectiveScaleY, out int width, out int height)
+            out TextAreaPixels area)
         {
-            effectiveScaleX = double.IsFinite(scaleX) && scaleX > 0 ? scaleX : 1;
-            effectiveScaleY = double.IsFinite(scaleY) && scaleY > 0 ? scaleY : 1;
-            width = height = 0;
+            double effectiveScaleX = double.IsFinite(scaleX) && scaleX > 0 ? scaleX : 1;
+            double effectiveScaleY = double.IsFinite(scaleY) && scaleY > 0 ? scaleY : 1;
+            area = new TextAreaPixels(effectiveScaleX, effectiveScaleY, 0, 0);
             if (!double.IsFinite(cellWidth) || !double.IsFinite(cellHeight) || cellWidth <= 0 || cellHeight <= 0 || cols <= 0 || rows <= 0) return false;
             // The extent is what CSI 14 t reports: the float cell size the session holds (SyncLocalSixelCellSize stores it for a direct pane, the daemon for a mux one) times the grid, rounded, so the last
             // pixel the reply counts is also reachable here (flooring would lose it to float error at fractional scales).
             double w = Math.Round(cols * (float)(cellWidth * effectiveScaleX)), h = Math.Round(rows * (float)(cellHeight * effectiveScaleY));
             if (w < 1 || h < 1 || w > int.MaxValue || h > int.MaxValue) return false;
-            width = (int)w;
-            height = (int)h;
+            area = new TextAreaPixels(effectiveScaleX, effectiveScaleY, (int)w, (int)h);
             return true;
         }
 
@@ -535,9 +536,9 @@ namespace Ntilde.Shell
             position = default;
             var (requestedX, requestedY) = MousePixelScales();
             if (_buffer == null || !TryGetTextAreaPixels(requestedX, requestedY, _metrics.CellWidth, _metrics.CellHeight, _buffer.Cols, _buffer.Rows,
-                    out double scaleX, out double scaleY, out int width, out int height)
-                || pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height) return false;
-            position = new Point((pixelX + 0.5) / scaleX, (pixelY + 0.5) / scaleY);
+                    out TextAreaPixels area)
+                || pixelX < 0 || pixelY < 0 || pixelX >= area.Width || pixelY >= area.Height) return false;
+            position = new Point((pixelX + 0.5) / area.ScaleX, (pixelY + 0.5) / area.ScaleY);
             return true;
         }
 
