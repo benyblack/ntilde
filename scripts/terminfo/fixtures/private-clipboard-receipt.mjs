@@ -11,7 +11,7 @@ import { original as originalCollector } from './private-clipboard-upstream.mjs'
 import { capturedV41SourceFiles, capturedV44SourceFiles, ownedSourcePath } from '../owned-sources.mjs';
 import { inputPlanForPolicy, inputPlanV3, inputPlanV4, inputPlanV5 } from '../input-plan.mjs';
 import { inputCounts } from '../input-receipt.mjs';
-import { boundInputScreen, buildInputReport, inputModeReplyHex } from '../input-state.mjs';
+import { buildInputReport, inputModeReplyHex } from '../input-state.mjs';
 import { syntheticInputJournal } from './input-journal.mjs';
 import { buildQueryReport, queryPlan } from '../queries.mjs';
 import { rederivePrivateAdapter } from '../private-clipboard-receipt.mjs';
@@ -101,17 +101,193 @@ async function addXtgettcapEvidence({ output, write, context, evidence, titleSta
         counts: xtgettcapCounts(xtgettcapReport), provisionalUntil: 'cell-receipt.json' };
 }
 
+/** The extended-mouse variant executes the v4 plan and the modifyOtherKeys variant the v3 one; every other variant keeps its policy-mapped plan. */
+function executedInputPlanFor(policy, { modifyOtherKeys, mex, pxm }) {
+    if (pxm) return inputPlanV5;
+    if (mex) return inputPlanV4;
+    if (modifyOtherKeys) return inputPlanV3;
+    return inputPlanForPolicy(policy);
+}
+
+/** Rebuilds a routed variant's input suite and the image suite's report (see the call site); returns the input suite's prior challenges. */
+async function rebuildRoutedInputSuites({ output, write, journalOf, inputPlan, modeReplies, context, process, evidence }) {
+    const frames0 = journalOf('input-snapshots.jsonl'), actions0 = journalOf('input-actions.jsonl'), template = actions0[0].observed;
+    const synthetic = syntheticInputJournal(context.runId, { paneId: frames0[0].paneId, initial: frames0[0].screen, plan: inputPlan,
+        ...(modeReplies ? {
+            controlHex: item => (item.controlPrefixHex ?? '') + inputModeReplyHex(item.modes),
+            finalHex: () => inputModeReplyHex(inputPlan.finalModes),
+        } : {}) });
+    for (const action of synthetic.actions) {
+        action.observed.before = structuredClone(template.before); action.observed.after = structuredClone(template.after);
+        action.observed.observedAt = template.observedAt;
+    }
+    const inputReport = buildInputReport(synthetic.frames, synthetic.actions, synthetic.seal, context.runId, inputPlan);
+    write('input-observations.json', inputReport);
+    writeFileSync(join(output, 'input-snapshots.jsonl'), synthetic.frames.map(frame => JSON.stringify(frame)).join('\n') + '\n');
+    writeFileSync(join(output, 'input-actions.jsonl'), synthetic.actions.map(action => JSON.stringify(action)).join('\n') + '\n');
+    Object.assign(process.input, { policy: inputPlan.policy, actions: synthetic.actions, seal: synthetic.seal, paneId: frames0[0].paneId });
+    Object.assign(context, { inputSuiteId: inputPlan.suiteId, ownedInputPolicy: inputPlan.policy });
+    evidence.inputEvidence = { runId: context.runId, suiteId: inputPlan.suiteId, file: 'input-observations.json',
+        sha256: hash(readFileSync(join(output, 'input-observations.json'))), counts: inputCounts(inputReport), provisionalUntil: 'cell-receipt.json' };
+    const inputPrior = inputReport.snapshots.filter(frame => frame.capture).map(frame => frame.capture.nonces.join(','));
+    const { buildStaticImageReport } = await import('../static-images.mjs');
+    const imageReport = buildStaticImageReport(journalOf('image-snapshots.jsonl'), journalOf('image-actions.jsonl'), process.staticImages.seal, context.runId, output, inputPrior);
+    write('image-observations.json', imageReport);
+    evidence.staticImageEvidence = { ...evidence.staticImageEvidence, sha256: hash(readFileSync(join(output, 'image-observations.json'))) };
+    return inputPrior;
+}
+
+/** Writes the captured source graph the snapshot manifest hashes, with the prefix the variant's archive expects, and records each hash in `context`. */
+function writeSourceSnapshotFiles(output, scope, routedPlans, context) {
+    for (const [key, file] of Object.entries(scope)) {
+        let data = readFileSync(ownedSourcePath(fileURLToPath(new URL('../../../', import.meta.url)), file));
+        if (!routedPlans && file.endsWith('.mjs')) data = legacyPrefixSource(data);
+        if (routedPlans && file.endsWith('.mjs')) data = routedPrefixSource(data);
+        if (file === 'owned-source-inventory.json') data = Buffer.from(JSON.stringify(scope, null, 2) + '\n');
+        writeFileSync(join(output, 'sources', file), data); context[key] = hash(data);
+    }
+}
+
+/** The routed-input grading suffix over the owned input suite. */
+async function addRoutedInputLayer({ output, write, context, evidence, process, lrMarginsBytes, lrMarginsAdapterId, executedInputPlan }) {
+        const { fakeGradingModule } = await import('./routed-input-evidence.mjs');
+        const { buildRoutedInputGradingReport, routedInputCounts } = await import('../routed-input-grading.mjs');
+        const { adaptRoutedInputCollector, routedInputAdapterId } = await import('../routed-input-grading-collector.mjs');
+        const { routedInputGradedSuiteId, routedInputContractsVersion } = await import('../routed-input-contracts.mjs');
+        const { collectRoutedInputPinned } = await import('../routed-input-collector.mjs');
+        const routedInputBytes = Buffer.from(adaptRoutedInputCollector(lrMarginsBytes.toString()));
+        const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+        const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), controls = {};
+        for (const frame of inputFrames) if (frame.kind === 'input-control') controls[frame.caseId] = frame.capture.hex;
+        const routedInputRun = collectRoutedInputPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols }, controls,
+            restored: inputFrames.at(-1).capture.hex, gradingModule: fakeGradingModule });
+        const routedInputAdapter = { id: routedInputAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
+            bundleSha256: hash(routedInputBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
+        const routedInputReport = buildRoutedInputGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal }, routedInputRun, context.runId,
+            routedInputAdapter, { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
+        write('rin-observations.json', routedInputReport);
+        write('rin-run.json', routedInputRun);
+        writeFileSync(join(output, 'collector-rin.mjs'), routedInputBytes);
+        Object.assign(context, { routedInputAdapterId, routedInputSuiteId: routedInputGradedSuiteId, routedInputBundleSha256: hash(routedInputBytes), routedInputContractsVersion });
+        evidence.routedInputEvidence = { runId: context.runId, suiteId: routedInputGradedSuiteId,
+            file: 'rin-observations.json', sha256: hash(readFileSync(join(output, 'rin-observations.json'))),
+            runFile: 'rin-run.json', runSha256: hash(readFileSync(join(output, 'rin-run.json'))),
+            adapterBundleSha256: hash(routedInputBytes), contractsVersion: routedInputContractsVersion,
+            counts: routedInputCounts(routedInputReport), provisionalUntil: 'cell-receipt.json' };
+}
+
+/** The modifyOtherKeys grading suffix over the v3-or-later input journal. */
+async function addModifyOtherKeysLayer({ output, write, context, evidence, process, lrMarginsBytes, lrMarginsAdapterId, executedInputPlan }) {
+        const { fakeModifyOtherKeysGradingModule } = await import('./modify-other-keys-evidence.mjs');
+        const { buildModifyOtherKeysGradingReport, modifyOtherKeysCounts } = await import('../modify-other-keys-grading.mjs');
+        const { adaptModifyOtherKeysCollector, modifyOtherKeysAdapterId } = await import('../modify-other-keys-grading-collector.mjs');
+        const { modifyOtherKeysGradedSuiteId, modifyOtherKeysContractsVersion } = await import('../modify-other-keys-contracts.mjs');
+        const { collectModifyOtherKeysPinned } = await import('../modify-other-keys-collector.mjs');
+        const modifyOtherKeysBytes = Buffer.from(adaptModifyOtherKeysCollector(lrMarginsBytes.toString()));
+        const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+        const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), mokControls = {};
+        for (const frame of inputFrames) if (frame.kind === 'input-control') mokControls[frame.caseId] = frame.capture.hex;
+        const modifyOtherKeysRun = collectModifyOtherKeysPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols },
+            controls: mokControls, gradingModule: fakeModifyOtherKeysGradingModule });
+        const modifyOtherKeysAdapter = { id: modifyOtherKeysAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
+            bundleSha256: hash(modifyOtherKeysBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
+        const modifyOtherKeysReport = buildModifyOtherKeysGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal },
+            modifyOtherKeysRun, context.runId, modifyOtherKeysAdapter,
+            { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
+        write('mok-observations.json', modifyOtherKeysReport);
+        write('mok-run.json', modifyOtherKeysRun);
+        writeFileSync(join(output, 'collector-mok.mjs'), modifyOtherKeysBytes);
+        Object.assign(context, { modifyOtherKeysAdapterId, modifyOtherKeysSuiteId: modifyOtherKeysGradedSuiteId,
+            modifyOtherKeysBundleSha256: hash(modifyOtherKeysBytes), modifyOtherKeysContractsVersion });
+        evidence.modifyOtherKeysEvidence = { runId: context.runId, suiteId: modifyOtherKeysGradedSuiteId,
+            file: 'mok-observations.json', sha256: hash(readFileSync(join(output, 'mok-observations.json'))),
+            runFile: 'mok-run.json', runSha256: hash(readFileSync(join(output, 'mok-run.json'))),
+            adapterBundleSha256: hash(modifyOtherKeysBytes), contractsVersion: modifyOtherKeysContractsVersion,
+            counts: modifyOtherKeysCounts(modifyOtherKeysReport), provisionalUntil: 'cell-receipt.json' };
+}
+
+/** The extended-mouse grading suffix over the v4-or-later input journal. */
+async function addMexLayer({ output, write, context, evidence, process, lrMarginsBytes, lrMarginsAdapterId, executedInputPlan }) {
+        const { fakeMexGradingModule } = await import('./mex-evidence.mjs');
+        const { buildMexGradingReport, mexCounts } = await import('../mex-grading.mjs');
+        const { adaptMexCollector, mexAdapterId } = await import('../mex-grading-collector.mjs');
+        const { mexGradedSuiteId, mexContractsVersion } = await import('../mex-contracts.mjs');
+        const { collectMexPinned } = await import('../mex-collector.mjs');
+        const mexBytes = Buffer.from(adaptMexCollector(lrMarginsBytes.toString()));
+        const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+        const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), mexControls = {};
+        for (const frame of inputFrames) if (frame.kind === 'input-control') mexControls[frame.caseId] = frame.capture.hex;
+        const mexRun = collectMexPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols },
+            controls: mexControls, restored: inputFrames.at(-1).capture.hex, gradingModule: fakeMexGradingModule });
+        const mexAdapter = { id: mexAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
+            bundleSha256: hash(mexBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
+        const mexReport = buildMexGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal },
+            mexRun, context.runId, mexAdapter, { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
+        write('mex-observations.json', mexReport);
+        write('mex-run.json', mexRun);
+        writeFileSync(join(output, 'collector-mex.mjs'), mexBytes);
+        Object.assign(context, { mexAdapterId, mexSuiteId: mexGradedSuiteId, mexBundleSha256: hash(mexBytes), mexContractsVersion });
+        evidence.mexEvidence = { runId: context.runId, suiteId: mexGradedSuiteId,
+            file: 'mex-observations.json', sha256: hash(readFileSync(join(output, 'mex-observations.json'))),
+            runFile: 'mex-run.json', runSha256: hash(readFileSync(join(output, 'mex-run.json'))),
+            adapterBundleSha256: hash(mexBytes), contractsVersion: mexContractsVersion,
+            counts: mexCounts(mexReport), provisionalUntil: 'cell-receipt.json' };
+}
+
+/** The SGR-Pixels (?1016) grading suffix over the v5 input journal. */
+async function addPxmLayer({ output, write, context, evidence, process, lrMarginsBytes, lrMarginsAdapterId, executedInputPlan }) {
+        const { fakePxmGradingModule } = await import('./pxm-evidence.mjs');
+        const { buildPxmGradingReport, pxmCounts } = await import('../pxm-grading.mjs');
+        const { adaptPxmCollector, pxmAdapterId } = await import('../pxm-grading-collector.mjs');
+        const { pxmGradedSuiteId, pxmContractsVersion } = await import('../pxm-contracts.mjs');
+        const { collectPxmPinned } = await import('../pxm-collector.mjs');
+        const pxmBytes = Buffer.from(adaptPxmCollector(lrMarginsBytes.toString()));
+        const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+        const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), pxmControls = {};
+        for (const frame of inputFrames) if (frame.kind === 'input-control') pxmControls[frame.caseId] = frame.capture.hex;
+        const pxmRun = collectPxmPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols },
+            controls: pxmControls, restored: inputFrames.at(-1).capture.hex, gradingModule: fakePxmGradingModule });
+        const pxmAdapter = { id: pxmAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
+            bundleSha256: hash(pxmBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
+        const pxmReport = buildPxmGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal },
+            pxmRun, context.runId, pxmAdapter, { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
+        write('pxm-observations.json', pxmReport);
+        write('pxm-run.json', pxmRun);
+        writeFileSync(join(output, 'collector-pxm.mjs'), pxmBytes);
+        Object.assign(context, { pxmAdapterId, pxmSuiteId: pxmGradedSuiteId, pxmBundleSha256: hash(pxmBytes), pxmContractsVersion });
+        evidence.pxmEvidence = { runId: context.runId, suiteId: pxmGradedSuiteId,
+            file: 'pxm-observations.json', sha256: hash(readFileSync(join(output, 'pxm-observations.json'))),
+            runFile: 'pxm-run.json', runSha256: hash(readFileSync(join(output, 'pxm-run.json'))),
+            adapterBundleSha256: hash(pxmBytes), contractsVersion: pxmContractsVersion,
+            counts: pxmCounts(pxmReport), provisionalUntil: 'cell-receipt.json' };
+}
+
+/** Replaces the archived private-clipboard probes' raw replies, observations and assertions with the traces of this run's report. */
+function addPrivateClipboardTraces(raw, report) {
+    const screen = report.frames[0].before.screen, row = Math.max(1, screen.cursorRow - (screen.bufferState.originMode ? screen.bufferState.scrollTop : 0) + 1), col = screen.cursorCol + 1;
+    const queryTrace = (sequence, reply, captures) => ({ sequence, match: [reply, ...captures], reason: 'reply', raw: reply, rawBase64: Buffer.from(reply).toString('base64') });
+    for (const [index, probeId] of PRIVATE_CLIPBOARD_PROBES.entries()) {
+        const result = report.callbackResults[index].result, writes = [], queries = [], events = [];
+        if (index !== 2) {
+            const nonce = report.controller.events.find(value => value.probeId === probeId && value.request.operation === 'armWrite').request.value;
+            const sequence = '\x1b]52;c;' + Buffer.from(nonce).toString('base64') + '\x07'; writes.push(sequence); events.push({ kind: 'write', sequence });
+            const query = queryTrace('\x1b[6n', '\x1b[' + row + ';' + col + 'R', [String(row), String(col)]); queries.push(query); events.push({ kind: 'query', ...query });
+        }
+        if (index !== 1) { const query = queryTrace('\x1b]52;c;?\x07', emptyPrivateClipboardReply, ['']); queries.push(query); events.push({ kind: 'query', ...query }); raw.rawReplies[probeId + '.callbackResponse'] = emptyPrivateClipboardReply; }
+        raw.rawReplies[probeId] = JSON.stringify({ writes, queries, events, clipboard: [{ profile: 'ntilde-private-app-v1', probeId, restored: true }] });
+        raw.observations.push({ featureId: probeId, ...result.observation, rawReplyRef: probeId });
+        raw.assertions.push(...(result.assertions ?? []).map(value => ({ featureId: probeId, ...value, rawReplyRef: probeId })));
+        delete raw.ungradedDiagnostics[probeId];
+    }
+}
+
 /** Clone immutable v11 data into `output`, add every synthetic suffix and return the mutable state the tests receive. */
 async function buildFixture(output, { routed = false, modifyOtherKeys = false, mex = false, pxm = false } = {}) {
     const write = writerFor(output);
     const routedPlans = routed || modifyOtherKeys || mex || pxm;
     const sourceSnapshotPolicy = routedPlans ? 'readonly-owned-source-graph-v37' : legacyPolicy;
     const scope = routedPlans ? capturedV44SourceFiles : capturedV41SourceFiles;
-    /** The extended-mouse variant executes the v4 plan and the modifyOtherKeys variant the v3 one; every other variant keeps its policy-mapped plan. */
-    let executedInputPlan = inputPlanForPolicy(sourceSnapshotPolicy);
-    if (modifyOtherKeys) executedInputPlan = inputPlanV3;
-    if (mex) executedInputPlan = inputPlanV4;
-    if (pxm) executedInputPlan = inputPlanV5;
+    const executedInputPlan = executedInputPlanFor(sourceSnapshotPolicy, { modifyOtherKeys, mex, pxm });
     {
         const archive = historicalArchive('2026-11-05-query-observations');
         for (const [file, bytes] of archive) { const path = join(output, file); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, bytes); }
@@ -134,44 +310,14 @@ async function buildFixture(output, { routed = false, modifyOtherKeys = false, m
         // The archive froze the v1 input plan. The routed variant executes the current plan, so the input suite is rebuilt from the archived
         // real screens and process facts with the plan's own events (synthetic child bytes, never collected ones), and the image suite's
         // report over the new challenges.
-        let inputPrior = null;
-        if (routedPlans) {
-            const inputPlan = executedInputPlan;
-            const frames0 = journalOf('input-snapshots.jsonl'), actions0 = journalOf('input-actions.jsonl'), template = actions0[0].observed;
-            const synthetic = syntheticInputJournal(context.runId, { paneId: frames0[0].paneId, initial: frames0[0].screen, plan: inputPlan,
-                ...(modifyOtherKeys || mex || pxm ? {
-                    controlHex: item => (item.controlPrefixHex ?? '') + inputModeReplyHex(item.modes),
-                    finalHex: () => inputModeReplyHex(inputPlan.finalModes),
-                } : {}) });
-            for (const action of synthetic.actions) {
-                action.observed.before = structuredClone(template.before); action.observed.after = structuredClone(template.after);
-                action.observed.observedAt = template.observedAt;
-            }
-            const inputReport = buildInputReport(synthetic.frames, synthetic.actions, synthetic.seal, context.runId, inputPlan);
-            write('input-observations.json', inputReport);
-            writeFileSync(join(output, 'input-snapshots.jsonl'), synthetic.frames.map(frame => JSON.stringify(frame)).join('\n') + '\n');
-            writeFileSync(join(output, 'input-actions.jsonl'), synthetic.actions.map(action => JSON.stringify(action)).join('\n') + '\n');
-            Object.assign(process.input, { policy: inputPlan.policy, actions: synthetic.actions, seal: synthetic.seal, paneId: frames0[0].paneId });
-            Object.assign(context, { inputSuiteId: inputPlan.suiteId, ownedInputPolicy: inputPlan.policy });
-            evidence.inputEvidence = { runId: context.runId, suiteId: inputPlan.suiteId, file: 'input-observations.json',
-                sha256: hash(readFileSync(join(output, 'input-observations.json'))), counts: inputCounts(inputReport), provisionalUntil: 'cell-receipt.json' };
-            inputPrior = inputReport.snapshots.filter(frame => frame.capture).map(frame => frame.capture.nonces.join(','));
-            const { buildStaticImageReport } = await import('../static-images.mjs');
-            const imageReport = buildStaticImageReport(journalOf('image-snapshots.jsonl'), journalOf('image-actions.jsonl'), process.staticImages.seal, context.runId, output, inputPrior);
-            write('image-observations.json', imageReport);
-            evidence.staticImageEvidence = { ...evidence.staticImageEvidence, sha256: hash(readFileSync(join(output, 'image-observations.json'))) };
-        }
+        const inputPrior = routedPlans
+            ? await rebuildRoutedInputSuites({ output, write, journalOf, inputPlan: executedInputPlan, modeReplies: modifyOtherKeys || mex || pxm, context, process, evidence })
+            : null;
         const queryReport = buildQueryReport({ binding: process.queries.binding, priorChallenges: [...(inputPrior ?? priorOf('input-observations.json')), ...priorOf('image-observations.json')],
             initial: JSON.parse(archive.get('query-initial.json')), actions: journalOf('query-actions.jsonl'), frames: queryFrames, seal: process.queries.seal, checksumReport: true });
         write('query-observations.json', queryReport);
         evidence.queryEvidence = { ...evidence.queryEvidence, sha256: hash(readFileSync(join(output, 'query-observations.json'))) };
-        for (const [key, file] of Object.entries(scope)) {
-            let data = readFileSync(ownedSourcePath(fileURLToPath(new URL('../../../', import.meta.url)), file));
-            if (!routedPlans && file.endsWith('.mjs')) data = legacyPrefixSource(data);
-            if (routedPlans && file.endsWith('.mjs')) data = routedPrefixSource(data);
-            if (file === 'owned-source-inventory.json') data = Buffer.from(JSON.stringify(scope, null, 2) + '\n');
-            writeFileSync(join(output, 'sources', file), data); context[key] = hash(data);
-        }
+        writeSourceSnapshotFiles(output, scope, routedPlans, context);
         const manifest = { schemaVersion: 1, policy: sourceSnapshotPolicy,
             hashes: Object.fromEntries(Object.keys(scope).map(key => [key, context[key]])) };
         write('source-snapshot.json', manifest);
@@ -771,116 +917,15 @@ async function buildFixture(output, { routed = false, modifyOtherKeys = false, m
                 runFile: 'lrmm-run.json', runSha256: hash(readFileSync(join(output, 'lrmm-run.json'))),
                 adapterBundleSha256: hash(lrMarginsBytes), contractsVersion: lrMarginsContractsVersion,
                 counts: lrMarginsCounts(lrMarginsReport), provisionalUntil: 'cell-receipt.json' };
+            const layer = { output, write, context, evidence, process, lrMarginsBytes, lrMarginsAdapterId, executedInputPlan };
             // The current policy always carries the layered routed-input suffix over the owned input suite as well.
-            if (routedPlans) {
-                const { fakeGradingModule } = await import('./routed-input-evidence.mjs');
-                const { buildRoutedInputGradingReport, routedInputCounts } = await import('../routed-input-grading.mjs');
-                const { adaptRoutedInputCollector, routedInputAdapterId } = await import('../routed-input-grading-collector.mjs');
-                const { routedInputGradedSuiteId, routedInputContractsVersion } = await import('../routed-input-contracts.mjs');
-                const { collectRoutedInputPinned } = await import('../routed-input-collector.mjs');
-                const routedInputBytes = Buffer.from(adaptRoutedInputCollector(lrMarginsBytes.toString()));
-                const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-                const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), controls = {};
-                for (const frame of inputFrames) if (frame.kind === 'input-control') controls[frame.caseId] = frame.capture.hex;
-                const routedInputRun = collectRoutedInputPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols }, controls,
-                    restored: inputFrames.at(-1).capture.hex, gradingModule: fakeGradingModule });
-                const routedInputAdapter = { id: routedInputAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
-                    bundleSha256: hash(routedInputBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
-                const routedInputReport = buildRoutedInputGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal }, routedInputRun, context.runId,
-                    routedInputAdapter, { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
-                write('rin-observations.json', routedInputReport);
-                write('rin-run.json', routedInputRun);
-                writeFileSync(join(output, 'collector-rin.mjs'), routedInputBytes);
-                Object.assign(context, { routedInputAdapterId, routedInputSuiteId: routedInputGradedSuiteId, routedInputBundleSha256: hash(routedInputBytes), routedInputContractsVersion });
-                evidence.routedInputEvidence = { runId: context.runId, suiteId: routedInputGradedSuiteId,
-                    file: 'rin-observations.json', sha256: hash(readFileSync(join(output, 'rin-observations.json'))),
-                    runFile: 'rin-run.json', runSha256: hash(readFileSync(join(output, 'rin-run.json'))),
-                    adapterBundleSha256: hash(routedInputBytes), contractsVersion: routedInputContractsVersion,
-                    counts: routedInputCounts(routedInputReport), provisionalUntil: 'cell-receipt.json' };
-            }
+            if (routedPlans) await addRoutedInputLayer(layer);
             // The modifyOtherKeys suffix rides the same v3 (or v4) journal: the pinned probe replays over the child's XTGETTCAP declaration capture.
-            if (modifyOtherKeys || mex || pxm) {
-                const { fakeModifyOtherKeysGradingModule } = await import('./modify-other-keys-evidence.mjs');
-                const { buildModifyOtherKeysGradingReport, modifyOtherKeysCounts } = await import('../modify-other-keys-grading.mjs');
-                const { adaptModifyOtherKeysCollector, modifyOtherKeysAdapterId } = await import('../modify-other-keys-grading-collector.mjs');
-                const { modifyOtherKeysGradedSuiteId, modifyOtherKeysContractsVersion } = await import('../modify-other-keys-contracts.mjs');
-                const { collectModifyOtherKeysPinned } = await import('../modify-other-keys-collector.mjs');
-                const modifyOtherKeysBytes = Buffer.from(adaptModifyOtherKeysCollector(lrMarginsBytes.toString()));
-                const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-                const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), mokControls = {};
-                for (const frame of inputFrames) if (frame.kind === 'input-control') mokControls[frame.caseId] = frame.capture.hex;
-                const modifyOtherKeysRun = collectModifyOtherKeysPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols },
-                    controls: mokControls, gradingModule: fakeModifyOtherKeysGradingModule });
-                const modifyOtherKeysAdapter = { id: modifyOtherKeysAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
-                    bundleSha256: hash(modifyOtherKeysBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
-                const modifyOtherKeysReport = buildModifyOtherKeysGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal },
-                    modifyOtherKeysRun, context.runId, modifyOtherKeysAdapter,
-                    { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
-                write('mok-observations.json', modifyOtherKeysReport);
-                write('mok-run.json', modifyOtherKeysRun);
-                writeFileSync(join(output, 'collector-mok.mjs'), modifyOtherKeysBytes);
-                Object.assign(context, { modifyOtherKeysAdapterId, modifyOtherKeysSuiteId: modifyOtherKeysGradedSuiteId,
-                    modifyOtherKeysBundleSha256: hash(modifyOtherKeysBytes), modifyOtherKeysContractsVersion });
-                evidence.modifyOtherKeysEvidence = { runId: context.runId, suiteId: modifyOtherKeysGradedSuiteId,
-                    file: 'mok-observations.json', sha256: hash(readFileSync(join(output, 'mok-observations.json'))),
-                    runFile: 'mok-run.json', runSha256: hash(readFileSync(join(output, 'mok-run.json'))),
-                    adapterBundleSha256: hash(modifyOtherKeysBytes), contractsVersion: modifyOtherKeysContractsVersion,
-                    counts: modifyOtherKeysCounts(modifyOtherKeysReport), provisionalUntil: 'cell-receipt.json' };
-            }
+            if (modifyOtherKeys || mex || pxm) await addModifyOtherKeysLayer(layer);
             // The extended-mouse suffix rides the v4 journal: both pinned probes replay over the child's own DECRQM replies.
-            if (mex || pxm) {
-                const { fakeMexGradingModule } = await import('./mex-evidence.mjs');
-                const { buildMexGradingReport, mexCounts } = await import('../mex-grading.mjs');
-                const { adaptMexCollector, mexAdapterId } = await import('../mex-grading-collector.mjs');
-                const { mexGradedSuiteId, mexContractsVersion } = await import('../mex-contracts.mjs');
-                const { collectMexPinned } = await import('../mex-collector.mjs');
-                const mexBytes = Buffer.from(adaptMexCollector(lrMarginsBytes.toString()));
-                const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-                const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), mexControls = {};
-                for (const frame of inputFrames) if (frame.kind === 'input-control') mexControls[frame.caseId] = frame.capture.hex;
-                const mexRun = collectMexPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols },
-                    controls: mexControls, restored: inputFrames.at(-1).capture.hex, gradingModule: fakeMexGradingModule });
-                const mexAdapter = { id: mexAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
-                    bundleSha256: hash(mexBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
-                const mexReport = buildMexGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal },
-                    mexRun, context.runId, mexAdapter, { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
-                write('mex-observations.json', mexReport);
-                write('mex-run.json', mexRun);
-                writeFileSync(join(output, 'collector-mex.mjs'), mexBytes);
-                Object.assign(context, { mexAdapterId, mexSuiteId: mexGradedSuiteId, mexBundleSha256: hash(mexBytes), mexContractsVersion });
-                evidence.mexEvidence = { runId: context.runId, suiteId: mexGradedSuiteId,
-                    file: 'mex-observations.json', sha256: hash(readFileSync(join(output, 'mex-observations.json'))),
-                    runFile: 'mex-run.json', runSha256: hash(readFileSync(join(output, 'mex-run.json'))),
-                    adapterBundleSha256: hash(mexBytes), contractsVersion: mexContractsVersion,
-                    counts: mexCounts(mexReport), provisionalUntil: 'cell-receipt.json' };
-            }
+            if (mex || pxm) await addMexLayer(layer);
             // The SGR-pixel suffix rides the v5 journal: the pinned probe replays over the child's own DECRQM replies.
-            if (pxm) {
-                const { fakePxmGradingModule } = await import('./pxm-evidence.mjs');
-                const { buildPxmGradingReport, pxmCounts } = await import('../pxm-grading.mjs');
-                const { adaptPxmCollector, pxmAdapterId } = await import('../pxm-grading-collector.mjs');
-                const { pxmGradedSuiteId, pxmContractsVersion } = await import('../pxm-contracts.mjs');
-                const { collectPxmPinned } = await import('../pxm-collector.mjs');
-                const pxmBytes = Buffer.from(adaptPxmCollector(lrMarginsBytes.toString()));
-                const lines = file => readFileSync(join(output, file), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-                const inputFrames = lines('input-snapshots.jsonl'), inputActions = lines('input-actions.jsonl'), pxmControls = {};
-                for (const frame of inputFrames) if (frame.kind === 'input-control') pxmControls[frame.caseId] = frame.capture.hex;
-                const pxmRun = collectPxmPinned({ geometry: { rows: inputFrames[0].screen.rows, cols: inputFrames[0].screen.cols },
-                    controls: pxmControls, restored: inputFrames.at(-1).capture.hex, gradingModule: fakePxmGradingModule });
-                const pxmAdapter = { id: pxmAdapterId, derivedFromAdapterId: lrMarginsAdapterId,
-                    bundleSha256: hash(pxmBytes), upstreamBundleSha256: context.upstreamBundleSha256 };
-                const pxmReport = buildPxmGradingReport({ frames: inputFrames, actions: inputActions, seal: process.input.seal },
-                    pxmRun, context.runId, pxmAdapter, { inputPlan: executedInputPlan, inputReportSha256: evidence.inputEvidence.sha256 });
-                write('pxm-observations.json', pxmReport);
-                write('pxm-run.json', pxmRun);
-                writeFileSync(join(output, 'collector-pxm.mjs'), pxmBytes);
-                Object.assign(context, { pxmAdapterId, pxmSuiteId: pxmGradedSuiteId, pxmBundleSha256: hash(pxmBytes), pxmContractsVersion });
-                evidence.pxmEvidence = { runId: context.runId, suiteId: pxmGradedSuiteId,
-                    file: 'pxm-observations.json', sha256: hash(readFileSync(join(output, 'pxm-observations.json'))),
-                    runFile: 'pxm-run.json', runSha256: hash(readFileSync(join(output, 'pxm-run.json'))),
-                    adapterBundleSha256: hash(pxmBytes), contractsVersion: pxmContractsVersion,
-                    counts: pxmCounts(pxmReport), provisionalUntil: 'cell-receipt.json' };
-            }
+            if (pxm) await addPxmLayer(layer);
             // Policy v35 always carries the layered runtime-color reset suffix as well.
             const { syntheticColorResetEvidence, writeColorResetPngs } = await import('./color-reset-evidence.mjs');
             const { buildColorResetGradingReport } = await import('../color-reset-grading.mjs');
@@ -946,21 +991,7 @@ async function buildFixture(output, { routed = false, modifyOtherKeys = false, m
         raw.rawReplies['collector.ntildePrivateClipboard'] = api.worker.summary;
         raw.observations = raw.observations.filter(value => !PRIVATE_CLIPBOARD_PROBES.includes(value.featureId));
         raw.assertions = raw.assertions.filter(value => !PRIVATE_CLIPBOARD_PROBES.includes(value.featureId));
-        const screen = report.frames[0].before.screen, row = Math.max(1, screen.cursorRow - (screen.bufferState.originMode ? screen.bufferState.scrollTop : 0) + 1), col = screen.cursorCol + 1;
-        const queryTrace = (sequence, reply, captures) => ({ sequence, match: [reply, ...captures], reason: 'reply', raw: reply, rawBase64: Buffer.from(reply).toString('base64') });
-        for (const [index, probeId] of PRIVATE_CLIPBOARD_PROBES.entries()) {
-            const result = report.callbackResults[index].result, writes = [], queries = [], events = [];
-            if (index !== 2) {
-                const nonce = report.controller.events.find(value => value.probeId === probeId && value.request.operation === 'armWrite').request.value;
-                const sequence = '\x1b]52;c;' + Buffer.from(nonce).toString('base64') + '\x07'; writes.push(sequence); events.push({ kind: 'write', sequence });
-                const query = queryTrace('\x1b[6n', '\x1b[' + row + ';' + col + 'R', [String(row), String(col)]); queries.push(query); events.push({ kind: 'query', ...query });
-            }
-            if (index !== 1) { const query = queryTrace('\x1b]52;c;?\x07', emptyPrivateClipboardReply, ['']); queries.push(query); events.push({ kind: 'query', ...query }); raw.rawReplies[probeId + '.callbackResponse'] = emptyPrivateClipboardReply; }
-            raw.rawReplies[probeId] = JSON.stringify({ writes, queries, events, clipboard: [{ profile: 'ntilde-private-app-v1', probeId, restored: true }] });
-            raw.observations.push({ featureId: probeId, ...result.observation, rawReplyRef: probeId });
-            raw.assertions.push(...(result.assertions ?? []).map(value => ({ featureId: probeId, ...value, rawReplyRef: probeId })));
-            delete raw.ungradedDiagnostics[probeId];
-        }
+        addPrivateClipboardTraces(raw, report);
         write('raw.json', raw); write('context.json', context); write('ownership-proof.json', proof);
         return { context, proof, report, evidence, raw, manifest, old };
     }
