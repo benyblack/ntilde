@@ -9,6 +9,28 @@ namespace Ntilde.Shell
     /// </summary>
     public partial class TerminalView
     {
+        // The end, in UTC ticks, of the hold that hid the cursor in the frame last drawn, or 0 when that frame drew
+        // it. Render sets it, where it decides to hide the cursor. UI thread only.
+        private long _cursorHeldUntilUtcTicks;
+
+        /// <summary>
+        /// Whether the hold that hid the cursor in the last frame has run out, so that the cursor needs a frame to
+        /// come back in. True once for a hold.
+        /// </summary>
+        /// <remarks>
+        /// The parser holds the cursor back for a moment after output that hid and showed it in one chunk, so that
+        /// a program repainting in a loop does not make it flicker (<c>TerminalBuffer.CursorSuppressedUntilUtcTicks</c>).
+        /// Nothing in the buffer changes when that moment is over, so nothing asked for a frame: a blinking cursor
+        /// came back with its next blink, and a steady one stayed hidden until the program wrote again or a key
+        /// was pressed.
+        /// </remarks>
+        internal bool TakeCursorHoldExpiry(long nowUtcTicks)
+        {
+            if (_cursorHeldUntilUtcTicks == 0 || nowUtcTicks < _cursorHeldUntilUtcTicks) return false;
+            _cursorHeldUntilUtcTicks = 0;
+            return true;
+        }
+
         private void OnRenderTimerTick(object? sender, EventArgs e)
         {
             // SGR text blink uses this existing tick, independently of cursor focus/mode.
@@ -29,6 +51,13 @@ namespace Ntilde.Shell
                 }
             }
 
+            // A hold that hid the cursor in the last frame and has run out needs a frame of its own, if nothing else
+            // is asking for one. After the lines above, so that a frame asked for here does not stand in the way of
+            // the synchronized-output timeout.
+            long cursorHeldUntil = _cursorHeldUntilUtcTicks;
+            bool onlyForTheCursor = !_isDirty && TakeCursorHoldExpiry(DateTime.UtcNow.Ticks);
+            if (onlyForTheCursor) _isDirty = true;
+
             if (_isDirty)
             {
                 if (!_isUiRenderable)
@@ -41,7 +70,7 @@ namespace Ntilde.Shell
                 {
                     int cursorRow, cursorCol;
                     long cursorSuppressedUntil;
-                    bool blinkEnabled;
+                    bool blinkEnabled, synchronizedOutput;
                     _buffer.Lock.EnterReadLock();
                     try
                     {
@@ -49,8 +78,19 @@ namespace Ntilde.Shell
                         cursorCol = _buffer.InternalCursorCol;
                         cursorSuppressedUntil = _buffer.CursorSuppressedUntilUtcTicks;
                         blinkEnabled = ResolveCursorBlinkEnabled(_buffer.Modes);
+                        synchronizedOutput = _buffer.IsSynchronizedOutput;
                     }
                     finally { _buffer.Lock.ExitReadLock(); }
+
+                    // Not during synchronized output: a frame now would show an update the program has not finished.
+                    // Looked at here, under the lock the parser begins such an update under, and not earlier in the
+                    // tick. The hold stays as it was; the frame that ends the update, or its timeout, draws the cursor.
+                    if (onlyForTheCursor && synchronizedOutput)
+                    {
+                        _cursorHeldUntilUtcTicks = cursorHeldUntil;
+                        _isDirty = false;
+                        return;
+                    }
 
                     RefreshCursorBlinkTimerState(blinkEnabled);
 
@@ -78,9 +118,13 @@ namespace Ntilde.Shell
                 }
 
                 _isDirty = false;
+                FramesAskedForByRenderTickForTest++;
                 InvalidateVisual();
             }
         }
+
+        /// <summary>How many frames the render tick has asked for.</summary>
+        internal long FramesAskedForByRenderTickForTest { get; private set; }
 
         private void OnCursorBlinkTick(object? sender, EventArgs e)
         {

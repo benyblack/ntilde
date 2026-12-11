@@ -225,6 +225,7 @@ namespace Ntilde.Shell
             // Snapshot state under lock to prevent race conditions during resize
             int snapshotRows, snapshotCols, totalLines, cursorRow, cursorCol;
             bool cursorVisibleMode, cursorBlinkMode, cursorSuppressedTemporarily;
+            long cursorSuppressedUntil;
             buffer.Lock.EnterReadLock();
             try
             {
@@ -235,12 +236,25 @@ namespace Ntilde.Shell
                 cursorCol = buffer.InternalCursorCol;
                 cursorVisibleMode = buffer.Modes.IsCursorVisible;
                 cursorBlinkMode = ResolveCursorBlinkEnabled(buffer.Modes);
-                cursorSuppressedTemporarily = buffer.CursorSuppressedUntilUtcTicks > nowTicks;
+                cursorSuppressedUntil = buffer.CursorSuppressedUntilUtcTicks;
+                cursorSuppressedTemporarily = cursorSuppressedUntil > nowTicks;
             }
             finally { buffer.Lock.ExitReadLock(); }
 
             if (!cursorVisibleMode) hideCursor = true;
             if (cursorBlinkMode && !_cursorBlinkPhase) hideCursor = true;
+
+            // This is where a frame hides the cursor for the parser's hold, so this is where the end of that hold is
+            // noted for the render tick to follow up (TakeCursorHoldExpiry). Only when the hold is what hides it: a
+            // pane without the focus, a cursor the program has hidden, a blink in its dark half and a view scrolled
+            // into history (where the draw operation paints no cursor) draw no cursor either way, and a frame after
+            // the hold would be the same picture again. A screenshot's pass is no frame of the view.
+            if (_offscreenRenderDepth == 0)
+            {
+                bool heldOnly = !hideCursor && ScrollOffset == 0 && cursorSuppressedTemporarily;
+                _cursorHeldUntilUtcTicks = heldOnly ? cursorSuppressedUntil : 0;
+            }
+
             if (cursorSuppressedTemporarily)
             {
                 hideCursor = true;

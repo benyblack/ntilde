@@ -1,8 +1,10 @@
+using System.Linq;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using SkiaSharp;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Ntilde.Shell;
@@ -146,6 +148,170 @@ public sealed class TerminalViewCursorBlinkTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_frame_that_hides_the_cursor_for_the_parsers_hold_notes_when_the_hold_ends(bool hostBlink)
+    {
+        // Output that hides and shows the cursor in one chunk holds it back for a moment. Nothing in the buffer
+        // changes when that is over, so the view has to ask for the frame that draws the cursor again itself: a
+        // steady cursor has no blink to bring it back.
+        using var fixture = new ViewFixture(hostBlink);
+        fixture.Process("\u001b[2 q");
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+
+        fixture.HoldCursor();
+        long until = fixture.SuppressedUntil;
+        Assert.NotEqual(0, until);
+        Assert.Equal(0, fixture.CursorHeldUntil); // asking for a frame notes nothing: the frame does, when it hides the cursor
+        fixture.TickRender();
+        fixture.RenderLiveFrame();
+        Assert.Equal(until, fixture.CursorHeldUntil);
+
+        // Not before the hold is over, and once when it is.
+        Assert.False(fixture.View.TakeCursorHoldExpiry(until - 1));
+        Assert.Equal(until, fixture.CursorHeldUntil);
+        Assert.True(fixture.View.TakeCursorHoldExpiry(until));
+        Assert.False(fixture.View.TakeCursorHoldExpiry(until + 1));
+        Assert.Equal(0, fixture.CursorHeldUntil);
+
+        // A frame drawn once the hold is gone draws the cursor and leaves nothing to wait for.
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+        fixture.Buffer.ClearCursorSuppression();
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+    }
+
+    [AvaloniaFact]
+    public void A_frame_that_would_draw_no_cursor_anyway_notes_no_hold()
+    {
+        // A frame after the hold would be the same picture again: a full render for nothing.
+        using var fixture = new ViewFixture(hostBlink: false);
+        fixture.Process("\u001b[2 q");
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // The program has hidden the cursor.
+        fixture.Process("\u001b[?25l");
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        fixture.Process("\u001b[?25h");
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // The pane does not have the focus.
+        Assert.True(fixture.Other.Focus());
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        Assert.True(fixture.View.Focus());
+        fixture.HoldCursor(); // taking the focus is input, which ends a hold
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // The view is scrolled into history, where no cursor is painted.
+        fixture.Process(string.Concat(Enumerable.Repeat("line\r\n", 60)));
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+        fixture.View.ScrollOffset = 5;
+        Assert.Equal(5, fixture.View.ScrollOffset);
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        fixture.View.ScrollOffset = 0;
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // A blinking cursor in the dark half of its blink.
+        fixture.Process("\u001b[1 q");
+        fixture.HoldCursor();
+        fixture.TickBlink();
+        Assert.False(fixture.BlinkPhase);
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+    }
+
+    [AvaloniaFact]
+    public void A_screenshot_taken_while_the_cursor_is_held_is_not_a_frame_to_follow_up()
+    {
+        using var fixture = new ViewFixture(hostBlink: false);
+        fixture.Process("\u001b[2 q");
+        fixture.RenderLiveFrame();
+        fixture.HoldCursor();
+        _ = fixture.CursorIsRendered(); // an offscreen pass of the view, which hides the cursor too
+        Assert.Equal(0, fixture.CursorHeldUntil);
+    }
+
+    [AvaloniaFact]
+    public void The_render_tick_asks_for_the_frame_that_shows_a_held_cursor_again()
+    {
+        using var fixture = new ViewFixture(hostBlink: false);
+        fixture.Process("\u001b[2 q");
+        fixture.HoldCursor();
+        fixture.TickRender();
+        fixture.RenderLiveFrame();
+        long until = fixture.SuppressedUntil;
+        Assert.Equal(until, fixture.CursorHeldUntil);
+        Assert.False(fixture.Dirty);
+
+        // A tick while the hold lasts asks for nothing.
+        long frames = fixture.FramesAskedFor;
+        fixture.TickRender();
+        Assert.Equal(frames, fixture.FramesAskedFor);
+
+        // The hold the last frame hid the cursor for is over: the tick takes it and asks for a frame.
+        fixture.CursorHeldUntil = 1;
+        fixture.TickRender();
+        Assert.Equal(frames + 1, fixture.FramesAskedFor);
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        Assert.False(fixture.Dirty);
+
+        // Once for a hold: the next tick has nothing to take.
+        fixture.TickRender();
+        Assert.Equal(frames + 1, fixture.FramesAskedFor);
+    }
+
+    [AvaloniaFact]
+    public void A_hold_that_runs_out_during_synchronized_output_waits_for_the_update_to_end()
+    {
+        // A frame in the middle of a synchronized update would show output the program has not finished. The frame
+        // that ends the update draws the cursor; until then the hold that ran out stays where it is.
+        using var fixture = new ViewFixture(hostBlink: false);
+        fixture.Process("\u001b[2 q");
+        fixture.HoldCursor();
+        fixture.TickRender();
+        fixture.RenderLiveFrame();
+        fixture.CursorHeldUntil = 1; // over, as far as the clock goes
+
+        // Synchronized output ends by itself after 200 ms on the wall clock, and the tick is what ends it. A tick
+        // that found the update still open afterwards did not do that, so only such a tick is looked at: a test
+        // thread held up between the two lines below just begins the update again.
+        long frames;
+        int attempts = 0;
+        do
+        {
+            Assert.True(++attempts <= 20, "the update was never still open after the tick");
+            fixture.Buffer.EndSync();
+            fixture.TickRender(); // the frame the end of an update asks for, out of the way
+            fixture.CursorHeldUntil = 1;
+            fixture.Buffer.BeginSync();
+            frames = fixture.FramesAskedFor;
+            fixture.TickRender();
+        }
+        while (!fixture.Buffer.IsSynchronizedOutput);
+        Assert.Equal(frames, fixture.FramesAskedFor);
+        Assert.Equal(1, fixture.CursorHeldUntil);
+
+        fixture.Buffer.EndSync(); // asks for the frame of the finished update itself
+        fixture.TickRender();
+        Assert.Equal(frames + 1, fixture.FramesAskedFor);
+    }
+
+    [AvaloniaTheory]
     [Trait("Lane", "PlatformBoot")]
     [InlineData(1)]
     [InlineData(3)]
@@ -202,6 +368,23 @@ public sealed class TerminalViewCursorBlinkTests
             }
         }
         public bool Dirty => (bool)typeof(TerminalView).GetField("_isDirty", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(View)!;
+        public long FramesAskedFor => View.FramesAskedForByRenderTickForTest;
+
+        /// <summary>Holds the cursor back as the parser does after a hide and a show in one chunk, but for a day, so that no test outlives it.</summary>
+        public void HoldCursor()
+        {
+            Buffer.EnterBatchWrite();
+            try { Buffer.ExtendCursorSuppression_NoLock(TimeSpan.FromDays(1)); }
+            finally { Buffer.ExitBatchWrite(); }
+            Buffer.Invalidate(); // the parser invalidates after it extends the hold
+        }
+        public long CursorHeldUntil
+        {
+            get => (long)HeldUntilField.GetValue(View)!;
+            set => HeldUntilField.SetValue(View, value);
+        }
+        private static FieldInfo HeldUntilField =>
+            typeof(TerminalView).GetField("_cursorHeldUntilUtcTicks", BindingFlags.Instance | BindingFlags.NonPublic)!;
         public bool CursorIsRendered()
         {
             using var target = new RenderTargetBitmap(
@@ -217,6 +400,14 @@ public sealed class TerminalViewCursorBlinkTests
                     if (pixel.Red > 200 && pixel.Green < 50 && pixel.Blue < 50) return true;
                 }
             return false;
+        }
+        /// <summary>Draws a frame of the window as the compositor would, which calls the view's Render.</summary>
+        public void RenderLiveFrame()
+        {
+            View.InvalidateVisual();
+            Dispatcher.UIThread.RunJobs();
+            using var frame = Window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
         }
         public bool BlinkPhase => (bool)typeof(TerminalView).GetField("_cursorBlinkPhase", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(View)!;
         public void AssertBlinkTimer(bool expected) => Assert.Equal(expected, View.RunningTimersForTest.Contains("cursor blink"));
