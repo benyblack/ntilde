@@ -3305,9 +3305,14 @@ mod top_up_tests {
         let cmd = std::ffi::CString::new("/bin/sh").unwrap();
         let args = std::ffi::CString::new("-c 'sleep 30'").unwrap();
         let state = pty_spawn(cmd.as_ptr(), args.as_ptr(), std::ptr::null(), 80, 24);
-        assert!(!state.is_null(), "spawn failed");
-        // SAFETY: `state` is live until the pty_close below.
-        unsafe { (*state).carried.lock().unwrap().extend_from_slice(b"set aside") };
+        // The pointer is checked here, where it is read through: `as_ref` gives `None` for a null
+        // one, and the test fails on that instead of reading through it.
+        // SAFETY: null, which `as_ref` checks for, or the session spawned above, which is live
+        // until the pty_close below.
+        let Some(session) = (unsafe { state.as_ref() }) else {
+            panic!("spawn failed");
+        };
+        session.carried.lock().unwrap().extend_from_slice(b"set aside");
 
         let mut buf = [0u8; 4];
         let mut got = Vec::new();
@@ -3317,8 +3322,7 @@ mod top_up_tests {
             got.extend_from_slice(&buf[..n as usize]);
         }
         assert_eq!(got, b"set aside", "in order, and in as many reads as the caller's buffer takes");
-        // SAFETY: as above.
-        assert!(unsafe { (*state).carried.lock().unwrap().is_empty() });
+        assert!(session.carried.lock().unwrap().is_empty());
 
         pty_cancel_read(state);
         pty_close(state);
