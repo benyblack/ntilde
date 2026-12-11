@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Media.Imaging;
@@ -212,6 +213,19 @@ public sealed class TerminalViewCursorBlinkTests
         fixture.RenderLiveFrame();
         Assert.NotEqual(0, fixture.CursorHeldUntil);
 
+        // The view is scrolled into history, where no cursor is painted.
+        fixture.Process(string.Concat(Enumerable.Repeat("line\r\n", 60)));
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+        fixture.View.ScrollOffset = 5;
+        Assert.Equal(5, fixture.View.ScrollOffset);
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        fixture.View.ScrollOffset = 0;
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
         // A blinking cursor in the dark half of its blink.
         fixture.Process("\u001b[1 q");
         fixture.HoldCursor();
@@ -273,9 +287,22 @@ public sealed class TerminalViewCursorBlinkTests
         fixture.RenderLiveFrame();
         fixture.CursorHeldUntil = 1; // over, as far as the clock goes
 
-        fixture.Buffer.BeginSync();
-        long frames = fixture.FramesAskedFor;
-        fixture.TickRender();
+        // Synchronized output ends by itself after 200 ms on the wall clock, and the tick is what ends it. A tick
+        // that found the update still open afterwards did not do that, so only such a tick is looked at: a test
+        // thread held up between the two lines below just begins the update again.
+        long frames;
+        int attempts = 0;
+        do
+        {
+            Assert.True(++attempts <= 20, "the update was never still open after the tick");
+            fixture.Buffer.EndSync();
+            fixture.TickRender(); // the frame the end of an update asks for, out of the way
+            fixture.CursorHeldUntil = 1;
+            fixture.Buffer.BeginSync();
+            frames = fixture.FramesAskedFor;
+            fixture.TickRender();
+        }
+        while (!fixture.Buffer.IsSynchronizedOutput);
         Assert.Equal(frames, fixture.FramesAskedFor);
         Assert.Equal(1, fixture.CursorHeldUntil);
 
