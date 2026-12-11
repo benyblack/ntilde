@@ -96,11 +96,11 @@ public class BulkAsciiWriteTests
     [InlineData("12345678é")]
     [InlineData("12345678")]
     [InlineData("1234567\r\n8é")]
-    public void ClickablePromptAboveAScrollingRegion_StaysClickable(string text)
+    public void ClickablePromptAboveAScrollingRegion_IsClickableOnTheSameRowsOnBothPaths(string text)
     {
-        // The prompt's clickable rows are extended once, at the end of a write. A run handed over in two writes
-        // extended them into the scrolling region before the rest of the text scrolled it, and the scroll then
-        // dropped the prompt; the per-character path, which makes one write of a flush, kept it.
+        // The prompt's clickable rows follow the text written after it, and a scroll of the region that text is in
+        // drops the prompt. Both paths must agree on which rows are left clickable (PromptClickChunkingTests has what
+        // those rows are, and that they do not depend on how the text was cut into writes).
         byte[] bytes = Encoding.UTF8.GetBytes("\x1b]133;A;click_events=1\x07\x1b[2;3r\x1b[2;1H" + text);
         AssertSameAsPerCharacterPath("clickable prompt", bytes, cols: 4, rows: 4, chunk: 4096);
     }
@@ -257,7 +257,7 @@ public class BulkAsciiWriteTests
         "\x1b]133;A;click_events=1\x07", "\x1b]133;A;click_events=2\x07", "\x1b]133;A;k=s\x07", "\x1b]133;A;click_events=1\x07",
     };
 
-    private static byte[] RandomStream(Random rng, int tokens)
+    internal static byte[] RandomStream(Random rng, int tokens)
     {
         var text = new StringBuilder();
         var raw = new List<byte>();

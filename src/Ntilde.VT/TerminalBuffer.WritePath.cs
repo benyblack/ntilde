@@ -265,6 +265,7 @@ namespace Ntilde.VT
             row.Revision += (uint)count;
             _lastCharCol = col + count - 1;
             _lastCharRow = cursorRow;
+            _clickWriteStoredText = true;
 
             int next = col + count;
             if (next >= cols)
@@ -284,9 +285,32 @@ namespace Ntilde.VT
         private void WriteContentCore(ReadOnlySpan<char> text)
         {
             FlushGrapheme(); // Ensure any single char buffered by WriteChar is handled
-            long firstPromptRow = _promptClickMode != PromptClickMode.Disabled
-                ? CaptureClickPosition(_cursorRow, 0).AbsoluteRow : -1;
+            if (_promptClickMode == PromptClickMode.Disabled)
+            {
+                WriteClusters(text);
+                return;
+            }
 
+            // While a prompt is clickable its extent follows the text written after it. See
+            // ExtendClickPromptForTextStoredSoFar for why that is kept up during the write and not only after it.
+            long firstPromptRow = CaptureClickPosition(_cursorRow, 0).AbsoluteRow;
+            (long outerFirstRow, bool outerStored) = (_clickWriteFirstRow, _clickWriteStoredText);
+            _clickWriteFirstRow = firstPromptRow;
+            _clickWriteStoredText = false;
+            try
+            {
+                WriteClusters(text);
+                if (_lastCharCol >= 0) ExtendClickPromptThroughRows(firstPromptRow, _lastCharRow, _lastCharCol + 1);
+            }
+            finally
+            {
+                // A sized block can write through here from inside a write: give the outer write its own back.
+                (_clickWriteFirstRow, _clickWriteStoredText) = (outerFirstRow, outerStored);
+            }
+        }
+
+        private void WriteClusters(ReadOnlySpan<char> text)
+        {
             // Every printable character of all output comes through here, so the segmentation used
             // to dominate allocation: StringInfo.GetTextElementEnumerator boxes an enumerator and
             // GetTextElement() allocates a *string per grapheme* — for plain ASCII, one string per
@@ -341,8 +365,6 @@ namespace Ntilde.VT
                 WriteGraphemeInternal(remaining.Slice(0, length));
                 remaining = remaining.Slice(length);
             }
-            if (firstPromptRow >= 0 && _lastCharCol >= 0)
-                ExtendClickPromptThroughRows(firstPromptRow, _lastCharRow, _lastCharCol + 1);
         }
 
         // Span, not string: WriteContentCore segments without allocating, and a string is only
@@ -629,6 +651,7 @@ namespace Ntilde.VT
                 row.TouchRevision();
                 _lastCharCol = _cursorCol;
                 _lastCharRow = _cursorRow;
+                _clickWriteStoredText = true;
                 _cursorCol += width;
             }
 

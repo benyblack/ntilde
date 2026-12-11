@@ -195,6 +195,7 @@ public partial class TerminalBuffer
         _cursorRow = top;
         _lastCharCol = _cursorCol;
         _lastCharRow = top;
+        _clickWriteStoredText = true;
         _cursorCol += width;
         _isPendingWrap = Modes.IsAutoWrapMode && _cursorCol >= Cols;
         _cursorCol = Math.Min(_cursorCol, Cols - 1);
