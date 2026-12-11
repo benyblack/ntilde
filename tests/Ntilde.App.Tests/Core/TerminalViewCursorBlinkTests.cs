@@ -184,6 +184,44 @@ public sealed class TerminalViewCursorBlinkTests
     }
 
     [AvaloniaFact]
+    public void A_frame_that_would_draw_no_cursor_anyway_notes_no_hold()
+    {
+        // A frame after the hold would be the same picture again: a full render for nothing.
+        using var fixture = new ViewFixture(hostBlink: false);
+        fixture.Process("\u001b[2 q");
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // The program has hidden the cursor.
+        fixture.Process("\u001b[?25l");
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        fixture.Process("\u001b[?25h");
+        fixture.HoldCursor();
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // The pane does not have the focus.
+        Assert.True(fixture.Other.Focus());
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        Assert.True(fixture.View.Focus());
+        fixture.HoldCursor(); // taking the focus is input, which ends a hold
+        fixture.RenderLiveFrame();
+        Assert.NotEqual(0, fixture.CursorHeldUntil);
+
+        // A blinking cursor in the dark half of its blink.
+        fixture.Process("\u001b[1 q");
+        fixture.HoldCursor();
+        fixture.TickBlink();
+        Assert.False(fixture.BlinkPhase);
+        fixture.RenderLiveFrame();
+        Assert.Equal(0, fixture.CursorHeldUntil);
+    }
+
+    [AvaloniaFact]
     public void A_screenshot_taken_while_the_cursor_is_held_is_not_a_frame_to_follow_up()
     {
         using var fixture = new ViewFixture(hostBlink: false);

@@ -241,12 +241,17 @@ namespace Ntilde.Shell
             }
             finally { buffer.Lock.ExitReadLock(); }
 
-            // This is where a frame hides the cursor for the parser's hold, so this is where the end of that hold is
-            // noted for the render tick to follow up (TakeCursorHoldExpiry). A screenshot's pass is no frame of the view.
-            if (_offscreenRenderDepth == 0) _cursorHeldUntilUtcTicks = cursorSuppressedTemporarily ? cursorSuppressedUntil : 0;
-
             if (!cursorVisibleMode) hideCursor = true;
             if (cursorBlinkMode && !_cursorBlinkPhase) hideCursor = true;
+
+            // This is where a frame hides the cursor for the parser's hold, so this is where the end of that hold is
+            // noted for the render tick to follow up (TakeCursorHoldExpiry). Only when the hold is what hides it: a
+            // pane without the focus, a cursor the program has hidden and a blink in its dark half draw no cursor
+            // either way, and a frame after the hold would be the same picture again. A screenshot's pass is no frame
+            // of the view.
+            if (_offscreenRenderDepth == 0)
+                _cursorHeldUntilUtcTicks = !hideCursor && cursorSuppressedTemporarily ? cursorSuppressedUntil : 0;
+
             if (cursorSuppressedTemporarily)
             {
                 hideCursor = true;

@@ -33,10 +33,6 @@ namespace Ntilde.Shell
 
         private void OnRenderTimerTick(object? sender, EventArgs e)
         {
-            // Not during synchronized output: a frame now would show an update the program has not finished. The
-            // frame that ends it, or its timeout, draws the cursor; a hold still on then is noted again by that frame.
-            if (_buffer?.IsSynchronizedOutput != true && TakeCursorHoldExpiry(DateTime.UtcNow.Ticks)) _isDirty = true;
-
             // SGR text blink uses this existing tick, independently of cursor focus/mode.
             // No reported ink means no animation invalidations or additional timers.
             if (ShouldRunUiTimers() && _buffer?.IsSynchronizedOutput != true && _textBlink.Advance()) _isDirty = true;
@@ -55,6 +51,13 @@ namespace Ntilde.Shell
                 }
             }
 
+            // A hold that hid the cursor in the last frame and has run out needs a frame of its own, if nothing else
+            // is asking for one. After the lines above, so that a frame asked for here does not stand in the way of
+            // the synchronized-output timeout.
+            long cursorHeldUntil = _cursorHeldUntilUtcTicks;
+            bool onlyForTheCursor = !_isDirty && TakeCursorHoldExpiry(DateTime.UtcNow.Ticks);
+            if (onlyForTheCursor) _isDirty = true;
+
             if (_isDirty)
             {
                 if (!_isUiRenderable)
@@ -67,7 +70,7 @@ namespace Ntilde.Shell
                 {
                     int cursorRow, cursorCol;
                     long cursorSuppressedUntil;
-                    bool blinkEnabled;
+                    bool blinkEnabled, synchronizedOutput;
                     _buffer.Lock.EnterReadLock();
                     try
                     {
@@ -75,8 +78,19 @@ namespace Ntilde.Shell
                         cursorCol = _buffer.InternalCursorCol;
                         cursorSuppressedUntil = _buffer.CursorSuppressedUntilUtcTicks;
                         blinkEnabled = ResolveCursorBlinkEnabled(_buffer.Modes);
+                        synchronizedOutput = _buffer.IsSynchronizedOutput;
                     }
                     finally { _buffer.Lock.ExitReadLock(); }
+
+                    // Not during synchronized output: a frame now would show an update the program has not finished.
+                    // Looked at here, under the lock the parser begins such an update under, and not earlier in the
+                    // tick. The hold stays as it was; the frame that ends the update, or its timeout, draws the cursor.
+                    if (onlyForTheCursor && synchronizedOutput)
+                    {
+                        _cursorHeldUntilUtcTicks = cursorHeldUntil;
+                        _isDirty = false;
+                        return;
+                    }
 
                     RefreshCursorBlinkTimerState(blinkEnabled);
 
