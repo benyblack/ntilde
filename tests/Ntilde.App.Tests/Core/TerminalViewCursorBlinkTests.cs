@@ -146,6 +146,64 @@ public sealed class TerminalViewCursorBlinkTests
     }
 
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_cursor_the_parser_held_back_gets_a_frame_when_the_hold_runs_out(bool hostBlink)
+    {
+        // Output that hides and shows the cursor in one chunk holds it back for a moment. Nothing in the buffer
+        // changes when that is over, so the view has to ask for the frame that draws the cursor again itself: a
+        // steady cursor has no blink to bring it back.
+        using var fixture = new ViewFixture(hostBlink);
+        fixture.Process("\u001b[2 q");
+        fixture.HoldCursor();
+        fixture.TickRender(); // the frame that hides the cursor
+        long until = fixture.SuppressedUntil;
+        Assert.NotEqual(0, until);
+        Assert.Equal(until, fixture.CursorHeldUntil);
+
+        // Not before the hold is over, and once when it is.
+        Assert.False(fixture.View.TakeCursorHoldExpiry(until - 1));
+        Assert.Equal(until, fixture.CursorHeldUntil);
+        Assert.True(fixture.View.TakeCursorHoldExpiry(until));
+        Assert.False(fixture.View.TakeCursorHoldExpiry(until + 1));
+        Assert.Equal(0, fixture.CursorHeldUntil);
+    }
+
+    [AvaloniaFact]
+    public void The_render_tick_asks_for_the_frame_that_shows_a_held_cursor_again()
+    {
+        using var fixture = new ViewFixture(hostBlink: false);
+        fixture.Process("\u001b[2 q");
+        fixture.HoldCursor();
+        fixture.TickRender();
+        long until = fixture.SuppressedUntil;
+        Assert.Equal(until, fixture.CursorHeldUntil);
+        Assert.False(fixture.Dirty);
+
+        // A tick while the hold lasts asks for nothing.
+        long frames = fixture.FramesAskedFor;
+        fixture.TickRender();
+        Assert.Equal(frames, fixture.FramesAskedFor);
+
+        // An earlier, shorter hold that the last frame hid the cursor for, and that is over: the tick takes it and
+        // asks for a frame. The buffer's own hold is still on, so that frame hides the cursor too and is noted.
+        fixture.CursorHeldUntil = 1;
+        fixture.TickRender();
+        Assert.Equal(frames + 1, fixture.FramesAskedFor);
+        Assert.Equal(until, fixture.CursorHeldUntil);
+        Assert.False(fixture.Dirty);
+
+        // With the buffer's hold gone as well, the frame after the hold draws the cursor and nothing is left to wait for.
+        fixture.Buffer.ClearCursorSuppression();
+        fixture.CursorHeldUntil = 1;
+        fixture.TickRender();
+        Assert.Equal(frames + 2, fixture.FramesAskedFor);
+        Assert.Equal(0, fixture.CursorHeldUntil);
+        fixture.TickRender();
+        Assert.Equal(frames + 2, fixture.FramesAskedFor);
+    }
+
+    [AvaloniaTheory]
     [Trait("Lane", "PlatformBoot")]
     [InlineData(1)]
     [InlineData(3)]
@@ -202,6 +260,23 @@ public sealed class TerminalViewCursorBlinkTests
             }
         }
         public bool Dirty => (bool)typeof(TerminalView).GetField("_isDirty", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(View)!;
+        public long FramesAskedFor => View.FramesAskedForByRenderTickForTest;
+
+        /// <summary>Holds the cursor back as the parser does after a hide and a show in one chunk, but for a day, so that no test outlives it.</summary>
+        public void HoldCursor()
+        {
+            Buffer.EnterBatchWrite();
+            try { Buffer.ExtendCursorSuppression_NoLock(TimeSpan.FromDays(1)); }
+            finally { Buffer.ExitBatchWrite(); }
+            Buffer.Invalidate(); // the parser invalidates after it extends the hold
+        }
+        public long CursorHeldUntil
+        {
+            get => (long)HeldUntilField.GetValue(View)!;
+            set => HeldUntilField.SetValue(View, value);
+        }
+        private static FieldInfo HeldUntilField =>
+            typeof(TerminalView).GetField("_cursorHeldUntilUtcTicks", BindingFlags.Instance | BindingFlags.NonPublic)!;
         public bool CursorIsRendered()
         {
             using var target = new RenderTargetBitmap(

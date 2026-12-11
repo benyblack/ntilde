@@ -9,8 +9,32 @@ namespace Ntilde.Shell
     /// </summary>
     public partial class TerminalView
     {
+        // The end, in UTC ticks, of the hold that hides the cursor in the frame last asked for, or 0 when that
+        // frame draws it. UI thread only.
+        private long _cursorHeldUntilUtcTicks;
+
+        /// <summary>
+        /// Whether the hold that hid the cursor in the last frame has run out, so that the cursor needs a frame to
+        /// come back in. True once for a hold.
+        /// </summary>
+        /// <remarks>
+        /// The parser holds the cursor back for a moment after output that hid and showed it in one chunk, so that
+        /// a program repainting in a loop does not make it flicker (<c>TerminalBuffer.CursorSuppressedUntilUtcTicks</c>).
+        /// Nothing in the buffer changes when that moment is over, so nothing asked for a frame: a blinking cursor
+        /// came back with its next blink, and a steady one stayed hidden until the program wrote again or a key
+        /// was pressed.
+        /// </remarks>
+        internal bool TakeCursorHoldExpiry(long nowUtcTicks)
+        {
+            if (_cursorHeldUntilUtcTicks == 0 || nowUtcTicks < _cursorHeldUntilUtcTicks) return false;
+            _cursorHeldUntilUtcTicks = 0;
+            return true;
+        }
+
         private void OnRenderTimerTick(object? sender, EventArgs e)
         {
+            if (TakeCursorHoldExpiry(DateTime.UtcNow.Ticks)) _isDirty = true;
+
             // SGR text blink uses this existing tick, independently of cursor focus/mode.
             // No reported ink means no animation invalidations or additional timers.
             if (ShouldRunUiTimers() && _buffer?.IsSynchronizedOutput != true && _textBlink.Advance()) _isDirty = true;
@@ -54,6 +78,10 @@ namespace Ntilde.Shell
 
                     RefreshCursorBlinkTimerState(blinkEnabled);
 
+                    // The frame asked for below hides the cursor while the hold lasts: remember when it ends, so
+                    // that a later tick asks for the frame that shows it again.
+                    _cursorHeldUntilUtcTicks = cursorSuppressedUntil > DateTime.UtcNow.Ticks ? cursorSuppressedUntil : 0;
+
                     if (cursorRow != _lastCursorRow || cursorCol != _lastCursorCol)
                     {
                         _lastCursorRow = cursorRow;
@@ -78,9 +106,13 @@ namespace Ntilde.Shell
                 }
 
                 _isDirty = false;
+                FramesAskedForByRenderTickForTest++;
                 InvalidateVisual();
             }
         }
+
+        /// <summary>How many frames the render tick has asked for.</summary>
+        internal long FramesAskedForByRenderTickForTest { get; private set; }
 
         private void OnCursorBlinkTick(object? sender, EventArgs e)
         {
