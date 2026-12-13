@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Ntilde.VT.Storage;
 
 namespace Ntilde.VT;
@@ -49,6 +50,11 @@ public partial class TerminalBuffer
             return;
         }
 
+        AppendIsolateEnd(row);
+    }
+
+    private void AppendIsolateEnd(TerminalRow row)
+    {
         // A PDI closes at the preceding cell boundary, including the right edge
         // when autowrap is waiting for the next visible character.
         int col = _isPendingWrap ? _cursorCol : _cursorCol - 1;
@@ -62,17 +68,12 @@ public partial class TerminalBuffer
         if (previous.Length > 125 && previous.AsSpan(^125..).IndexOfAnyExcept(BidiIsolates.Pop) < 0) return;
         cell.Flags |= (ushort)TerminalCellFlags.HasExtendedText;
         row.Cells[col] = cell;
-        row.SetExtendedText(col, previous + control);
+        row.SetExtendedText(col, previous + BidiIsolates.Pop);
         row.TouchRevision();
     }
 
-    private static bool HasStoredIsolates(Dictionary<int, string>? texts)
-    {
-        if (texts == null) return false;
-        foreach (string text in texts.Values)
-            if (BidiIsolates.Contains(text)) return true;
-        return false;
-    }
+    private static bool HasStoredIsolates(Dictionary<int, string>? texts) =>
+        texts?.Values.Any(static text => BidiIsolates.Contains(text)) == true;
 
     private SmallMap<string>? TextMapAtAbsoluteRow(int absRow) =>
         !_isAltScreen && absRow < _scrollback.Count ? _scrollback.GetExtendedTextMap(absRow)
@@ -95,33 +96,32 @@ public partial class TerminalBuffer
     {
         if (!_mayHaveBidiIsolates || !IsRowWrappedAbsolute(absRow)) return null;
         var texts = TextMapAtAbsoluteRow(absRow);
-        if (!HasIsolates(texts)) return prefix;
+        if (texts == null || !HasIsolates(texts)) return prefix;
 
-        var marked = new List<KeyValuePair<int, string>>();
-        texts!.ForEach((col, text) =>
-        {
-            if (BidiIsolates.Contains(text)) marked.Add(KeyValuePair.Create(col, text));
-        });
-        marked.Sort(static (a, b) => a.Key.CompareTo(b.Key));
+        var ordered = new List<KeyValuePair<int, string>>(texts.Count);
+        texts.CopyTo(ordered);
+        ordered.Sort(static (a, b) => a.Key.CompareTo(b.Key));
         Span<char> stack = stackalloc char[125];
         prefix.AsSpan().CopyTo(stack);
         int depth = prefix?.Length ?? 0;
         int overflow = 0;
-        foreach (var mark in marked)
-        {
-            foreach (char character in mark.Value)
-            {
-                if (!BidiIsolates.IsControl(character)) continue;
-                if (character == BidiIsolates.Pop)
-                {
-                    if (overflow > 0) overflow--;
-                    else if (depth > 0) depth--;
-                }
-                else if (depth < stack.Length) stack[depth++] = character;
-                else overflow++;
-            }
-        }
+        foreach (var cell in ordered) ApplyIsolateControls(cell.Value, stack, ref depth, ref overflow);
         return depth == 0 ? null : new string(stack[..depth]);
+    }
+
+    private static void ApplyIsolateControls(string text, Span<char> stack, ref int depth, ref int overflow)
+    {
+        foreach (char character in text)
+        {
+            if (!BidiIsolates.IsControl(character)) continue;
+            if (character == BidiIsolates.Pop)
+            {
+                if (overflow > 0) overflow--;
+                else if (depth > 0) depth--;
+            }
+            else if (depth < stack.Length) stack[depth++] = character;
+            else overflow++;
+        }
     }
 
     private RenderRowSnapshot MarkBidiIsolates(RenderRowSnapshot row, string? prefix)

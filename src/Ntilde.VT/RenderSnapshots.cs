@@ -203,9 +203,9 @@ namespace Ntilde.VT
         /// </summary>
         public int BufferCols;
         /// <summary>At least one isolate marker is present or continued from a soft-wrapped row.</summary>
-        public bool HasBidiIsolates;
+        public bool HasBidiIsolates { get; set; }
         /// <summary>Initiators still open at the beginning of a soft-wrapped continuation.</summary>
-        public string? BidiIsolatePrefix;
+        public string? BidiIsolatePrefix { get; set; }
         /// <summary>At least one unhidden SGR 5 cell in this immutable row projection.</summary>
         public bool ContainsBlink { get; set; }
     }

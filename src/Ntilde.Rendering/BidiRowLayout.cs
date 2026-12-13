@@ -54,78 +54,91 @@ public sealed class BidiRowLayout
         List<(int Start, int End)>? inferred = !row.HasBidiIsolates && inferDirection ? FindUnmarkedText(row) : null;
         if (!row.HasBidiIsolates && inferred == null) return null;
 
-        var text = new StringBuilder(row.Cols);
-        var units = new List<(int Column, int CharacterOffset)>(row.Cols);
-        string prefix = row.BidiIsolatePrefix ?? "";
-        int depth = 0;
-        void AppendControl(char character)
-        {
-            units.Add((-1, text.Length));
-            text.Append(character);
-            depth = character == BidiIsolates.Pop ? Math.Max(0, depth - 1) : depth + 1;
-        }
+        return Reorder(row, BuildInput(row, inferred));
+    }
 
-        foreach (char character in prefix) AppendControl(character);
+    private static LayoutInput BuildInput(in RenderRowSnapshot row, List<(int Start, int End)>? inferred)
+    {
+        var input = new LayoutInput(row.Cols);
+        foreach (char character in row.BidiIsolatePrefix.AsSpan()) input.AppendControl(character);
+
         int spanIndex = 0;
         for (int column = 0; column < row.Cols; column++)
         {
-            if (inferred != null)
-            {
-                if (spanIndex < inferred.Count && inferred[spanIndex].End == column)
-                {
-                    AppendControl(BidiIsolates.Pop);
-                    spanIndex++;
-                }
-                if (spanIndex < inferred.Count && inferred[spanIndex].Start == column) AppendControl('\u2068');
-            }
-
+            AppendInferredBoundaries(input, inferred, ref spanIndex, column);
             var cell = row.Cells[column];
             if (cell.IsWideContinuation && column > 0 && row.Cells[column - 1].IsWide) continue;
+            input.AppendCell(column, cell);
+        }
+        return input;
+    }
 
-            int characterOffset = -1;
-            if (cell.Text is { Length: > 0 } cluster)
-            {
-                foreach (char character in cluster)
-                {
-                    if (BidiIsolates.IsControl(character))
-                    {
-                        AppendControl(character);
-                    }
-                    else
-                    {
-                        if (characterOffset < 0)
-                        {
-                            characterOffset = text.Length;
-                            units.Add((column, characterOffset));
-                        }
-                        // Outside the marked span, cells have the terminal's ordinary fixed LTR layout.
-                        text.Append(depth > 0 ? PrintableForBidi(character) : 'A');
-                    }
-                }
-            }
-            if (characterOffset < 0)
-            {
-                units.Add((column, text.Length));
-                text.Append(depth > 0 ? PrintableForBidi(cell.Character) : 'A');
-            }
+    private static void AppendInferredBoundaries(LayoutInput input, List<(int Start, int End)>? inferred, ref int index, int column)
+    {
+        if (inferred == null) return;
+        if (index < inferred.Count && inferred[index].End == column)
+        {
+            input.AppendControl(BidiIsolates.Pop);
+            index++;
+        }
+        if (index < inferred.Count && inferred[index].Start == column) input.AppendControl('\u2068');
+    }
+
+    private sealed class LayoutInput(int columns)
+    {
+        public StringBuilder Text { get; } = new(columns);
+        public List<(int Column, int CharacterOffset)> Units { get; } = new(columns);
+        private int _depth;
+
+        public void AppendControl(char character)
+        {
+            Units.Add((-1, Text.Length));
+            Text.Append(character);
+            _depth = character == BidiIsolates.Pop ? Math.Max(0, _depth - 1) : _depth + 1;
         }
 
-        var info = BidiInfo.Create(text.ToString(), Level.Ltr());
+        public void AppendCell(int column, RenderCellSnapshot cell)
+        {
+            bool hasAnchor = false;
+            foreach (char character in cell.Text.AsSpan())
+            {
+                if (BidiIsolates.IsControl(character))
+                {
+                    AppendControl(character);
+                    continue;
+                }
+
+                if (!hasAnchor) Units.Add((column, Text.Length));
+                hasAnchor = true;
+                AppendVisible(character);
+            }
+            if (hasAnchor) return;
+            Units.Add((column, Text.Length));
+            AppendVisible(cell.Character);
+        }
+
+        // Outside an isolate, cells keep their existing left-to-right layout.
+        private void AppendVisible(char character) => Text.Append(_depth > 0 ? PrintableForBidi(character) : 'A');
+    }
+
+    private static BidiRowLayout Reorder(in RenderRowSnapshot row, LayoutInput input)
+    {
+        var info = BidiInfo.Create(input.Text.ToString(), Level.Ltr());
         var paragraph = info.Paragraphs[0];
         Level[] lineLevels = info.ReorderedLevels(paragraph, paragraph.Range);
-        var levels = new Level[units.Count];
-        for (int i = 0; i < units.Count; i++) levels[i] = lineLevels[units[i].CharacterOffset];
+        var levels = new Level[input.Units.Count];
+        for (int i = 0; i < levels.Length; i++) levels[i] = lineLevels[input.Units[i].CharacterOffset];
 
         var layout = new BidiRowLayout(row.Cols);
         int visual = 0;
         foreach (int index in BidiInfo.ReorderVisual(levels))
         {
-            int logical = units[index].Column;
+            int logical = input.Units[index].Column;
             if (logical < 0) continue;
             var cell = row.Cells[logical];
             if (cell.Text is { } marked) cell.Text = BidiIsolates.Remove(marked);
             layout.SetCell(visual++, logical, cell, levels[index]);
-            if (cell.IsWide && logical + 1 < row.Cols && row.Cells[logical + 1].IsWideContinuation)
+            if (OwnsWideContinuation(row, logical))
                 layout.SetCell(visual++, logical + 1, row.Cells[logical + 1], levels[index]);
         }
         return layout;
@@ -137,32 +150,40 @@ public sealed class BidiRowLayout
         int start = -1;
         int end = 0;
         bool containsRtl = false;
-        for (int col = 0; col <= row.Cols; col++)
+        for (int col = 0; col < row.Cols; col++)
         {
-            var cell = col < row.Cols ? row.Cells[col] : default;
+            var cell = row.Cells[col];
             if (cell.IsWideContinuation) continue;
-            bool decoration = cell.Character is >= '\u2500' and <= '\u259f' || cell.TextSizing != null;
+            bool decoration = IsGridDecoration(cell);
 
-            // TUI columns commonly use borders, their own background, or a gap of blank cells.
-            // Keep each text span in its original slot when inferring its direction.
-            if (start >= 0 && (col == row.Cols || decoration
-                || col - end >= 4 || !SameBackground(row.Cells[start], cell)))
+            // Borders, background changes and wide gaps separate TUI columns.
+            if (start >= 0 && EndsTextSpan(row.Cells[start], cell, decoration, col - end))
             {
                 if (containsRtl) (spans ??= new()).Add((start, end));
                 start = -1;
                 containsRtl = false;
             }
 
-            if (col == row.Cols || decoration ||
-                (cell.Text is { } text ? string.IsNullOrWhiteSpace(text) : cell.Character == '\0' || char.IsWhiteSpace(cell.Character)))
-                continue;
-
+            if (decoration || IsBlank(cell)) continue;
             if (start < 0) start = col;
-            end = col + (cell.IsWide && col + 1 < row.Cols && row.Cells[col + 1].IsWideContinuation ? 2 : 1);
+            end = col + (OwnsWideContinuation(row, col) ? 2 : 1);
             containsRtl |= ContainsRtl(cell);
         }
+        if (containsRtl) (spans ??= new()).Add((start, end));
         return spans;
     }
+
+    private static bool EndsTextSpan(RenderCellSnapshot start, RenderCellSnapshot cell, bool decoration, int gap) =>
+        decoration || gap >= 4 || !SameBackground(start, cell);
+
+    private static bool IsGridDecoration(RenderCellSnapshot cell) =>
+        cell.Character is >= '\u2500' and <= '\u259f' || cell.TextSizing != null;
+
+    private static bool IsBlank(RenderCellSnapshot cell) =>
+        cell.Text is { } text ? string.IsNullOrWhiteSpace(text) : cell.Character == '\0' || char.IsWhiteSpace(cell.Character);
+
+    private static bool OwnsWideContinuation(in RenderRowSnapshot row, int column) =>
+        row.Cells[column].IsWide && column + 1 < row.Cols && row.Cells[column + 1].IsWideContinuation;
 
     private static bool SameBackground(RenderCellSnapshot left, RenderCellSnapshot right) =>
         left.IsInverse == right.IsInverse && (left.IsInverse

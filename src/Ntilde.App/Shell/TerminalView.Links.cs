@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Ntilde.VT;
 
 namespace Ntilde.Shell
 {
@@ -145,25 +146,22 @@ namespace Ntilde.Shell
         /// </summary>
         internal IEnumerable<Avalonia.Rect> HoveredLinkUnderlines(int displayStart, int rows)
         {
-            if (_hoveredLink is not { } link || _metrics.CellWidth <= 0 || _metrics.CellHeight <= 0) yield break;
+            if (_hoveredLink is not { } link || _buffer is not { } buffer ||
+                _metrics.CellWidth <= 0 || _metrics.CellHeight <= 0) yield break;
 
             foreach (Ntilde.VT.Links.HyperlinkRun run in link.Runs)
             {
                 int visualRow = run.AbsRow - displayStart;
-                if (visualRow < 0 || visualRow >= rows) continue;
+                if ((uint)visualRow >= (uint)rows) continue;
 
-                // A double-size line shows each cell two cells wide.
-                double cellWidth = _buffer != null && _buffer.LineSizeAtAbsoluteRow(run.AbsRow) != Ntilde.VT.LineSize.SingleWidth
-                    ? _metrics.CellWidth * 2
-                    : _metrics.CellWidth;
+                LineSize lineSize = buffer.LineSizeAtAbsoluteRow(run.AbsRow);
+                double cellWidth = lineSize == LineSize.SingleWidth ? _metrics.CellWidth : _metrics.CellWidth * 2;
                 double y = (visualRow + 1) * _metrics.CellHeight - 1.0;
-                if (_buffer is { } buffer && BidiLayoutAt(run.AbsRow, buffer.Cols) is { } bidi)
-                {
-                    foreach (var span in bidi.VisualSpans(run.StartCol, run.EndCol + 1))
-                        yield return new Avalonia.Rect(span.Start * cellWidth, y, (span.End - span.Start) * cellWidth, 1.0);
-                }
-                else yield return new Avalonia.Rect(
-                    run.StartCol * cellWidth, y, (run.EndCol - run.StartCol + 1) * cellWidth, 1.0);
+                int cols = TerminalBuffer.ColumnsForLineSize(lineSize, buffer.Cols);
+                var spans = BidiLayoutAt(run.AbsRow, cols)?.VisualSpans(run.StartCol, run.EndCol + 1)
+                    ?? [(Start: run.StartCol, End: run.EndCol + 1)];
+                foreach (var span in spans)
+                    yield return new Avalonia.Rect(span.Start * cellWidth, y, (span.End - span.Start) * cellWidth, 1.0);
             }
         }
 

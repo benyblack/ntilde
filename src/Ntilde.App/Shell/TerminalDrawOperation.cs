@@ -808,7 +808,7 @@ namespace Ntilde.Shell
                         else if (buildsThisFrame < maxBuilds)
                         {
                             rowRenderCount++;
-                            if (item.CanCachePicture)
+                            if (item.CanCachePicture && _rowCache is { } rowCache)
                             {
                                 // Record into a picture so it can be cached and replayed on future frames.
                                 var recSw = System.Diagnostics.Stopwatch.StartNew();
@@ -832,7 +832,7 @@ namespace Ntilde.Shell
                                     bidi: item.Bidi);
 
                                 var picture = recorder.EndRecording();
-                                _rowCache!.Add(snapshot.RowId, snapshot.Revision, picture, requiresFullRepaint: mayShape || item.Bidi != null);
+                                rowCache.Add(snapshot.RowId, snapshot.Revision, picture, requiresFullRepaint: mayShape || item.Bidi != null);
                                 canvas.DrawPicture(picture, 0, rowTopY);
                                 IncrementOtherDrawCall();
                                 IncrementPictureBuild();
