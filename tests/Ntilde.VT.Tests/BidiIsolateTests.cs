@@ -1,0 +1,83 @@
+namespace Ntilde.VT.Tests;
+
+public class BidiIsolateTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenCodeIsolatesDoNotOccupyColumnsAndCopyStaysLogical(bool alternateScreen)
+    {
+        const string plain = "لطفاً فایل `TransactionsList.md` را بررسی کنید.";
+        const string marked = "\u2067لطفاً فایل `\u2066TransactionsList.md\u2069` را بررسی کنید.\u2069";
+        var buffer = new TerminalBuffer(100, 4);
+        var parser = new AnsiParser(buffer);
+        if (alternateScreen) parser.Process("\x1b[?1049h");
+        foreach (char character in marked) parser.Process(character.ToString());
+        Assert.Equal(46, buffer.InternalCursorCol);
+
+        var selection = new SelectionState { IsActive = true, Start = (0, 0), End = (0, 45) };
+        buffer.Lock.EnterReadLock();
+        try
+        {
+            string copy = selection.GetSelectedText(buffer);
+            Assert.Equal(marked, copy);
+            Assert.Equal(plain, BidiIsolates.Remove(copy));
+        }
+        finally { buffer.Lock.ExitReadLock(); }
+    }
+
+    [Fact]
+    public void PdiAtRightMarginDoesNotAdvancePendingWrap()
+    {
+        var buffer = new TerminalBuffer(4, 3);
+        var parser = new AnsiParser(buffer);
+        parser.Process("\u2067سلام");
+        parser.Process("\u2069");
+
+        Assert.Equal(0, buffer.InternalCursorRow);
+        Assert.Equal(3, buffer.InternalCursorCol);
+        Assert.True(buffer.TryGetBidiRowSnapshot(0, 4, out var marked));
+        Assert.Equal("م\u2069", marked.Cells[3].Text);
+        parser.Process("X");
+        Assert.Equal(1, buffer.InternalCursorRow);
+        Assert.Equal(1, buffer.InternalCursorCol);
+    }
+
+    [Fact]
+    public void SoftWrapCarriesAnOpenIsolateEvenWhenTheHeadHasScrolledOutOfView()
+    {
+        var buffer = new TerminalBuffer(4, 2);
+        var parser = new AnsiParser(buffer);
+        parser.Process("\u2067سلامدنیا\u2069!\r\nX");
+        Assert.True(buffer.TryGetBidiRowSnapshot(1, 4, out var continuation));
+        Assert.Equal("\u2067", continuation.BidiIsolatePrefix);
+        Assert.False(buffer.TryGetBidiRowSnapshot(2, 4, out _));
+        Assert.False(buffer.TryGetBidiRowSnapshot(3, 4, out _));
+    }
+
+    [Fact]
+    public void ClearingAnAlternateScreenRowRemovesItsIsolates()
+    {
+        var buffer = new TerminalBuffer(20, 2);
+        var parser = new AnsiParser(buffer);
+        parser.Process("\x1b[?1049h\u2067سلام\u2069");
+        Assert.True(buffer.TryGetBidiRowSnapshot(0, 20, out _));
+        parser.Process("\r\x1b[2Kplain");
+        Assert.False(buffer.TryGetBidiRowSnapshot(0, 20, out _));
+    }
+
+    [Fact]
+    public void IsolateInitiatorSurvivesAStreamCheckpointBeforeTheFirstGlyph()
+    {
+        var buffer = new TerminalBuffer(20, 2);
+        new AnsiParser(buffer).Process("\u2067");
+        var restored = new TerminalBuffer(20, 2);
+        restored.ImportState(buffer.ExportState(0));
+        new AnsiParser(restored).Process("سلام\u2069");
+
+        Assert.Equal(4, restored.InternalCursorCol);
+        Assert.True(restored.TryGetBidiRowSnapshot(0, 20, out var row));
+        Assert.Equal("\u2067س", row.Cells[0].Text);
+        Assert.Equal("م\u2069", row.Cells[3].Text);
+    }
+}

@@ -179,6 +179,7 @@ namespace Ntilde.Shell
         private double _windowOpacity = 1.0;
         private bool _enableLigatures;
         private bool _enableComplexShaping = true;
+        private bool _enableAutomaticBidi;
         private double _minimumContrast = 1.0;
         private TerminalTheme? _appliedTheme; // a copy of the theme ApplySettings last gave the buffer
         // The glyph atlas and the row pictures, which this view and its draw operations share (#644).
@@ -195,6 +196,7 @@ namespace Ntilde.Shell
 
         /// <summary>Complex-shaping setting currently in effect (for snapshot capture).</summary>
         internal bool EnableComplexShaping => _enableComplexShaping;
+        internal bool EnableAutomaticBidi => _enableAutomaticBidi;
 
         public int Cols => (_metrics.CellWidth > 0) ? (int)(Math.Max(0, Bounds.Width - 4) / _metrics.CellWidth) : 0;
         public int Rows => (_metrics.CellHeight > 0) ? (int)(Bounds.Height / _metrics.CellHeight) : 0;

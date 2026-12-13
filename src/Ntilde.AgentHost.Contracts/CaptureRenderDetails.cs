@@ -34,6 +34,7 @@ public sealed record CaptureRenderDetails
 
     [JsonPropertyName("enableComplexShaping")]
     public bool EnableComplexShaping { get; init; }
+    public bool EnableAutomaticBidi { get; init; }
 
     [JsonPropertyName("minimumContrast")]
     public double MinimumContrast { get; init; }

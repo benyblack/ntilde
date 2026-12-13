@@ -93,6 +93,7 @@ internal static class AgentCaptureDetails
             } : null,
             EnableLigatures = context.EnableLigatures,
             EnableComplexShaping = context.EnableComplexShaping,
+            EnableAutomaticBidi = context.EnableAutomaticBidi,
             MinimumContrast = context.MinimumContrast,
         };
     }

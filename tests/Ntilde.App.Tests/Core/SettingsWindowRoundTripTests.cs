@@ -24,7 +24,7 @@ public sealed class SettingsWindowRoundTripTests
     private static readonly string[] WindowOwnedFields =
     [
         "FontSize", "MaxHistory", "FontFamily", "ThemeName", "WindowOpacity", "BlurEffect", "UiScale",
-        "TabStripOrientation", "EnableLigatures", "EnableComplexShaping", "AgentIndicatorTabRollup",
+        "TabStripOrientation", "EnableLigatures", "EnableComplexShaping", "EnableAutomaticBidi", "AgentIndicatorTabRollup",
         "Keybindings", "TitleBarItems", "TitleBarOrder", "BackgroundImagePath", "BackgroundImageOpacity",
         "BackgroundImageStretch", "CommandAssistEnabled", "CommandAssistHistoryEnabled",
         "CommandAssistPassiveBubbleEnabled", "CommandAssistShellIntegrationEnabled",
@@ -52,6 +52,7 @@ public sealed class SettingsWindowRoundTripTests
           "TabStripOrientation": "Vertical",
           "EnableLigatures": true,
           "EnableComplexShaping": false,
+          "EnableAutomaticBidi": true,
           "AgentIndicatorTabRollup": "All",
           "Keybindings": { "settings": "Ctrl+Alt+Shift+F11" },
           "TitleBarItems": { "find": "Pinned", "connections": "Hidden" },

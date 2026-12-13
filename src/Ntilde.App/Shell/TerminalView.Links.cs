@@ -156,11 +156,14 @@ namespace Ntilde.Shell
                 double cellWidth = _buffer != null && _buffer.LineSizeAtAbsoluteRow(run.AbsRow) != Ntilde.VT.LineSize.SingleWidth
                     ? _metrics.CellWidth * 2
                     : _metrics.CellWidth;
-                yield return new Avalonia.Rect(
-                    run.StartCol * cellWidth,
-                    (visualRow + 1) * _metrics.CellHeight - 1.0,
-                    (run.EndCol - run.StartCol + 1) * cellWidth,
-                    1.0);
+                double y = (visualRow + 1) * _metrics.CellHeight - 1.0;
+                if (_buffer is { } buffer && BidiLayoutAt(run.AbsRow, buffer.Cols) is { } bidi)
+                {
+                    foreach (var span in bidi.VisualSpans(run.StartCol, run.EndCol + 1))
+                        yield return new Avalonia.Rect(span.Start * cellWidth, y, (span.End - span.Start) * cellWidth, 1.0);
+                }
+                else yield return new Avalonia.Rect(
+                    run.StartCol * cellWidth, y, (run.EndCol - run.StartCol + 1) * cellWidth, 1.0);
             }
         }
 

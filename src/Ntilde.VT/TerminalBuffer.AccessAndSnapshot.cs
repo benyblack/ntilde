@@ -821,6 +821,7 @@ namespace Ntilde.VT
             bool lockTaken = EnterWriteLockIfNeeded();
             try
             {
+                _pendingIsolates = default;
                 _cursorRow = Math.Clamp(row, 0, Rows - 1);
                 _cursorCol = Math.Clamp(col, 0, Math.Max(0, CursorRowLastColumnNoLock));
                 _isPendingWrap = false;

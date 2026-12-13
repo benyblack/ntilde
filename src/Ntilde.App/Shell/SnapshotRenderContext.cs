@@ -75,6 +75,7 @@ internal sealed record SnapshotRenderContext
     internal double MinimumContrast { get; init; }
     internal bool EnableLigatures { get; init; }
     internal bool EnableComplexShaping { get; init; }
+    internal bool EnableAutomaticBidi { get; init; }
     internal bool TextBlinkVisible { get; init; }
     internal long? PresentationTimeMs { get; init; }
     // Internal production input. Deliberately absent from renderDetails/imageDetails v1.
@@ -105,6 +106,7 @@ internal sealed record SnapshotRenderContext
             MinimumContrast = options.MinimumContrast,
             EnableLigatures = options.EnableLigatures,
             EnableComplexShaping = options.EnableComplexShaping,
+            EnableAutomaticBidi = options.EnableAutomaticBidi,
             PresentationTimeMs = options.PresentationTimeMs,
             NativeRasterPresenter = options.NativeRasterPresenter,
             TextBlinkVisible = options.PresentationTimeMs.HasValue

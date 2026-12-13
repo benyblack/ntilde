@@ -60,6 +60,7 @@ namespace Ntilde.Shell
         private readonly int _bufferCols;
         private readonly RowImageCache? _rowCache;
         private readonly bool _enableComplexShaping;
+        private readonly bool _enableAutomaticBidi;
         private readonly double _minimumContrast;
 
         // Per frame: a run's (foreground, background) pair resolves the same way every time, and a
@@ -173,6 +174,7 @@ namespace Ntilde.Shell
             public SKPicture? CachedPicture;
             public SelectionRowSnapshot? LigatureSelection;
             public RenderRowSnapshot? Snapshot;
+            public BidiRowLayout? Bidi;
             public bool HasBlinkInk { get; set; }
         }
 
@@ -281,7 +283,8 @@ namespace Ntilde.Shell
             bool selectionRelativeToViewport = false,
             bool collectImageDetails = false,
             Action? afterSnapshotForTest = null,
-            double? nativePresenterDevicePixelsPerDip = null)
+            double? nativePresenterDevicePixelsPerDip = null,
+            bool enableAutomaticBidi = false)
         {
             if (buffer.SixelRasterPolicyVersion != 0 && (!double.IsFinite(renderScaling) ||
                 !float.IsFinite((float)renderScaling) || (float)renderScaling <= 0))
@@ -325,6 +328,7 @@ namespace Ntilde.Shell
             _bufferCols = snapshotCols;
             _rowCache = rowCache;
             _enableComplexShaping = enableComplexShaping;
+            _enableAutomaticBidi = enableAutomaticBidi;
             _minimumContrast = minimumContrast;
             _glyphCache = glyphCache;
             _showRenderHud = showRenderHud;
@@ -606,6 +610,7 @@ namespace Ntilde.Shell
                     bool hasRenderableRow = rowSnapshot.Cols > 0 && rowSnapshot.Cells.Length >= rowSnapshot.Cols && rowSnapshot.RowId != 0;
                     if (hasRenderableRow)
                     {
+                        item.Bidi = BidiRowLayout.Create(rowSnapshot, _enableAutomaticBidi);
                         if (_shapeAsciiLigatures && ligatureSelectionIndex < renderSnapshot.SelectionRows.Length)
                         {
                             var selected = renderSnapshot.SelectionRows.Array[ligatureSelectionIndex];
@@ -618,8 +623,8 @@ namespace Ntilde.Shell
                         item.HasBlinkInk = ContainsBlinkInk(rowSnapshot);
                         containsTextBlinkInk |= item.HasBlinkInk;
                         // A pre-animation picture must not become the span baseline when blinking ends.
-                        if (useRowCache && item.HasBlinkInk) _rowCache?.InvalidateRow(rowSnapshot.RowId);
-                        item.CachedPicture = useRowCache && !item.HasBlinkInk && item.LigatureSelection is null ? _rowCache?.Get(rowSnapshot.RowId, rowSnapshot.Revision) : null;
+                        if (useRowCache && (item.HasBlinkInk || item.Bidi != null)) _rowCache?.InvalidateRow(rowSnapshot.RowId);
+                        item.CachedPicture = useRowCache && !item.HasBlinkInk && item.Bidi == null && item.LigatureSelection is null ? _rowCache?.Get(rowSnapshot.RowId, rowSnapshot.Revision) : null;
 
                         if (item.CachedPicture != null)
                         {
@@ -702,7 +707,7 @@ namespace Ntilde.Shell
                         // Span repaint clears and clips in single-width column space, so a double-size row is always drawn whole.
                         // Existing and newly formed ligatures can affect cells beyond a dirty span.
                         bool mayShape = _shapeAsciiLigatures && MayShapeAsciiLigatures(snapshot);
-                        bool shouldUseSpanRendering = !mayShape && item.LigatureSelection is null
+                        bool shouldUseSpanRendering = item.Bidi == null && !mayShape && item.LigatureSelection is null
                             && !item.HasBlinkInk && snapshot.LineSize == LineSize.SingleWidth
                             && rowSpans is { Count: > 0 } && ShouldUseSpanRenderingForRow(rowSpans, snapshot.Cols);
 
@@ -800,7 +805,7 @@ namespace Ntilde.Shell
                         else if (buildsThisFrame < maxBuilds)
                         {
                             rowRenderCount++;
-                            if (useRowCache && !item.HasBlinkInk && item.LigatureSelection is null)
+                            if (useRowCache && !item.HasBlinkInk && item.Bidi == null && item.LigatureSelection is null)
                             {
                                 // Record into a picture so it can be cached and replayed on future frames.
                                 var recSw = System.Diagnostics.Stopwatch.StartNew();
@@ -850,7 +855,8 @@ namespace Ntilde.Shell
                                     alpha,
                                     tf,
                                     drawBackgrounds: true,
-                                    ligatureSelection: item.LigatureSelection);
+                                    ligatureSelection: item.LigatureSelection,
+                                    bidi: item.Bidi);
                             }
                         }
                         else
@@ -871,7 +877,8 @@ namespace Ntilde.Shell
                                 alpha,
                                 tf,
                                 drawBackgrounds: true,
-                                ligatureSelection: item.LigatureSelection);
+                                ligatureSelection: item.LigatureSelection,
+                                bidi: item.Bidi);
                         }
 
                         if (!shouldUseSpanRendering)
@@ -1009,7 +1016,27 @@ namespace Ntilde.Shell
                         spanColEndExclusive: colEndExclusive,
                         foregroundOverride: foregroundOverride,
                         overlayFill: overlayFill,
-                        ligatureSelection: frame.RowItems[r].LigatureSelection);
+                        ligatureSelection: frame.RowItems[r].LigatureSelection,
+                        bidi: frame.RowItems[r].Bidi);
+                }
+
+                void DrawOverlay(int row, int start, int end, SKPaint paint, SKColor? textColor, float y, float height)
+                {
+                    LineSize lineSize = LineSizeOfVisualRow(renderSnapshot, row);
+                    void DrawSpan(int from, int to)
+                    {
+                        float x1 = LineSizeX(GetColEdge(colEdges, from, paddingLeft), lineSize);
+                        float x2 = LineSizeX(GetColEdge(colEdges, to, paddingLeft), lineSize);
+                        canvas.DrawRect(x1, y, x2 - x1, height, paint);
+                        IncrementRectDrawCall();
+                        RedrawTextOver(row, from, to, textColor, paint.Color);
+                    }
+
+                    if (frame.RowItems[row].Bidi is { } bidi)
+                    {
+                        foreach (var span in bidi.VisualSpans(start, end)) DrawSpan(span.Start, span.End);
+                    }
+                    else DrawSpan(start, end);
                 }
 
                 // Pass 4: Overlays (Selection / Search)
@@ -1033,12 +1060,7 @@ namespace Ntilde.Shell
                     while (selTemp < selectionRows.Length && selectionRows.Array[selTemp].AbsRow == absRow)
                     {
                         var sel = selectionRows.Array[selTemp];
-                        LineSize overlayLineSize = LineSizeOfVisualRow(renderSnapshot, r);
-                        float x1 = LineSizeX(GetColEdge(colEdges, sel.ColStart, paddingLeft), overlayLineSize);
-                        float x2 = LineSizeX(GetColEdge(colEdges, sel.ColEnd + 1, paddingLeft), overlayLineSize);
-                        canvas.DrawRect(x1, y, x2 - x1, rowHeight, selectionPaint);
-                        IncrementRectDrawCall();
-                        RedrawTextOver(r, sel.ColStart, sel.ColEnd + 1, selectionForeground, selectionPaint.Color);
+                        DrawOverlay(r, sel.ColStart, sel.ColEnd + 1, selectionPaint, selectionForeground, y, rowHeight);
                         selTemp++;
                     }
 
@@ -1053,12 +1075,7 @@ namespace Ntilde.Shell
                     {
                         var m = searchHighlights.Array[tempIdx];
                         var p = m.IsActive ? activeMatchPaint : matchPaint;
-                        LineSize overlayLineSize = LineSizeOfVisualRow(renderSnapshot, r);
-                        float x1 = LineSizeX(GetColEdge(colEdges, m.StartCol, paddingLeft), overlayLineSize);
-                        float x2 = LineSizeX(GetColEdge(colEdges, m.EndCol + 1, paddingLeft), overlayLineSize);
-                        canvas.DrawRect(x1, y, x2 - x1, rowHeight, p);
-                        IncrementRectDrawCall();
-                        RedrawTextOver(r, m.StartCol, m.EndCol + 1, foregroundOverride: null, overlayFill: p.Color);
+                        DrawOverlay(r, m.StartCol, m.EndCol + 1, p, textColor: null, y, rowHeight);
                         tempIdx++;
                     }
                 }
@@ -1081,6 +1098,8 @@ namespace Ntilde.Shell
                         int cursorDrawCol = cursorLineSize == LineSize.SingleWidth
                             ? renderSnapshot.CursorCol
                             : Math.Min(renderSnapshot.CursorCol, TerminalBuffer.ColumnsForLineSize(cursorLineSize, renderSnapshot.BufferCols) - 1);
+                        int logicalCursorCol = cursorDrawCol;
+                        cursorDrawCol = frame.RowItems[visualRow].Bidi?.ToVisual(logicalCursorCol) ?? logicalCursorCol;
                         float x1 = LineSizeX(FromDevicePx(_pixelGrid.XForCol(cursorDrawCol)), cursorLineSize);
                         float x2 = LineSizeX(FromDevicePx(_pixelGrid.XForCol(cursorDrawCol + 1)), cursorLineSize);
                         int rowTopPx = _pixelGrid.YForRowTop(visualRow);
@@ -1103,7 +1122,7 @@ namespace Ntilde.Shell
                                     if (renderSnapshot.RowsData.Array != null && visualRow < renderSnapshot.RowsData.Length)
                                     {
                                         var cursorRow = renderSnapshot.RowsData.Array[visualRow];
-                                        if (cursorCol >= 0 && cursorCol < cursorRow.Cells.Length && cursorRow.Cells[cursorCol].IsWide)
+                                        if (logicalCursorCol >= 0 && logicalCursorCol < cursorRow.Cells.Length && cursorRow.Cells[logicalCursorCol].IsWide)
                                         {
                                             cursorEnd = cursorCol + 2;
                                         }
@@ -1622,8 +1641,10 @@ namespace Ntilde.Shell
             int spanColEndExclusive = int.MaxValue,
             SKColor? foregroundOverride = null,
             SKColor? overlayFill = null,
-            SelectionRowSnapshot? ligatureSelection = null)
+            SelectionRowSnapshot? ligatureSelection = null,
+            BidiRowLayout? bidi = null)
         {
+            if (bidi != null) snapshot.Cells = bidi.Cells;
             const float paddingLeft = 4f;
             int cellsRendered = 0;
             float snappedCellHeight = FromDevicePx(_cellHeightDevicePx);
@@ -1735,6 +1756,8 @@ namespace Ntilde.Shell
                     bool runHasBoxDrawing = false;
                     bool runHasComplexShapingGlyph = false;
                     bool runIsAscii = false;
+                    bool rightToLeft = bidi?.IsRightToLeft(c) == true;
+                    int previousAnchor = c;
                     int k = c;
 
                     while (k < snapshot.Cols)
@@ -1746,6 +1769,9 @@ namespace Ntilde.Shell
                             k++;
                             continue;
                         }
+
+                        if (bidi != null && k != c && (bidi.IsRightToLeft(k) != rightToLeft
+                            || (rightToLeft && !bidi.ContinuesRightToLeftRun(previousAnchor, k)))) break;
 
                         var ncb = ResolveCellBackground(next, themeBg, alpha, themeSnapshot);
                         var ncf = ResolveCellForeground(next, themeFg, alpha, themeSnapshot);
@@ -1775,7 +1801,7 @@ namespace Ntilde.Shell
 
                         string cellText = NormalizeTextElementForRender(next.Text ?? next.Character.ToString());
                         if (cellText.Length > 1) cellText = ComposeMarkClusterForRender(cellText, primaryTf);
-                        bool cellIsAscii = _shapeAsciiLigatures && !next.IsWide && cellText.Length == 1
+                        bool cellIsAscii = bidi == null && _shapeAsciiLigatures && !next.IsWide && cellText.Length == 1
                             && cellText[0] is >= ' ' and <= '~';
                         if (k == c) runIsAscii = cellIsAscii;
                         else if (cellIsAscii != runIsAscii || (runIsAscii && ligatureSelection is { } selection
@@ -1783,9 +1809,10 @@ namespace Ntilde.Shell
                             break;
 
                         bool cellHasBoxDrawing = ContainsBoxDrawing(cellText);
-                        bool cellNeedsComplexShaping = _enableComplexShaping && ContainsRunesRequiringComplexShaping(cellText);
+                        bool cellNeedsComplexShaping = _enableComplexShaping && (rightToLeft || ContainsRunesRequiringComplexShaping(cellText));
                         // VS15 needs its own fallback search. Adjacent shaped glyphs can require a different face.
-                        bool isolateTextPresentation = cellNeedsComplexShaping && cellText.Contains('\uFE0E');
+                        bool isolateTextPresentation = cellNeedsComplexShaping &&
+                            (cellText.Contains('\uFE0E') || (rightToLeft && GlyphCache.WantsColorGlyph(cellText)));
                         if (isolateTextPresentation && k > c)
                             break;
 
@@ -1817,6 +1844,7 @@ namespace Ntilde.Shell
                         runCellTexts.Add(cellText);
                         int w = GetSafeGraphemeWidth(cellText); // GetGraphemeWidth is thread-safe
                         totalRunWidth += w;
+                        previousAnchor = k;
                         k++;
                         if (isolateTextPresentation)
                             break;
@@ -1833,6 +1861,13 @@ namespace Ntilde.Shell
                     if (runStartCol >= effectiveSpanEnd)
                     {
                         break;
+                    }
+
+                    if (rightToLeft && runNeedsComplexShaping)
+                    {
+                        // The cells are in visual order. HarfBuzz takes logical order and emits joined visual glyphs.
+                        runBuilder.Clear();
+                        for (int i = runCellTexts.Count - 1; i >= 0; i--) runBuilder.Append(runCellTexts[i]);
                     }
 
                     string runText = runBuilder.ToString();
@@ -1891,7 +1926,7 @@ namespace Ntilde.Shell
                         shapedFont.Embolden = runIsBold;
                         var shaper = shapingResources.Shaper;
                         LogBoxRunDiagnostics(runText, totalRunWidth, shapedFont, shapedFont.MeasureText(runText));
-                        shaper.DrawShapedText(canvas, runText, rx, baselineYDip, shapedFont, fgPaint);
+                        shaper.DrawShapedText(canvas, runText, rx, baselineYDip, shapedFont, fgPaint, rightToLeft ? rw : null);
                         _fallbackRunCapture?.Record(rowIndex, c, totalRunWidth, shapedFont.Typeface, primaryTf);
                         IncrementShapedTextRun();
                         IncrementTextDrawCall();

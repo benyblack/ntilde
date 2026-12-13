@@ -55,6 +55,7 @@ public partial class TerminalPage : UserControl, ISettingsPage
         this.FindControl<NumericUpDown>("FontSizeInput")!.Value = (decimal)settings.FontSize;
         Toggle("LigatureToggle").IsChecked = settings.EnableLigatures;
         Toggle("ComplexShapingToggle").IsChecked = settings.EnableComplexShaping;
+        Toggle("AutomaticBidiToggle").IsChecked = settings.EnableAutomaticBidi;
         this.FindControl<NumericUpDown>("ScrollbackInput")!.Value = settings.MaxHistory;
     }
 
@@ -67,6 +68,7 @@ public partial class TerminalPage : UserControl, ISettingsPage
         target.MaxHistory = (int)(this.FindControl<NumericUpDown>("ScrollbackInput")!.Value ?? 10000);
         target.EnableLigatures = Toggle("LigatureToggle").IsChecked == true;
         target.EnableComplexShaping = Toggle("ComplexShapingToggle").IsChecked == true;
+        target.EnableAutomaticBidi = Toggle("AutomaticBidiToggle").IsChecked == true;
         if (this.FindControl<ComboBox>("FontList")!.SelectedItem is ComboBoxItem fontItem)
         {
             target.FontFamily = fontItem.Content?.ToString() ?? BundledFontCatalog.DefaultTerminalFontFamily;

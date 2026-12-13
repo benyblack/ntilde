@@ -202,6 +202,10 @@ namespace Ntilde.VT
         /// differs while a resize is in flight; a double-size row's half is measured against the page.
         /// </summary>
         public int BufferCols;
+        /// <summary>At least one isolate marker is present or continued from a soft-wrapped row.</summary>
+        public bool HasBidiIsolates;
+        /// <summary>Initiators still open at the beginning of a soft-wrapped continuation.</summary>
+        public string? BidiIsolatePrefix;
         /// <summary>At least one unhidden SGR 5 cell in this immutable row projection.</summary>
         public bool ContainsBlink { get; set; }
     }

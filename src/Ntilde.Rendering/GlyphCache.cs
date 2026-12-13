@@ -264,7 +264,7 @@ namespace Ntilde.Rendering
         /// ask the typeface whether the glyph has colour layers (COLR/CBDT), which SkiaSharp does not
         /// expose; recorded on #172 rather than pretended away.
         /// </remarks>
-        internal static bool WantsColorGlyph(string text)
+        public static bool WantsColorGlyph(string text)
         {
             foreach (var rune in text.EnumerateRunes())
             {

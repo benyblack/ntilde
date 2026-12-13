@@ -61,6 +61,7 @@ namespace Ntilde.Controls
                 TermView.PreferredCursorBlink)
             {
                 NativeRasterPresenter = TermView.NativeRasterPresenter,
+                EnableAutomaticBidi = TermView.EnableAutomaticBidi,
             });
         }
 

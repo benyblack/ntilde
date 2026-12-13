@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Input;
 using Ntilde.Pty;
+using Ntilde.Rendering;
 using Ntilde.VT;
 
 namespace Ntilde.Shell
@@ -586,7 +587,9 @@ namespace Ntilde.Shell
             if (_buffer != null && row >= 1 && row <= _buffer.Rows)
             {
                 int displayStart = Math.Max(0, _buffer.TotalLines - _buffer.Rows - _scrollOffset);
-                if (_buffer.LineSizeAtAbsoluteRow(displayStart + row - 1) != Ntilde.VT.LineSize.SingleWidth) cellWidth *= 2;
+                int absRow = displayStart + row - 1;
+                if (_buffer.LineSizeAtAbsoluteRow(absRow) != Ntilde.VT.LineSize.SingleWidth) cellWidth *= 2;
+                if (BidiLayoutAt(absRow, _buffer.Cols) is { } bidi) column = bidi.ToVisual(column - 1) + 1;
             }
             return new Point((column - 0.5) * cellWidth, (row - 0.5) * _metrics.CellHeight);
         }
@@ -599,10 +602,14 @@ namespace Ntilde.Shell
         {
             if (_buffer == null || _metrics.CellWidth <= 0) return 0;
             Ntilde.VT.LineSize lineSize = _buffer.LineSizeAtAbsoluteRow(absRow);
-            if (lineSize == Ntilde.VT.LineSize.SingleWidth)
-                return Math.Clamp((int)(x / _metrics.CellWidth), 0, _buffer.Cols - 1);
             int columns = TerminalBuffer.ColumnsForLineSize(lineSize, _buffer.Cols);
-            return Math.Clamp((int)(x / (_metrics.CellWidth * 2)), 0, columns - 1);
+            double cellWidth = lineSize == Ntilde.VT.LineSize.SingleWidth ? _metrics.CellWidth : _metrics.CellWidth * 2;
+            int column = Math.Clamp((int)(x / cellWidth), 0, columns - 1);
+            return BidiLayoutAt(absRow, columns)?.ToLogical(column) ?? column;
         }
+
+        private BidiRowLayout? BidiLayoutAt(int absRow, int columns) =>
+            _buffer is { } buffer && buffer.TryGetBidiRowSnapshot(absRow, columns, out var snapshot, _enableAutomaticBidi)
+                ? BidiRowLayout.Create(snapshot, _enableAutomaticBidi) : null;
     }
 }

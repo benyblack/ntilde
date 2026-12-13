@@ -807,7 +807,7 @@ public sealed class SettingsPageTests
     {
         var page = new TerminalPage();
         page.Load(new SettingsSession(
-            new TerminalSettings { FontFamily = "Page Mono", FontSize = 17, EnableLigatures = true, EnableComplexShaping = false, MaxHistory = 25000 },
+            new TerminalSettings { FontFamily = "Page Mono", FontSize = 17, EnableLigatures = true, EnableComplexShaping = false, EnableAutomaticBidi = true, MaxHistory = 25000 },
             () => ["Page Mono"]));
         var target = new TerminalSettings();
 
@@ -817,6 +817,7 @@ public sealed class SettingsPageTests
         Assert.Equal(17, target.FontSize);
         Assert.True(target.EnableLigatures);
         Assert.False(target.EnableComplexShaping);
+        Assert.True(target.EnableAutomaticBidi);
         Assert.Equal(25000, target.MaxHistory);
     }
 

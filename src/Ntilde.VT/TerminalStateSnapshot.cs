@@ -545,6 +545,11 @@ namespace Ntilde.VT
         /// <summary>A lone high surrogate awaiting its pair, or null.</summary>
         [JsonPropertyName("hi")] public string? HighSurrogate { get; set; }
 
+        /// <summary>Isolate initiators waiting for the first visible cell at the live cursor.</summary>
+        [JsonPropertyName("bidi_prefix")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? BidiIsolatePrefix { get; set; }
+
         [JsonPropertyName("col")] public int LastCharCol { get; set; } = -1;
         [JsonPropertyName("row")] public int LastCharRow { get; set; } = -1;
         [JsonPropertyName("zwj")] public bool IsAfterZwj { get; set; }

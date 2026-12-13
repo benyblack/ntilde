@@ -109,14 +109,24 @@ namespace Ntilde.Rendering
         }
 
         /// <summary><c>CanvasExtensions.DrawShapedText(canvas, shaper, text, x, y, font, paint)</c> with left alignment.</summary>
-        public void DrawShapedText(SKCanvas canvas, string text, float x, float y, SKFont font, SKPaint paint)
+        public void DrawShapedText(SKCanvas canvas, string text, float x, float y, SKFont font, SKPaint paint, float? rightToLeftWidth = null)
         {
             if (string.IsNullOrEmpty(text)) return;
             ArgumentNullException.ThrowIfNull(canvas);
             ArgumentNullException.ThrowIfNull(paint);
 
             font.Typeface = Typeface;
-            var result = Shape(text, x, y, font);
+            SKShaper.Result result;
+            if (rightToLeftWidth.HasValue)
+            {
+                using var buffer = new Buffer();
+                // Give HarfBuzz the logical run so contextual Arabic forms are retained.
+                buffer.AddUtf8(text);
+                buffer.GuessSegmentProperties();
+                buffer.Direction = Direction.RightToLeft;
+                result = Shape(buffer, font);
+            }
+            else result = Shape(text, x, y, font);
 
             using var builder = new SKTextBlobBuilder();
             var run = builder.AllocateRawPositionedRun(font, result.Codepoints.Length, null);
@@ -129,7 +139,16 @@ namespace Ntilde.Rendering
             }
 
             using var blob = builder.Build();
-            canvas.DrawText(blob, 0, 0, paint);
+            if (rightToLeftWidth is float width && result.Width > 0)
+            {
+                // Place the shaped ink in the cells reserved for this bidi run.
+                canvas.Save();
+                canvas.Translate(x, y);
+                canvas.Scale(width / result.Width, 1);
+                canvas.DrawText(blob, 0, 0, paint);
+                canvas.Restore();
+            }
+            else canvas.DrawText(blob, 0, 0, paint);
         }
 
         /// <summary>True once <see cref="Dispose"/> has run.</summary>

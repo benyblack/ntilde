@@ -105,6 +105,7 @@ public partial class TerminalBuffer
         bool lockTaken = EnterWriteLockIfNeeded();
         try
         {
+            _pendingIsolates = default;
             SnapCursorToLineSizeNoLock();
             _cursorCol = (int)Math.Min(RightEdgeForCursorNoLock, (long)_cursorCol + Math.Max(0, count));
             _isPendingWrap = false;

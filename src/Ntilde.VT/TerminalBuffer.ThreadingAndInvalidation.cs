@@ -469,6 +469,7 @@ namespace Ntilde.VT
 
             var dirtyList = new List<DirtySpan>(Math.Max(8, viewportRows * 2));
 
+            string? bidiPrefix = BidiIsolatesBeforeRow(absDisplayStart);
             for (int r = 0; r < viewportRows; r++)
             {
                 int absRow = absDisplayStart + r;
@@ -535,8 +536,9 @@ namespace Ntilde.VT
 
                 if (viewportRows > 0 && rowsData.Array != null)
                 {
-                    rowsData.Array[r] = rowSnapshot;
+                    rowsData.Array[r] = MarkBidiIsolates(rowSnapshot, bidiPrefix);
                 }
+                bidiPrefix = BidiIsolatesAfterRow(absRow, bidiPrefix);
 
                 bool fullRowDirty = !_hasSnapshotState ||
                                     _lastSnapshotCols != viewportCols ||
@@ -599,6 +601,7 @@ namespace Ntilde.VT
         {
             var dirtyList = new List<DirtySpan>(Math.Max(8, viewportRows));
 
+            string? bidiPrefix = BidiIsolatesBeforeRow(absDisplayStart);
             for (int r = 0; r < viewportRows; r++)
             {
                 int absRow = absDisplayStart + r;
@@ -652,8 +655,9 @@ namespace Ntilde.VT
 
                 if (rowsData.Array != null)
                 {
-                    rowsData.Array[r] = rowSnapshot;
+                    rowsData.Array[r] = MarkBidiIsolates(rowSnapshot, bidiPrefix);
                 }
+                bidiPrefix = BidiIsolatesAfterRow(absRow, bidiPrefix);
 
                 if (rowSnapshot.Cols > 0 && viewportCols > 0)
                 {

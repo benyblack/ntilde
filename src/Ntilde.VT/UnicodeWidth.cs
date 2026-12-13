@@ -209,6 +209,7 @@ public static partial class UnicodeWidth
 
         int value = rune.Value;
         if (value >= 0x200B && value <= 0x200F) return true;
+        if (BidiIsolates.IsControl(value)) return true;
         if (value >= 0xFE00 && value <= 0xFE0F) return true;
         if (value >= 0xE0100 && value <= 0xE01EF) return true;
         if (value >= 0x1F3FB && value <= 0x1F3FF) return true;

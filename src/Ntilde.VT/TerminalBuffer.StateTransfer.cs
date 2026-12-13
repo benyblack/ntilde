@@ -73,6 +73,7 @@ namespace Ntilde.VT
                     Grapheme = new TerminalGraphemeState
                     {
                         HighSurrogate = _highSurrogateBuffer?.ToString(),
+                        BidiIsolatePrefix = IsolatesAtCursor(),
                         LastCharCol = _lastCharCol,
                         LastCharRow = _lastCharRow,
                         IsAfterZwj = _isAfterZwj,
@@ -178,6 +179,8 @@ namespace Ntilde.VT
                 mainRows = EnsureScreenShapeNoLock(mainRows);
                 altRows = EnsureScreenShapeNoLock(altRows);
 
+                _mayHaveBidiIsolates = HasStoredIsolates(snapshot.Main.ExtendedText)
+                    || HasStoredIsolates(snapshot.Alt.ExtendedText) || HasStoredIsolates(snapshot.Scrollback?.ExtendedText);
                 ImportScreenNoLock(mainRows, snapshot.Main, mainCells, snapshot.Cols, snapshot.Rows, links, underlines);
                 ImportScreenNoLock(altRows, snapshot.Alt, altCells, snapshot.Cols, snapshot.Rows, links, underlines);
 
@@ -258,6 +261,7 @@ namespace Ntilde.VT
                 _lastCharCol = snapshot.Grapheme.LastCharCol;
                 _lastCharRow = snapshot.Grapheme.LastCharRow;
                 _isAfterZwj = snapshot.Grapheme.IsAfterZwj;
+                RestorePendingBidiIsolates(snapshot.Grapheme.BidiIsolatePrefix);
 
                 ImportPlacementsNoLock(snapshot, prepared);
 
