@@ -399,6 +399,7 @@ namespace Ntilde.VT
                 return;
             }
 
+            string? pendingIsolates = IsolatesAtCursor();
             bool isZeroWidthComponent = UnicodeWidth.IsZeroWidthGraphemeComponent(firstRune);
             if (_textSizingBlocks != null && (isZeroWidthComponent || _isAfterZwj || UnicodeWidth.IsSingleRegionalIndicator(grapheme)) && TryAppendToSizedBlock(grapheme)) return;
 
@@ -421,6 +422,7 @@ namespace Ntilde.VT
                 _isPendingWrap = false;
             }
             bool mayAttachToPrevious = _cursorRow == _lastCharRow && attaches;
+            bool attachedGrapheme = false;
 
             try
             {
@@ -534,6 +536,7 @@ namespace Ntilde.VT
 
                         _isAfterZwj = EndsWithZwj(grapheme);
                         Invalidate();
+                        attachedGrapheme = true;
                         return; // CRITICAL: Stop here, don't write again to current cursor
                     }
                 } // End of attachment attempt logic
@@ -546,6 +549,7 @@ namespace Ntilde.VT
                     _cursorCol = cursorColBeforeAttach;
                     _isPendingWrap = pendingWrapBeforeAttach;
                 }
+                if (attachedGrapheme && pendingIsolates != null) RestorePendingBidiIsolates(pendingIsolates);
             }
 
             // NORMAL WRITE LOGIC:
@@ -553,7 +557,6 @@ namespace Ntilde.VT
             // With no eligible preceding base, a mark on a sized cell extends that rectangle.
             if (isZeroWidthComponent && _textSizingBlocks != null && TryAppendToSizedBlockAtColumn(_cursorCol, grapheme)) return;
             int width = GetGraphemeWidth(grapheme);
-            string? pendingIsolates = IsolatesAtCursor();
             string? isolatePrefix = width > 0 ? pendingIsolates : null;
             _pendingIsolates = default;
             if (isolatePrefix != null) _mayHaveBidiIsolates = true;

@@ -396,6 +396,7 @@ namespace Ntilde.VT
                     var newScrollback = new ScrollbackPages(newCols, _sharedPagePool, _maxScrollbackBytes)
                     {
                         FirstBidiPrefix = _scrollback.FirstBidiPrefix,
+                        FirstBidiPrefixLineSize = _scrollback.FirstBidiPrefixLineSize,
                     };
                     var activeRows = new List<TerminalRow>();
                     var historyRow = new TerminalRow(newCols, Theme.Foreground, Theme.Background);

@@ -622,7 +622,7 @@ namespace Ntilde.Shell
                                 ligatureSelectionIndex++;
                             }
                         }
-                        item.HasBlinkInk = ContainsBlinkInk(rowSnapshot);
+                        item.HasBlinkInk = ContainsBlinkInk(rowSnapshot, item.Bidi);
                         containsTextBlinkInk |= item.HasBlinkInk;
                         // Blinking ink and inherited isolate context can change without a row revision.
                         bool pictureDependsOnOtherState = item.HasBlinkInk || rowSnapshot.BidiIsolatePrefix != null
@@ -1047,7 +1047,7 @@ namespace Ntilde.Shell
                             if (span.Start < clippedEnd) DrawSpan(span.Start, clippedEnd);
                         }
                     }
-                    else DrawSpan(start, end);
+                    else if (start < bufferCols) DrawSpan(start, Math.Min(end, bufferCols));
                 }
 
                 // Pass 4: Overlays (Selection / Search)
@@ -1616,11 +1616,13 @@ namespace Ntilde.Shell
             _shapingCache.Clear();
         }
 
-        private static bool ContainsBlinkInk(RenderRowSnapshot row)
+        private static bool ContainsBlinkInk(RenderRowSnapshot row, BidiRowLayout? bidi)
         {
-            if (!row.ContainsBlink) return false;
-            for (int col = 0; col < Math.Min(row.Cols, row.Cells.Length); col++)
-                if (CellHasBlinkInk(row.Cells[col])) return true;
+            if (bidi == null && !row.ContainsBlink) return false;
+            var cells = bidi?.Cells ?? row.Cells;
+            int visibleCols = TerminalBuffer.ColumnsForLineSize(row.LineSize, row.Cols);
+            for (int col = 0; col < Math.Min(visibleCols, cells.Length); col++)
+                if (CellHasBlinkInk(cells[col])) return true;
             return false;
         }
 

@@ -85,6 +85,10 @@ namespace Ntilde.VT.Storage
         public int Count => (int)Math.Min(_totalRowsAppended - _totalRowsEvicted, int.MaxValue);
 
         internal string? FirstBidiPrefix { get; set; }
+        internal LineSize FirstBidiPrefixLineSize { get; set; }
+
+        internal string? BidiPrefixForLineSize(LineSize lineSize) =>
+            FirstBidiPrefixLineSize == lineSize ? FirstBidiPrefix : null;
 
         /// <summary>Total rows that have ever been appended to this scrollback.</summary>
         public long TotalRowsAppended => _totalRowsAppended;
@@ -464,8 +468,10 @@ namespace Ntilde.VT.Storage
             if (FirstBidiPrefix == null && !page.HasExtendedTextRows) return;
             for (int row = 0; row < rows; row++)
             {
+                LineSize lineSize = page.GetLineSize(row);
                 FirstBidiPrefix = page.IsRowWrapped(row)
-                    ? BidiIsolates.AdvanceWrappedPrefix(page.GetExtendedTextMap(row), FirstBidiPrefix) : null;
+                    ? BidiIsolates.AdvanceWrappedPrefix(page.GetExtendedTextMap(row), BidiPrefixForLineSize(lineSize)) : null;
+                FirstBidiPrefixLineSize = lineSize;
             }
         }
 

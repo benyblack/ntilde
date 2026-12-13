@@ -84,7 +84,7 @@ public partial class TerminalBuffer
         if (!_mayHaveBidiIsolates) return null;
         int first = absRow;
         while (first > 0 && IsRowWrappedAbsolute(first - 1)) first--;
-        string? prefix = first == 0 && !_isAltScreen ? _scrollback.FirstBidiPrefix : null;
+        string? prefix = first == 0 && !_isAltScreen ? _scrollback.BidiPrefixForLineSize(GetLineSizeAbsolute(0)) : null;
         for (int current = first; current < absRow; current++) prefix = BidiIsolatesAfterRow(current, prefix);
         return prefix;
     }
@@ -93,12 +93,13 @@ public partial class TerminalBuffer
         _mayHaveBidiIsolates && IsRowWrappedAbsolute(absRow)
             ? BidiIsolates.AdvanceWrappedPrefix(TextMapAtAbsoluteRow(absRow), prefix) : null;
 
-    private string? BidiPrefixBeforeRetainedHistory(int firstRetained)
+    private string? BidiPrefixBeforeRetainedHistory(int firstRetained, LineSize firstRetainedSize)
     {
         if (!_mayHaveBidiIsolates) return null;
         int first = firstRetained;
-        while (first > 0 && _scrollback.IsRowWrapped(first - 1)) first--;
-        string? prefix = first == 0 ? _scrollback.FirstBidiPrefix : null;
+        while (first > 0 && _scrollback.IsRowWrapped(first - 1) && _scrollback.GetLineSize(first - 1) == firstRetainedSize)
+            first--;
+        string? prefix = first == 0 ? _scrollback.BidiPrefixForLineSize(firstRetainedSize) : null;
         for (int row = first; row < firstRetained; row++)
             prefix = BidiIsolates.AdvanceWrappedPrefix(_scrollback.GetExtendedTextMap(row), prefix);
         return prefix;

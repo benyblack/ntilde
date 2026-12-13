@@ -417,8 +417,8 @@ namespace Ntilde.VT
                 // as it is not copied (SelectionState.ContentEpoch). Judged against the epoch the rows were captured at, not
                 // the buffer's now: an import may have come since, and a selection made after it is for the new rows.
                 SelectionState? selection = req.Selection is { } made && made.IsCurrentFor(rowsEpoch) ? made : null;
-                selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, req.SelectionRelativeToViewport);
-                searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols);
+                selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, rowsData.Array, req.SelectionRelativeToViewport);
+                searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols, rowsData.Array);
 
                 return new TerminalRenderSnapshot
                 {
@@ -904,7 +904,7 @@ namespace Ntilde.VT
             return PooledArray<DirtySpan>.Empty;
         }
 
-        private static PooledArray<SelectionRowSnapshot> BuildSelectionRows(SelectionState? selection, int absDisplayStart, int viewportRows, int viewportCols, bool relativeToViewport)
+        private static PooledArray<SelectionRowSnapshot> BuildSelectionRows(SelectionState? selection, int absDisplayStart, int viewportRows, int viewportCols, RenderRowSnapshot[]? rows, bool relativeToViewport)
         {
             if (selection == null || !selection.IsActive || viewportRows <= 0 || viewportCols <= 0)
             {
@@ -915,14 +915,15 @@ namespace Ntilde.VT
             int absEnd = absDisplayStart + viewportRows;
             for (int absRow = absDisplayStart; absRow < absEnd; absRow++)
             {
-                var (isSelected, colStart, colEnd) = selection.GetSelectionRangeForRow(relativeToViewport ? absRow - absDisplayStart : absRow, viewportCols);
+                int rowColumns = OverlayColumns(rows, absRow - absDisplayStart, viewportCols);
+                var (isSelected, colStart, colEnd) = selection.GetSelectionRangeForRow(relativeToViewport ? absRow - absDisplayStart : absRow, rowColumns);
                 if (!isSelected)
                 {
                     continue;
                 }
 
-                int clampedStart = Math.Clamp(colStart, 0, viewportCols - 1);
-                int clampedEnd = Math.Clamp(colEnd, 0, viewportCols - 1);
+                int clampedStart = Math.Clamp(colStart, 0, rowColumns - 1);
+                int clampedEnd = Math.Clamp(colEnd, 0, rowColumns - 1);
                 if (clampedEnd < clampedStart)
                 {
                     continue;
@@ -950,14 +951,14 @@ namespace Ntilde.VT
             Comparer<SearchInterval>.Create(static (left, right) => left.Start.CompareTo(right.Start));
 
         private static PooledArray<SearchHighlightSnapshot> BuildSearchHighlights(IReadOnlyList<SearchMatch>? matches,
-            int activeSearchIndex, int absDisplayStart, int viewportRows, int viewportCols)
+            int activeSearchIndex, int absDisplayStart, int viewportRows, int viewportCols, RenderRowSnapshot[]? rows)
         {
             if (matches == null || matches.Count == 0 || viewportRows <= 0 || viewportCols <= 0)
                 return PooledArray<SearchHighlightSnapshot>.Empty;
             int absEnd = absDisplayStart + viewportRows;
             Dictionary<int, List<SearchInterval>>? inactive = null;
             var active = new List<SearchHighlightSnapshot>();
-            var bounds = new SearchHighlightBounds(absDisplayStart, absEnd, viewportCols);
+            var bounds = new SearchHighlightBounds(absDisplayStart, absEnd, viewportCols, rows);
             for (int i = 0; i < matches.Count; i++)
                 AddVisibleSearchSpans(matches[i], i == activeSearchIndex, bounds, active, ref inactive);
             var list = new List<SearchHighlightSnapshot>();
@@ -977,7 +978,10 @@ namespace Ntilde.VT
             return new PooledArray<SearchHighlightSnapshot>(array, list.Count);
         }
 
-        private readonly record struct SearchHighlightBounds(int FirstRow, int EndRow, int Columns);
+        private static int OverlayColumns(RenderRowSnapshot[]? rows, int index, int viewportColumns) =>
+            rows?[index].BidiLayoutCells?.Length ?? viewportColumns;
+
+        private readonly record struct SearchHighlightBounds(int FirstRow, int EndRow, int Columns, RenderRowSnapshot[]? Rows);
 
         private static void AddVisibleSearchSpans(SearchMatch match, bool isActive, SearchHighlightBounds bounds,
             List<SearchHighlightSnapshot> active, ref Dictionary<int, List<SearchInterval>>? inactive)
@@ -986,7 +990,8 @@ namespace Ntilde.VT
             {
                 var span = match.GetSpan(index);
                 if (span.AbsRow >= bounds.EndRow) break;
-                int start = Math.Max(0, span.StartCol), end = Math.Min(bounds.Columns - 1, span.EndCol);
+                int columns = OverlayColumns(bounds.Rows, span.AbsRow - bounds.FirstRow, bounds.Columns);
+                int start = Math.Max(0, span.StartCol), end = Math.Min(columns - 1, span.EndCol);
                 if (end < start) continue;
                 if (isActive)
                     active.Add(new SearchHighlightSnapshot { AbsRow = span.AbsRow, StartCol = start, EndCol = end, IsActive = true });

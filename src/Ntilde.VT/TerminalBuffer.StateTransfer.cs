@@ -662,7 +662,8 @@ namespace Ntilde.VT
             int first = count - keep;
 
             snapshot.ScrollbackRowCount = keep;
-            snapshot.ScrollbackBidiPrefix = BidiPrefixBeforeRetainedHistory(first);
+            LineSize firstRetainedSize = first < count ? _scrollback.GetLineSize(first) : FirstSnapshotLineSize(snapshot.Main);
+            snapshot.ScrollbackBidiPrefix = BidiPrefixBeforeRetainedHistory(first, firstRetainedSize);
             snapshot.ScrollbackTruncated = count > cap;
             snapshot.ScrollbackRowsDropped = Math.Max(0, count - cap);
 
@@ -725,12 +726,16 @@ namespace Ntilde.VT
             };
         }
 
+        private static LineSize FirstSnapshotLineSize(TerminalScreenState state) =>
+            state.RowLineSizes is [int size, ..] ? (LineSize)size : LineSize.SingleWidth;
+
         private void ImportScrollbackNoLock(
             TerminalStateSnapshot snapshot, byte[]? blob, Hyperlink[] links, CellUnderline?[] underlines)
         {
             _scrollback.Clear();
             _scrollback.FirstBidiPrefix = BidiIsolates.IsValidPrefix(snapshot.ScrollbackBidiPrefix)
                 ? snapshot.ScrollbackBidiPrefix : null;
+            _scrollback.FirstBidiPrefixLineSize = FirstSnapshotLineSize(snapshot.ScrollbackRowCount > 0 ? snapshot.Scrollback : snapshot.Main);
 
             TerminalScreenState state = snapshot.Scrollback;
             int sourceCols = snapshot.Cols;

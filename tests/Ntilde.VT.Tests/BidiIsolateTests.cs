@@ -147,4 +147,52 @@ public class BidiIsolateTests
         Assert.Contains(after.DirtySpans.Array.Take(after.DirtySpans.Length),
             span => span.Row == 1 && span.ColStart == 0 && span.ColEnd >= 3);
     }
+
+    [Fact]
+    public void AttachedCombiningMarkKeepsAnInitiatorForTheNextCell()
+    {
+        var buffer = new TerminalBuffer(12, 2);
+        var parser = new AnsiParser(buffer);
+        parser.Process("A\u2067");
+        parser.Process("\u0301");
+        parser.Process("سلام\u2069");
+
+        Assert.True(buffer.TryGetBidiRowSnapshot(0, 12, out var row));
+        Assert.Equal("A\u0301", row.Cells[0].Text);
+        Assert.Equal("\u2067س", row.Cells[1].Text);
+    }
+
+    [Fact]
+    public void LineSizeBoundaryStopsAnIsolateAtAHistoryCutOrEviction()
+    {
+        var buffer = new TerminalBuffer(4, 2);
+        new AnsiParser(buffer).Process("\u2067abcdX");
+        buffer.SetLineSize(LineSize.DoubleWidth);
+        buffer.ScrollUp();
+        Assert.Null(buffer.ExportState(0).ScrollbackBidiPrefix);
+
+        buffer.MaxScrollbackBytesLimit = 1;
+        Assert.False(buffer.TryGetBidiRowSnapshot(0, 4, out _));
+    }
+
+    [Fact]
+    public void ClippedBidiRowRetainsLogicalSelectionAndSearchRanges()
+    {
+        var buffer = new TerminalBuffer(12, 2);
+        new AnsiParser(buffer).Process("\u2067ابجده\u2069");
+        var selection = new SelectionState { IsActive = true, Start = (0, 3), End = (0, 4) };
+        var request = new RenderSnapshotRequest
+        {
+            ViewportRows = 2,
+            ViewportCols = 3,
+            Selection = selection,
+            SearchMatches = buffer.FindMatches("ه", useRegex: false, caseSensitive: true),
+            ActiveSearchIndex = 0,
+        };
+        using var snapshot = buffer.CaptureRenderSnapshot(request, out _);
+        var selected = snapshot.SelectionRows.Array[0];
+        Assert.Equal((3, 4), (selected.ColStart, selected.ColEnd));
+        Assert.Equal(1, snapshot.SearchHighlights.Length);
+        Assert.Equal(4, snapshot.SearchHighlights.Array[0].StartCol);
+    }
 }
