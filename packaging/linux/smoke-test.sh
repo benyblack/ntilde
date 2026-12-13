@@ -145,11 +145,15 @@ docker run --rm -v "$artifact_dir:/art:ro" \
   # neither mechanism could see it.
   [ -n "${DLOPEN_SONAMES:-}" ] \
     || { echo "  FAIL: DLOPEN_SONAMES is empty - the dlopen gate would assert nothing" >&2; exit 1; }
+  # Capture the cache once so an early grep match cannot SIGPIPE ldconfig under pipefail.
+  ldconfig_cache="$(ldconfig -p)" \
+    || { echo "  FAIL: ldconfig could not read the library cache" >&2; exit 1; }
   soname_count=0
   while IFS= read -r so; do
     [ -n "$so" ] || continue
     soname_count=$((soname_count + 1))
-    ldconfig -p | grep -q -- "$so" || { echo "  FAIL: $so missing (dlopen dep not in Depends)" >&2; exit 1; }
+    grep -qF -- "$(printf "\t%s (" "$so")" <<<"$ldconfig_cache" \
+      || { echo "  FAIL: $so missing (dlopen dep not in Depends)" >&2; exit 1; }
   done <<<"$DLOPEN_SONAMES"
   # Transport anti-vacuity: the host counted the table itself and passed the count
   # separately, so a truncated or mangled env var cannot silently shrink the gate.
