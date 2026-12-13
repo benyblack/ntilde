@@ -175,6 +175,7 @@ namespace Ntilde.Shell
             public SelectionRowSnapshot? LigatureSelection;
             public RenderRowSnapshot? Snapshot;
             public BidiRowLayout? Bidi;
+            public bool CanCachePicture;
             public bool HasBlinkInk { get; set; }
         }
 
@@ -622,9 +623,11 @@ namespace Ntilde.Shell
                         }
                         item.HasBlinkInk = ContainsBlinkInk(rowSnapshot);
                         containsTextBlinkInk |= item.HasBlinkInk;
-                        // A pre-animation picture must not become the span baseline when blinking ends.
-                        if (useRowCache && (item.HasBlinkInk || item.Bidi != null)) _rowCache?.InvalidateRow(rowSnapshot.RowId);
-                        item.CachedPicture = useRowCache && !item.HasBlinkInk && item.Bidi == null && item.LigatureSelection is null ? _rowCache?.Get(rowSnapshot.RowId, rowSnapshot.Revision) : null;
+                        // Blinking ink and inherited isolate context can change without a row revision.
+                        bool pictureDependsOnOtherState = item.HasBlinkInk || rowSnapshot.BidiIsolatePrefix != null;
+                        if (useRowCache && pictureDependsOnOtherState) _rowCache?.InvalidateRow(rowSnapshot.RowId);
+                        item.CanCachePicture = useRowCache && !pictureDependsOnOtherState && item.LigatureSelection is null;
+                        item.CachedPicture = item.CanCachePicture ? _rowCache?.Get(rowSnapshot.RowId, rowSnapshot.Revision) : null;
 
                         if (item.CachedPicture != null)
                         {
@@ -707,8 +710,8 @@ namespace Ntilde.Shell
                         // Span repaint clears and clips in single-width column space, so a double-size row is always drawn whole.
                         // Existing and newly formed ligatures can affect cells beyond a dirty span.
                         bool mayShape = _shapeAsciiLigatures && MayShapeAsciiLigatures(snapshot);
-                        bool shouldUseSpanRendering = item.Bidi == null && !mayShape && item.LigatureSelection is null
-                            && !item.HasBlinkInk && snapshot.LineSize == LineSize.SingleWidth
+                        bool shouldUseSpanRendering = item.Bidi == null && !mayShape && item.CanCachePicture
+                            && snapshot.LineSize == LineSize.SingleWidth
                             && rowSpans is { Count: > 0 } && ShouldUseSpanRenderingForRow(rowSpans, snapshot.Cols);
 
                         SKPicture? previousRowPicture = null;
@@ -772,7 +775,7 @@ namespace Ntilde.Shell
 
                             // Refresh cache entry for the new revision (full-row picture for future frames).
                             // Skip when useRowCache=false (AltScreen) — no point recording a picture we won't store.
-                            if (useRowCache && !item.HasBlinkInk && buildsThisFrame < maxBuilds)
+                            if (item.CanCachePicture && buildsThisFrame < maxBuilds)
                             {
                                 var recSw = System.Diagnostics.Stopwatch.StartNew();
                                 using var recorder = new SKPictureRecorder();
@@ -805,7 +808,7 @@ namespace Ntilde.Shell
                         else if (buildsThisFrame < maxBuilds)
                         {
                             rowRenderCount++;
-                            if (useRowCache && !item.HasBlinkInk && item.Bidi == null && item.LigatureSelection is null)
+                            if (item.CanCachePicture)
                             {
                                 // Record into a picture so it can be cached and replayed on future frames.
                                 var recSw = System.Diagnostics.Stopwatch.StartNew();
@@ -825,10 +828,11 @@ namespace Ntilde.Shell
                                     renderSnapshot.Theme,
                                     alpha,
                                     tf,
-                                    drawBackgrounds: true);
+                                    drawBackgrounds: true,
+                                    bidi: item.Bidi);
 
                                 var picture = recorder.EndRecording();
-                                _rowCache!.Add(snapshot.RowId, snapshot.Revision, picture, requiresFullRepaint: mayShape);
+                                _rowCache!.Add(snapshot.RowId, snapshot.Revision, picture, requiresFullRepaint: mayShape || item.Bidi != null);
                                 canvas.DrawPicture(picture, 0, rowTopY);
                                 IncrementOtherDrawCall();
                                 IncrementPictureBuild();

@@ -105,6 +105,32 @@ namespace Ntilde.Tests.RenderTests
         }
 
         [AvaloniaFact]
+        public void SelfContainedBidiRowIsCachedAndAnEditRepaintsReorderedCells()
+        {
+            const string text = "title \u2067سلام \u2066TransactionsList.md\u2069 دنیا\u2069";
+            // Replace one logical Persian letter whose glyph is far from the dirty span.
+            const string edit = "\x1b[1;7H\u2067ن";
+            using var warm = new DrawPathHarness(Cols, Rows);
+            using var fresh = new DrawPathHarness(Cols, Rows, withRowCache: false);
+
+            warm.Parser.Process(text);
+            fresh.Parser.Process(text);
+            warm.DrawFrame();
+            fresh.DrawFrame();
+            Assert.Equal(fresh.Pixels(), warm.Pixels());
+
+            RendererStatistics.Reset();
+            warm.DrawFrame();
+            Assert.Equal(Rows, RendererStatistics.RowCacheHits);
+
+            warm.Parser.Process(edit);
+            fresh.Parser.Process(edit);
+            warm.DrawFrame();
+            fresh.DrawFrame();
+            Assert.Equal(fresh.Pixels(), warm.Pixels());
+        }
+
+        [AvaloniaFact]
         public void MutatingOneRow_InvalidatesOnlyThatRow()
         {
             // The complement of the test above, and the reason it isn't enough on its own: a cache
