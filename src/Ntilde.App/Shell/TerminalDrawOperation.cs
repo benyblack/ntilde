@@ -487,6 +487,7 @@ namespace Ntilde.Shell
                     SelectionRelativeToViewport = _selectionRelativeToViewport,
                     SearchMatches = _searchMatches,
                     ActiveSearchIndex = _activeSearchIndex,
+                    IncludeUnmarkedBidiContext = _enableAutomaticBidi,
                     Isolated = _isolatedSnapshot,
                     SnapshotSessionId = snapshotSession,
                     NativeSixelProjection = _nativeSixelProjection,
@@ -624,7 +625,8 @@ namespace Ntilde.Shell
                         item.HasBlinkInk = ContainsBlinkInk(rowSnapshot);
                         containsTextBlinkInk |= item.HasBlinkInk;
                         // Blinking ink and inherited isolate context can change without a row revision.
-                        bool pictureDependsOnOtherState = item.HasBlinkInk || rowSnapshot.BidiIsolatePrefix != null;
+                        bool pictureDependsOnOtherState = item.HasBlinkInk || rowSnapshot.BidiIsolatePrefix != null
+                            || rowSnapshot.BidiLayoutCells != null;
                         if (useRowCache && pictureDependsOnOtherState) _rowCache?.InvalidateRow(rowSnapshot.RowId);
                         item.CanCachePicture = useRowCache && !pictureDependsOnOtherState && item.LigatureSelection is null;
                         item.CachedPicture = item.CanCachePicture ? _rowCache?.Get(rowSnapshot.RowId, rowSnapshot.Revision) : null;
@@ -1038,7 +1040,12 @@ namespace Ntilde.Shell
 
                     if (frame.RowItems[row].Bidi is { } bidi)
                     {
-                        foreach (var span in bidi.VisualSpans(start, end)) DrawSpan(span.Start, span.End);
+                        int visibleColumns = TerminalBuffer.ColumnsForLineSize(lineSize, bufferCols);
+                        foreach (var span in bidi.VisualSpans(start, end))
+                        {
+                            int clippedEnd = Math.Min(span.End, visibleColumns);
+                            if (span.Start < clippedEnd) DrawSpan(span.Start, clippedEnd);
+                        }
                     }
                     else DrawSpan(start, end);
                 }
@@ -1648,7 +1655,13 @@ namespace Ntilde.Shell
             SelectionRowSnapshot? ligatureSelection = null,
             BidiRowLayout? bidi = null)
         {
-            if (bidi != null) snapshot.Cells = bidi.Cells;
+            int visibleCols = snapshot.Cols;
+            if (bidi != null)
+            {
+                snapshot.Cells = bidi.Cells;
+                snapshot.Cols = bidi.Cells.Length;
+                visibleCols = Math.Min(TerminalBuffer.ColumnsForLineSize(snapshot.LineSize, visibleCols), snapshot.Cols);
+            }
             const float paddingLeft = 4f;
             int cellsRendered = 0;
             float snappedCellHeight = FromDevicePx(_cellHeightDevicePx);
@@ -1657,8 +1670,8 @@ namespace Ntilde.Shell
             int rowIndex = _pixelGrid.CellHeightPx > 0 ? (rowTopPx - _pixelGrid.OriginYPx) / _pixelGrid.CellHeightPx : 0;
             float rowTopYDip = FromDevicePx(rowTopPx);
             float baselineYDip = FromDevicePx(baselinePx);
-            int effectiveSpanStart = Math.Clamp(spanColStart, 0, snapshot.Cols);
-            int effectiveSpanEnd = Math.Clamp(spanColEndExclusive, effectiveSpanStart, snapshot.Cols);
+            int effectiveSpanStart = Math.Clamp(spanColStart, 0, visibleCols);
+            int effectiveSpanEnd = Math.Clamp(spanColEndExclusive, effectiveSpanStart, visibleCols);
             if (effectiveSpanEnd <= effectiveSpanStart)
             {
                 return 0;

@@ -30,6 +30,7 @@ namespace Ntilde.VT
         private long[] _lastSnapshotRowIds = Array.Empty<long>();
         private byte[] _lastSnapshotLineSizes = Array.Empty<byte>();
         private uint[] _lastSnapshotRowRevisions = Array.Empty<uint>();
+        private string?[] _lastSnapshotBidiPrefixes = Array.Empty<string?>();
         private RenderCellSnapshot[][] _lastSnapshotRowCells = Array.Empty<RenderCellSnapshot[]>();
         private long[] _cachedRenderRowIds = Array.Empty<long>();
         private uint[] _cachedRenderRowRevisions = Array.Empty<uint>();
@@ -393,14 +394,14 @@ namespace Ntilde.VT
                         // A palette of its own: the shared one belongs to the live path, and a live
                         // frame keeps drawing with it after releasing the read lock.
                         theme = CreateRenderThemeSnapshot_NoLock(new TermColor[256]);
-                        dirtySpans = CaptureIsolatedRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols);
+                        dirtySpans = CaptureIsolatedRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols, req.IncludeUnmarkedBidiContext);
                     }
                     else
                     {
                         lock (_liveSnapshotStateGate)
                         {
                             theme = CreateRenderThemeSnapshot_NoLock(_cachedAnsiPalette ??= new TermColor[256]);
-                            dirtySpans = CaptureLiveRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols);
+                            dirtySpans = CaptureLiveRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols, req.IncludeUnmarkedBidiContext);
                         }
                     }
 
@@ -460,7 +461,7 @@ namespace Ntilde.VT
         /// capture, which this capture then replaces as the baseline. Caller holds the read lock and
         /// <see cref="_liveSnapshotStateGate"/>.
         /// </summary>
-        private PooledArray<DirtySpan> CaptureLiveRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols)
+        private PooledArray<DirtySpan> CaptureLiveRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols, bool includeUnmarkedBidi)
         {
             int themeEpoch = _renderThemeEpoch;
             bool themeEpochChanged = _hasSnapshotState && _lastSnapshotThemeEpoch != themeEpoch;
@@ -536,7 +537,8 @@ namespace Ntilde.VT
 
                 if (viewportRows > 0 && rowsData.Array != null)
                 {
-                    rowsData.Array[r] = MarkBidiIsolates(rowSnapshot, bidiPrefix);
+                    rowSnapshot = MarkBidiIsolates(rowSnapshot, bidiPrefix, includeUnmarkedBidi);
+                    rowsData.Array[r] = rowSnapshot;
                 }
                 bidiPrefix = BidiIsolatesAfterRow(absRow, bidiPrefix);
 
@@ -544,6 +546,7 @@ namespace Ntilde.VT
                                     _lastSnapshotCols != viewportCols ||
                                     _lastSnapshotAbsRows[r] != absRow ||
                                     _lastSnapshotRowIds[r] != rowId ||
+                                    _lastSnapshotBidiPrefixes[r] != rowSnapshot.BidiIsolatePrefix ||
                                     // A line-attribute change re-lays the whole row out, whatever its cell diff says.
                                     _lastSnapshotLineSizes[r] != (byte)rowSnapshot.LineSize ||
                                     // A theme switch recolors cells in place; the span-diff
@@ -582,6 +585,7 @@ namespace Ntilde.VT
                 _lastSnapshotRowIds[r] = rowId;
                 _lastSnapshotLineSizes[r] = (byte)rowSnapshot.LineSize;
                 _lastSnapshotRowRevisions[r] = rowRevision;
+                _lastSnapshotBidiPrefixes[r] = rowSnapshot.BidiIsolatePrefix;
                 _lastSnapshotRowCells[r] = rowSnapshot.Cells;
             }
 
@@ -597,7 +601,7 @@ namespace Ntilde.VT
         /// it has no baseline either. Reads buffer state only, so it can run beside a live capture
         /// under the shared read lock. Caller holds the read lock.
         /// </summary>
-        private PooledArray<DirtySpan> CaptureIsolatedRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols)
+        private PooledArray<DirtySpan> CaptureIsolatedRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols, bool includeUnmarkedBidi)
         {
             var dirtyList = new List<DirtySpan>(Math.Max(8, viewportRows));
 
@@ -655,7 +659,8 @@ namespace Ntilde.VT
 
                 if (rowsData.Array != null)
                 {
-                    rowsData.Array[r] = MarkBidiIsolates(rowSnapshot, bidiPrefix);
+                    rowSnapshot = MarkBidiIsolates(rowSnapshot, bidiPrefix, includeUnmarkedBidi);
+                    rowsData.Array[r] = rowSnapshot;
                 }
                 bidiPrefix = BidiIsolatesAfterRow(absRow, bidiPrefix);
 
@@ -721,6 +726,7 @@ namespace Ntilde.VT
             Array.Resize(ref _lastSnapshotRowIds, newLen);
             Array.Resize(ref _lastSnapshotLineSizes, newLen);
             Array.Resize(ref _lastSnapshotRowRevisions, newLen);
+            Array.Resize(ref _lastSnapshotBidiPrefixes, newLen);
             Array.Resize(ref _lastSnapshotRowCells, newLen);
             Array.Resize(ref _cachedRenderRowIds, newLen);
             Array.Resize(ref _cachedRenderRowRevisions, newLen);

@@ -48,9 +48,13 @@ public sealed class BidiRowLayout
         if (start >= 0) yield return (start, _visualToLogical.Length);
     }
 
-    public static BidiRowLayout? Create(in RenderRowSnapshot row, bool inferDirection = false)
+    public static BidiRowLayout? Create(RenderRowSnapshot row, bool inferDirection = false)
     {
-        if (row.Cols <= 0 || row.Cells.Length < row.Cols) return null;
+        if ((!row.HasBidiIsolates && !inferDirection) || row.Cols <= 0) return null;
+        row.Cells = row.BidiLayoutCells ?? row.Cells;
+        int bufferCols = row.BufferCols > 0 ? row.BufferCols : row.Cols;
+        row.Cols = Math.Min(row.Cells.Length, TerminalBuffer.ColumnsForLineSize(row.LineSize, bufferCols));
+        if (row.Cols <= 0) return null;
         List<(int Start, int End)>? inferred = !row.HasBidiIsolates && inferDirection ? FindUnmarkedText(row) : null;
         if (!row.HasBidiIsolates && inferred == null) return null;
 

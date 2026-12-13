@@ -76,6 +76,7 @@ namespace Ntilde.VT
             bool lockTaken = EnterWriteLockIfNeeded();
             try
             {
+                _pendingIsolates = default;
                 int remaining = System.Math.Max(1, count);
                 int col = System.Math.Clamp(_cursorCol, 0, System.Math.Max(0, Cols - 1));
                 // A cursor at or left of the right margin stops there (xterm's TabToNextStop with DECLRMM).
@@ -100,6 +101,7 @@ namespace Ntilde.VT
             try
             {
                 SnapCursorToLineSizeNoLock();
+                _pendingIsolates = default;
                 int remaining = System.Math.Max(1, count);
                 int col = System.Math.Clamp(_cursorCol, 0, System.Math.Max(0, Cols - 1));
                 while (remaining-- > 0)

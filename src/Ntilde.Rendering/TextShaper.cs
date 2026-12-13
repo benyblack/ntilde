@@ -139,12 +139,12 @@ namespace Ntilde.Rendering
             }
 
             using var blob = builder.Build();
-            if (rightToLeftWidth is float width && result.Width > 0)
+            if (rightToLeftWidth is float width)
             {
                 // Place the shaped ink in the cells reserved for this bidi run.
                 canvas.Save();
                 canvas.Translate(x, y);
-                canvas.Scale(width / result.Width, 1);
+                if (result.Width > 0) canvas.Scale(width / result.Width, 1);
                 canvas.DrawText(blob, 0, 0, paint);
                 canvas.Restore();
             }

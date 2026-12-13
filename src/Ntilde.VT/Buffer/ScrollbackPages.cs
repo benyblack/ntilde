@@ -84,6 +84,8 @@ namespace Ntilde.VT.Storage
         /// <summary>Number of rows currently accessible (after eviction).</summary>
         public int Count => (int)Math.Min(_totalRowsAppended - _totalRowsEvicted, int.MaxValue);
 
+        internal string? FirstBidiPrefix { get; set; }
+
         /// <summary>Total rows that have ever been appended to this scrollback.</summary>
         public long TotalRowsAppended => _totalRowsAppended;
 
@@ -440,6 +442,7 @@ namespace Ntilde.VT.Storage
             var oldest = _pages.First.Value;
             _pages.RemoveFirst();
             int rows = oldest.UsedRows;
+            CarryBidiPrefixAcross(oldest, rows);
             _totalRowsEvicted += rows;
             _currentBytes -= oldest.ByteSize;
             InvalidateCachedPage(oldest);
@@ -453,14 +456,16 @@ namespace Ntilde.VT.Storage
         /// </summary>
         public void TryEvictUntilWithinBudget()
         {
-            while (_currentBytes > MaxScrollbackBytes && _pages.Count > 0)
+            while (_currentBytes > MaxScrollbackBytes && _pages.Count > 0) ReleaseOldestPage();
+        }
+
+        private void CarryBidiPrefixAcross(TerminalPage page, int rows)
+        {
+            if (FirstBidiPrefix == null && !page.HasExtendedTextRows) return;
+            for (int row = 0; row < rows; row++)
             {
-                var oldest = _pages.First!.Value;
-                _pages.RemoveFirst();
-                _totalRowsEvicted += oldest.UsedRows;
-                _currentBytes -= oldest.ByteSize;
-                InvalidateCachedPage(oldest);
-                _pool.Return(oldest);
+                FirstBidiPrefix = page.IsRowWrapped(row)
+                    ? BidiIsolates.AdvanceWrappedPrefix(page.GetExtendedTextMap(row), FirstBidiPrefix) : null;
             }
         }
 
@@ -479,6 +484,7 @@ namespace Ntilde.VT.Storage
             _currentBytes = 0;
             _totalRowsAppended = 0;
             _totalRowsEvicted = 0;
+            FirstBidiPrefix = null;
             Interlocked.Exchange(ref _generation, Interlocked.Increment(ref s_nextGeneration));
 
             Volatile.Write(ref _lastAccessedPage, null);

@@ -128,12 +128,12 @@ namespace Ntilde.Shell
                 if (point.Position.Y < zoneSize)
                 {
                     // Near Top -> Scroll Up (Increase Offset)
-                    StartAutoScroll(-1);
+                    StartAutoScroll(-1, point.Position.X);
                 }
                 else if (point.Position.Y > Bounds.Height - zoneSize)
                 {
                     // Near Bottom -> Scroll Down (Decrease Offset)
-                    StartAutoScroll(1);
+                    StartAutoScroll(1, point.Position.X);
                 }
                 else
                 {
@@ -588,8 +588,10 @@ namespace Ntilde.Shell
             {
                 int displayStart = Math.Max(0, _buffer.TotalLines - _buffer.Rows - _scrollOffset);
                 int absRow = displayStart + row - 1;
-                if (_buffer.LineSizeAtAbsoluteRow(absRow) != Ntilde.VT.LineSize.SingleWidth) cellWidth *= 2;
-                if (BidiLayoutAt(absRow, _buffer.Cols) is { } bidi) column = bidi.ToVisual(column - 1) + 1;
+                LineSize lineSize = _buffer.LineSizeAtAbsoluteRow(absRow);
+                if (lineSize != LineSize.SingleWidth) cellWidth *= 2;
+                int columns = TerminalBuffer.ColumnsForLineSize(lineSize, _buffer.Cols);
+                if (BidiLayoutAt(absRow, columns) is { } bidi) column = bidi.ToVisual(column - 1) + 1;
             }
             return new Point((column - 0.5) * cellWidth, (row - 0.5) * _metrics.CellHeight);
         }

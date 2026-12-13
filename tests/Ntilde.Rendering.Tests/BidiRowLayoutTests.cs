@@ -60,6 +60,29 @@ public class BidiRowLayoutTests
         Assert.Equal(16, layout.ToVisual(2));
     }
 
+    [Theory]
+    [InlineData(false, 5)]
+    [InlineData(true, 4)]
+    public void AClippedViewUsesTheSameBidiOrderingAsTheLogicalGrid(bool doubleWidth, int logicalTextWidth)
+    {
+        var buffer = new TerminalBuffer(12, 2);
+        var parser = new AnsiParser(buffer);
+        parser.Process("\x1b[?1049h");
+        if (doubleWidth) parser.Process("\x1b#6");
+        parser.Process("\u2067ابجده\u2069");
+        buffer.Resize(8, 2);
+
+        using var frame = buffer.CaptureRenderSnapshot(
+            new RenderSnapshotRequest { ViewportCols = 3, ViewportRows = 2, Isolated = true }, out _);
+        var drawn = Assert.IsType<BidiRowLayout>(BidiRowLayout.Create(frame.RowsData.Array[0]));
+        Assert.True(buffer.TryGetBidiRowSnapshot(0, doubleWidth ? 4 : 8, out var fullRow));
+        var input = Assert.IsType<BidiRowLayout>(BidiRowLayout.Create(fullRow));
+
+        Assert.Equal(logicalTextWidth - 1, drawn.ToLogical(0));
+        Assert.Equal(input.ToLogical(0), drawn.ToLogical(0));
+        Assert.Equal(input.ToLogical(2), drawn.ToLogical(2));
+    }
+
     private static string VisualText(BidiRowLayout layout) =>
         string.Concat(layout.Cells.Where(cell => !cell.IsWideContinuation).Select(cell => cell.Text ?? cell.Character.ToString()));
 }

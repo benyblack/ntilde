@@ -305,6 +305,7 @@ namespace Ntilde.VT
 
         private void ApplyCursorStateNoLock(CursorState source)
         {
+            _pendingIsolates = default;
             _cursorRow = Math.Clamp(source.Row, 0, Rows - 1);
             _cursorCol = Math.Clamp(source.Col, 0, Cols - 1);
             CurrentForeground = source.Foreground;
@@ -366,6 +367,7 @@ namespace Ntilde.VT
 
         private void ResetCursorStateToDefaultsNoLock()
         {
+            _pendingIsolates = default;
             _cursorRow = 0;
             _cursorCol = 0;
             _isPendingWrap = false;

@@ -179,7 +179,7 @@ namespace Ntilde.VT
                 mainRows = EnsureScreenShapeNoLock(mainRows);
                 altRows = EnsureScreenShapeNoLock(altRows);
 
-                _mayHaveBidiIsolates = HasStoredIsolates(snapshot.Main.ExtendedText)
+                _mayHaveBidiIsolates = BidiIsolates.IsValidPrefix(snapshot.ScrollbackBidiPrefix) || HasStoredIsolates(snapshot.Main.ExtendedText)
                     || HasStoredIsolates(snapshot.Alt.ExtendedText) || HasStoredIsolates(snapshot.Scrollback?.ExtendedText);
                 ImportScreenNoLock(mainRows, snapshot.Main, mainCells, snapshot.Cols, snapshot.Rows, links, underlines);
                 ImportScreenNoLock(altRows, snapshot.Alt, altCells, snapshot.Cols, snapshot.Rows, links, underlines);
@@ -662,6 +662,7 @@ namespace Ntilde.VT
             int first = count - keep;
 
             snapshot.ScrollbackRowCount = keep;
+            snapshot.ScrollbackBidiPrefix = BidiPrefixBeforeRetainedHistory(first);
             snapshot.ScrollbackTruncated = count > cap;
             snapshot.ScrollbackRowsDropped = Math.Max(0, count - cap);
 
@@ -728,6 +729,8 @@ namespace Ntilde.VT
             TerminalStateSnapshot snapshot, byte[]? blob, Hyperlink[] links, CellUnderline?[] underlines)
         {
             _scrollback.Clear();
+            _scrollback.FirstBidiPrefix = BidiIsolates.IsValidPrefix(snapshot.ScrollbackBidiPrefix)
+                ? snapshot.ScrollbackBidiPrefix : null;
 
             TerminalScreenState state = snapshot.Scrollback;
             int sourceCols = snapshot.Cols;

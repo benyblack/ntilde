@@ -73,6 +73,11 @@ namespace Ntilde.VT
         /// <summary>How many of the oldest scrollback rows the cap dropped.</summary>
         [JsonPropertyName("sb_dropped")] public int ScrollbackRowsDropped { get; set; }
 
+        /// <summary>Isolate context inherited from rows before the first retained main-screen row.</summary>
+        [JsonPropertyName("sb_bidi_prefix")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ScrollbackBidiPrefix { get; set; }
+
         [JsonPropertyName("cx")] public int CursorCol { get; set; }
         [JsonPropertyName("cy")] public int CursorRow { get; set; }
         [JsonPropertyName("pw")] public bool IsPendingWrap { get; set; }

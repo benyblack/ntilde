@@ -24,7 +24,7 @@ public partial class TerminalBuffer
     private void RestorePendingBidiIsolates(string? prefix)
     {
         _pendingIsolates = default;
-        if (prefix is not { Length: > 0 and <= 125 } || prefix.AsSpan().ContainsAnyExceptInRange('\u2066', '\u2068'))
+        if (!BidiIsolates.IsValidPrefix(prefix))
             return;
         var row = _viewport[_cursorRow];
         _pendingIsolates = (row.Id, row.Revision, _cursorCol, _isPendingWrap, prefix);
@@ -79,57 +79,47 @@ public partial class TerminalBuffer
         !_isAltScreen && absRow < _scrollback.Count ? _scrollback.GetExtendedTextMap(absRow)
             : GetRowAbsolute(absRow)?.GetExtendedTextMap();
 
-    private static bool HasIsolates(SmallMap<string>? texts) =>
-        texts?.AnyKey(texts, static (map, col) => map.TryGet(col, out var text) && BidiIsolates.Contains(text)) == true;
-
     private string? BidiIsolatesBeforeRow(int absRow)
     {
         if (!_mayHaveBidiIsolates) return null;
         int first = absRow;
         while (first > 0 && IsRowWrappedAbsolute(first - 1)) first--;
-        string? prefix = null;
+        string? prefix = first == 0 && !_isAltScreen ? _scrollback.FirstBidiPrefix : null;
         for (int current = first; current < absRow; current++) prefix = BidiIsolatesAfterRow(current, prefix);
         return prefix;
     }
 
-    private string? BidiIsolatesAfterRow(int absRow, string? prefix)
-    {
-        if (!_mayHaveBidiIsolates || !IsRowWrappedAbsolute(absRow)) return null;
-        var texts = TextMapAtAbsoluteRow(absRow);
-        if (texts == null || !HasIsolates(texts)) return prefix;
+    private string? BidiIsolatesAfterRow(int absRow, string? prefix) =>
+        _mayHaveBidiIsolates && IsRowWrappedAbsolute(absRow)
+            ? BidiIsolates.AdvanceWrappedPrefix(TextMapAtAbsoluteRow(absRow), prefix) : null;
 
-        var ordered = new List<KeyValuePair<int, string>>(texts.Count);
-        texts.CopyTo(ordered);
-        ordered.Sort(static (a, b) => a.Key.CompareTo(b.Key));
-        Span<char> stack = stackalloc char[125];
-        prefix.AsSpan().CopyTo(stack);
-        int depth = prefix?.Length ?? 0;
-        int overflow = 0;
-        foreach (var cell in ordered) ApplyIsolateControls(cell.Value, stack, ref depth, ref overflow);
-        return depth == 0 ? null : new string(stack[..depth]);
+    private string? BidiPrefixBeforeRetainedHistory(int firstRetained)
+    {
+        if (!_mayHaveBidiIsolates) return null;
+        int first = firstRetained;
+        while (first > 0 && _scrollback.IsRowWrapped(first - 1)) first--;
+        string? prefix = first == 0 ? _scrollback.FirstBidiPrefix : null;
+        for (int row = first; row < firstRetained; row++)
+            prefix = BidiIsolates.AdvanceWrappedPrefix(_scrollback.GetExtendedTextMap(row), prefix);
+        return prefix;
     }
 
-    private static void ApplyIsolateControls(string text, Span<char> stack, ref int depth, ref int overflow)
+    private RenderRowSnapshot MarkBidiIsolates(RenderRowSnapshot row, string? prefix, bool includeUnmarked)
     {
-        foreach (char character in text)
-        {
-            if (!BidiIsolates.IsControl(character)) continue;
-            if (character == BidiIsolates.Pop)
-            {
-                if (overflow > 0) overflow--;
-                else if (depth > 0) depth--;
-            }
-            else if (depth < stack.Length) stack[depth++] = character;
-            else overflow++;
-        }
-    }
-
-    private RenderRowSnapshot MarkBidiIsolates(RenderRowSnapshot row, string? prefix)
-    {
-        if (!_mayHaveBidiIsolates || row.RowId == 0) return row;
+        if (row.RowId == 0 || (!_mayHaveBidiIsolates && !includeUnmarked)) return row;
         row.BidiIsolatePrefix = prefix;
-        row.HasBidiIsolates = prefix != null || HasIsolates(TextMapAtAbsoluteRow(row.AbsRow));
+        row.HasBidiIsolates = _mayHaveBidiIsolates && (prefix != null || BidiIsolates.HasInMap(TextMapAtAbsoluteRow(row.AbsRow)));
+        int logicalCols = ColumnsForLineSize(row.LineSize, Cols);
+        if (logicalCols > row.Cols && (row.HasBidiIsolates || includeUnmarked))
+            row.BidiLayoutCells = ReadBidiLayoutCells(row.AbsRow, logicalCols);
         return row;
+    }
+
+    private RenderCellSnapshot[] ReadBidiLayoutCells(int absRow, int columns)
+    {
+        if (!_isAltScreen && absRow < _scrollback.Count)
+            return BuildPagedRenderRowCells_NoLock(absRow, columns, out _);
+        return GetRowSnapshot(absRow, columns).Cells;
     }
 
     /// <summary>Capture the same marked row used by the renderer for a pointer hit test.</summary>
@@ -141,7 +131,7 @@ public partial class TerminalBuffer
             snapshot = default;
             if ((uint)absRow >= (uint)TotalLines || columns <= 0) return false;
             string? prefix = BidiIsolatesBeforeRow(absRow);
-            bool hasIsolates = _mayHaveBidiIsolates && (prefix != null || HasIsolates(TextMapAtAbsoluteRow(absRow)));
+            bool hasIsolates = _mayHaveBidiIsolates && (prefix != null || BidiIsolates.HasInMap(TextMapAtAbsoluteRow(absRow)));
             if (!hasIsolates && !includeUnmarked) return false;
             if (!_isAltScreen && absRow < _scrollback.Count)
             {
@@ -158,6 +148,7 @@ public partial class TerminalBuffer
                 };
             }
             else snapshot = GetRowSnapshot(absRow, columns);
+            snapshot.BufferCols = Cols;
             snapshot.HasBidiIsolates = hasIsolates;
             snapshot.BidiIsolatePrefix = prefix;
             return true;

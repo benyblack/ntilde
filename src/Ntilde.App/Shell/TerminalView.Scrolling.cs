@@ -233,8 +233,11 @@ namespace Ntilde.Shell
             ScrollOffset = 0;
         }
 
-        private void StartAutoScroll(int direction)
+        private double? _autoScrollPointerX;
+
+        private void StartAutoScroll(int direction, double? pointerX = null)
         {
+            _autoScrollPointerX = pointerX;
             _autoScrollDirection = direction;
             if (_autoScrollTimer == null)
             {
@@ -277,31 +280,12 @@ namespace Ntilde.Shell
                 // Update selection to current mouse position relative to NEW scroll
                 try
                 {
-                    // Accessing pointer position is tricky inside timer without event args.
-                    // We can rely on the fact that OnPointerMoved updates _selection.End 
-                    // BUT OnPointerMoved fires on mouse move. If mouse is still, we need to update selection end based on new scroll.
-                    // Actually, simpler: The selection end is an absolute row. 
-                    // If we scroll, the mouse is now over a DIFFERENT absolute row.
-
-                    // We should track last known mouse position or just let the user move mouse.
-                    // But standard behavior is: hold mouse at bottom -> scroll -> selection expands.
-                    // To do this, we need to update _selection.End to the row currently at the bottom (or top) visual edge.
-
-                    int targetVisualRow = (_autoScrollDirection > 0) ? _buffer.Rows - 1 : 0;
-
-                    // Convert visual row to absolute row with NEW offset
-                    int totalLines = _buffer.TotalLines;
-                    int displayStart = Math.Max(0, totalLines - _buffer.Rows - ScrollOffset);
+                    // Re-map the fixed pointer position to the newly exposed row.
+                    int targetVisualRow = _autoScrollDirection > 0 ? _buffer.Rows - 1 : 0;
+                    int displayStart = Math.Max(0, _buffer.TotalLines - _buffer.Rows - ScrollOffset);
                     int absRow = displayStart + targetVisualRow;
-
-                    // We need to keep the Column from the initial selection/drag. 
-                    // But for full line selection feeling, usually it goes to end/start of line.
-                    // Let's just update the Row, keep Col from existing selection end? No, that might be weird.
-                    // Ideally we'd poll mouse position, but complex in Avalonia without reference.
-                    // Let's assume extending to the full width of the new row is acceptable for vertical drag,
-                    // or just keep the previous column.
-
-                    _selection.End = (absRow, _selection.End.Col);
+                    int column = _autoScrollPointerX is double x ? ColumnAtX(x, absRow) : _selection.End.Col;
+                    _selection.End = (absRow, column);
                     InvalidateVisual();
                 }
                 catch { }

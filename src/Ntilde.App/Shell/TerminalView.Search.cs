@@ -69,15 +69,22 @@ namespace Ntilde.Shell
                 int row = span.AbsRow - first;
                 if (row < 0) continue;
                 if (row >= rows) break;
-                int start = Math.Max(0, span.StartCol);
-                int end = Math.Min(cols - 1, span.EndCol);
-                if (end < start) continue;
-
-                int columnScale = buffer.LineSizeAtAbsoluteRow(span.AbsRow) == LineSize.SingleWidth ? 1 : 2;
-                int leftPx = grid.XForCol(start * columnScale);
-                int rightPx = grid.XForCol((end + 1) * columnScale);
-                yield return new Rect(leftPx / renderScale, grid.YForRowTop(row) / renderScale,
-                    (rightPx - leftPx) / renderScale, grid.CellHeightPx / renderScale);
+                LineSize lineSize = buffer.LineSizeAtAbsoluteRow(span.AbsRow);
+                int logicalColumns = TerminalBuffer.ColumnsForLineSize(lineSize, buffer.Cols);
+                var spans = BidiLayoutAt(span.AbsRow, logicalColumns)?.VisualSpans(span.StartCol, span.EndCol + 1)
+                    ?? [(Start: span.StartCol, End: span.EndCol + 1)];
+                int columnScale = lineSize == LineSize.SingleWidth ? 1 : 2;
+                int visibleColumns = TerminalBuffer.ColumnsForLineSize(lineSize, cols);
+                foreach (var visual in spans)
+                {
+                    int start = Math.Max(0, visual.Start);
+                    int end = Math.Min(Math.Min(visibleColumns, logicalColumns), visual.End);
+                    if (end <= start) continue;
+                    int leftPx = grid.XForCol(start * columnScale);
+                    int rightPx = grid.XForCol(end * columnScale);
+                    yield return new Rect(leftPx / renderScale, grid.YForRowTop(row) / renderScale,
+                        (rightPx - leftPx) / renderScale, grid.CellHeightPx / renderScale);
+                }
             }
         }
 

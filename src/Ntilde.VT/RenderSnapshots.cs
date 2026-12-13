@@ -13,6 +13,7 @@ namespace Ntilde.VT
         public bool SelectionRelativeToViewport { get; init; }
         public IReadOnlyList<SearchMatch>? SearchMatches { get; init; }
         public int ActiveSearchIndex { get; init; }
+        public bool IncludeUnmarkedBidiContext { get; init; }
 
         /// <summary>
         /// True for a capture that is not a frame of the live view: an agent-host screenshot, a
@@ -206,6 +207,8 @@ namespace Ntilde.VT
         public bool HasBidiIsolates { get; set; }
         /// <summary>Initiators still open at the beginning of a soft-wrapped continuation.</summary>
         public string? BidiIsolatePrefix { get; set; }
+        /// <summary>Full logical row cells when the view is narrower than the terminal grid.</summary>
+        public RenderCellSnapshot[]? BidiLayoutCells { get; set; }
         /// <summary>At least one unhidden SGR 5 cell in this immutable row projection.</summary>
         public bool ContainsBlink { get; set; }
     }

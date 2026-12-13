@@ -470,7 +470,7 @@ namespace Ntilde.VT
                         if (!cell.IsWideContinuation)
                         {
                             string existing = row.GetExtendedText(attachCol) ?? cell.Character.ToString();
-                            if (!UnicodeWidth.ShouldAttachToPrevious(existing, grapheme, _isAfterZwj))
+                            if (!UnicodeWidth.ShouldAttachToPrevious(BidiIsolates.Remove(existing), grapheme, _isAfterZwj))
                             {
                                 goto NormalWrite;
                             }
@@ -478,7 +478,8 @@ namespace Ntilde.VT
                             // Concatenation has to allocate here regardless: the merged cluster is stored
                             // in the side table. string.Concat(span, span) avoids the interim allocation
                             // an implicit ToString() would add.
-                            string merged = string.Concat(existing.AsSpan(), grapheme);
+                            int suffix = existing.AsSpan().LastIndexOfAnyExcept(BidiIsolates.Pop) + 1;
+                            string merged = string.Concat(existing.AsSpan(0, suffix), grapheme, existing.AsSpan(suffix));
                             row.SetExtendedText(attachCol, merged);
                             cell.HasExtendedText = true;
                             cell.IsDirty = true; // Force redraw
@@ -552,7 +553,8 @@ namespace Ntilde.VT
             // With no eligible preceding base, a mark on a sized cell extends that rectangle.
             if (isZeroWidthComponent && _textSizingBlocks != null && TryAppendToSizedBlockAtColumn(_cursorCol, grapheme)) return;
             int width = GetGraphemeWidth(grapheme);
-            string? isolatePrefix = IsolatesAtCursor();
+            string? pendingIsolates = IsolatesAtCursor();
+            string? isolatePrefix = width > 0 ? pendingIsolates : null;
             _pendingIsolates = default;
             if (isolatePrefix != null) _mayHaveBidiIsolates = true;
 
@@ -678,6 +680,7 @@ namespace Ntilde.VT
                 _cursorCol = rightEdge;
             }
 
+            if (width == 0 && pendingIsolates != null) RestorePendingBidiIsolates(pendingIsolates);
             if (_cursorCol > _maxColThisRow) _maxColThisRow = _cursorCol;
             _prevCursorCol = _cursorCol;
             _prevCursorRow = _cursorRow;
