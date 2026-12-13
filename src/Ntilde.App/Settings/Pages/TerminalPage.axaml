@@ -22,6 +22,9 @@
                 <settings:SettingRow RowId="complex-shaping" Title="Complex shaping (HarfBuzz)" Description="Run-level shaping for non-Latin scripts and emoji." Keywords="harfbuzz emoji script rendering">
                     <CheckBox Name="ComplexShapingToggle" Classes="Toggle" AutomationProperties.Name="Complex shaping"/>
                 </settings:SettingRow>
+                <settings:SettingRow RowId="automatic-bidi" Title="Automatic right-to-left layout" Description="Infer text direction for Persian, Arabic, and Hebrew output." Keywords="bidi Persian Arabic Hebrew OpenCode">
+                    <CheckBox Name="AutomaticBidiToggle" Classes="Toggle" AutomationProperties.Name="Automatic right-to-left layout"/>
+                </settings:SettingRow>
             </settings:SettingGroup>
 
             <settings:SettingGroup Header="Scrollback">

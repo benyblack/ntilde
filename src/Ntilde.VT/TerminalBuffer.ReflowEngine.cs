@@ -393,7 +393,11 @@ namespace Ntilde.VT
                     var lineAnchors = new List<(TerminalImage Image, int OffsetInLogicalLine)>();
 
                     // 5. Distribution state
-                    var newScrollback = new ScrollbackPages(newCols, _sharedPagePool, _maxScrollbackBytes);
+                    var newScrollback = new ScrollbackPages(newCols, _sharedPagePool, _maxScrollbackBytes)
+                    {
+                        FirstBidiPrefix = _scrollback.FirstBidiPrefix,
+                        FirstBidiPrefixLineSize = _scrollback.FirstBidiPrefixLineSize,
+                    };
                     var activeRows = new List<TerminalRow>();
                     var historyRow = new TerminalRow(newCols, Theme.Foreground, Theme.Background);
                     var scrollbackRow = new TerminalRow(oldCols, Theme.Foreground, Theme.Background);

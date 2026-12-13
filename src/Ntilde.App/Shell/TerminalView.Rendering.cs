@@ -314,7 +314,8 @@ namespace Ntilde.Shell
                 preferredCursorStyle: _preferredCursorStyle,
                 textBlinkVisible: _textBlink.ForegroundVisible,
                 reportTextBlinkCells: offscreen ? null : _reportTextBlinkCells,
-                nativePresenterDevicePixelsPerDip: NativeRasterPresenter?.DevicePixelsPerDip
+                nativePresenterDevicePixelsPerDip: NativeRasterPresenter?.DevicePixelsPerDip,
+                enableAutomaticBidi: _enableAutomaticBidi
             ));
 
             if (_hoveredLink != null)

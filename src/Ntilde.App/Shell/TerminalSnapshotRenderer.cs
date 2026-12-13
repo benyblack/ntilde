@@ -56,6 +56,8 @@ namespace Ntilde.Shell
         /// <summary>Published with the measured font/grid, never derived from requested capture scaling.</summary>
         internal NativeRasterPresenterContext? NativeRasterPresenter { get; init; }
 
+        internal bool EnableAutomaticBidi { get; init; }
+
         /// <summary>
         /// False before the control has measured its font (a pane that was just
         /// created, or was never laid out): there is no geometry to render into.
@@ -89,6 +91,7 @@ namespace Ntilde.Shell
         public CursorStyle? PreferredCursorStyle { get; init; }
         public bool EnableLigatures { get; init; }
         public bool EnableComplexShaping { get; init; } = true;
+        public bool EnableAutomaticBidi { get; init; }
 
         /// <summary>The Minimum contrast setting (1 is off), so a capture shows text as the pane does.</summary>
         public double MinimumContrast { get; init; } = 1.0;
@@ -300,6 +303,7 @@ namespace Ntilde.Shell
                 cursorCol: cursorCol,
                 rowCache: options.RowCache,
                 enableComplexShaping: options.EnableComplexShaping,
+                enableAutomaticBidi: options.EnableAutomaticBidi,
                 glyphCache: options.GlyphCache,
                 // Never a frame of the live view, and usually taken on another thread (the
                 // agent-host IPC thread). A live-mode snapshot here would advance the buffer's

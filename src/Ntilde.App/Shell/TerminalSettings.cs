@@ -41,6 +41,7 @@ namespace Ntilde.Shell
 
         public bool EnableLigatures { get; set; }
         public bool EnableComplexShaping { get; set; } = true;
+        public bool EnableAutomaticBidi { get; set; }
 
         /// <summary>
         /// The least contrast terminal text keeps against its background, as a WCAG ratio. Text

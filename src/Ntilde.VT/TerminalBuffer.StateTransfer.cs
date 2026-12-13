@@ -73,6 +73,7 @@ namespace Ntilde.VT
                     Grapheme = new TerminalGraphemeState
                     {
                         HighSurrogate = _highSurrogateBuffer?.ToString(),
+                        BidiIsolatePrefix = IsolatesAtCursor(),
                         LastCharCol = _lastCharCol,
                         LastCharRow = _lastCharRow,
                         IsAfterZwj = _isAfterZwj,
@@ -178,6 +179,8 @@ namespace Ntilde.VT
                 mainRows = EnsureScreenShapeNoLock(mainRows);
                 altRows = EnsureScreenShapeNoLock(altRows);
 
+                _mayHaveBidiIsolates = BidiIsolates.IsValidPrefix(snapshot.ScrollbackBidiPrefix) || HasStoredIsolates(snapshot.Main.ExtendedText)
+                    || HasStoredIsolates(snapshot.Alt.ExtendedText) || HasStoredIsolates(snapshot.Scrollback?.ExtendedText);
                 ImportScreenNoLock(mainRows, snapshot.Main, mainCells, snapshot.Cols, snapshot.Rows, links, underlines);
                 ImportScreenNoLock(altRows, snapshot.Alt, altCells, snapshot.Cols, snapshot.Rows, links, underlines);
 
@@ -258,6 +261,7 @@ namespace Ntilde.VT
                 _lastCharCol = snapshot.Grapheme.LastCharCol;
                 _lastCharRow = snapshot.Grapheme.LastCharRow;
                 _isAfterZwj = snapshot.Grapheme.IsAfterZwj;
+                RestorePendingBidiIsolates(snapshot.Grapheme.BidiIsolatePrefix);
 
                 ImportPlacementsNoLock(snapshot, prepared);
 
@@ -658,6 +662,8 @@ namespace Ntilde.VT
             int first = count - keep;
 
             snapshot.ScrollbackRowCount = keep;
+            LineSize firstRetainedSize = first < count ? _scrollback.GetLineSize(first) : FirstSnapshotLineSize(snapshot.Main);
+            snapshot.ScrollbackBidiPrefix = BidiPrefixBeforeRetainedHistory(first, firstRetainedSize);
             snapshot.ScrollbackTruncated = count > cap;
             snapshot.ScrollbackRowsDropped = Math.Max(0, count - cap);
 
@@ -720,10 +726,16 @@ namespace Ntilde.VT
             };
         }
 
+        private static LineSize FirstSnapshotLineSize(TerminalScreenState state) =>
+            state.RowLineSizes is [int size, ..] ? (LineSize)size : LineSize.SingleWidth;
+
         private void ImportScrollbackNoLock(
             TerminalStateSnapshot snapshot, byte[]? blob, Hyperlink[] links, CellUnderline?[] underlines)
         {
             _scrollback.Clear();
+            _scrollback.FirstBidiPrefix = BidiIsolates.IsValidPrefix(snapshot.ScrollbackBidiPrefix)
+                ? snapshot.ScrollbackBidiPrefix : null;
+            _scrollback.FirstBidiPrefixLineSize = FirstSnapshotLineSize(snapshot.ScrollbackRowCount > 0 ? snapshot.Scrollback : snapshot.Main);
 
             TerminalScreenState state = snapshot.Scrollback;
             int sourceCols = snapshot.Cols;

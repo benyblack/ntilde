@@ -105,6 +105,7 @@ public partial class TerminalBuffer
         bool lockTaken = EnterWriteLockIfNeeded();
         try
         {
+            _pendingIsolates = default;
             SnapCursorToLineSizeNoLock();
             _cursorCol = (int)Math.Min(RightEdgeForCursorNoLock, (long)_cursorCol + Math.Max(0, count));
             _isPendingWrap = false;
@@ -118,6 +119,7 @@ public partial class TerminalBuffer
         bool lockTaken = EnterWriteLockIfNeeded();
         try
         {
+            _pendingIsolates = default;
             _cursorCol = CarriageReturnColumnNoLock;
             _isPendingWrap = false;
         }
@@ -133,6 +135,7 @@ public partial class TerminalBuffer
         bool lockTaken = EnterWriteLockIfNeeded();
         try
         {
+            _pendingIsolates = default;
             // As before margins existed: a scroll leaves the pending wrap alone, a move clears it.
             if (_cursorRow == ScrollBottom)
             {
@@ -154,6 +157,7 @@ public partial class TerminalBuffer
         bool lockTaken = EnterWriteLockIfNeeded();
         try
         {
+            _pendingIsolates = default;
             if (_cursorRow == ScrollTop)
             {
                 if (CursorInHorizontalMarginsNoLock) ScrollDownInternal(ActiveBlankCell());

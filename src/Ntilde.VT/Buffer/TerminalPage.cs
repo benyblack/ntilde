@@ -260,6 +260,8 @@ namespace Ntilde.VT.Storage
             _extendedText[rowIndex] = source;
         }
 
+        internal bool HasExtendedTextRows => _extendedText != null;
+
         /// <summary>Returns the raw SmallMap for the row's extended text (null if none).</summary>
         public SmallMap<string>? GetExtendedTextMap(int rowIndex) =>
             _extendedText?[rowIndex];

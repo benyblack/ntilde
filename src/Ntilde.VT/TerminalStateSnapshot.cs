@@ -73,6 +73,11 @@ namespace Ntilde.VT
         /// <summary>How many of the oldest scrollback rows the cap dropped.</summary>
         [JsonPropertyName("sb_dropped")] public int ScrollbackRowsDropped { get; set; }
 
+        /// <summary>Isolate context inherited from rows before the first retained main-screen row.</summary>
+        [JsonPropertyName("sb_bidi_prefix")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ScrollbackBidiPrefix { get; set; }
+
         [JsonPropertyName("cx")] public int CursorCol { get; set; }
         [JsonPropertyName("cy")] public int CursorRow { get; set; }
         [JsonPropertyName("pw")] public bool IsPendingWrap { get; set; }
@@ -544,6 +549,11 @@ namespace Ntilde.VT
     {
         /// <summary>A lone high surrogate awaiting its pair, or null.</summary>
         [JsonPropertyName("hi")] public string? HighSurrogate { get; set; }
+
+        /// <summary>Isolate initiators waiting for the first visible cell at the live cursor.</summary>
+        [JsonPropertyName("bidi_prefix")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? BidiIsolatePrefix { get; set; }
 
         [JsonPropertyName("col")] public int LastCharCol { get; set; } = -1;
         [JsonPropertyName("row")] public int LastCharRow { get; set; } = -1;

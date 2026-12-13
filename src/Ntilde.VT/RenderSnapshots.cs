@@ -13,6 +13,7 @@ namespace Ntilde.VT
         public bool SelectionRelativeToViewport { get; init; }
         public IReadOnlyList<SearchMatch>? SearchMatches { get; init; }
         public int ActiveSearchIndex { get; init; }
+        public bool IncludeUnmarkedBidiContext { get; init; }
 
         /// <summary>
         /// True for a capture that is not a frame of the live view: an agent-host screenshot, a
@@ -202,6 +203,12 @@ namespace Ntilde.VT
         /// differs while a resize is in flight; a double-size row's half is measured against the page.
         /// </summary>
         public int BufferCols;
+        /// <summary>At least one isolate marker is present or continued from a soft-wrapped row.</summary>
+        public bool HasBidiIsolates { get; set; }
+        /// <summary>Initiators still open at the beginning of a soft-wrapped continuation.</summary>
+        public string? BidiIsolatePrefix { get; set; }
+        /// <summary>Full logical row cells when the view is narrower than the terminal grid.</summary>
+        public RenderCellSnapshot[]? BidiLayoutCells { get; set; }
         /// <summary>At least one unhidden SGR 5 cell in this immutable row projection.</summary>
         public bool ContainsBlink { get; set; }
     }

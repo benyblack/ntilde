@@ -24,9 +24,11 @@ namespace Ntilde.Shell
                 // Ligatures, shaping and opacity are baked into the cached row pictures.
                 bool rowPicturesStale = settings.EnableLigatures != _enableLigatures ||
                                         settings.EnableComplexShaping != _enableComplexShaping ||
+                                        settings.EnableAutomaticBidi != _enableAutomaticBidi ||
                                         Math.Abs(settings.WindowOpacity - _windowOpacity) > 0.0001;
                 _enableLigatures = settings.EnableLigatures;
                 _enableComplexShaping = settings.EnableComplexShaping;
+                _enableAutomaticBidi = settings.EnableAutomaticBidi;
                 double minimumContrast = Math.Clamp(double.IsNaN(settings.MinimumContrast) ? 1.0 : settings.MinimumContrast, 1.0, 21.0);
                 if (Math.Abs(minimumContrast - _minimumContrast) > 0.001)
                 {

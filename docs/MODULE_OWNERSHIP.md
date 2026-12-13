@@ -436,12 +436,13 @@ invariant changes.
 ## Ntilde.Rendering (`src/Ntilde.Rendering/`)
 
 **Namespace:** `Ntilde.Rendering`
-**Depends on:** VT, SkiaSharp 3.119.4
+**Depends on:** VT, SkiaSharp 3.119.4, Unicode.Bidi
 **Public surface:** `PixelGrid`, `GlyphAtlas`, `GlyphCache`, `RowCache`, `ImageRegistry`, `SixelDecoder`, `DeferredSixelImage`, `RenderPerfMetrics`, `RenderPerfWriter`, `RendererStatistics`, `SharedSKFont`, `SharedSKTypeface`
 
 **Owns**
 - Skia glyph atlas / cache (dual-atlas system)
 - Pixel-grid layout math (`PixelGrid`)
+- Bidirectional row layout and logical-to-visual column mapping
 - Sixel image decoding
 - Font and typeface wrappers
 - Renderer performance metrics

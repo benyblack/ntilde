@@ -30,6 +30,7 @@ namespace Ntilde.VT
         private long[] _lastSnapshotRowIds = Array.Empty<long>();
         private byte[] _lastSnapshotLineSizes = Array.Empty<byte>();
         private uint[] _lastSnapshotRowRevisions = Array.Empty<uint>();
+        private string?[] _lastSnapshotBidiPrefixes = Array.Empty<string?>();
         private RenderCellSnapshot[][] _lastSnapshotRowCells = Array.Empty<RenderCellSnapshot[]>();
         private long[] _cachedRenderRowIds = Array.Empty<long>();
         private uint[] _cachedRenderRowRevisions = Array.Empty<uint>();
@@ -393,14 +394,14 @@ namespace Ntilde.VT
                         // A palette of its own: the shared one belongs to the live path, and a live
                         // frame keeps drawing with it after releasing the read lock.
                         theme = CreateRenderThemeSnapshot_NoLock(new TermColor[256]);
-                        dirtySpans = CaptureIsolatedRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols);
+                        dirtySpans = CaptureIsolatedRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols, req.IncludeUnmarkedBidiContext);
                     }
                     else
                     {
                         lock (_liveSnapshotStateGate)
                         {
                             theme = CreateRenderThemeSnapshot_NoLock(_cachedAnsiPalette ??= new TermColor[256]);
-                            dirtySpans = CaptureLiveRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols);
+                            dirtySpans = CaptureLiveRows_NoLock(rowsData, absDisplayStart, viewportRows, viewportCols, req.IncludeUnmarkedBidiContext);
                         }
                     }
 
@@ -416,8 +417,8 @@ namespace Ntilde.VT
                 // as it is not copied (SelectionState.ContentEpoch). Judged against the epoch the rows were captured at, not
                 // the buffer's now: an import may have come since, and a selection made after it is for the new rows.
                 SelectionState? selection = req.Selection is { } made && made.IsCurrentFor(rowsEpoch) ? made : null;
-                selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, req.SelectionRelativeToViewport);
-                searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols);
+                selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, rowsData.Array, req.SelectionRelativeToViewport);
+                searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols, rowsData.Array);
 
                 return new TerminalRenderSnapshot
                 {
@@ -460,7 +461,7 @@ namespace Ntilde.VT
         /// capture, which this capture then replaces as the baseline. Caller holds the read lock and
         /// <see cref="_liveSnapshotStateGate"/>.
         /// </summary>
-        private PooledArray<DirtySpan> CaptureLiveRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols)
+        private PooledArray<DirtySpan> CaptureLiveRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols, bool includeUnmarkedBidi)
         {
             int themeEpoch = _renderThemeEpoch;
             bool themeEpochChanged = _hasSnapshotState && _lastSnapshotThemeEpoch != themeEpoch;
@@ -469,6 +470,7 @@ namespace Ntilde.VT
 
             var dirtyList = new List<DirtySpan>(Math.Max(8, viewportRows * 2));
 
+            string? bidiPrefix = BidiIsolatesBeforeRow(absDisplayStart);
             for (int r = 0; r < viewportRows; r++)
             {
                 int absRow = absDisplayStart + r;
@@ -535,13 +537,16 @@ namespace Ntilde.VT
 
                 if (viewportRows > 0 && rowsData.Array != null)
                 {
+                    rowSnapshot = MarkBidiIsolates(rowSnapshot, bidiPrefix, includeUnmarkedBidi);
                     rowsData.Array[r] = rowSnapshot;
                 }
+                bidiPrefix = BidiIsolatesAfterRow(absRow, bidiPrefix);
 
                 bool fullRowDirty = !_hasSnapshotState ||
                                     _lastSnapshotCols != viewportCols ||
                                     _lastSnapshotAbsRows[r] != absRow ||
                                     _lastSnapshotRowIds[r] != rowId ||
+                                    _lastSnapshotBidiPrefixes[r] != rowSnapshot.BidiIsolatePrefix ||
                                     // A line-attribute change re-lays the whole row out, whatever its cell diff says.
                                     _lastSnapshotLineSizes[r] != (byte)rowSnapshot.LineSize ||
                                     // A theme switch recolors cells in place; the span-diff
@@ -580,6 +585,7 @@ namespace Ntilde.VT
                 _lastSnapshotRowIds[r] = rowId;
                 _lastSnapshotLineSizes[r] = (byte)rowSnapshot.LineSize;
                 _lastSnapshotRowRevisions[r] = rowRevision;
+                _lastSnapshotBidiPrefixes[r] = rowSnapshot.BidiIsolatePrefix;
                 _lastSnapshotRowCells[r] = rowSnapshot.Cells;
             }
 
@@ -595,10 +601,11 @@ namespace Ntilde.VT
         /// it has no baseline either. Reads buffer state only, so it can run beside a live capture
         /// under the shared read lock. Caller holds the read lock.
         /// </summary>
-        private PooledArray<DirtySpan> CaptureIsolatedRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols)
+        private PooledArray<DirtySpan> CaptureIsolatedRows_NoLock(PooledArray<RenderRowSnapshot> rowsData, int absDisplayStart, int viewportRows, int viewportCols, bool includeUnmarkedBidi)
         {
             var dirtyList = new List<DirtySpan>(Math.Max(8, viewportRows));
 
+            string? bidiPrefix = BidiIsolatesBeforeRow(absDisplayStart);
             for (int r = 0; r < viewportRows; r++)
             {
                 int absRow = absDisplayStart + r;
@@ -652,8 +659,10 @@ namespace Ntilde.VT
 
                 if (rowsData.Array != null)
                 {
+                    rowSnapshot = MarkBidiIsolates(rowSnapshot, bidiPrefix, includeUnmarkedBidi);
                     rowsData.Array[r] = rowSnapshot;
                 }
+                bidiPrefix = BidiIsolatesAfterRow(absRow, bidiPrefix);
 
                 if (rowSnapshot.Cols > 0 && viewportCols > 0)
                 {
@@ -717,6 +726,7 @@ namespace Ntilde.VT
             Array.Resize(ref _lastSnapshotRowIds, newLen);
             Array.Resize(ref _lastSnapshotLineSizes, newLen);
             Array.Resize(ref _lastSnapshotRowRevisions, newLen);
+            Array.Resize(ref _lastSnapshotBidiPrefixes, newLen);
             Array.Resize(ref _lastSnapshotRowCells, newLen);
             Array.Resize(ref _cachedRenderRowIds, newLen);
             Array.Resize(ref _cachedRenderRowRevisions, newLen);
@@ -894,7 +904,7 @@ namespace Ntilde.VT
             return PooledArray<DirtySpan>.Empty;
         }
 
-        private static PooledArray<SelectionRowSnapshot> BuildSelectionRows(SelectionState? selection, int absDisplayStart, int viewportRows, int viewportCols, bool relativeToViewport)
+        private static PooledArray<SelectionRowSnapshot> BuildSelectionRows(SelectionState? selection, int absDisplayStart, int viewportRows, int viewportCols, RenderRowSnapshot[]? rows, bool relativeToViewport)
         {
             if (selection == null || !selection.IsActive || viewportRows <= 0 || viewportCols <= 0)
             {
@@ -905,14 +915,15 @@ namespace Ntilde.VT
             int absEnd = absDisplayStart + viewportRows;
             for (int absRow = absDisplayStart; absRow < absEnd; absRow++)
             {
-                var (isSelected, colStart, colEnd) = selection.GetSelectionRangeForRow(relativeToViewport ? absRow - absDisplayStart : absRow, viewportCols);
+                int rowColumns = OverlayColumns(rows, absRow - absDisplayStart, viewportCols);
+                var (isSelected, colStart, colEnd) = selection.GetSelectionRangeForRow(relativeToViewport ? absRow - absDisplayStart : absRow, rowColumns);
                 if (!isSelected)
                 {
                     continue;
                 }
 
-                int clampedStart = Math.Clamp(colStart, 0, viewportCols - 1);
-                int clampedEnd = Math.Clamp(colEnd, 0, viewportCols - 1);
+                int clampedStart = Math.Clamp(colStart, 0, rowColumns - 1);
+                int clampedEnd = Math.Clamp(colEnd, 0, rowColumns - 1);
                 if (clampedEnd < clampedStart)
                 {
                     continue;
@@ -940,14 +951,14 @@ namespace Ntilde.VT
             Comparer<SearchInterval>.Create(static (left, right) => left.Start.CompareTo(right.Start));
 
         private static PooledArray<SearchHighlightSnapshot> BuildSearchHighlights(IReadOnlyList<SearchMatch>? matches,
-            int activeSearchIndex, int absDisplayStart, int viewportRows, int viewportCols)
+            int activeSearchIndex, int absDisplayStart, int viewportRows, int viewportCols, RenderRowSnapshot[]? rows)
         {
             if (matches == null || matches.Count == 0 || viewportRows <= 0 || viewportCols <= 0)
                 return PooledArray<SearchHighlightSnapshot>.Empty;
             int absEnd = absDisplayStart + viewportRows;
             Dictionary<int, List<SearchInterval>>? inactive = null;
             var active = new List<SearchHighlightSnapshot>();
-            var bounds = new SearchHighlightBounds(absDisplayStart, absEnd, viewportCols);
+            var bounds = new SearchHighlightBounds(absDisplayStart, absEnd, viewportCols, rows);
             for (int i = 0; i < matches.Count; i++)
                 AddVisibleSearchSpans(matches[i], i == activeSearchIndex, bounds, active, ref inactive);
             var list = new List<SearchHighlightSnapshot>();
@@ -967,7 +978,10 @@ namespace Ntilde.VT
             return new PooledArray<SearchHighlightSnapshot>(array, list.Count);
         }
 
-        private readonly record struct SearchHighlightBounds(int FirstRow, int EndRow, int Columns);
+        private static int OverlayColumns(RenderRowSnapshot[]? rows, int index, int viewportColumns) =>
+            rows?[index].BidiLayoutCells?.Length ?? viewportColumns;
+
+        private readonly record struct SearchHighlightBounds(int FirstRow, int EndRow, int Columns, RenderRowSnapshot[]? Rows);
 
         private static void AddVisibleSearchSpans(SearchMatch match, bool isActive, SearchHighlightBounds bounds,
             List<SearchHighlightSnapshot> active, ref Dictionary<int, List<SearchInterval>>? inactive)
@@ -976,7 +990,8 @@ namespace Ntilde.VT
             {
                 var span = match.GetSpan(index);
                 if (span.AbsRow >= bounds.EndRow) break;
-                int start = Math.Max(0, span.StartCol), end = Math.Min(bounds.Columns - 1, span.EndCol);
+                int columns = OverlayColumns(bounds.Rows, span.AbsRow - bounds.FirstRow, bounds.Columns);
+                int start = Math.Max(0, span.StartCol), end = Math.Min(columns - 1, span.EndCol);
                 if (end < start) continue;
                 if (isActive)
                     active.Add(new SearchHighlightSnapshot { AbsRow = span.AbsRow, StartCol = start, EndCol = end, IsActive = true });

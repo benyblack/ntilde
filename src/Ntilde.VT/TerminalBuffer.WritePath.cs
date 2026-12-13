@@ -61,6 +61,8 @@ namespace Ntilde.VT
 
         private void HandleControlCode(char c)
         {
+            if (c is '\r' or '\n' or '\u000B' or '\u000C' or '\b' or '\t')
+                _pendingIsolates = default;
             // Cursor logic extracted from old WriteChar
             if (c == '\r')
             {
@@ -103,6 +105,7 @@ namespace Ntilde.VT
             bool lockTaken = EnterWriteLockIfNeeded();
             try
             {
+                _pendingIsolates = default;
                 SnapCursorToLineSizeNoLock();
                 if (!(Modes.IsReverseWrapMode && Modes.IsAutoWrapMode))
                 {
@@ -230,7 +233,7 @@ namespace Ntilde.VT
         {
             // The caller has checked that the first character is printable ASCII and is not followed by one outside ASCII.
             if (!BulkAsciiWrite) return 0;
-            if (_isPendingWrap || _isAfterZwj || _textSizingBlocks != null || _currentHyperlink != null) return 0;
+            if (_isPendingWrap || _isAfterZwj || _textSizingBlocks != null || _currentHyperlink != null || _pendingIsolates.Text != null) return 0;
             if (_state.IsCharacterProtected || HasHorizontalMargins) return 0;
             if (!Modes.IsAutoWrapMode || Modes.IsInsertMode) return 0;
 
@@ -390,6 +393,13 @@ namespace Ntilde.VT
                     firstRune = new Rune('?');
                 }
             }
+            if (BidiIsolates.IsControl(firstRune.Value))
+            {
+                WriteIsolate((char)firstRune.Value);
+                return;
+            }
+
+            string? pendingIsolates = IsolatesAtCursor();
             bool isZeroWidthComponent = UnicodeWidth.IsZeroWidthGraphemeComponent(firstRune);
             if (_textSizingBlocks != null && (isZeroWidthComponent || _isAfterZwj || UnicodeWidth.IsSingleRegionalIndicator(grapheme)) && TryAppendToSizedBlock(grapheme)) return;
 
@@ -412,6 +422,7 @@ namespace Ntilde.VT
                 _isPendingWrap = false;
             }
             bool mayAttachToPrevious = _cursorRow == _lastCharRow && attaches;
+            bool attachedGrapheme = false;
 
             try
             {
@@ -461,7 +472,7 @@ namespace Ntilde.VT
                         if (!cell.IsWideContinuation)
                         {
                             string existing = row.GetExtendedText(attachCol) ?? cell.Character.ToString();
-                            if (!UnicodeWidth.ShouldAttachToPrevious(existing, grapheme, _isAfterZwj))
+                            if (!UnicodeWidth.ShouldAttachToPrevious(BidiIsolates.Remove(existing), grapheme, _isAfterZwj))
                             {
                                 goto NormalWrite;
                             }
@@ -469,7 +480,8 @@ namespace Ntilde.VT
                             // Concatenation has to allocate here regardless: the merged cluster is stored
                             // in the side table. string.Concat(span, span) avoids the interim allocation
                             // an implicit ToString() would add.
-                            string merged = string.Concat(existing.AsSpan(), grapheme);
+                            int suffix = existing.AsSpan().LastIndexOfAnyExcept(BidiIsolates.Pop) + 1;
+                            string merged = string.Concat(existing.AsSpan(0, suffix), grapheme, existing.AsSpan(suffix));
                             row.SetExtendedText(attachCol, merged);
                             cell.HasExtendedText = true;
                             cell.IsDirty = true; // Force redraw
@@ -524,6 +536,7 @@ namespace Ntilde.VT
 
                         _isAfterZwj = EndsWithZwj(grapheme);
                         Invalidate();
+                        attachedGrapheme = true;
                         return; // CRITICAL: Stop here, don't write again to current cursor
                     }
                 } // End of attachment attempt logic
@@ -536,6 +549,7 @@ namespace Ntilde.VT
                     _cursorCol = cursorColBeforeAttach;
                     _isPendingWrap = pendingWrapBeforeAttach;
                 }
+                if (attachedGrapheme && pendingIsolates != null) RestorePendingBidiIsolates(pendingIsolates);
             }
 
             // NORMAL WRITE LOGIC:
@@ -543,6 +557,9 @@ namespace Ntilde.VT
             // With no eligible preceding base, a mark on a sized cell extends that rectangle.
             if (isZeroWidthComponent && _textSizingBlocks != null && TryAppendToSizedBlockAtColumn(_cursorCol, grapheme)) return;
             int width = GetGraphemeWidth(grapheme);
+            string? isolatePrefix = width > 0 ? pendingIsolates : null;
+            _pendingIsolates = default;
+            if (isolatePrefix != null) _mayHaveBidiIsolates = true;
 
             // Handle Pending Wrap State (M1.3)
             DropStalePendingWrapNoLock();
@@ -625,12 +642,12 @@ namespace Ntilde.VT
 
                 ushort flags = _packedFlags;
                 if (width >= 2) flags |= (ushort)TerminalCellFlags.Wide;
-                if (grapheme.Length > 1 || (grapheme.Length == 1 && char.IsSurrogate(grapheme[0]))) flags |= (ushort)TerminalCellFlags.HasExtendedText;
+                if (isolatePrefix != null || grapheme.Length > 1 || char.IsSurrogate(grapheme[0])) flags |= (ushort)TerminalCellFlags.HasExtendedText;
 
                 row.Cells[_cursorCol] = new TerminalCell(grapheme[0], _packedFg, _packedBg, flags);
                 if ((flags & (ushort)TerminalCellFlags.HasExtendedText) != 0)
                 {
-                    row.SetExtendedText(_cursorCol, grapheme.ToString());
+                    row.SetExtendedText(_cursorCol, string.Concat(isolatePrefix, grapheme));
                 }
                 row.SetHyperlink(_cursorCol, _currentHyperlink);
                 row.SetUnderline(_cursorCol, UnderlineForGrapheme(grapheme));
@@ -666,6 +683,7 @@ namespace Ntilde.VT
                 _cursorCol = rightEdge;
             }
 
+            if (width == 0 && pendingIsolates != null) RestorePendingBidiIsolates(pendingIsolates);
             if (_cursorCol > _maxColThisRow) _maxColThisRow = _cursorCol;
             _prevCursorCol = _cursorCol;
             _prevCursorRow = _cursorRow;

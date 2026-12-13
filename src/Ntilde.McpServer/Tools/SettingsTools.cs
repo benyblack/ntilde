@@ -40,6 +40,7 @@ public sealed class SettingsTools
         | `EnableLigatures` | bool | Default false. |
         | `MinimumContrast` | number | 1–21, a WCAG contrast ratio. Default 1 (off). Terminal text below it against its background is lightened or darkened, hue kept, until it reaches it. The Settings UI offers 1–7. |
         | `EnableComplexShaping` | bool | Default true. |
+        | `EnableAutomaticBidi` | bool | Infer direction for terminal text without isolate markers. Default false. |
         | `CursorStyle` | string (enum-like) | e.g. "Underline", "Block", "Bar"/"Beam". Type-checked only. |
         | `CursorBlink` | bool | Default true. |
         | `TabStripOrientation` | string (enum-like) | "Horizontal"/"Vertical". Default "Horizontal". Places the tab strip in the title bar (horizontal) or in a left sidebar with per-tab agent status and a last-output preview line (vertical). Type-checked only; unrecognised values behave as "Horizontal". |
@@ -117,6 +118,7 @@ public sealed class SettingsTools
           "BlurEffect": "Acrylic",
           "EnableLigatures": false,
           "EnableComplexShaping": true,
+          "EnableAutomaticBidi": false,
           "CursorStyle": "Underline",
           "CursorBlink": true,
           "TabStripOrientation": "Horizontal",
@@ -173,7 +175,7 @@ public sealed class SettingsTools
     // sat in them as a phantom field after being deleted from TerminalSettings, and nothing failed.
     internal static readonly string[] BoolFields =
     {
-        "EnableLigatures", "EnableComplexShaping", "CursorBlink", "BellAudioEnabled",
+        "EnableLigatures", "EnableComplexShaping", "EnableAutomaticBidi", "CursorBlink", "BellAudioEnabled",
         "BellVisualEnabled", "SmoothScrolling", "AlternateScroll", "EnableLinkDetection", "EnableKittyKeyboardProtocol",
         "AllowOsc52ClipboardWrite", "AllowNativeKittyGraphics", "AllowRectangleChecksumReport", "AllowTitleReport",
         "QuakeModeEnabled",
@@ -199,7 +201,7 @@ public sealed class SettingsTools
     internal static readonly HashSet<string> KnownFields = new(StringComparer.Ordinal)
     {
         "FontSize", "MaxHistory", "FontFamily", "ThemeName", "WindowOpacity", "UiScale", "BlurEffect",
-        "EnableLigatures", "EnableComplexShaping", "MinimumContrast", "CursorStyle", "CursorBlink", "TabStripOrientation", "VerticalTabStripWidth",
+        "EnableLigatures", "EnableComplexShaping", "EnableAutomaticBidi", "MinimumContrast", "CursorStyle", "CursorBlink", "TabStripOrientation", "VerticalTabStripWidth",
         "BellAudioEnabled", "BellVisualEnabled", "SmoothScrolling", "AlternateScroll", "EnableLinkDetection",
         "EnableKittyKeyboardProtocol", "AllowOsc52ClipboardWrite", "AllowNativeKittyGraphics", "AllowRectangleChecksumReport", "AllowTitleReport",
         "WheelLinesPerNotch", "PaneClosePolicy", "ShellExitPolicy", "AgentIndicatorTabRollup", "SessionPersistence",

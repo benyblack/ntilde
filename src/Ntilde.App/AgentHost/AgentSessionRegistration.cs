@@ -521,6 +521,7 @@ namespace Ntilde.AgentHost
                 FontSize = parameters.FontSize,
                 EnableLigatures = parameters.EnableLigatures,
                 EnableComplexShaping = parameters.EnableComplexShaping,
+                EnableAutomaticBidi = parameters.EnableAutomaticBidi,
                 MinimumContrast = parameters.MinimumContrast,
                 PreferredCursorStyle = parameters.PreferredCursorStyle,
                 PreferredCursorBlink = parameters.PreferredCursorBlink,

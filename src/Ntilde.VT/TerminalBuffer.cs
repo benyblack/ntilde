@@ -107,6 +107,7 @@ namespace Ntilde.VT
                 bool lockTaken = EnterWriteLockIfNeeded();
                 try
                 {
+                    _pendingIsolates = default;
                     // CHA/HPA arrive here already clamped to the page; a double-size row is narrower than that.
                     int rowLast = CursorRowLastColumnNoLock;
                     _cursorCol = rowLast < Cols - 1 && value > rowLast ? rowLast : value;
@@ -129,6 +130,7 @@ namespace Ntilde.VT
                 bool lockTaken = EnterWriteLockIfNeeded();
                 try
                 {
+                    _pendingIsolates = default;
                     _cursorRow = value;
                     _isPendingWrap = false;
                 }
