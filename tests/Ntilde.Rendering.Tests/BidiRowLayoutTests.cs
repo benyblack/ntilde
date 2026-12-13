@@ -60,6 +60,30 @@ public class BidiRowLayoutTests
         Assert.Equal(16, layout.ToVisual(2));
     }
 
+    [Fact]
+    public void OpenCodeExplicitGraphemeWidthsTakePartInTheSameBidiRun()
+    {
+        var buffer = new TerminalBuffer(30, 2);
+        new AnsiParser(buffer).Process("\x1b[?1049h┃  \x1b]66;w=1;س\x1b\\\x1b]66;w=1;ل\x1b\\"
+            + "\x1b]66;w=1;ا\x1b\\\x1b]66;w=1;م\x1b\\\x1b]66;w=2;🙂\x1b\\"
+            + "\x1b]66;w=1;ب\x1b\\\x1b]66;w=2;今\x1b\\\x1b]66;s=2:w=1;X\x1b\\");
+
+        Assert.True(buffer.TryGetBidiRowSnapshot(0, 30, out var row, includeUnmarked: true));
+        Assert.Null(BidiRowLayout.Create(row));
+        var layout = Assert.IsType<BidiRowLayout>(BidiRowLayout.Create(row, inferDirection: true));
+
+        Assert.StartsWith("┃  今ب🙂مالسX", VisualText(layout));
+        Assert.True(layout.Cells[3].IsWide);
+        Assert.True(layout.Cells[4].IsWideContinuation);
+        Assert.Equal(5, layout.ToVisual(9));
+        Assert.Equal(9, layout.ToLogical(5));
+        Assert.NotNull(row.Cells[3].TextSizing);
+        Assert.Null(layout.Cells[11].TextSizing);
+        Assert.Same(row.Cells[10].TextSizing, layout.Cells[3].TextSizing);
+        Assert.Same(row.Cells[7].TextSizing, layout.Cells[6].TextSizing);
+        Assert.Same(row.Cells[12].TextSizing, layout.Cells[12].TextSizing);
+    }
+
     [Theory]
     [InlineData(false, 5)]
     [InlineData(true, 4)]

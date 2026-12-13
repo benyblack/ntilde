@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Ntilde.VT;
 using Unicode.Bidi;
@@ -57,8 +58,10 @@ public sealed class BidiRowLayout
         if (row.Cols <= 0) return null;
         List<(int Start, int End)>? inferred = !row.HasBidiIsolates && inferDirection ? FindUnmarkedText(row) : null;
         if (!row.HasBidiIsolates && inferred == null) return null;
+        var sourceCells = row.Cells;
+        if (inferred != null) row.Cells = ProjectExplicitWidths(row.Cells, inferred);
 
-        return Reorder(row, BuildInput(row, inferred));
+        return Reorder(row, BuildInput(row, inferred), sourceCells);
     }
 
     private static LayoutInput BuildInput(in RenderRowSnapshot row, List<(int Start, int End)>? inferred)
@@ -125,7 +128,7 @@ public sealed class BidiRowLayout
         private void AppendVisible(char character) => Text.Append(_depth > 0 ? PrintableForBidi(character) : 'A');
     }
 
-    private static BidiRowLayout Reorder(in RenderRowSnapshot row, LayoutInput input)
+    private static BidiRowLayout Reorder(in RenderRowSnapshot row, LayoutInput input, RenderCellSnapshot[] sourceCells)
     {
         var info = BidiInfo.Create(input.Text.ToString(), Level.Ltr());
         var paragraph = info.Paragraphs[0];
@@ -140,10 +143,15 @@ public sealed class BidiRowLayout
             int logical = input.Units[index].Column;
             if (logical < 0) continue;
             var cell = row.Cells[logical];
+            var level = levels[index];
+            // Width metadata must not split joined RTL letters. Wide glyphs and LTR
+            // text still use the sized painter, including its font fallback.
+            if (cell.TextSizing == null && (cell.IsWide || !level.IsRtl()) && sourceCells[logical].TextSizing is { } size)
+                cell = cell with { TextSizing = size };
             if (cell.Text is { } marked) cell.Text = BidiIsolates.Remove(marked);
-            layout.SetCell(visual++, logical, cell, levels[index]);
+            layout.SetCell(visual++, logical, cell, level);
             if (OwnsWideContinuation(row, logical))
-                layout.SetCell(visual++, logical + 1, row.Cells[logical + 1], levels[index]);
+                layout.SetCell(visual++, logical + 1, row.Cells[logical + 1], level);
         }
         return layout;
     }
@@ -156,7 +164,7 @@ public sealed class BidiRowLayout
         bool containsRtl = false;
         for (int col = 0; col < row.Cols; col++)
         {
-            var cell = row.Cells[col];
+            var cell = AsNaturalWidthCell(row.Cells[col]);
             if (cell.IsWideContinuation) continue;
             bool decoration = IsGridDecoration(cell);
 
@@ -170,11 +178,48 @@ public sealed class BidiRowLayout
 
             if (decoration || IsBlank(cell)) continue;
             if (start < 0) start = col;
-            end = col + (OwnsWideContinuation(row, col) ? 2 : 1);
+            bool wide = cell.IsWide && col + 1 < row.Cols && AsNaturalWidthCell(row.Cells[col + 1]).IsWideContinuation;
+            end = col + (wide ? 2 : 1);
             containsRtl |= ContainsRtl(cell);
         }
         if (containsRtl) (spans ??= new()).Add((start, end));
         return spans;
+    }
+
+    private static RenderCellSnapshot[] ProjectExplicitWidths(RenderCellSnapshot[] source,
+        List<(int Start, int End)> spans)
+    {
+        RenderCellSnapshot[]? projected = null;
+        foreach (var (start, end) in spans)
+        {
+            for (int col = start; col < end; col++)
+            {
+                if (source[col].TextSizing == null) continue;
+                var cell = AsNaturalWidthCell(source[col]);
+                if (cell.TextSizing != null) continue;
+                (projected ??= (RenderCellSnapshot[])source.Clone())[col] = cell;
+            }
+        }
+        return projected ?? source;
+    }
+
+    // OpenTUI sends single graphemes with OSC 66 width metadata. A grapheme that
+    // already fits those cells can join its neighbors without changing grid geometry.
+    private static RenderCellSnapshot AsNaturalWidthCell(RenderCellSnapshot cell)
+    {
+        if (cell.TextSizing is not { } piece) return cell;
+        var block = piece.Block;
+        if (block.Options is not { Scale: 1, Width: 1 or 2, Fraction: 1, VerticalAlignment: 0, HorizontalAlignment: 0 }
+            || UnicodeWidth.GetGraphemeWidth(block.Text) != block.Width
+            || StringInfo.GetNextTextElementLength(block.Text.AsSpan()) != block.Text.Length)
+            return cell;
+
+        return cell with
+        {
+            TextSizing = null,
+            IsWide = piece.IsAnchor && block.Width == 2,
+            IsWideContinuation = !piece.IsAnchor,
+        };
     }
 
     private static bool EndsTextSpan(RenderCellSnapshot start, RenderCellSnapshot cell, bool decoration, int gap) =>
