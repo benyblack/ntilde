@@ -93,9 +93,20 @@ clear, source commit or host decode. It stages private placement facts and
 pre-admitted owners from the destination's existing budget; old retired/pinned
 owners retain their charges. A source-only placement keeps its encoded source
 and native layout across restore without reserving decoded raster storage.
-Other placements require admission for both their source and raster work.
-If the complete set does not fit its respective limits, import refuses before
-changing the destination. Direct native buffer import
+Other placements require admission for both their source and raster work,
+except a placement whose image the destination already shows: it keeps that
+image's owner and source and reserves and decodes nothing. That is what lets
+a buffer showing more than half the budget restore a snapshot of the images
+it shows, since its own owners stay charged until they are disposed after
+the import. An owner is kept only when one placement shows it, its source is
+still retained, it belongs to this buffer's budget and has neither failed
+nor been disposed, the snapshot has the destination's geometry, and all of
+that still holds at the commit, after the host's decoder has run; an owner
+that no longer qualifies then is not kept, and its placement is restored
+with its source and layout and no raster. Kept sources take their place in
+the snapshot's order for eviction.
+If the rest of the set does not fit its respective limits, import refuses
+before changing the destination. Direct native buffer import
 requires matching geometry; whole Restore stages first, then resizes.
 
 A host decoder is a synchronous precommit yield. After the last callback,

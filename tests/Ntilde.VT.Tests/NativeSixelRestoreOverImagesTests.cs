@@ -1,0 +1,333 @@
+namespace Ntilde.VT.Tests;
+
+/// <summary>
+/// A state restore over a buffer that already holds native SIXEL images. The buffer's own owners stay charged to the
+/// 256-placement / 64 MiB budget until they are actually disposed, which is after the restore, so a restore that
+/// reserved a second owner for every image could not succeed over a buffer showing more than half the budget - not even
+/// for a snapshot of the very images it shows. An image the buffer already shows now keeps the owner it has: nothing is
+/// reserved or decoded for it. An image it does not show is reserved as before, and refused as before without credit.
+/// </summary>
+public sealed class NativeSixelRestoreOverImagesTests
+{
+    private static readonly SixelCellSize Cell = new(10, 20);
+
+    /// <summary>One image per call, each a different source: <paramref name="n"/> columns of one sixel band.</summary>
+    private static string Image(int n) => $"\x1bPq#1!{n}~\x1b\\";
+
+    /// <summary>What a buffer retains of <see cref="Image"/>: the text between the DCS introducer and its terminator.</summary>
+    private static string Source(int n) => $"q#1!{n}~";
+
+    private static (TerminalBuffer Buffer, AnsiParser Parser, ProbeDecoder? Decoder) NewTarget(NativeSixelBudget budget, bool presenter, int cols = 20)
+    {
+        var buffer = TerminalBuffer.CreateNativeSixelTestBuffer(cols, 6, budget, Cell);
+        ProbeDecoder? decoder = presenter ? new ProbeDecoder() : null;
+        var parser = new AnsiParser(buffer, forceConPtyFiltering: false) { ImageDecoder = decoder, RetainSixelSources = true };
+        return (buffer, parser, decoder);
+    }
+
+    /// <summary>A snapshot of <paramref name="images"/> taken from a session of its own, as a daemon's is.</summary>
+    private static TerminalStateSnapshot SnapshotOf(params int[] images) => SnapshotOf(20, images);
+
+    private static TerminalStateSnapshot SnapshotOf(int cols, int[] images)
+    {
+        var buffer = TerminalBuffer.CreateNativeSixelTestBuffer(cols, 6, new NativeSixelBudget(), Cell);
+        var parser = new AnsiParser(buffer, forceConPtyFiltering: false) { RetainSixelSources = true };
+        foreach (int n in images) parser.Process(Image(n) + "\r\n");
+        TerminalStateSnapshot snapshot = buffer.ExportState(1000);
+        snapshot.Parser = null!; // buffer-only: the parser half is not what these tests are about
+        buffer.ClearImages();
+        return snapshot;
+    }
+
+    private static TerminalStateSnapshot SnapshotOfItself(TerminalBuffer buffer)
+    {
+        TerminalStateSnapshot snapshot = buffer.ExportState(1000);
+        snapshot.Parser = null!;
+        return snapshot;
+    }
+
+    /// <summary>What a renderer does at a frame: disposes the retired owners no snapshot pins, which is what returns their credit.</summary>
+    private static int DisposeRetired(TerminalBuffer buffer)
+    {
+        var retired = new List<object>();
+        buffer.DrainRetiredImageHandles(retired, long.MaxValue);
+        foreach (object handle in retired) ((IDisposable)handle).Dispose();
+        return retired.Count;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_buffer_showing_more_than_half_the_budget_restores_a_snapshot_of_the_images_it_shows(bool presenter)
+    {
+        var budget = new NativeSixelBudget();
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter);
+        const int count = NativeSixelBudget.MaxPlacements / 2 + 1; // 129: one more than a second owner each would allow
+        for (int i = 1; i <= count; i++) parser.Process(Image(i) + "\r\n");
+        Assert.Equal(count, buffer.Images.Count);
+        Assert.Equal(count, budget.Usage.Placements);
+        object[] owners = buffer.Images.Select(image => image.ImageHandle).ToArray();
+        SixelSource?[] sources = buffer.Images.Select(image => image.SixelSource).ToArray();
+        (int Placements, long Bytes) usage = budget.Usage;
+        int retained = buffer.SixelSources.RetainedChars;
+        int decodes = decoder?.Calls ?? 0;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOfItself(buffer));
+
+        // Every image kept the owner and the source it had: nothing was reserved, decoded or retired for it.
+        Assert.Equal(owners, buffer.Images.Select(image => image.ImageHandle).ToArray());
+        Assert.Equal(sources, buffer.Images.Select(image => image.SixelSource).ToArray());
+        Assert.Equal(usage, budget.Usage);
+        Assert.Equal(retained, buffer.SixelSources.RetainedChars);
+        Assert.Equal(decodes, decoder?.Calls ?? 0);
+        Assert.Equal(0, DisposeRetired(buffer));
+        Assert.Equal(count, buffer.ExportState(1000).Sixels!.Count);
+        Assert.All(buffer.ExportState(1000).Sixels!, state => Assert.False(state.SourceOnly));
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_restore_can_be_repeated_over_the_owners_it_kept()
+    {
+        // What a pane goes through in a long flood: one resync after another, each over the result of the last.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n" + Image(2) + "\r\n");
+        object[] owners = buffer.Images.Select(image => image.ImageHandle).ToArray();
+
+        for (int round = 0; round < 5; round++) TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2));
+
+        Assert.Equal(owners, buffer.Images.Select(image => image.ImageHandle).ToArray());
+        Assert.Equal(2, budget.Usage.Placements);
+        Assert.Equal(2, decoder!.Calls);
+        Assert.Equal(0, DisposeRetired(buffer));
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_shown_image_keeps_its_owner_and_an_image_not_shown_is_reserved_and_decoded()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 3);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n" + Image(9) + "\r\n");
+        object keptOwner = buffer.Images[0].ImageHandle;
+        object dropped = buffer.Images[1].ImageHandle;
+        Assert.Equal(2, decoder!.Calls);
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2));
+
+        Assert.Equal(2, buffer.Images.Count);
+        Assert.Same(keptOwner, buffer.Images[0].ImageHandle);
+        Assert.IsType<ProbeImage>(buffer.Images[1].ImageHandle);
+        Assert.NotSame(dropped, buffer.Images[1].ImageHandle);
+        Assert.Equal(3, decoder.Calls);                 // image 2 only
+        Assert.Equal(3, budget.Usage.Placements);       // image 9's owner is retired, and charged until it is disposed
+        Assert.Equal(1, DisposeRetired(buffer));
+        Assert.True(((ProbeImage)dropped).Disposed);
+        Assert.False(((ProbeImage)keptOwner).Disposed);
+        Assert.Equal(2, budget.Usage.Placements);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void Images_the_buffer_does_not_show_are_still_refused_before_any_effect_when_its_owners_leave_no_credit()
+    {
+        // Unchanged: nothing is kept here, so the second owners need credit the first ones still hold.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process("held" + Image(1) + "\r\n" + Image(2) + "\r\n");
+        TerminalImage[] held = buffer.Images.ToArray();
+        (int Placements, long Bytes) usage = budget.Usage;
+        int retained = buffer.SixelSources.RetainedChars;
+
+        Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(3, 4)));
+
+        Assert.Equal(held, buffer.Images.ToArray());
+        Assert.All(held, image => Assert.IsType<ProbeImage>(image.ImageHandle));
+        Assert.Equal(usage, budget.Usage);
+        Assert.Equal(retained, buffer.SixelSources.RetainedChars);
+        Assert.Equal(2, decoder!.Calls);
+        Assert.Equal(0, DisposeRetired(buffer));
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_restore_refused_after_an_owner_was_kept_leaves_that_owner_with_the_placement_that_shows_it()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage held = Assert.Single(buffer.Images);
+        var owner = Assert.IsType<ProbeImage>(held.ImageHandle);
+
+        // Image 1 is kept, and then the host's decoder fails on image 2.
+        decoder!.Throw = true;
+        Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2)));
+
+        Assert.Same(held, Assert.Single(buffer.Images));
+        Assert.Same(owner, held.ImageHandle);
+        Assert.False(owner.Disposed);
+        Assert.NotNull(held.SixelSource!.Data);
+        decoder.Throw = false;
+
+        // ... and the buffer restores as usual afterwards.
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+        Assert.Same(owner, Assert.Single(buffer.Images).ImageHandle);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void Two_placements_of_one_image_each_keep_an_owner_the_oldest_taking_the_oldest()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n" + Image(1) + "\r\n"); // the same text twice: two owners, two sources
+        object[] owners = buffer.Images.Select(image => image.ImageHandle).ToArray();
+        Assert.NotSame(owners[0], owners[1]);
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 1));
+
+        Assert.Equal(owners, buffer.Images.Select(image => image.ImageHandle).ToArray());
+        Assert.Equal(2, decoder!.Calls);
+        Assert.Equal(2, budget.Usage.Placements);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_kept_owners_source_takes_its_place_in_the_snapshots_eviction_order()
+    {
+        // The destination shows image 2; the snapshot has image 1 and then image 2. Retention evicts the oldest
+        // source first, which must be image 1's although image 2's was committed long before this restore.
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(new NativeSixelBudget(), presenter: true);
+        parser.Process(Image(2) + "\r\n");
+        SixelSource kept = buffer.Images[0].SixelSource!;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2));
+
+        Assert.Same(kept, buffer.Images[1].SixelSource);
+        Assert.True(buffer.SixelSources.IsOlderForTest(buffer.Images[0].SixelSource!, kept));
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void An_owner_that_leaves_the_buffer_while_the_host_decodes_is_not_kept_and_its_placement_comes_back_without_a_raster()
+    {
+        // The host's decoder is a yield between staging and the commit. Here it clears the destination's images, so the
+        // owner staged for image 1 is retired by the time the import commits: it must not be published again.
+        var budget = new NativeSixelBudget(maxPlacements: 3);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        var owner = Assert.IsType<ProbeImage>(Assert.Single(buffer.Images).ImageHandle);
+        decoder!.DuringDecode = buffer.ClearImages;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2));
+        decoder.DuringDecode = null;
+
+        Assert.Equal(2, buffer.Images.Count);
+        TerminalImage first = buffer.Images[0];
+        Assert.NotSame(owner, first.ImageHandle);
+        Assert.IsType<SixelSource>(first.ImageHandle);           // its source and its layout, no raster
+        Assert.Equal(Source(1), first.SixelSource!.Data);
+        Assert.NotNull(first.NativeRaster);
+        Assert.IsType<ProbeImage>(buffer.Images[1].ImageHandle); // image 2 was decoded as usual
+        Assert.True(buffer.ExportState(1000).Sixels![0].SourceOnly);
+        DisposeRetired(buffer);
+        Assert.True(owner.Disposed);
+        Assert.Equal(1, budget.Usage.Placements);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_kept_owners_source_expiring_while_the_host_decodes_is_not_read_as_a_changed_snapshot()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 3);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        SixelSource source = shown.SixelSource!;
+        decoder!.DuringDecode = source.Dispose; // retention let go of it under the callback
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2)); // not refused: the snapshot did not change
+        decoder.DuringDecode = null;
+
+        Assert.Equal(2, buffer.Images.Count);
+        Assert.IsType<SixelSource>(buffer.Images[0].ImageHandle); // an owner without its source is not kept
+        Assert.Equal(Source(1), buffer.Images[0].SixelSource!.Data);
+        Assert.IsType<ProbeImage>(buffer.Images[1].ImageHandle);
+        DisposeRetired(buffer);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_snapshot_of_another_geometry_keeps_no_owner()
+    {
+        // A whole Restore resizes the destination between staging and the commit; nothing is kept across that.
+        var budget = new NativeSixelBudget(maxPlacements: 3);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        object old = Assert.Single(buffer.Images).ImageHandle;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(30, [1]));
+
+        Assert.Equal(30, buffer.Cols);
+        TerminalImage image = Assert.Single(buffer.Images);
+        Assert.NotSame(old, image.ImageHandle);
+        Assert.IsType<ProbeImage>(image.ImageHandle);
+        Assert.Equal(2, decoder!.Calls);
+        Assert.Equal(1, DisposeRetired(buffer));
+        Assert.Equal(1, budget.Usage.Placements);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_headless_destination_keeps_its_owner_too()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 1);
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(budget, presenter: false);
+        parser.Process(Image(1) + "\r\n");
+        object old = Assert.Single(buffer.Images).ImageHandle;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        Assert.Same(old, Assert.Single(buffer.Images).ImageHandle);
+        Assert.Equal(1, budget.Usage.Placements);
+        buffer.ClearImages();
+    }
+
+    private sealed class ProbeDecoder : IImageDecoder, INativeSixelDecoder
+    {
+        internal int Calls;
+        internal bool Throw;
+        internal Action? DuringDecode;
+
+        public INativeSixelImage? DecodeNativeSixel(SixelSource source, NativeSixelAllocation allocation)
+        {
+            if (Throw) throw new InvalidOperationException("unknown native resources");
+            Calls++;
+            DuringDecode?.Invoke();
+            return new ProbeImage(source, allocation);
+        }
+
+        public object? DecodeSixel(string data, out int width, out int height) { width = height = 0; return null; }
+        public object? DecodeImageBytes(byte[] data, out int width, out int height) => DecodeSixel(string.Empty, out width, out height);
+        public object? DecodeRawImage(byte[] data, int bpp, int width, int height, out int w, out int h) => DecodeSixel(string.Empty, out w, out h);
+    }
+
+    /// <summary>A renderer's owner: VT never disposes it, and its credit returns only when the host does.</summary>
+    private sealed class ProbeImage(SixelSource source, NativeSixelAllocation allocation) : INativeSixelImage
+    {
+        internal bool Disposed;
+        public SixelSource Source => source;
+        public NativeSixelAllocation Allocation => allocation;
+        public bool NeedsSource => true;
+        public bool IsMaterialized => false;
+        public NativeSixelDecodeState DecodeState => Disposed ? NativeSixelDecodeState.Disposed : NativeSixelDecodeState.Pending;
+
+        public void Dispose()
+        {
+            Disposed = true;
+            source.Dispose();
+            allocation.Owner.CompleteDisposal(allocation);
+        }
+    }
+}

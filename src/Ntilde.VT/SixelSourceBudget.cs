@@ -126,6 +126,36 @@ public sealed class SixelSourceBudget
         }
     }
 
+    /// <summary>
+    /// Moves a live, committed source to the newest end of the eviction order. A state import that keeps an owner the
+    /// destination already had calls this as it commits each placement, so the sources end in the snapshot's order
+    /// whether they were kept or newly committed.
+    /// </summary>
+    internal void MoveToNewest(SixelSource source)
+    {
+        lock (_gate)
+        {
+            if (source.Node is not { } node || node.List != _sources) return;
+            _sources.Remove(node);
+            _sources.AddLast(node);
+        }
+    }
+
+    /// <summary>Tests: whether <paramref name="first"/> would be evicted before <paramref name="second"/> (both live and committed).</summary>
+    internal bool IsOlderForTest(SixelSource first, SixelSource second)
+    {
+        lock (_gate)
+        {
+            for (LinkedListNode<SixelSource>? node = _sources.First; node is not null; node = node.Next)
+            {
+                if (ReferenceEquals(node.Value, first)) return true;
+                if (ReferenceEquals(node.Value, second)) return false;
+            }
+
+            return false;
+        }
+    }
+
     internal void Retire(SixelSource source)
     {
         lock (_gate)
