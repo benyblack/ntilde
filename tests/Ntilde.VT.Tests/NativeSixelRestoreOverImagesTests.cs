@@ -306,6 +306,31 @@ public sealed class NativeSixelRestoreOverImagesTests
         buffer.ClearImages();
     }
 
+    [Fact]
+    public void An_owner_whose_source_another_placement_also_holds_is_not_kept()
+    {
+        // The second placement lets go of the source when the import clears it. An owner kept over that would be left
+        // without its text, and the next export would fail: so it is not kept, and the image is decoded anew.
+        var budget = new NativeSixelBudget(maxPlacements: 3);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        SixelSource shared = shown.SixelSource!;
+        buffer.AddImage(new TerminalImage(shared, 0, 3, 1, 1) { IsSixelImage = true }); // its handle is the same source
+        Assert.Equal(2, buffer.Images.Count);
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        TerminalImage image = Assert.Single(buffer.Images);
+        Assert.NotSame(shown.ImageHandle, image.ImageHandle);
+        Assert.NotSame(shared, image.SixelSource);
+        Assert.Equal(Source(1), image.SixelSource!.Data);
+        Assert.Equal(2, decoder!.Calls);
+        Assert.Single(buffer.ExportState(1000).Sixels!); // the buffer exports
+        DisposeRetired(buffer);
+        buffer.ClearImages();
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
