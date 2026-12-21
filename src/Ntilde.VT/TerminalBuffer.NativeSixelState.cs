@@ -218,7 +218,8 @@ public partial class TerminalBuffer
 
     /// <summary>
     /// A VT lock held. Whether <paramref name="image"/>'s owner can go on under another placement of the same image: a
-    /// live native owner of this buffer's budget, shown by this one placement only, with its source still retained and
+    /// live native owner of this buffer's budget, shown by this one placement only, with its source still retained,
+    /// live in this buffer's source budget (a retired source has its text only until what retired it is disposed) and
     /// used by this one placement only (<paramref name="sourceUsedBy"/>): another placement that holds the same source
     /// lets go of it when the import clears it, and the kept owner would be left without its text. Not one a retained
     /// Kitty image also holds: the import releases those, which queues a handle no placement shows for disposal, and
@@ -233,7 +234,8 @@ public partial class TerminalBuffer
         source = image.SixelSource;
         data = source?.Data;
         return native is not null && source is not null && data is not null && shownBy == 1 && sourceUsedBy == 1 &&
-            ReferenceEquals(native.Source, source) && !IsRetainedKittyHandle(native) && !IsRetainedKittyHandle(source) &&
+            ReferenceEquals(native.Source, source) && SixelSources.IsLive(source) &&
+            !IsRetainedKittyHandle(native) && !IsRetainedKittyHandle(source) &&
             ReferenceEquals(native.Allocation.Owner, NativeSixelBudget) && native.Allocation.Owner.IsActive(native.Allocation) &&
             native.DecodeState is not (NativeSixelDecodeState.Failed or NativeSixelDecodeState.Disposed);
     }

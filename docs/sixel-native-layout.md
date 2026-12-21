@@ -99,8 +99,8 @@ image's owner and source and reserves and decodes nothing. That is what lets
 a buffer showing more than half the budget restore a snapshot of the images
 it shows, since its own owners stay charged until they are disposed after
 the import. An owner is kept only when one placement shows it and no retained Kitty
-image holds it, its source is still retained and held by that placement
-alone, it belongs to this buffer's
+image holds it, its source is still retained, live (not retired) and held
+by that placement alone, it belongs to this buffer's
 budget and has neither failed nor been disposed, it is an owner this
 import would itself create (a headless source owner for an import without
 a host decoder; with one, an owner that decoder confirms it would make now,

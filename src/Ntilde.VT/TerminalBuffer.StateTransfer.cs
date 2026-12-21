@@ -369,25 +369,15 @@ namespace Ntilde.VT
         private void ImportNativeSixelPlacementsNoLock(List<TerminalSixelImageState> states, List<TerminalImage> images,
             NativeSixelAdoption?[]? adoptions, Dictionary<TerminalImage, int> placementOrder, int expiredRows)
         {
-            // A kept source is already committed, and may be the oldest there is. Committing a new placement's source
-            // evicts the oldest live one once nothing retired is left, so every kept source is made newest first:
-            // what is then oldest is what no placement of this snapshot shows.
-            for (int i = 0; adoptions is not null && i < images.Count; i++)
-                if (adoptions[i] is not null && images[i].SixelSource is { } keptSource) SixelSources.MoveToNewest(keptSource);
+            bool keepsOwners = adoptions is not null && Array.Exists(adoptions, static adoption => adoption is not null);
+            if (keepsOwners) ProtectKeptSixelSources(images, adoptions!);
 
             var placed = new List<TerminalImage>(images.Count);
             for (int i = 0; i < images.Count; i++)
             {
                 var image = images[i];
                 bool kept = adoptions?[i] is not null;
-                if (kept && !image.IsAltScreenImage && expiredRows > 0)
-                {
-                    // A kept owner is a live, admitted one: when its rows expired it retires as any placement does.
-                    image.CellY -= expiredRows;
-                    if (DiscardImageBeforeOrigin(image)) { RetireImage(image); continue; }
-                }
-                else if (!kept && DiscardExpiredNativePlacement(image, expiredRows)) continue;
-
+                if (kept ? DiscardExpiredKeptPlacement(image, expiredRows) : DiscardExpiredNativePlacement(image, expiredRows)) continue;
                 if (states[i].Order is int order) placementOrder.Add(image, order);
                 if (kept) _images.Add(image); // already admitted and claimed, and its source committed, under the placement this one replaces
                 else if (!TryAddSixelPlacement(image)) throw new InvalidOperationException("Staged native placement lost its admission.");
@@ -396,9 +386,30 @@ namespace Ntilde.VT
 
             // The sources end in the snapshot's order, kept or newly committed, so retention goes on evicting the
             // oldest placement's first.
-            if (adoptions is not null && Array.Exists(adoptions, static adoption => adoption is not null))
-                foreach (TerminalImage image in placed)
-                    if (image.SixelSource is { } source) SixelSources.MoveToNewest(source);
+            if (!keepsOwners) return;
+            foreach (SixelSource source in placed.Select(static image => image.SixelSource).OfType<SixelSource>())
+                SixelSources.MoveToNewest(source);
+        }
+
+        /// <summary>
+        /// A kept source is already committed, and may be the oldest there is. Committing a new placement's source
+        /// evicts the oldest live one once nothing retired is left, so every kept source is made newest first: what
+        /// is then oldest is what no placement of this snapshot shows.
+        /// </summary>
+        private void ProtectKeptSixelSources(List<TerminalImage> images, NativeSixelAdoption?[] adoptions)
+        {
+            for (int i = 0; i < images.Count; i++)
+                if (adoptions[i] is not null && images[i].SixelSource is { } source) SixelSources.MoveToNewest(source);
+        }
+
+        /// <summary>A kept owner is a live, admitted one: when its rows expired it retires as any placement does.</summary>
+        private bool DiscardExpiredKeptPlacement(TerminalImage image, int expiredRows)
+        {
+            if (image.IsAltScreenImage || expiredRows <= 0) return false;
+            image.CellY -= expiredRows;
+            if (!DiscardImageBeforeOrigin(image)) return false;
+            RetireImage(image);
+            return true;
         }
 
         private bool DiscardExpiredNativePlacement(TerminalImage image, int expiredRows)

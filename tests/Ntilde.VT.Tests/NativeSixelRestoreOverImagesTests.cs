@@ -331,6 +331,32 @@ public sealed class NativeSixelRestoreOverImagesTests
         buffer.ClearImages();
     }
 
+    [Fact]
+    public void An_owner_whose_source_was_retired_is_not_kept_although_it_still_has_its_text()
+    {
+        // A source retired with something else that held it keeps its text until that is disposed, and loses it then.
+        // An owner kept over it would be left without its text at a later drain.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        SixelSource retired = shown.SixelSource!;
+        buffer.SixelSources.Retire(retired);
+        Assert.NotNull(retired.Data);
+        Assert.False(buffer.SixelSources.IsLive(retired));
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        TerminalImage image = Assert.Single(buffer.Images);
+        Assert.NotSame(shown.ImageHandle, image.ImageHandle);
+        Assert.NotSame(retired, image.SixelSource);
+        Assert.True(buffer.SixelSources.IsLive(image.SixelSource!));
+        Assert.Equal(2, decoder!.Calls);
+        DisposeRetired(buffer);
+        Assert.Single(buffer.ExportState(1000).Sixels!); // and it still exports after the drain
+        buffer.ClearImages();
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

@@ -141,6 +141,15 @@ public sealed class SixelSourceBudget
         }
     }
 
+    /// <summary>
+    /// Whether <paramref name="source"/> is committed here and not retired: nothing that was retired with it is waiting
+    /// to release it. A retired source can still have its text, until whatever retired it is disposed.
+    /// </summary>
+    internal bool IsLive(SixelSource source)
+    {
+        lock (_gate) return ReferenceEquals(source.Owner, this) && source.Node is { } node && node.List == _sources;
+    }
+
     /// <summary>Tests: whether <paramref name="first"/> would be evicted before <paramref name="second"/> (both live and committed).</summary>
     internal bool IsOlderForTest(SixelSource first, SixelSource second)
     {
