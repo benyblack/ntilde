@@ -369,6 +369,13 @@ namespace Ntilde.VT
         private void ImportNativeSixelPlacementsNoLock(List<TerminalSixelImageState> states, List<TerminalImage> images,
             NativeSixelAdoption?[]? adoptions, Dictionary<TerminalImage, int> placementOrder, int expiredRows)
         {
+            // A kept source is already committed, and may be the oldest there is. Committing a new placement's source
+            // evicts the oldest live one once nothing retired is left, so every kept source is made newest first:
+            // what is then oldest is what no placement of this snapshot shows.
+            for (int i = 0; adoptions is not null && i < images.Count; i++)
+                if (adoptions[i] is not null && images[i].SixelSource is { } keptSource) SixelSources.MoveToNewest(keptSource);
+
+            var placed = new List<TerminalImage>(images.Count);
             for (int i = 0; i < images.Count; i++)
             {
                 var image = images[i];
@@ -382,18 +389,16 @@ namespace Ntilde.VT
                 else if (!kept && DiscardExpiredNativePlacement(image, expiredRows)) continue;
 
                 if (states[i].Order is int order) placementOrder.Add(image, order);
-                if (kept)
-                {
-                    // Already admitted, claimed and its source committed, under the placement this one replaces. Its
-                    // source takes its place in the snapshot's order among the sources committed around it, so
-                    // retention goes on evicting the oldest placement's first.
-                    _images.Add(image);
-                    if (image.SixelSource is { } source) SixelSources.MoveToNewest(source);
-                    continue;
-                }
-
-                if (!TryAddSixelPlacement(image)) throw new InvalidOperationException("Staged native placement lost its admission.");
+                if (kept) _images.Add(image); // already admitted and claimed, and its source committed, under the placement this one replaces
+                else if (!TryAddSixelPlacement(image)) throw new InvalidOperationException("Staged native placement lost its admission.");
+                placed.Add(image);
             }
+
+            // The sources end in the snapshot's order, kept or newly committed, so retention goes on evicting the
+            // oldest placement's first.
+            if (adoptions is not null && Array.Exists(adoptions, static adoption => adoption is not null))
+                foreach (TerminalImage image in placed)
+                    if (image.SixelSource is { } source) SixelSources.MoveToNewest(source);
         }
 
         private bool DiscardExpiredNativePlacement(TerminalImage image, int expiredRows)

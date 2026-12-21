@@ -115,7 +115,7 @@ public partial class TerminalBuffer
             // decodes nothing. Matched in placement order: of several placements of one image, the oldest takes the
             // oldest owner. An image the destination does not show is reserved as before, and refused as before when
             // the owners still charged leave it no credit.
-            adoptable = StageAdoptableNativeSixels(snapshot, states, headless: decoder is null);
+            adoptable = StageAdoptableNativeSixels(snapshot, states, decoder);
             for (int i = 0; i < states.Count; i++)
             {
                 TerminalSixelImageState state = states[i];
@@ -155,22 +155,25 @@ public partial class TerminalBuffer
 
     /// <summary>
     /// The destination's live native owners an import may keep, by source text and in placement order, each with a
-    /// spare provisional source; null when there are none. Read lock only, before any host callback. An owner
-    /// qualifies when exactly one placement shows it, its source is still retained, its raster is the one that text
-    /// measures to, and it has neither failed nor been disposed. Only for a snapshot of this buffer's own geometry: a
-    /// whole Restore resizes the destination between staging and commit otherwise, and what a resize does to the
-    /// placements staged here is not this import's to predict. And only an owner of the kind this import would create:
-    /// a headless source owner can never show pixels, so an import with a host decoder does not keep one (and the
-    /// other way round), or an image that a decode would have made visible would stay blank.
+    /// spare provisional source; null when there are none. An owner qualifies when exactly one placement shows it, its
+    /// source is still retained, its raster is the one that text measures to, and it has neither failed nor been
+    /// disposed. Only for a snapshot of this buffer's own geometry: a whole Restore resizes the destination between
+    /// staging and commit otherwise, and what a resize does to the placements staged here is not this import's to
+    /// predict. And only an owner this import would itself create: without a host decoder that is a headless source
+    /// owner, and with one it is an owner that decoder says it would make now
+    /// (<see cref="INativeSixelDecoder.AcceptsExistingNativeSixel"/>), so keeping one can neither leave an image blank that
+    /// a decode would have shown nor pass a limit a decode would have refused. The buffer is read under its read lock;
+    /// the decoder is asked afterwards, outside it, as every host callback is.
     /// </summary>
-    private Dictionary<string, Queue<NativeSixelAdoption>>? StageAdoptableNativeSixels(TerminalStateSnapshot snapshot, List<TerminalSixelImageState> states, bool headless)
+    private Dictionary<string, Queue<NativeSixelAdoption>>? StageAdoptableNativeSixels(TerminalStateSnapshot snapshot, List<TerminalSixelImageState> states, IImageDecoder? decoder)
     {
+        if (decoder is not (null or INativeSixelDecoder)) return null; // a decoder that cannot own a bounded raster gets none
         var wanted = new Dictionary<string, SixelRasterIntent>(StringComparer.Ordinal);
         foreach (var state in states)
             if (!state.SourceOnly && state.NativeRaster is { } intent) wanted.TryAdd(state.Source, intent);
         if (wanted.Count == 0) return null;
 
-        Dictionary<string, Queue<NativeSixelAdoption>>? adoptable = null;
+        var candidates = new List<(INativeSixelImage Native, SixelSource Source, string Data)>();
         Lock.EnterReadLock();
         try
         {
@@ -181,15 +184,23 @@ public partial class TerminalBuffer
             foreach (TerminalImage image in _images)
             {
                 if (!IsAdoptableNativeSixel(image, shownBy[image.ImageHandle], out INativeSixelImage? native, out SixelSource? source, out string? data) ||
-                    native is NativeSixelSourceOwner != headless ||
+                    native is NativeSixelSourceOwner != decoder is null ||
                     !wanted.TryGetValue(data, out SixelRasterIntent? intent) ||
                     native.Allocation.Width != intent.CanvasWidth || native.Allocation.Height != intent.CanvasHeight) continue;
-                adoptable ??= new(StringComparer.Ordinal);
-                if (!adoptable.TryGetValue(data, out var queue)) adoptable[data] = queue = new();
-                queue.Enqueue(new NativeSixelAdoption(native, source, data, SixelSources.CreateProvisional(data)));
+                candidates.Add((native, source, data));
             }
         }
         finally { Lock.ExitReadLock(); }
+
+        Dictionary<string, Queue<NativeSixelAdoption>>? adoptable = null;
+        foreach ((INativeSixelImage native, SixelSource source, string data) in candidates)
+        {
+            if (decoder is INativeSixelDecoder host && !host.AcceptsExistingNativeSixel(native)) continue;
+            adoptable ??= new(StringComparer.Ordinal);
+            if (!adoptable.TryGetValue(data, out var queue)) adoptable[data] = queue = new();
+            queue.Enqueue(new NativeSixelAdoption(native, source, data, SixelSources.CreateProvisional(data)));
+        }
+
         return adoptable;
     }
 

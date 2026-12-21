@@ -100,14 +100,16 @@ a buffer showing more than half the budget restore a snapshot of the images
 it shows, since its own owners stay charged until they are disposed after
 the import. An owner is kept only when one placement shows it and no retained Kitty
 image holds it, its source is still retained, it belongs to this buffer's
-budget and has neither failed nor been disposed, it is of the kind this
-import would create (a headless source owner for an import without a host
-decoder, a decoder's owner with one), the snapshot has the destination's
-geometry, and all of that still holds at the commit, after the host's
-decoder has run; an owner
+budget and has neither failed nor been disposed, it is an owner this
+import would itself create (a headless source owner for an import without
+a host decoder; with one, an owner that decoder confirms it would make now,
+`AcceptsExistingNativeSixel`, asked outside VT locks), the snapshot has the
+destination's geometry, and what the buffer can check still holds at the
+commit, after the host's decoder has run; an owner
 that no longer qualifies then is not kept, and its placement is restored
-with its source and layout and no raster. Kept sources take their place in
-the snapshot's order for eviction.
+with its source and layout and no raster. Kept sources are made newest
+before any new source is committed, so a new one never evicts them, and all
+sources end in the snapshot's order for eviction.
 If the rest of the set does not fit its respective limits, import refuses
 before changing the destination. Direct native buffer import
 requires matching geometry; whole Restore stages first, then resizes.

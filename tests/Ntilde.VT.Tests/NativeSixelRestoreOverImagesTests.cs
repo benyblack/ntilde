@@ -279,6 +279,79 @@ public sealed class NativeSixelRestoreOverImagesTests
         buffer.ClearImages();
     }
 
+    [Fact]
+    public void A_kept_source_is_not_what_a_new_placements_source_evicts()
+    {
+        // Retention holds two sources: the shown image's, the oldest, and one that no placement of the snapshot shows.
+        // The snapshot has a new image first and the shown one second. Committing the new image's source must evict
+        // the other one, not the source of the owner that is being kept.
+        var buffer = TerminalBuffer.CreateNativeSixelTestBuffer(20, 6, new NativeSixelBudget(), Cell, new SixelSourceBudget(maxSources: 2));
+        var decoder = new ProbeDecoder();
+        var parser = new AnsiParser(buffer, forceConPtyFiltering: false) { ImageDecoder = decoder, RetainSixelSources = true };
+        parser.Process(Image(2) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        SixelSource kept = shown.SixelSource!;
+        SixelSource other = buffer.SixelSources.Retain("q@");
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2));
+
+        Assert.Equal(2, buffer.Images.Count);
+        Assert.Same(shown.ImageHandle, buffer.Images[1].ImageHandle);
+        Assert.Same(kept, buffer.Images[1].SixelSource);
+        Assert.Equal(Source(2), kept.Data);                // still retained
+        Assert.Null(other.Data);                           // this is the one that went
+        Assert.Equal(Source(1), buffer.Images[0].SixelSource!.Data);
+        Assert.True(buffer.SixelSources.IsOlderForTest(buffer.Images[0].SixelSource!, kept));
+        Assert.Equal(2, buffer.ExportState(1000).Sixels!.Count); // and the buffer exports
+        buffer.ClearImages();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void An_owner_the_decoder_would_not_make_now_is_not_kept(int maxPlacements)
+    {
+        // The host's limits can change after an image was decoded. An owner it would refuse to make now is not kept:
+        // the image goes through the decoder as it would over an empty buffer, with the same outcome.
+        var budget = new NativeSixelBudget(maxPlacements: maxPlacements);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        decoder!.AcceptExisting = false;
+
+        if (maxPlacements == 1)
+        {
+            // No credit for a second owner while the first is charged: refused, with no effect.
+            Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1)));
+            Assert.Same(shown, Assert.Single(buffer.Images));
+            Assert.Equal(1, decoder.Calls);
+        }
+        else
+        {
+            TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+            Assert.NotSame(shown.ImageHandle, Assert.Single(buffer.Images).ImageHandle);
+            Assert.Equal(2, decoder.Calls);
+            DisposeRetired(buffer);
+        }
+
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_decoder_that_cannot_own_a_bounded_raster_keeps_no_owner_and_is_refused_as_before()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        parser.ImageDecoder = new UnboundedDecoder();
+
+        Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1)));
+
+        Assert.Same(shown, Assert.Single(buffer.Images));
+        buffer.ClearImages();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -354,6 +427,9 @@ public sealed class NativeSixelRestoreOverImagesTests
         internal Action? DuringDecode;
         internal object? KittyHandle;
         internal int KittyDecodes;
+        internal bool AcceptExisting = true;
+
+        public bool AcceptsExistingNativeSixel(INativeSixelImage existing) => AcceptExisting && existing is ProbeImage;
 
         public INativeSixelImage? DecodeNativeSixel(SixelSource source, NativeSixelAllocation allocation)
         {
@@ -372,6 +448,14 @@ public sealed class NativeSixelRestoreOverImagesTests
             if (KittyHandle is not null) KittyDecodes++;
             return KittyHandle;
         }
+    }
+
+    /// <summary>A host decoder without the native contract: an import that needs a raster from it is refused.</summary>
+    private sealed class UnboundedDecoder : IImageDecoder
+    {
+        public object? DecodeSixel(string data, out int width, out int height) { width = height = 0; return null; }
+        public object? DecodeImageBytes(byte[] data, out int width, out int height) => DecodeSixel(string.Empty, out width, out height);
+        public object? DecodeRawImage(byte[] data, int bpp, int width, int height, out int w, out int h) => DecodeSixel(string.Empty, out w, out h);
     }
 
     /// <summary>A renderer's owner: VT never disposes it, and its credit returns only when the host does.</summary>
