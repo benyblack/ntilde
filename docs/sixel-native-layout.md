@@ -98,10 +98,13 @@ except a placement whose image the destination already shows: it keeps that
 image's owner and source and reserves and decodes nothing. That is what lets
 a buffer showing more than half the budget restore a snapshot of the images
 it shows, since its own owners stay charged until they are disposed after
-the import. An owner is kept only when one placement shows it, its source is
-still retained, it belongs to this buffer's budget and has neither failed
-nor been disposed, the snapshot has the destination's geometry, and all of
-that still holds at the commit, after the host's decoder has run; an owner
+the import. An owner is kept only when one placement shows it and no retained Kitty
+image holds it, its source is still retained, it belongs to this buffer's
+budget and has neither failed nor been disposed, it is of the kind this
+import would create (a headless source owner for an import without a host
+decoder, a decoder's owner with one), the snapshot has the destination's
+geometry, and all of that still holds at the commit, after the host's
+decoder has run; an owner
 that no longer qualifies then is not kept, and its placement is restored
 with its source and layout and no raster. Kept sources take their place in
 the snapshot's order for eviction.

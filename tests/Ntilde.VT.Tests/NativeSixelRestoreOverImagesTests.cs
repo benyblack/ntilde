@@ -279,6 +279,59 @@ public sealed class NativeSixelRestoreOverImagesTests
         buffer.ClearImages();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_owner_of_the_other_kind_is_not_kept(bool populatedHeadless)
+    {
+        // A headless source owner never shows pixels. A buffer filled without a decoder and restored with one must come
+        // back with owners the decoder made, or its images would stay blank; and the other way round.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, _) = NewTarget(budget, presenter: !populatedHeadless);
+        parser.Process(Image(1) + "\r\n");
+        object old = Assert.Single(buffer.Images).ImageHandle;
+        Assert.Equal(populatedHeadless, old is not ProbeImage);
+
+        var decoder = populatedHeadless ? new ProbeDecoder() : null;
+        parser.ImageDecoder = decoder;
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        object now = Assert.Single(buffer.Images).ImageHandle;
+        Assert.NotSame(old, now);
+        Assert.Equal(populatedHeadless, now is ProbeImage);
+        Assert.Equal(populatedHeadless ? 1 : 0, decoder?.Calls ?? 0);
+        DisposeRetired(buffer);
+        Assert.Equal(1, budget.Usage.Placements);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void An_owner_a_retained_Kitty_image_also_holds_is_not_kept()
+    {
+        // A host decoder may hand out one handle for two protocols. The import releases the retained Kitty images, which
+        // queues a handle no placement shows for disposal: an owner kept under its new placement must not be in that queue.
+        var budget = new NativeSixelBudget(maxPlacements: 3); // the shared handle's two holders, and the owner the restore reserves
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.AllowNonSixelImages = true;
+        parser.AllowNativeKittyGraphics = true;
+        parser.Process(Image(1) + "\r\n");
+        var shared = Assert.IsType<ProbeImage>(Assert.Single(buffer.Images).ImageHandle);
+        decoder!.KittyHandle = shared;
+        parser.Process("\x1b_Ga=t,i=7,f=24,s=1,v=1;AAAA\x1b\\"); // transmit only: retained, shown by no placement
+        Assert.Equal(1, decoder.KittyDecodes);
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        TerminalImage image = Assert.Single(buffer.Images);
+        Assert.NotSame(shared, image.ImageHandle);          // reserved and decoded anew
+        Assert.IsType<ProbeImage>(image.ImageHandle);
+        Assert.Equal(2, decoder.Calls);
+        DisposeRetired(buffer);
+        Assert.False(((ProbeImage)image.ImageHandle).Disposed); // the image the buffer shows was not what the drain disposed
+        Assert.NotNull(image.SixelSource!.Data);
+        buffer.ClearImages();
+    }
+
     [Fact]
     public void A_headless_destination_keeps_its_owner_too()
     {
@@ -299,6 +352,8 @@ public sealed class NativeSixelRestoreOverImagesTests
         internal int Calls;
         internal bool Throw;
         internal Action? DuringDecode;
+        internal object? KittyHandle;
+        internal int KittyDecodes;
 
         public INativeSixelImage? DecodeNativeSixel(SixelSource source, NativeSixelAllocation allocation)
         {
@@ -310,7 +365,13 @@ public sealed class NativeSixelRestoreOverImagesTests
 
         public object? DecodeSixel(string data, out int width, out int height) { width = height = 0; return null; }
         public object? DecodeImageBytes(byte[] data, out int width, out int height) => DecodeSixel(string.Empty, out width, out height);
-        public object? DecodeRawImage(byte[] data, int bpp, int width, int height, out int w, out int h) => DecodeSixel(string.Empty, out w, out h);
+        public object? DecodeRawImage(byte[] data, int bpp, int width, int height, out int w, out int h)
+        {
+            w = width;
+            h = height;
+            if (KittyHandle is not null) KittyDecodes++;
+            return KittyHandle;
+        }
     }
 
     /// <summary>A renderer's owner: VT never disposes it, and its credit returns only when the host does.</summary>
