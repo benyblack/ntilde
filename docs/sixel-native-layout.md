@@ -105,7 +105,9 @@ queued for or handed to disposal (directly or through a wrapper), it belongs to 
 budget and has neither failed nor been disposed, it is an owner this
 import would itself create (a headless source owner for an import without
 a host decoder; with one, an owner that decoder confirms it would make now,
-`AcceptsExistingNativeSixel`, asked outside VT locks), the snapshot has the
+`AcceptsExistingNativeSixel`, asked outside VT locks and inside a snapshot
+session, so an owner retired meanwhile is not disposed before the last
+answer), the snapshot has the
 destination's geometry, and what the buffer can check still holds at the
 commit, after the host's decoder has run; an owner
 that no longer qualifies then is not kept, and its placement is restored

@@ -116,7 +116,7 @@ public partial class TerminalBuffer
         lock (_imageHandleGate)
         {
             seen = _imageHandleLifetimes.TryGetValue(handle, out _);
-            if (!seen) _imageHandleLifetimes.Add(handle, new ImageHandleLifetime { HandedOff = true });
+            if (!seen) _imageHandleLifetimes.Add(handle, new ImageHandleLifetime { HandedOff = true, RetiredSource = TryHandleSixelSource(handle) });
         }
         if (seen) RetireUnstoredKittyHandle(handle);
         else (handle as IDisposable)?.Dispose();
@@ -143,7 +143,7 @@ public partial class TerminalBuffer
     /// </summary>
     private void EnqueueImageRetirement(object handle, ImageHandleLifetime lifetime, bool disposeImmediately)
     {
-        if (!lifetime.HandedOff) lifetime.RetiredSource = HandleSixelSource(handle); // still VT's to read: a retry's handle is not
+        if (!lifetime.HandedOff) lifetime.RetiredSource = TryHandleSixelSource(handle); // still VT's to read: a retry's handle is not
         lifetime.Pending = true;
         lifetime.RetirementToken = unchecked(lifetime.RetirementToken + 1);
         if (lifetime.RetirementToken == 0) lifetime.RetirementToken++;

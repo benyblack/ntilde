@@ -517,6 +517,97 @@ public sealed class NativeSixelRestoreOverImagesTests
     }
 
     [Fact]
+    public void An_owner_retired_while_the_decoder_is_asked_is_not_disposed_before_the_last_answer()
+    {
+        // The decoder is asked outside VT locks, so the buffer can change under it: here the first answer clears the
+        // images and drains what was retired. The owners still to be asked about must not be disposed meanwhile.
+        var budget = new NativeSixelBudget(maxPlacements: 4);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n" + Image(2) + "\r\n");
+        ProbeImage[] owners = buffer.Images.Select(image => (ProbeImage)image.ImageHandle).ToArray();
+        TerminalStateSnapshot snapshot = SnapshotOf(1, 2);
+        int asked = 0, drainedWhileAsked = 0;
+        bool askedAboutADisposedOwner = false;
+        decoder!.DuringAccept = existing =>
+        {
+            askedAboutADisposedOwner |= ((ProbeImage)existing).Disposed;
+            if (asked++ > 0) return;
+            buffer.ClearImages();
+            drainedWhileAsked = DisposeRetired(buffer);
+        };
+
+        TerminalStateTransfer.Restore(buffer, parser, snapshot);
+
+        Assert.Equal(2, asked);
+        Assert.Equal(0, drainedWhileAsked);
+        Assert.False(askedAboutADisposedOwner);
+        // Neither owner is in the buffer any more, so neither is kept: both placements come back with their sources.
+        Assert.Equal(2, buffer.Images.Count);
+        Assert.All(buffer.Images, image => Assert.DoesNotContain(image.ImageHandle, owners));
+        Assert.Equal(2, DisposeRetired(buffer)); // and the owners go once the asking is over
+        Assert.All(owners, owner => Assert.True(owner.Disposed));
+        Assert.Equal(2, buffer.ExportState(1000).Sixels!.Count);
+        buffer.ClearImages();
+    }
+
+    [Fact]
+    public void A_staged_owner_whose_disposal_fails_part_way_is_still_queued_for_a_retry()
+    {
+        // A refused import disposes what it staged. An owner whose disposal throws is queued for a retry with its
+        // charge, and the refusal reported stays the original one, even if that owner no longer answers for its source.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        decoder!.FailDisposal = true;
+        decoder.DuringDecode = () =>
+        {
+            if (decoder.Calls == 2) throw new InvalidOperationException("the second decode");
+        };
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1, 2)));
+
+        Assert.Equal("the second decode", refusal.Message);
+        Assert.Empty(buffer.Images);
+        var retired = new List<object>();
+        buffer.DrainRetiredImageHandles(retired, long.MaxValue);
+        var queued = Assert.IsType<ProbeImage>(Assert.Single(retired));
+        Assert.Throws<ObjectDisposedException>(() => queued.Source);
+        Assert.Equal(2, budget.Usage.Placements); // still charged until its disposal completes
+        queued.FailDisposal = false;
+        queued.Dispose();
+        Assert.Equal(1, budget.Usage.Placements); // what is left is the failed decode's, kept because what it owns is unknown
+    }
+
+    [Fact]
+    public void An_owner_whose_source_a_rejected_handle_is_releasing_is_not_kept()
+    {
+        // A decoded Kitty image of another size than its header is released at once, not at a drain. If the decoder
+        // made it a wrapper around a shown SIXEL image's source, that source goes when the release completes.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.AllowNonSixelImages = true;
+        parser.AllowNativeKittyGraphics = true;
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        var rejected = new SourceWrapper(shown.SixelSource!) { HoldRelease = true };
+        decoder!.KittyHandle = rejected;
+        decoder.KittySizeOffset = 1;
+        parser.Process("\x1b_Ga=T,i=7,f=24,s=1,v=1;AAAA\x1b\\");
+        Assert.True(rejected.Disposed);            // handed to its disposer, which has not finished
+        Assert.NotNull(shown.SixelSource!.Data);
+        decoder.KittyHandle = null;
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        TerminalImage image = Assert.Single(buffer.Images, candidate => candidate.IsSixelImage);
+        Assert.NotSame(shown.ImageHandle, image.ImageHandle);
+        Assert.NotSame(shown.SixelSource, image.SixelSource);
+        rejected.Release();
+        DisposeRetired(buffer);
+        Assert.Single(buffer.ExportState(1000).Sixels!); // and it still exports once the release has completed
+        buffer.ClearImages();
+    }
+
+    [Fact]
     public void A_headless_destination_keeps_its_owner_too()
     {
         var budget = new NativeSixelBudget(maxPlacements: 1);
@@ -539,22 +630,29 @@ public sealed class NativeSixelRestoreOverImagesTests
         internal object? KittyHandle;
         internal int KittyDecodes;
         internal bool AcceptExisting = true;
+        internal Action<INativeSixelImage>? DuringAccept;
+        internal bool FailDisposal;
+        internal int KittySizeOffset;
 
-        public bool AcceptsExistingNativeSixel(INativeSixelImage existing) => AcceptExisting && existing is ProbeImage;
+        public bool AcceptsExistingNativeSixel(INativeSixelImage existing)
+        {
+            DuringAccept?.Invoke(existing);
+            return AcceptExisting && existing is ProbeImage;
+        }
 
         public INativeSixelImage? DecodeNativeSixel(SixelSource source, NativeSixelAllocation allocation)
         {
             if (Throw) throw new InvalidOperationException("unknown native resources");
             Calls++;
             DuringDecode?.Invoke();
-            return new ProbeImage(source, allocation);
+            return new ProbeImage(source, allocation) { FailDisposal = FailDisposal };
         }
 
         public object? DecodeSixel(string data, out int width, out int height) { width = height = 0; return null; }
         public object? DecodeImageBytes(byte[] data, out int width, out int height) => DecodeSixel(string.Empty, out width, out height);
         public object? DecodeRawImage(byte[] data, int bpp, int width, int height, out int w, out int h)
         {
-            w = width;
+            w = width + KittySizeOffset;
             h = height;
             if (KittyHandle is not null) KittyDecodes++;
             return KittyHandle;
@@ -565,14 +663,19 @@ public sealed class NativeSixelRestoreOverImagesTests
     private sealed class SourceWrapper(SixelSource source) : IDeferredSixelImage, IDisposable
     {
         private bool _disposed;
+        /// <summary>Dispose only starts the release; <see cref="Release"/> completes it, as a host's own queue would.</summary>
+        internal bool HoldRelease { get; init; }
+        internal bool Disposed => _disposed;
         public bool IsMaterialized => false;
         public bool NeedsSource => true;
         public SixelSource Source => _disposed ? throw new ObjectDisposedException(nameof(SourceWrapper)) : source;
         public void Dispose()
         {
             _disposed = true;
-            source.Dispose();
+            if (!HoldRelease) source.Dispose();
         }
+
+        internal void Release() => source.Dispose();
     }
 
     /// <summary>A host decoder without the native contract: an import that needs a raster from it is refused.</summary>
@@ -587,7 +690,10 @@ public sealed class NativeSixelRestoreOverImagesTests
     private sealed class ProbeImage(SixelSource source, NativeSixelAllocation allocation) : INativeSixelImage
     {
         internal bool Disposed;
-        public SixelSource Source => source;
+        /// <summary>Disposal throws after it has made the owner unreadable, and before its credit is returned.</summary>
+        internal bool FailDisposal;
+        private bool _unreadable;
+        public SixelSource Source => _unreadable ? throw new ObjectDisposedException(nameof(ProbeImage)) : source;
         public NativeSixelAllocation Allocation => allocation;
         public bool NeedsSource => true;
         public bool IsMaterialized => false;
@@ -595,6 +701,12 @@ public sealed class NativeSixelRestoreOverImagesTests
 
         public void Dispose()
         {
+            if (FailDisposal)
+            {
+                _unreadable = true;
+                throw new InvalidOperationException("the owner's disposal failed part-way");
+            }
+
             Disposed = true;
             source.Dispose();
             allocation.Owner.CompleteDisposal(allocation);

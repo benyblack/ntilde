@@ -163,7 +163,9 @@ public partial class TerminalBuffer
     /// owner, and with one it is an owner that decoder says it would make now
     /// (<see cref="INativeSixelDecoder.AcceptsExistingNativeSixel"/>), so keeping one can neither leave an image blank that
     /// a decode would have shown nor pass a limit a decode would have refused. The buffer is read under its read lock;
-    /// the decoder is asked afterwards, outside it, as every host callback is.
+    /// the decoder is asked afterwards, outside it, as every host callback is, and inside a snapshot session begun
+    /// before the read: an owner that is retired while the decoder is being asked is not handed to its disposer
+    /// until the last answer is in, so the decoder is never shown a disposed owner.
     /// </summary>
     private Dictionary<string, Queue<NativeSixelAdoption>>? StageAdoptableNativeSixels(TerminalStateSnapshot snapshot, List<TerminalSixelImageState> states, IImageDecoder? decoder)
     {
@@ -173,19 +175,31 @@ public partial class TerminalBuffer
             if (!state.SourceOnly && state.NativeRaster is { } intent) wanted.TryAdd(state.Source, intent);
         if (wanted.Count == 0) return null;
 
-        List<(INativeSixelImage Native, SixelSource Source, string Data)> candidates;
+        if (decoder is not INativeSixelDecoder host) return QueueAdoptions(CollectAdoptionCandidates(snapshot, wanted, headless: true), host: null);
+        int session = BeginSnapshotSession();
+        try { return QueueAdoptions(CollectAdoptionCandidates(snapshot, wanted, headless: false), host); }
+        finally { EndSnapshotSession(session); }
+    }
+
+    private List<(INativeSixelImage Native, SixelSource Source, string Data)> CollectAdoptionCandidates(
+        TerminalStateSnapshot snapshot, Dictionary<string, SixelRasterIntent> wanted, bool headless)
+    {
         Lock.EnterReadLock();
         try
         {
-            if (snapshot.Cols != Cols || snapshot.Rows != Rows) return null;
-            candidates = CollectAdoptionCandidatesNoLock(wanted, headless: decoder is null);
+            return snapshot.Cols == Cols && snapshot.Rows == Rows ? CollectAdoptionCandidatesNoLock(wanted, headless) : [];
         }
         finally { Lock.ExitReadLock(); }
+    }
 
+    /// <summary>No VT lock held. Asks <paramref name="host"/>, when there is one, about each candidate and queues the accepted ones with their spares.</summary>
+    private Dictionary<string, Queue<NativeSixelAdoption>>? QueueAdoptions(
+        List<(INativeSixelImage Native, SixelSource Source, string Data)> candidates, INativeSixelDecoder? host)
+    {
         Dictionary<string, Queue<NativeSixelAdoption>>? adoptable = null;
         foreach ((INativeSixelImage native, SixelSource source, string data) in candidates)
         {
-            if (decoder is INativeSixelDecoder host && !host.AcceptsExistingNativeSixel(native)) continue;
+            if (host is not null && !host.AcceptsExistingNativeSixel(native)) continue;
             adoptable ??= new(StringComparer.Ordinal);
             if (!adoptable.TryGetValue(data, out var queue)) adoptable[data] = queue = new();
             queue.Enqueue(new NativeSixelAdoption(native, source, data, SixelSources.CreateProvisional(data)));
@@ -300,6 +314,21 @@ public partial class TerminalBuffer
     /// <summary>The SIXEL source a live handle is or wraps. Not for a handle that was handed to its disposer.</summary>
     private static SixelSource? HandleSixelSource(object? handle) =>
         handle as SixelSource ?? (handle as IDeferredSixelImage)?.Source ?? (handle as INativeSixelImage)?.Source;
+
+    /// <summary>
+    /// <see cref="HandleSixelSource"/> for a handle on its way out, which must be queued whatever it answers: one whose
+    /// own disposal failed part-way may refuse the read, and that must neither replace the failure being reported
+    /// nor keep the handle out of the retry queue.
+    /// </summary>
+    private static SixelSource? TryHandleSixelSource(object handle)
+    {
+        try { return HandleSixelSource(handle); }
+        catch (Exception ex)
+        {
+            TerminalLogger.Debug($"[SIXEL] A retiring image handle did not give its source: {ex.GetType().Name}.");
+            return null;
+        }
+    }
 
     /// <summary>
     /// Write lock held, before the destination's placements are cleared: takes the placements whose owners the staged
