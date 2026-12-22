@@ -369,8 +369,7 @@ namespace Ntilde.VT
         private void ImportNativeSixelPlacementsNoLock(List<TerminalSixelImageState> states, List<TerminalImage> images,
             NativeSixelAdoption?[]? adoptions, Dictionary<TerminalImage, int> placementOrder, int expiredRows)
         {
-            bool keepsOwners = adoptions is not null && Array.Exists(adoptions, static adoption => adoption is not null);
-            if (keepsOwners) ProtectKeptSixelSources(images, adoptions!);
+            bool keepsOwners = ProtectKeptSixelSources(images, adoptions);
 
             var placed = new List<TerminalImage>(images.Count);
             for (int i = 0; i < images.Count; i++)
@@ -394,12 +393,20 @@ namespace Ntilde.VT
         /// <summary>
         /// A kept source is already committed, and may be the oldest there is. Committing a new placement's source
         /// evicts the oldest live one once nothing retired is left, so every kept source is made newest first: what
-        /// is then oldest is what no placement of this snapshot shows.
+        /// is then oldest is what no placement of this snapshot shows. Returns whether the import keeps any owner.
         /// </summary>
-        private void ProtectKeptSixelSources(List<TerminalImage> images, NativeSixelAdoption?[] adoptions)
+        private bool ProtectKeptSixelSources(List<TerminalImage> images, NativeSixelAdoption?[]? adoptions)
         {
+            if (adoptions is null) return false;
+            bool any = false;
             for (int i = 0; i < images.Count; i++)
-                if (adoptions[i] is not null && images[i].SixelSource is { } source) SixelSources.MoveToNewest(source);
+            {
+                if (adoptions[i] is null) continue;
+                any = true;
+                if (images[i].SixelSource is { } source) SixelSources.MoveToNewest(source);
+            }
+
+            return any;
         }
 
         /// <summary>A kept owner is a live, admitted one: when its rows expired it retires as any placement does.</summary>

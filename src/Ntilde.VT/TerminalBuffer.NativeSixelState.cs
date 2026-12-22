@@ -173,28 +173,12 @@ public partial class TerminalBuffer
             if (!state.SourceOnly && state.NativeRaster is { } intent) wanted.TryAdd(state.Source, intent);
         if (wanted.Count == 0) return null;
 
-        var candidates = new List<(INativeSixelImage Native, SixelSource Source, string Data)>();
+        List<(INativeSixelImage Native, SixelSource Source, string Data)> candidates;
         Lock.EnterReadLock();
         try
         {
             if (snapshot.Cols != Cols || snapshot.Rows != Rows) return null;
-            var shownBy = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
-            var sourceUsedBy = new Dictionary<SixelSource, int>(ReferenceEqualityComparer.Instance);
-            foreach (TerminalImage image in _images)
-            {
-                shownBy[image.ImageHandle] = shownBy.GetValueOrDefault(image.ImageHandle) + 1;
-                if (PlacementSixelSource(image) is { } used) sourceUsedBy[used] = sourceUsedBy.GetValueOrDefault(used) + 1;
-            }
-
-            foreach (TerminalImage image in _images)
-            {
-                if (!IsAdoptableNativeSixel(image, shownBy[image.ImageHandle], image.SixelSource is { } own ? sourceUsedBy.GetValueOrDefault(own) : 0,
-                        out INativeSixelImage? native, out SixelSource? source, out string? data) ||
-                    native is NativeSixelSourceOwner != decoder is null ||
-                    !wanted.TryGetValue(data, out SixelRasterIntent? intent) ||
-                    native.Allocation.Width != intent.CanvasWidth || native.Allocation.Height != intent.CanvasHeight) continue;
-                candidates.Add((native, source, data));
-            }
+            candidates = CollectAdoptionCandidatesNoLock(wanted, headless: decoder is null);
         }
         finally { Lock.ExitReadLock(); }
 
@@ -211,6 +195,39 @@ public partial class TerminalBuffer
     }
 
     /// <summary>
+    /// A VT lock held. The placements whose owners pass <see cref="IsAdoptableNativeSixel"/>, are of the kind this
+    /// import creates (<paramref name="headless"/>: a source owner, else a decoder's) and hold the raster a wanted
+    /// source's intent asks for.
+    /// </summary>
+    private List<(INativeSixelImage Native, SixelSource Source, string Data)> CollectAdoptionCandidatesNoLock(
+        Dictionary<string, SixelRasterIntent> wanted, bool headless)
+    {
+        var shownBy = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+        var sourceUsedBy = new Dictionary<SixelSource, int>(ReferenceEqualityComparer.Instance);
+        foreach (TerminalImage image in _images)
+        {
+            shownBy[image.ImageHandle] = shownBy.GetValueOrDefault(image.ImageHandle) + 1;
+            if (PlacementSixelSource(image) is { } used) sourceUsedBy[used] = sourceUsedBy.GetValueOrDefault(used) + 1;
+        }
+
+        HashSet<object> heldElsewhere = ImageObjectsHeldElsewhereNoLock();
+        var candidates = new List<(INativeSixelImage Native, SixelSource Source, string Data)>();
+        foreach (TerminalImage image in _images)
+        {
+            int usedBy = image.SixelSource is { } own ? sourceUsedBy.GetValueOrDefault(own) : 0;
+            if (IsAdoptableNativeSixel(image, shownBy[image.ImageHandle], usedBy, heldElsewhere, out INativeSixelImage? native, out SixelSource? source, out string? data) &&
+                native is NativeSixelSourceOwner == headless && HoldsWantedRaster(native, data, wanted))
+                candidates.Add((native, source, data));
+        }
+
+        return candidates;
+    }
+
+    private static bool HoldsWantedRaster(INativeSixelImage native, string data, Dictionary<string, SixelRasterIntent> wanted) =>
+        wanted.TryGetValue(data, out SixelRasterIntent? intent) &&
+        native.Allocation.Width == intent.CanvasWidth && native.Allocation.Height == intent.CanvasHeight;
+
+    /// <summary>
     /// The source a placement holds, and lets go of when it is retired: its own, or the one its handle is or wraps.
     /// </summary>
     private static SixelSource? PlacementSixelSource(TerminalImage image) =>
@@ -221,11 +238,12 @@ public partial class TerminalBuffer
     /// live native owner of this buffer's budget, shown by this one placement only, with its source still retained,
     /// live in this buffer's source budget (a retired source has its text only until what retired it is disposed) and
     /// used by this one placement only (<paramref name="sourceUsedBy"/>): another placement that holds the same source
-    /// lets go of it when the import clears it, and the kept owner would be left without its text. Not one a retained
-    /// Kitty image also holds: the import releases those, which queues a handle no placement shows for disposal, and
-    /// a kept owner must not be in that queue.
+    /// lets go of it when the import clears it, and the kept owner would be left without its text. Neither the owner
+    /// nor its source may be held elsewhere (<paramref name="heldElsewhere"/>,
+    /// <see cref="ImageObjectsHeldElsewhereNoLock"/>): by a retained Kitty image, which the import releases and so
+    /// queues for disposal, or by a handle already on its way to disposal.
     /// </summary>
-    private bool IsAdoptableNativeSixel(TerminalImage image, int shownBy, int sourceUsedBy,
+    private bool IsAdoptableNativeSixel(TerminalImage image, int shownBy, int sourceUsedBy, HashSet<object> heldElsewhere,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out INativeSixelImage? native,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SixelSource? source,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? data)
@@ -235,36 +253,62 @@ public partial class TerminalBuffer
         data = source?.Data;
         return native is not null && source is not null && data is not null && shownBy == 1 && sourceUsedBy == 1 &&
             ReferenceEquals(native.Source, source) && SixelSources.IsLive(source) &&
-            !IsRetainedKittyHandle(native) && !IsRetainedKittyHandle(source) &&
+            !heldElsewhere.Contains(native) && !heldElsewhere.Contains(source) &&
             ReferenceEquals(native.Allocation.Owner, NativeSixelBudget) && native.Allocation.Owner.IsActive(native.Allocation) &&
             native.DecodeState is not (NativeSixelDecodeState.Failed or NativeSixelDecodeState.Disposed);
+    }
+
+    /// <summary>
+    /// A VT lock held. What no placement's owner may be kept with, by reference: every handle a retained Kitty image
+    /// holds and every handle that is queued for disposal or was handed to its disposer, each with the SIXEL source it
+    /// is or wraps. A host decoder may hand out one object, or one source under several wrappers, for more than one
+    /// image; whichever of them is released disposes the source, and a kept owner would be left without its text.
+    /// </summary>
+    private HashSet<object> ImageObjectsHeldElsewhereNoLock()
+    {
+        var held = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (KittyImageAsset asset in _kittyImageAssets)
+        {
+            AddHeldImageObject(held, asset.Handle);
+            if (asset.Animation is not { } animation) continue;
+            foreach (KittyFrame frame in animation.Frames) AddHeldImageObject(held, frame.Handle);
+        }
+
+        lock (_imageHandleGate)
+        {
+            foreach (KeyValuePair<object, ImageHandleLifetime> entry in _imageHandleLifetimes)
+                if (entry.Value.Pending || entry.Value.HandedOff) AddHeldImageObject(held, entry.Key);
+        }
+
+        return held;
+    }
+
+    private static void AddHeldImageObject(HashSet<object> held, object? handle)
+    {
+        if (handle is null) return;
+        held.Add(handle);
+        SixelSource? source = handle as SixelSource ?? (handle as IDeferredSixelImage)?.Source ?? (handle as INativeSixelImage)?.Source;
+        if (source is not null) held.Add(source);
     }
 
     /// <summary>
     /// Write lock held, before the destination's placements are cleared: takes the placements whose owners the staged
     /// import keeps out of the list, so that clearing retires neither those owners nor their sources. Each is checked
     /// again first, since a host decoder ran between staging and here: an owner that has left the buffer, gained a
-    /// second placement, come to share its source with another placement, lost its source or failed since is not kept. Its staged placement then falls back to its spare
+    /// second placement, come to share its source with another placement or another handle, lost its source or failed
+    /// since is not kept. Its staged placement then falls back to its spare
     /// source and is restored as a placement that found no credit is, with its source and its layout and no raster
     /// (nothing can be reserved or decoded under this lock).
     /// </summary>
     private void DetachAdoptedNativeSixelsNoLock(PreparedStateImport prepared)
     {
         if (prepared.NativeImages is not { } images || prepared.Adoptions is not { } adoptions) return;
+        HashSet<object>? heldElsewhere = null;
         for (int i = 0; i < adoptions.Length; i++)
         {
             if (adoptions[i] is not { } adoption) continue;
-            int index = -1, shownBy = 0, sourceUsedBy = 0;
-            for (int j = 0; j < _images.Count; j++)
-            {
-                if (ReferenceEquals(PlacementSixelSource(_images[j]), adoption.Source)) sourceUsedBy++;
-                if (!ReferenceEquals(_images[j].ImageHandle, adoption.Handle)) continue;
-                index = j;
-                shownBy++;
-            }
-
-            if (index >= 0 && ReferenceEquals(_images[index].SixelSource, adoption.Source) &&
-                IsAdoptableNativeSixel(_images[index], shownBy, sourceUsedBy, out _, out _, out string? data) && string.Equals(data, adoption.Data, StringComparison.Ordinal))
+            int index = FindStillAdoptablePlacementNoLock(adoption, heldElsewhere ??= ImageObjectsHeldElsewhereNoLock());
+            if (index >= 0)
             {
                 _images.RemoveAt(index);
                 adoption.Spare.Dispose();
@@ -276,6 +320,27 @@ public partial class TerminalBuffer
             images[i].ImageHandle = adoption.Spare;
             images[i].SixelSource = adoption.Spare;
         }
+    }
+
+    /// <summary>
+    /// Write lock held. The index of the placement that shows <paramref name="adoption"/>'s owner, when that owner
+    /// still qualifies as it did at staging, with the same source and the same text; otherwise -1.
+    /// </summary>
+    private int FindStillAdoptablePlacementNoLock(NativeSixelAdoption adoption, HashSet<object> heldElsewhere)
+    {
+        int index = -1, shownBy = 0, sourceUsedBy = 0;
+        for (int j = 0; j < _images.Count; j++)
+        {
+            if (ReferenceEquals(PlacementSixelSource(_images[j]), adoption.Source)) sourceUsedBy++;
+            if (!ReferenceEquals(_images[j].ImageHandle, adoption.Handle)) continue;
+            index = j;
+            shownBy++;
+        }
+
+        bool still = index >= 0 && ReferenceEquals(_images[index].SixelSource, adoption.Source) &&
+            IsAdoptableNativeSixel(_images[index], shownBy, sourceUsedBy, heldElsewhere, out _, out _, out string? data) &&
+            string.Equals(data, adoption.Data, StringComparison.Ordinal);
+        return still ? index : -1;
     }
 
     /// <summary>Builds an unpublished placement from private facts and a bounded owner; it commits no retained source.</summary>

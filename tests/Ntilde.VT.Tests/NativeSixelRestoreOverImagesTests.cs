@@ -456,6 +456,40 @@ public sealed class NativeSixelRestoreOverImagesTests
         buffer.ClearImages();
     }
 
+    [Theory]
+    [InlineData(false, false)] // the source itself is the Kitty image's handle, and that image was deleted
+    [InlineData(false, true)]  // the same, still retained
+    [InlineData(true, false)]  // a wrapper around the source is the Kitty image's handle, and that image was deleted
+    [InlineData(true, true)]   // the same, still retained
+    public void An_owner_whose_source_a_Kitty_handle_also_holds_is_not_kept(bool wrapped, bool retained)
+    {
+        // A host decoder may hand out the source of a SIXEL image, or a wrapper around it, as another image's handle.
+        // When that handle is released the source goes with it, at the next drain: an owner kept over the source
+        // would then have lost its text, and the next export would be refused.
+        var budget = new NativeSixelBudget(maxPlacements: 3);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.AllowNonSixelImages = true;
+        parser.AllowNativeKittyGraphics = true;
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage shown = Assert.Single(buffer.Images);
+        SixelSource shared = shown.SixelSource!;
+        decoder!.KittyHandle = wrapped ? new SourceWrapper(shared) : shared;
+        parser.Process("\x1b_Ga=t,i=7,f=24,s=1,v=1;AAAA\x1b\\"); // transmit only: retained, shown by no placement
+        Assert.Equal(1, decoder.KittyDecodes);
+        if (!retained) parser.Process("\x1b_Ga=d,d=I,i=7\x1b\\"); // deleted: its handle now waits for the drain
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        TerminalImage image = Assert.Single(buffer.Images);
+        Assert.NotSame(shown.ImageHandle, image.ImageHandle); // reserved and decoded anew
+        Assert.NotSame(shared, image.SixelSource);
+        Assert.Equal(2, decoder.Calls);
+        DisposeRetired(buffer);
+        Assert.NotNull(image.SixelSource!.Data);
+        Assert.Single(buffer.ExportState(1000).Sixels!); // and it still exports after the drain
+        buffer.ClearImages();
+    }
+
     [Fact]
     public void A_headless_destination_keeps_its_owner_too()
     {
@@ -499,6 +533,15 @@ public sealed class NativeSixelRestoreOverImagesTests
             if (KittyHandle is not null) KittyDecodes++;
             return KittyHandle;
         }
+    }
+
+    /// <summary>A handle that wraps a source it does not own alone, and releases it when disposed.</summary>
+    private sealed class SourceWrapper(SixelSource source) : IDeferredSixelImage, IDisposable
+    {
+        public bool IsMaterialized => false;
+        public bool NeedsSource => true;
+        public SixelSource Source { get; } = source;
+        public void Dispose() => Source.Dispose();
     }
 
     /// <summary>A host decoder without the native contract: an import that needs a raster from it is refused.</summary>
