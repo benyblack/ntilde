@@ -139,20 +139,31 @@ public sealed class NativeSixelLayoutTests
     [Fact]
     public void Repeated_headless_import_returns_retired_owner_credit()
     {
-        var source = new TerminalBuffer(10, 6, SixelRasterPolicy.PresenterNativeVersion);
-        var parser = new AnsiParser(source) { SixelCellSizeOverride = new(10, 20) };
-        parser.Process("\x1bPq~\x1b\\");
-        var snapshot = source.ExportState(0);
+        // Two images in turn: an import of the image the target already shows keeps that owner, and would not show
+        // whether a replaced owner's credit comes back.
+        var snapshots = new TerminalStateSnapshot[2];
+        var sources = new TerminalBuffer[2];
+        for (int i = 0; i < 2; ++i)
+        {
+            sources[i] = new TerminalBuffer(10, 6, SixelRasterPolicy.PresenterNativeVersion);
+            var parser = new AnsiParser(sources[i]) { SixelCellSizeOverride = new(10, 20) };
+            parser.Process(i == 0 ? "\x1bPq~\x1b\\" : "\x1bPq~~\x1b\\");
+            snapshots[i] = sources[i].ExportState(0);
+        }
 
         var budget = new NativeSixelBudget(maxPlacements: 2);
         var target = TerminalBuffer.CreateNativeSixelTestBuffer(10, 6, budget, metrics: null);
-        for (int i = 0; i < 3; ++i)
+        object? previous = null;
+        for (int i = 0; i < 4; ++i)
         {
-            target.ImportState(snapshot);
+            target.ImportState(snapshots[i % 2]);
+            object owner = Assert.Single(target.Images).ImageHandle;
+            Assert.NotSame(previous, owner);
             Assert.Equal(1, budget.Usage.Placements);
+            previous = owner;
         }
         target.ClearImages();
-        source.ClearImages();
+        foreach (TerminalBuffer source in sources) source.ClearImages();
     }
 
     [Fact]

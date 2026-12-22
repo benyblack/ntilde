@@ -75,6 +75,44 @@ public sealed class NativeSixelImageTests
     }
 
     /// <summary>
+    /// A restore over a buffer that shows the snapshot's image keeps the renderer's own decoded owner and its pixels,
+    /// with a full budget; an owner the decoder's present limit would refuse is not kept, and the image is refused as
+    /// it would be over an empty buffer.
+    /// </summary>
+    [Fact]
+    public void A_restore_keeps_the_renderers_decoded_owner_unless_the_decoder_would_refuse_it_now()
+    {
+        var budget = new NativeSixelBudget(maxPlacements: 1);
+        var buffer = TerminalBuffer.CreateNativeSixelTestBuffer(10, 5, budget, new SixelCellSize(10, 20));
+        var decoder = new SkiaImageDecoder();
+        var parser = new AnsiParser(buffer, forceConPtyFiltering: false) { ImageDecoder = decoder, RetainSixelSources = true };
+        parser.Process("\x1b[?80h\x1bPq#2!11~\x1b\\"); // 11 pixels wide
+        var image = Assert.IsType<NativeSixelImage>(Assert.Single(buffer.Images).ImageHandle);
+        int work = 1;
+        var bitmap = image.GetBitmap(ref work, out _);
+        Assert.NotNull(bitmap);
+        (int Placements, long Bytes) usage = budget.Usage;
+        TerminalStateSnapshot snapshot = buffer.ExportState(100);
+        snapshot.Parser = null!;
+
+        TerminalStateTransfer.Restore(buffer, parser, snapshot);
+
+        Assert.Same(image, Assert.Single(buffer.Images).ImageHandle);
+        Assert.Same(bitmap, image.GetBitmap(ref work, out _)); // the pixels it already had: nothing was decoded again
+        Assert.Equal(usage, budget.Usage);
+
+        decoder.MaxPixelDimension = 8; // the image is wider than the decoder now allows
+        Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, snapshot));
+        Assert.Same(image, Assert.Single(buffer.Images).ImageHandle); // refused before any effect
+
+        buffer.Clear(true);
+        var retired = new List<object>();
+        buffer.DrainRetiredImageHandles(retired, long.MaxValue);
+        foreach (var handle in retired) ((IDisposable)handle).Dispose();
+        Assert.Equal((0, 0L), budget.Usage);
+    }
+
+    /// <summary>
     /// Holds a real red bitmap across RIS and refused readmission; releasing the snapshot permits drain but not early credit.
     /// </summary>
     [Fact]

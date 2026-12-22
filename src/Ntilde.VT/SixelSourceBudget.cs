@@ -126,6 +126,45 @@ public sealed class SixelSourceBudget
         }
     }
 
+    /// <summary>
+    /// Moves a live, committed source to the newest end of the eviction order. A state import that keeps an owner the
+    /// destination already had calls this as it commits each placement, so the sources end in the snapshot's order
+    /// whether they were kept or newly committed.
+    /// </summary>
+    internal void MoveToNewest(SixelSource source)
+    {
+        lock (_gate)
+        {
+            if (source.Node is not { } node || node.List != _sources) return;
+            _sources.Remove(node);
+            _sources.AddLast(node);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="source"/> is committed here and not retired: nothing that was retired with it is waiting
+    /// to release it. A retired source can still have its text, until whatever retired it is disposed.
+    /// </summary>
+    internal bool IsLive(SixelSource source)
+    {
+        lock (_gate) return ReferenceEquals(source.Owner, this) && source.Node is { } node && node.List == _sources;
+    }
+
+    /// <summary>Tests: whether <paramref name="first"/> would be evicted before <paramref name="second"/> (both live and committed).</summary>
+    internal bool IsOlderForTest(SixelSource first, SixelSource second)
+    {
+        lock (_gate)
+        {
+            for (LinkedListNode<SixelSource>? node = _sources.First; node is not null; node = node.Next)
+            {
+                if (ReferenceEquals(node.Value, first)) return true;
+                if (ReferenceEquals(node.Value, second)) return false;
+            }
+
+            return false;
+        }
+    }
+
     internal void Retire(SixelSource source)
     {
         lock (_gate)
@@ -163,6 +202,12 @@ public sealed class SixelSource : IDisposable
     internal SixelSource(SixelSourceBudget owner) => _owner = owner;
     public string? Data { get => Volatile.Read(ref _data); internal set => Volatile.Write(ref _data, value); }
     internal LinkedListNode<SixelSource>? Node { get; set; }
+    private volatile bool _releaseStarted;
+    /// <summary>
+    /// Set once a handle that is or wraps this source was queued for disposal or handed to its disposer, and never
+    /// cleared: the source may be released at any time from then on, whether or not that handle is still reachable.
+    /// </summary>
+    internal bool ReleaseStarted { get => _releaseStarted; set => _releaseStarted = value; }
     internal void Retire() => _owner.Retire(this);
     public void Dispose() => _owner.Release(this);
 }

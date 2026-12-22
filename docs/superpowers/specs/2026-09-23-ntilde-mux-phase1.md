@@ -288,10 +288,12 @@ the connection with `protocol_error`, and nothing reaches a buffer.
   (OSC 9/99/777), an OSC 52 clipboard write and a progress report (OSC 9;4) do not happen in the
   window. (3) The kitty click-prompt region and the OSC 133 `P` prompt-part marks are not in the
   snapshot; the next prompt sets them again. (4) *Native SIXEL images.* A pane's image owners stay
-  charged to the 256-placement / 64 MiB budget until a later frame disposes them, and a restore
-  reserves a second owner for every image in the snapshot first. A pane showing more than half the
-  budget (129 placements) therefore cannot restore a snapshot of the very images it shows, and on
-  a resync lets go of its session. Fixing that is separate work (PR to follow this one). A client that did not offer `resync` (an older build, a hand-written one) is disconnected
+  charged to the 256-placement / 64 MiB budget until a later frame disposes them. A restore keeps
+  the owner of every image the pane already shows (same source, one placement, same geometry), so a
+  resync of the images on screen costs no credit, however full the budget. Images the pane does
+  *not* show still each need a new owner while the old ones are charged: a pane holding more than
+  half the budget in images that the skipped output replaced with as many others cannot restore
+  that snapshot, and on a resync lets go of its session (Enter reattaches). A client that did not offer `resync` (an older build, a hand-written one) is disconnected
   exactly as above. Rejected alternatives: reconnecting the dropped client on its own (every pane of
   the window pays for one pane's flood, and the client cannot tell this drop from a dead daemon), and
   slowing the pty read to the slowest client (one stuck client would stall the shell).

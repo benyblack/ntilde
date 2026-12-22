@@ -347,6 +347,8 @@ namespace Ntilde.VT
             // Replace old decoder handles through the snapshot-session retirement gate.
             // Retained SIXEL, Kitty and iTerm2 sources are restored at their transferred
             // positions below, undecoded; TerminalStateTransfer.Restore decodes them.
+            // A native owner the staged import keeps is taken out first: it goes on, under its new placement.
+            DetachAdoptedNativeSixelsNoLock(prepared);
             ClearImagePlacements();
             ClearRetainedKittyImages();
             var placementOrder = new Dictionary<TerminalImage, int>();
@@ -356,7 +358,7 @@ namespace Ntilde.VT
             if (prepared.NativeImages is { } nativeImages)
             {
                 SetNativeSixelCellMetrics(prepared.NativeMetrics);
-                ImportNativeSixelPlacementsNoLock(snapshot.Sixels ?? [], nativeImages, placementOrder, expiredRows);
+                ImportNativeSixelPlacementsNoLock(snapshot.Sixels ?? [], nativeImages, prepared.Adoptions, placementOrder, expiredRows);
                 prepared.Committed = true;
             }
             else ImportSixelState(snapshot, placementOrder, expiredRows);
@@ -365,15 +367,56 @@ namespace Ntilde.VT
         }
 
         private void ImportNativeSixelPlacementsNoLock(List<TerminalSixelImageState> states, List<TerminalImage> images,
-            Dictionary<TerminalImage, int> placementOrder, int expiredRows)
+            NativeSixelAdoption?[]? adoptions, Dictionary<TerminalImage, int> placementOrder, int expiredRows)
         {
+            bool keepsOwners = ProtectKeptSixelSources(images, adoptions);
+
+            var placed = new List<TerminalImage>(images.Count);
             for (int i = 0; i < images.Count; i++)
             {
                 var image = images[i];
-                if (DiscardExpiredNativePlacement(image, expiredRows)) continue;
+                bool kept = adoptions?[i] is not null;
+                if (kept ? DiscardExpiredKeptPlacement(image, expiredRows) : DiscardExpiredNativePlacement(image, expiredRows)) continue;
                 if (states[i].Order is int order) placementOrder.Add(image, order);
-                if (!TryAddSixelPlacement(image)) throw new InvalidOperationException("Staged native placement lost its admission.");
+                if (kept) _images.Add(image); // already admitted and claimed, and its source committed, under the placement this one replaces
+                else if (!TryAddSixelPlacement(image)) throw new InvalidOperationException("Staged native placement lost its admission.");
+                placed.Add(image);
             }
+
+            // The sources end in the snapshot's order, kept or newly committed, so retention goes on evicting the
+            // oldest placement's first.
+            if (!keepsOwners) return;
+            foreach (SixelSource source in placed.Select(static image => image.SixelSource).OfType<SixelSource>())
+                SixelSources.MoveToNewest(source);
+        }
+
+        /// <summary>
+        /// A kept source is already committed, and may be the oldest there is. Committing a new placement's source
+        /// evicts the oldest live one once nothing retired is left, so every kept source is made newest first: what
+        /// is then oldest is what no placement of this snapshot shows. Returns whether the import keeps any owner.
+        /// </summary>
+        private bool ProtectKeptSixelSources(List<TerminalImage> images, NativeSixelAdoption?[]? adoptions)
+        {
+            if (adoptions is null) return false;
+            bool any = false;
+            for (int i = 0; i < images.Count; i++)
+            {
+                if (adoptions[i] is null) continue;
+                any = true;
+                if (images[i].SixelSource is { } source) SixelSources.MoveToNewest(source);
+            }
+
+            return any;
+        }
+
+        /// <summary>A kept owner is a live, admitted one: when its rows expired it retires as any placement does.</summary>
+        private bool DiscardExpiredKeptPlacement(TerminalImage image, int expiredRows)
+        {
+            if (image.IsAltScreenImage || expiredRows <= 0) return false;
+            image.CellY -= expiredRows;
+            if (!DiscardImageBeforeOrigin(image)) return false;
+            RetireImage(image);
+            return true;
         }
 
         private bool DiscardExpiredNativePlacement(TerminalImage image, int expiredRows)

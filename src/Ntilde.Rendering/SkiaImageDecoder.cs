@@ -123,6 +123,13 @@ namespace Ntilde.Rendering
             return new NativeSixelImage(source, allocation);
         }
 
+        /// <summary>The owner <see cref="INativeSixelDecoder.DecodeNativeSixel"/> would make now: this decoder's own kind, within its present pixel limit, for a source of that geometry.</summary>
+        bool INativeSixelDecoder.AcceptsExistingNativeSixel(INativeSixelImage existing) =>
+            existing is NativeSixelImage { Source.DecodeData: { } data, Allocation: var allocation } &&
+            data.Length == allocation.SourceChars &&
+            allocation.Width <= MaxPixelDimension && allocation.Height <= MaxPixelDimension &&
+            SixelGeometry.Measure(data) == (allocation.Width, allocation.Height);
+
         public bool TryReadPixels(object handle, out byte[] rgba, out int pixelWidth, out int pixelHeight)
         {
             rgba = [];

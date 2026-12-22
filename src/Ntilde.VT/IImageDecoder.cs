@@ -14,6 +14,14 @@ namespace Ntilde.VT
     {
         /// <summary>Must use only the allocation's fixed pixel/scratch limits; null owns no native resources.</summary>
         INativeSixelImage? DecodeNativeSixel(SixelSource source, NativeSixelAllocation allocation);
+
+        /// <summary>
+        /// Whether <paramref name="existing"/> is an owner this decoder would make now for the same source and
+        /// allocation, under its present limits: a state import asks before it keeps an owner the destination already
+        /// shows instead of decoding the image again. Creates and charges nothing. Called outside VT locks. Default: no,
+        /// and the import decodes anew.
+        /// </summary>
+        bool AcceptsExistingNativeSixel(INativeSixelImage existing) => false;
     }
 
     internal enum NativeSixelDecodeState { Pending, Decoding, Materialized, Failed, Disposed }
