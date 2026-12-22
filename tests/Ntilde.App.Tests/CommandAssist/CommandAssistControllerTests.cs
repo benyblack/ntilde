@@ -10,6 +10,9 @@ namespace Ntilde.Tests.CommandAssist;
 
 public sealed class CommandAssistControllerTests
 {
+    // One per test: xunit builds a fresh instance of this class for each.
+    private readonly TestPaneDispatcher _dispatcher = new();
+
     [Fact]
     public void ResultBuilder_WhenGivenDocItems_BuildsDocSuggestions()
     {
@@ -93,6 +96,7 @@ public sealed class CommandAssistControllerTests
         grid.SetLine("git checkout");
 
         bool opened = await controller.OpenHelpAsync();
+        _dispatcher.Drain();
 
         Assert.True(opened);
         Assert.True(controller.ViewModel.IsVisible);
@@ -122,6 +126,7 @@ public sealed class CommandAssistControllerTests
         grid.SetLine("ssh");
 
         await controller.OpenHelpAsync();
+        _dispatcher.Drain();
 
         Assert.Equal("Command examples from tldr-pages, CC BY-SA 4.0.", controller.ViewModel.Popup.AttributionText);
         Assert.True(controller.ViewModel.Popup.HasAttribution);
@@ -139,6 +144,7 @@ public sealed class CommandAssistControllerTests
         grid.SetLine("ssh");
 
         await controller.OpenHelpAsync();
+        _dispatcher.Drain();
 
         Assert.False(controller.ViewModel.Popup.HasAttribution);
     }
@@ -160,9 +166,11 @@ public sealed class CommandAssistControllerTests
         grid.SetLine("ssh");
 
         await controller.OpenHelpAsync();
+        _dispatcher.Drain();
         Assert.True(controller.ViewModel.Popup.HasAttribution);
 
         await controller.HandleCommandFailureAsync(CreateFailureContext("shh host", 127, "command not found"));
+        _dispatcher.Drain();
 
         Assert.False(controller.ViewModel.Popup.HasAttribution);
     }
@@ -175,6 +183,7 @@ public sealed class CommandAssistControllerTests
                 [new CommandFixSuggestion("Did you mean git?", "git status", "Closest local match.", 0.95, ["Fix"])]));
 
         bool opened = await controller.HandleCommandFailureAsync(CreateFailureContext("gti status", 127, "command not found"));
+        _dispatcher.Drain();
 
         Assert.True(opened);
         Assert.Equal("Fix", controller.ViewModel.ModeLabel);
@@ -206,6 +215,7 @@ public sealed class CommandAssistControllerTests
                     RecognizerId: "permission-denied")]));
 
         bool opened = await controller.HandleCommandFailureAsync(CreateFailureContext("apt install ripgrep", 1, "Permission denied"));
+        _dispatcher.Drain();
 
         Assert.False(opened);
         Assert.True(controller.ViewModel.IsVisible);
@@ -238,6 +248,7 @@ public sealed class CommandAssistControllerTests
 
         bool opened = await controller.HandleCommandFailureAsync(
             CreateFailureContext("print -l $precmd_functions", 1, "command failed"));
+        _dispatcher.Drain();
 
         Assert.False(opened);
         Assert.False(controller.ViewModel.IsVisible);
@@ -266,6 +277,7 @@ public sealed class CommandAssistControllerTests
                     ["Fix", "Typo"])]));
 
         bool opened = await controller.HandleCommandFailureAsync(CreateFailureContext("gti status", 1, null));
+        _dispatcher.Drain();
 
         Assert.False(opened);
         Assert.False(controller.ViewModel.IsVisible);
@@ -285,6 +297,7 @@ public sealed class CommandAssistControllerTests
                     RecognizerId: "permission-denied")]));
 
         await controller.HandleCommandFailureAsync(CreateFailureContext("apt install ripgrep", 1, "Permission denied"));
+        _dispatcher.Drain();
 
         bool moved = controller.MoveSelectionDown();
 
@@ -324,6 +337,7 @@ public sealed class CommandAssistControllerTests
 
         await controller.HandleCommandFailureAsync(
             CreateFailureContext("gti status", 1, "gti : The term 'gti' is not recognized as a name of a cmdlet"));
+        _dispatcher.Drain();
 
         Assert.True(Assert.Single(store.Entries).IsInvalidCommand);
     }
@@ -362,6 +376,7 @@ public sealed class CommandAssistControllerTests
         await controller.HandleCommandFinishedAsync(1);
         await controller.HandleCommandFailureAsync(
             CreateFailureContext("gti status", 1, "gti : The term 'gti' is not recognized as a name of a cmdlet"));
+        _dispatcher.Drain();
 
         Assert.Equal(new[] { "gti" }, store.FirstTokenSweeps);
         Assert.True(store.Entries.Single(entry => entry.CommandText == "gti status").IsInvalidCommand);
@@ -397,6 +412,7 @@ public sealed class CommandAssistControllerTests
         await controller.HandleCommandFinishedAsync(1);
         await controller.HandleCommandFailureAsync(
             CreateFailureContext("npm run build", 1, "rimraf: command not found"));
+        _dispatcher.Drain();
 
         Assert.Empty(store.FirstTokenSweeps);
         Assert.False(store.Entries.Single(entry => entry.CommandText == "npm run test").IsInvalidCommand);
@@ -424,6 +440,7 @@ public sealed class CommandAssistControllerTests
         await controller.HandleCommandFinishedAsync(128);
         await controller.HandleCommandFailureAsync(
             CreateFailureContext("git push", 128, "fatal: The current branch main has no upstream branch."));
+        _dispatcher.Drain();
 
         Assert.False(Assert.Single(store.Entries).IsInvalidCommand);
     }
@@ -446,6 +463,7 @@ public sealed class CommandAssistControllerTests
 
         await controller.HandleCommandFailureAsync(
             CreateFailureContext("gti status", 127, "command not found"));
+        _dispatcher.Drain();
 
         // The popup keeps the failed command as its caption - there is room for both there.
         Assert.Equal("gti status", controller.ViewModel.QueryText);
@@ -463,6 +481,7 @@ public sealed class CommandAssistControllerTests
         var controller = CreateController(commandDocsProvider: docsProvider);
 
         bool opened = await controller.ExplainSelectionAsync("fatal: not a git repository");
+        _dispatcher.Drain();
 
         Assert.True(opened);
         Assert.Equal("Help", controller.ViewModel.ModeLabel);
@@ -478,6 +497,7 @@ public sealed class CommandAssistControllerTests
         controller.HandleAltScreenChanged(true);
 
         bool opened = await controller.OpenHelpAsync("git checkout");
+        _dispatcher.Drain();
 
         Assert.False(opened);
         Assert.False(controller.ViewModel.IsVisible);
@@ -665,7 +685,8 @@ public sealed class CommandAssistControllerTests
         Assert.False(controller.ViewModel.IsVisible);
         Assert.False(controller.ViewModel.Bubble.IsVisible);
 
-        await historyStore.WaitForLastSearchAsync();
+        await WaitForPassAsync(controller);
+        Assert.Equal("zzzz", controller.ViewModel.QueryText);
         Assert.False(controller.ViewModel.IsVisible);
         Assert.False(controller.ViewModel.Bubble.IsVisible);
     }
@@ -815,7 +836,7 @@ public sealed class CommandAssistControllerTests
             grid: grid);
 
         controller.OpenHistorySearch();
-        await historyStore.WaitForSearchSettledAsync();
+        await WaitForPassAsync(controller);
 
         await controller.HandleEnterAsync("git status");
 
@@ -1536,7 +1557,7 @@ public sealed class CommandAssistControllerTests
 
         grid.SetLine("git st");
         controller.NotifyInputActivity();
-        await historyStore.WaitForSearchSettledAsync();
+        await WaitForPassAsync(controller);
 
         Assert.False(controller.IsUserRequestedSurface);
     }
@@ -1958,7 +1979,7 @@ public sealed class CommandAssistControllerTests
         Assert.False(snippets[0].IsPinned);
     }
 
-    private static CommandAssistController CreateController(
+    private CommandAssistController CreateController(
         IHistoryStore? historyStore = null,
         ISnippetStore? snippetStore = null,
         ISuggestionEngine? suggestionEngine = null,
@@ -1989,7 +2010,11 @@ public sealed class CommandAssistControllerTests
             resultBuilder: null,
             queryProvider: grid == null ? null : grid.Read,
             commandInputGateProbe: grid == null ? null : () => grid.IsAcceptingCommandInput,
-            renderedSurfaceProbe: renderedSurfaceProbe);
+            renderedSurfaceProbe: renderedSurfaceProbe,
+
+            // The pane's dispatcher, modelled rather than omitted - and that is what lets a test read
+            // the surface after a wait without racing the pass that is writing it.
+            dispatch: _dispatcher.Post);
 
         if (grid != null)
         {
@@ -2113,9 +2138,15 @@ public sealed class CommandAssistControllerTests
             DurationMs: null);
     }
 
-    private static async Task WaitForConditionAsync(Func<bool> predicate, int timeoutMs = 1000)
+    /// <summary>
+    /// Polls <paramref name="predicate"/>, applying whatever the controller has published before each
+    /// look. Every publish is applied whole, on this flow, so a wait on any one of its fields is a wait
+    /// on all of them.
+    /// </summary>
+    private async Task WaitForConditionAsync(Func<bool> predicate, int timeoutMs = 1000)
     {
         int elapsed = 0;
+        _dispatcher.Drain();
         while (!predicate())
         {
             if (elapsed >= timeoutMs)
@@ -2125,7 +2156,20 @@ public sealed class CommandAssistControllerTests
 
             await Task.Delay(10);
             elapsed += 10;
+            _dispatcher.Drain();
         }
+    }
+
+    /// <summary>
+    /// Waits for the queued pass to have finished and applies what it published. For the tests whose
+    /// expected outcome is that nothing changed, which leaves no condition to poll for.
+    /// </summary>
+    private async Task WaitForPassAsync(CommandAssistController controller)
+    {
+        await WaitForConditionAsync(() => !controller.HasSuggestionPassInFlight);
+
+        // The pass can post and finish between the poll's drain and its look at the flag.
+        _dispatcher.Drain();
     }
 
     /// <summary>
@@ -2138,7 +2182,7 @@ public sealed class CommandAssistControllerTests
     /// <c>ToggleAssist</c> first is in the <em>explicit</em> bubble state instead. The PR #290 review's
     /// <c>Up</c> rule is specifically about the passive state, so it needs a path provider that answers.
     /// </remarks>
-    private static CommandAssistController CreatePassiveBubbleController(FakeGrid grid)
+    private CommandAssistController CreatePassiveBubbleController(FakeGrid grid)
     {
         return CreateController(
             suggestionEngine: new CommandAssistSuggestionEngine(new FixedPathSuggestionProvider(
@@ -2147,19 +2191,8 @@ public sealed class CommandAssistControllerTests
             grid: grid);
     }
 
-    /// <summary>
-    /// Waits for a passive bubble's ranking pass to be <em>finished</em>, not merely to have produced
-    /// rows.
-    /// </summary>
-    /// <remarks>
-    /// The test dispatch is the identity function, so <c>ApplyRefreshOutcome</c> runs on the pass's own
-    /// thread-pool thread while the test thread carries on. Waiting on the row count therefore returns
-    /// mid-apply, and the writes that come after it - closing the popup, publishing visibility - land on
-    /// top of whatever the test did next. <c>IsVisible</c> is the last of those writes, and it is false
-    /// until a pass lands (<c>NotifyInputActivity</c> sets it from the rows that were already up, which
-    /// is none), so it is the one flag that means "the pass is done".
-    /// </remarks>
-    private static Task WaitForPassiveBubbleAsync(CommandAssistController controller) =>
+    /// <summary>Waits for a passive bubble's ranking pass to have put its rows on the surface.</summary>
+    private Task WaitForPassiveBubbleAsync(CommandAssistController controller) =>
         WaitForConditionAsync(() => controller.ViewModel.IsVisible && controller.Suggestions.Count > 1);
 
     private static AssistSuggestion CreatePathRow(string text) => new(
