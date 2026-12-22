@@ -701,6 +701,78 @@ public sealed class MuxPaneTests : IDisposable
         Assert.NotSame(s, _pane.Session);
     }
 
+    /// <summary>
+    /// The connection can drop after the snapshot is on screen (<see cref="MuxClientSession.IsAttached"/> is true) and
+    /// before the attach call has returned. The attach then fails too, and the pane can hear of that first, ahead of
+    /// Disconnected. It is still a dropped connection: the same banner, and Enter must reattach rather than be typed
+    /// into the dead session.
+    /// </summary>
+    [AvaloniaFact]
+    [Trait("Category", "Regression")]
+    public void A_drop_that_fails_the_attach_first_is_shown_as_a_disconnect_and_Enter_reattaches()
+    {
+        using var restored = new ManualResetEventSlim();
+        using var attachFailed = new ManualResetEventSlim();
+        using var bannerShown = new ManualResetEventSlim();
+        MuxClientSession s = StartHostedPane(new HeldAttachFactory(_factory, restored, attachFailed));
+        PumpUntil(() => restored.IsSet, "the snapshot is on screen, with the attach still pending");
+        MuxClient client = _host.CurrentClient!;
+        bool attachedWhenBannerShown = false;
+        client.BeforeSessionsToldForTest = () =>
+        {
+            attachFailed.Set();
+            bannerShown.Wait(TimeSpan.FromSeconds(10));
+            attachedWhenBannerShown = s.IsAttached;
+        };
+
+        // Off the UI thread, as a real drop is: the pane handles the failed attach while Disconnected is held back.
+        Task drop = Task.Run(client.Dispose, TestContext.Current.CancellationToken);
+        PumpUntil(() => BufferText(_pane!.Buffer!).Contains("[Multiplexer "), "a banner is shown");
+        bannerShown.Set();
+        PumpUntil(() => drop.IsCompleted, "the drop has been delivered");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(attachedWhenBannerShown, "the banner was written before the session heard of the drop");
+        string text = BufferText(_pane!.Buffer!);
+        Assert.Contains("[Multiplexer disconnected]", text);
+        Assert.DoesNotContain("attach failed", text);
+
+        PressEnter();
+        var again = Assert.IsType<MuxClientSession>(_pane.Session);
+        Assert.NotSame(s, again);
+        Assert.Equal(s.Id, again.Id);
+        PumpUntil(() => again.IsAttached, "reattached");
+    }
+
+    /// <summary>
+    /// Holds the first session's attach open on the delivery thread, once the pane has restored its snapshot, until
+    /// <paramref name="release"/>: the window between IsAttached and the attach call's return. (Not until the connection
+    /// is gone: the delivery thread could then still complete the attach before the drop fails it.)
+    /// </summary>
+    private sealed class HeldAttachFactory(IPersistentSessionFactory inner, ManualResetEventSlim restored, ManualResetEventSlim release) : IPersistentSessionFactory
+    {
+        private int _calls;
+
+        public ITerminalSession Create(TerminalSessionRequest request) => CreatePersistent(request).Session!;
+
+        public PersistentSessionResult CreatePersistent(TerminalSessionRequest request)
+        {
+            PersistentSessionResult result = inner.CreatePersistent(request);
+            if (Interlocked.Increment(ref _calls) == 1)
+            {
+                var session = Assert.IsType<MuxClientSession>(result.Session);
+                // Subscribed only now, so it runs after the pane's own handler, which the pane wired before attaching.
+                session.AfterSnapshotPublishedForTest = () => session.SnapshotReceived += _ =>
+                {
+                    restored.Set();
+                    release.Wait(TimeSpan.FromSeconds(10));
+                };
+            }
+
+            return result;
+        }
+    }
+
     /// <summary>The first CreatePersistent goes to the real factory; every later one throws.</summary>
     private sealed class ThrowAfterFirstFactory(IPersistentSessionFactory inner) : IPersistentSessionFactory
     {
