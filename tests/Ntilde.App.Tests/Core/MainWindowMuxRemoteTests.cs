@@ -146,6 +146,8 @@ public sealed class MainWindowMuxRemoteTests : IClassFixture<TestAppDataRoot>, I
         }
 
         MainWindow window = build is null ? TestMainWindowFactory.Create(services) : TestMainWindowFactory.Track(build(services));
+        // Set, not left to this machine's preference: with motion on, a close also captures and animates what it closes.
+        window.ShouldReduceMotion = static () => false;
         beforeShow?.Invoke(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();

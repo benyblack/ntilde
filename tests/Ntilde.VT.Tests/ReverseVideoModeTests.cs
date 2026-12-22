@@ -265,18 +265,20 @@ public class ReverseVideoModeTests
     }
 
     [Fact]
-    public void Presented_default_foreground_follows_the_mode()
+    public void Presented_default_colors_follow_the_mode()
     {
         var (buffer, parser, _) = Terminal(Theme());
         Assert.Equal(Fg, buffer.PresentedDefaultForeground);
+        Assert.Equal(Bg, buffer.PresentedDefaultBackground);
         parser.Process("\u001b[?5h");
         Assert.Equal(Bg, buffer.PresentedDefaultForeground);
+        Assert.Equal(Fg, buffer.PresentedDefaultBackground);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Presented_default_foreground_resolves_OSC_10_and_11_overrides(bool reverse)
+    public void Presented_default_colors_resolve_OSC_10_and_11_overrides(bool reverse)
     {
         // White-on-black host theme; the session overrides the defaults to black on red.
         var (buffer, parser, _) = Terminal(new TerminalTheme { Foreground = TermColor.White, Background = TermColor.Black });
@@ -288,5 +290,6 @@ public class ReverseVideoModeTests
         Assert.Equal(expected, buffer.PresentedDefaultForeground);
         Assert.Equal(CaptureTheme(buffer).Foreground, buffer.PresentedDefaultForeground);
         Assert.NotEqual(CaptureTheme(buffer).Background, buffer.PresentedDefaultForeground);
+        Assert.Equal(CaptureTheme(buffer).Background, buffer.PresentedDefaultBackground);
     }
 }

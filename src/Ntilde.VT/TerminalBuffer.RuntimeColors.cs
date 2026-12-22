@@ -182,6 +182,14 @@ public partial class TerminalBuffer
         ? RuntimeBackground ?? Theme.Background
         : RuntimeForeground ?? Theme.Foreground;
 
+    /// <summary>
+    /// The default background as the screen presents it: the counterpart of
+    /// <see cref="PresentedDefaultForeground"/>, and as safe to call without the buffer lock.
+    /// </summary>
+    public TermColor PresentedDefaultBackground => Modes.IsReverseVideo
+        ? RuntimeForeground ?? Theme.Foreground
+        : RuntimeBackground ?? Theme.Background;
+
     /// <summary>One reversed presentation of one effective theme, published as a unit.</summary>
     private sealed record ReverseVideoThemeCache(TerminalTheme Source, TerminalTheme SourceColors, TerminalTheme Presented);
 
