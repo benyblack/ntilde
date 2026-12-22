@@ -16,6 +16,7 @@ public sealed class NativeSixelImage : INativeSixelImage
     private NativeSixelDecodeState DecodeState => (NativeSixelDecodeState)Volatile.Read(ref _state);
     public bool NeedsSource => DecodeState == NativeSixelDecodeState.Pending;
     public bool IsMaterialized => DecodeState == NativeSixelDecodeState.Materialized;
+    public bool IsDecoding => DecodeState == NativeSixelDecodeState.Decoding;
 
     internal NativeSixelImage(SixelSource source, NativeSixelAllocation allocation)
     {
@@ -36,6 +37,8 @@ public sealed class NativeSixelImage : INativeSixelImage
             remainingDecodes--;
             // Capture the immutable input before publishing in-flight state. Retention
             // eviction cannot invalidate this local reference or an existing snapshot pin.
+            // Pruning between the two still sees Pending and drops the placement, as it would have just before this
+            // call. Publishing first would close that, but NeedsSource must stay true until the input is captured.
             string? data = Source.DecodeData;
             Volatile.Write(ref _state, (int)NativeSixelDecodeState.Decoding);
             try

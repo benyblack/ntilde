@@ -11,12 +11,14 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
 {
     private readonly object _gate = new();
     private bool _decodeAttempted;
+    private bool _decoding;
     private SKBitmap? _bitmap;
     private bool _disposed;
 
     public SixelSource Source => source;
     public bool NeedsSource => !Volatile.Read(ref _decodeAttempted) && !Volatile.Read(ref _disposed);
-    public bool IsMaterialized { get { lock (_gate) return _bitmap is not null; } }
+    public bool IsMaterialized => Volatile.Read(ref _bitmap) is not null;
+    public bool IsDecoding => Volatile.Read(ref _decoding);
     internal bool IsDecoded => IsMaterialized;
 
     /// <summary>Decodes once on demand; a disposed or undecodable handle returns null.</summary>
@@ -34,12 +36,21 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
         {
             pending = false;
             if (_disposed) return null;
-            if (_decodeAttempted || source.DecodeData is not { } data) return _bitmap;
-            if (remainingDecodes <= 0) { pending = true; return null; }
-            remainingDecodes--;
-            _decodeAttempted = true;
-            try { _bitmap = new SixelDecoder { MaxPixelDimension = maxPixelDimension }.Decode(data); }
+            if (_decodeAttempted) return _bitmap;
+            if (remainingDecodes <= 0) { pending = source.DecodeData is not null; return null; }
+            Volatile.Write(ref _decoding, true);
+            // Published before the input is read: pruning that finds the source evicted after this decode took it also
+            // finds the decode, and keeps the image. The barrier orders that write before the read.
+            Interlocked.MemoryBarrier();
+            try
+            {
+                if (source.DecodeData is not { } data) return null;
+                remainingDecodes--;
+                _decodeAttempted = true;
+                _bitmap = new SixelDecoder { MaxPixelDimension = maxPixelDimension }.Decode(data);
+            }
             catch (Exception ex) { TerminalLogger.Debug($"[SIXEL] Deferred decode failed: {ex.Message}"); }
+            finally { Volatile.Write(ref _decoding, false); } // after the bitmap: see CanDiscardSixelHandle
             return _bitmap;
         }
     }

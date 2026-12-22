@@ -44,6 +44,80 @@ public class SkiaImageDecoderTests
         Assert.Single(buffer.Images); // capture never mutates placements under its read lock
     }
 
+    /// <summary>Pruning runs under the buffer's write lock, which every frame's snapshot waits for.</summary>
+    [Fact]
+    public async Task Source_pruning_does_not_wait_for_a_deferred_decode_and_retries_a_failed_one()
+    {
+        var buffer = new TerminalBuffer(10, 6) { SixelSources = new SixelSourceBudget(1024, 1) };
+        var parser = new AnsiParser(buffer) { RetainSixelSources = true, ImageDecoder = new SkiaImageDecoder { DeferSixelDecoding = true } };
+        parser.Process("\x1bPq~\x1b\\");
+        var first = Assert.Single(buffer.Images);
+        Task evict;
+        bool prunedDuringDecode, keptDuringDecode;
+        using (new HeldDecode(Assert.IsType<DeferredSixelImage>(first.ImageHandle)))
+        {
+            evict = Task.Factory.StartNew(() => parser.Process("\x1b[3;1H\x1bPq~\x1b\\"),
+                TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            prunedDuringDecode = SpinWait.SpinUntil(() => evict.IsCompleted, TimeSpan.FromSeconds(30));
+            keptDuringDecode = prunedDuringDecode && buffer.Images.Contains(first);
+        }
+
+        await evict;
+        Assert.True(prunedDuringDecode, "Pruning waited for the decode while holding the VT write lock.");
+        Assert.True(keptDuringDecode, "An image being decoded must survive pruning.");
+        // That decode ended without pixels. Only the remembered retry can find it: nothing is evicted from here on.
+        long evictions = buffer.SixelSources.EvictionVersion;
+        buffer.PruneBeforeNativeSixelAdmission();
+        Assert.Equal(evictions, buffer.SixelSources.EvictionVersion);
+        Assert.DoesNotContain(first, buffer.Images);
+    }
+
+    /// <summary>A decode that never ended would keep its image from being pruned for good.</summary>
+    [Fact]
+    public void A_deferred_decode_ends_whether_or_not_it_had_input()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+        using var evicted = new DeferredSixelImage(new SixelSourceBudget().Retain("q~"), 4096);
+        evicted.Source.Dispose();
+        int budget = 1;
+        Assert.Null(evicted.GetBitmap(ref budget, out bool pending));
+        Assert.False(pending);
+        Assert.Equal(1, budget); // nothing was decoded
+        Assert.False(evicted.IsDecoding);
+        Assert.False(evicted.IsMaterialized);
+
+        using var live = new DeferredSixelImage(new SixelSourceBudget().Retain("q~"), 4096);
+        Assert.NotNull(live.GetBitmap(ref budget, out _));
+        Assert.Equal(0, budget);
+        Assert.False(live.IsDecoding);
+        Assert.True(live.IsMaterialized);
+    }
+
+    /// <summary>Puts an image in the state another thread's running decode leaves it in, until disposed.</summary>
+    private sealed class HeldDecode : IDisposable
+    {
+        private readonly DeferredSixelImage _image;
+        private readonly object _gate;
+
+        public HeldDecode(DeferredSixelImage image)
+        {
+            _image = image;
+            _gate = Field("_gate").GetValue(image)!;
+            Monitor.Enter(_gate);
+            Field("_decoding").SetValue(image, true);
+            Field("_decodeAttempted").SetValue(image, true);
+        }
+
+        public void Dispose()
+        {
+            Field("_decoding").SetValue(_image, false);
+            Monitor.Exit(_gate);
+        }
+
+        private static System.Reflection.FieldInfo Field(string name) => typeof(DeferredSixelImage)
+            .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+    }
+
     [Fact]
     public void A_captured_undecoded_source_survives_replacement_and_releases_with_its_session()
     {
