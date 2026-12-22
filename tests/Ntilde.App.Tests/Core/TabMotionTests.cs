@@ -121,9 +121,12 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         var third = Assert.IsType<TabItem>(tabs.SelectedItem);
         Dispatcher.UIThread.RunJobs();
         window.ShouldReduceMotion = static () => false;
+        var duration = window.TabMotionDuration;
+        window.TabMotionDuration = TimeSpan.FromHours(1); // however slow the runner, the second close finds it running
 
         Assert.True(await CloseTabAsync(window, third));
         var interrupted = RunUntilExitAnimates(layer);
+        window.TabMotionDuration = duration;
         Assert.True(await CloseTabAsync(window, second));
 
         Assert.Same(original, Assert.Single(tabs.Items));
@@ -314,18 +317,23 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         return (window, tabs, layer);
     }
 
-    /// <summary>Runs the window until the closing header's animation has drawn a frame, and returns that header.</summary>
+    /// <summary>Runs the window until the closing header's animation is under way, and returns that header.</summary>
     private static Control RunUntilExitAnimates(Canvas layer)
     {
         var header = Assert.Single(layer.Children);
-        bool animating = false;
-        header.PropertyChanged += (_, e) => animating |= e.Property.Name == "TabMotionProgress";
+        double progress = 0;
+        header.PropertyChanged += (_, e) =>
+        {
+            if (e.Property.Name == "TabMotionProgress") progress = (double)e.NewValue!;
+        };
         Assert.True(SpinWait.SpinUntil(() =>
         {
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            return animating;
+            return progress > 0;
         }, TimeSpan.FromSeconds(15)), "the close animation started");
+        Assert.InRange(progress, double.Epsilon, Math.BitDecrement(1d));
+        Assert.Contains(header, layer.Children);
         return header;
     }
 

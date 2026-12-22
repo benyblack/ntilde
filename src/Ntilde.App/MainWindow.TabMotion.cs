@@ -15,6 +15,9 @@ public partial class MainWindow
     private static readonly StyledProperty<double> TabMotionProgressProperty =
         AvaloniaProperty.RegisterAttached<MainWindow, Control, double>("TabMotionProgress");
 
+    /// <summary>How long a tab header takes to arrive or leave. A test lengthens it to act while the motion runs.</summary>
+    internal TimeSpan TabMotionDuration { get; set; } = DesktopMotion.LayoutDuration;
+
     private Action? _stopTabExit;
     private readonly Dictionary<TabItem, Action> _stopTabEntrances = new();
 
@@ -241,9 +244,9 @@ public partial class MainWindow
         }
     }
 
-    private static Animation CreateTabMotion() => new()
+    private Animation CreateTabMotion() => new()
     {
-        Duration = DesktopMotion.LayoutDuration,
+        Duration = TabMotionDuration,
         Easing = new CubicEaseInOut(),
         FillMode = FillMode.Forward,
         Children =

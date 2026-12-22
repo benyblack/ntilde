@@ -271,6 +271,34 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Assert.Contains(SKColors.Magenta, pixels.Pixels);
     }
 
+    /// <summary>The live view holds an update the program has not finished (<c>CSI ? 2026 h</c>); the closing frame must not show it.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_pane_closed_during_synchronized_output_has_no_closing_frame(bool updateFinished)
+    {
+        var session = new FakeTerminalSession();
+        var window = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
+        {
+            SessionFactory = new RecordingSessionFactory(session),
+        });
+        window.ShouldReduceMotion = static () => true;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.PressShortcut("split_vertical", "Ctrl+Shift+D");
+        Dispatcher.UIThread.RunJobs();
+        session.EmitOutput("\u001b[?2026hhalf an update" + (updateFinished ? "\u001b[?2026l" : ""));
+        Dispatcher.UIThread.RunJobs();
+        var closing = window.AllPanesForTest()[^1];
+        Assert.Equal(!updateFinished, closing.Buffer!.IsSynchronizedOutput);
+        window.ShouldReduceMotion = static () => false;
+
+        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", closing, true)!);
+
+        Assert.Equal(updateFinished ? 1 : 0, window.FindControl<Canvas>("PaneCloseLayer")!.Children.Count);
+        Assert.Single(window.AllPanesForTest());
+    }
+
     /// <summary>Two shells exiting together, or an agent closing two panes: a close in flight refuses the next one.</summary>
     [AvaloniaFact]
     public async Task Panes_of_a_split_can_close_back_to_back_with_motion()

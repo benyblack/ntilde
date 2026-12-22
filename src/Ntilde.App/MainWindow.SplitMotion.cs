@@ -60,6 +60,7 @@ public partial class MainWindow
             pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
             pane.TranslatePoint(default, PaneCloseLayer) is not Point paneOrigin ||
             divider.TranslatePoint(default, PaneCloseLayer) is not Point dividerOrigin ||
+            pane.Buffer?.IsSynchronizedOutput == true || // the frame would show an update the program has not finished
             ShouldReduceMotion())
         {
             return null;
