@@ -47,7 +47,7 @@ public partial class MainWindow
         });
     }
 
-    private sealed record ClosingSplitFrame(Grid Split, IBrush Background, Rect PaneBounds, Rect DividerBounds, bool ByColumns);
+    private sealed record ClosingSplitFrame(Grid Split, IBrush Background, IBrush? Dim, Rect PaneBounds, Rect DividerBounds, bool ByColumns);
 
     // Where the closing pane was, and its color: the space it gives up shrinks as a plain block. Not a picture of its
     // text, because decoration must not hold up the close. Waiting for one from the compositor left a gap in which the
@@ -62,6 +62,7 @@ public partial class MainWindow
             pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
             pane.TranslatePoint(default, PaneCloseLayer) is not Point paneOrigin ||
             divider.TranslatePoint(default, PaneCloseLayer) is not Point dividerOrigin ||
+            pane.Buffer is { IsSynchronizedOutput: true } || // its colors can be from an update the screen does not show yet
             ShouldReduceMotion())
         {
             return null;
@@ -70,7 +71,8 @@ public partial class MainWindow
         IBrush background = pane.Buffer is { } buffer
             ? new SolidColorBrush(buffer.PresentedDefaultBackground.ToAvaloniaColor())
             : ThemeBrush(ThemeKeys.WindowBg);
-        return new ClosingSplitFrame(split, background, new Rect(paneOrigin, pane.Bounds.Size),
+        IBrush? dim = pane.InactiveOverlay.IsVisible ? ThemeBrush(ThemeKeys.PaneDim) : null;
+        return new ClosingSplitFrame(split, background, dim, new Rect(paneOrigin, pane.Bounds.Size),
             new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
     }
 
@@ -85,7 +87,7 @@ public partial class MainWindow
             ? frame.PaneBounds.X < frame.DividerBounds.X
             : frame.PaneBounds.Y < frame.DividerBounds.Y;
         var overlay = new ClosingSplitOverlay(pane, frame.ByColumns, leading,
-            frame.Background, ThemeBrush(ThemeKeys.Fg3))
+            frame.Background, frame.Dim, ThemeBrush(ThemeKeys.Fg3))
         {
             Width = area.Width,
             Height = area.Height,
@@ -144,7 +146,7 @@ public partial class MainWindow
     }
 
     private sealed class ClosingSplitOverlay(Rect pane, bool byColumns, bool leading,
-        IBrush background, IBrush divider) : Control
+        IBrush background, IBrush? dim, IBrush divider) : Control
     {
         internal static readonly StyledProperty<double> ProgressProperty =
             AvaloniaProperty.Register<ClosingSplitOverlay, double>("Progress");
@@ -172,6 +174,7 @@ public partial class MainWindow
             }
 
             context.DrawRectangle(background, null, visible);
+            if (dim != null) context.DrawRectangle(dim, null, visible);
             context.DrawRectangle(divider, null, movingDivider);
         }
     }

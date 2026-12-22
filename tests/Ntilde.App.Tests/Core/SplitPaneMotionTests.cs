@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Ntilde.Controls;
 using Ntilde.Shell;
+using Ntilde.Shell.Theming;
 using Ntilde.Tests.Controls;
 using Ntilde.Tests.Infra;
 using Ntilde.VT;
@@ -250,10 +251,57 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         var magenta = TermColor.FromRgb(255, 0, 255);
         right.Buffer!.Theme = reverseVideo ? new TerminalTheme { Foreground = magenta } : new TerminalTheme { Background = magenta };
         right.Buffer.SetReverseVideo(reverseVideo);
+        Assert.True(right.IsActivePane);
         window.ShouldReduceMotion = static () => false;
 
         Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", right, true)!);
 
+        Assert.Equal(SKColors.Magenta, ClosingFrameColor(window));
+    }
+
+    [AvaloniaFact]
+    public async Task The_closing_frame_of_an_inactive_pane_keeps_its_dimming()
+    {
+        var (window, left, right) = OpenSplit();
+        left.Buffer!.Theme = new TerminalTheme { Background = TermColor.White };
+        Assert.True(right.IsActivePane);
+        window.ShouldReduceMotion = static () => false;
+
+        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", left, true)!);
+
+        var veil = Assert.IsAssignableFrom<ISolidColorBrush>(window.FindResource(ThemeKeys.PaneDim)).Color;
+        Assert.InRange(ClosingFrameColor(window).Red, 255 - veil.A - 1, 255 - veil.A + 1); // black at that alpha, over white
+    }
+
+    /// <summary>The screen does not show a color from an update the program has not finished (<c>CSI ? 2026 h</c>).</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_pane_closed_during_synchronized_output_has_no_closing_frame(bool updateFinished)
+    {
+        var session = new FakeTerminalSession();
+        var window = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
+        {
+            SessionFactory = new RecordingSessionFactory(session),
+        });
+        window.ShouldReduceMotion = static () => true;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.PressShortcut("split_vertical", "Ctrl+Shift+D");
+        Dispatcher.UIThread.RunJobs();
+        session.EmitOutput("\u001b[?2026h\u001b]11;#ff00ff\u0007" + (updateFinished ? "\u001b[?2026l" : ""));
+        Dispatcher.UIThread.RunJobs();
+        var closing = window.AllPanesForTest()[^1];
+        Assert.Equal(!updateFinished, closing.Buffer!.IsSynchronizedOutput);
+        window.ShouldReduceMotion = static () => false;
+
+        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", closing, true)!);
+
+        Assert.Equal(updateFinished ? 1 : 0, window.FindControl<Canvas>("PaneCloseLayer")!.Children.Count);
+    }
+
+    private static SKColor ClosingFrameColor(MainWindow window)
+    {
         var overlay = Assert.Single(window.FindControl<Canvas>("PaneCloseLayer")!.Children);
         var size = new Size(overlay.Width, overlay.Height);
         overlay.Measure(size);
@@ -263,7 +311,7 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         using var stream = new MemoryStream();
         target.Save(stream, PngBitmapEncoderOptions.Default);
         using var pixels = SKBitmap.Decode(stream.ToArray());
-        Assert.Equal(SKColors.Magenta, pixels.GetPixel(pixels.Width / 2, pixels.Height / 2));
+        return pixels.GetPixel(pixels.Width / 2, pixels.Height / 2);
     }
 
     /// <summary>Two shells exiting together, or an agent closing two panes: a close in flight refuses the next one.</summary>
