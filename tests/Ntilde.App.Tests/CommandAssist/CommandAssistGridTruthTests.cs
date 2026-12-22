@@ -602,13 +602,13 @@ public sealed class CommandAssistGridTruthTests
 
     private sealed class Harness
     {
-        private readonly TestDispatcher _dispatcher;
+        private readonly TestPaneDispatcher _dispatcher;
 
         private Harness(
             CommandAssistController controller,
             FakeGrid grid,
             InMemoryHistoryStore history,
-            TestDispatcher dispatcher)
+            TestPaneDispatcher dispatcher)
         {
             Controller = controller;
             Grid = grid;
@@ -637,7 +637,7 @@ public sealed class CommandAssistGridTruthTests
                 history.Seed(seed);
             }
 
-            var dispatcher = new TestDispatcher();
+            var dispatcher = new TestPaneDispatcher();
 
             var controller = new CommandAssistController(
                 history,
@@ -653,7 +653,7 @@ public sealed class CommandAssistGridTruthTests
                 commandInputGateProbe: grid == null ? null : () => grid.IsAcceptingCommandInput,
 
                 // The pane's dispatcher, modelled rather than omitted - and that is what makes the
-                // reads below safe. See TestDispatcher.
+                // reads below safe. See TestPaneDispatcher.
                 dispatch: dispatcher.Post);
 
             return new Harness(controller, grid ?? new FakeGrid(), history, dispatcher);
@@ -742,64 +742,6 @@ public sealed class CommandAssistGridTruthTests
                 await Task.Delay(10);
                 elapsed += 10;
                 _dispatcher.Drain();
-            }
-        }
-
-        /// <summary>
-        /// The pane dispatcher's stand-in: queues the ranking pass's publish instead of running it
-        /// on whatever thread finished the pass, and hands it to the test thread at the next
-        /// <see cref="WaitForConditionAsync"/>, <see cref="SettleAsync"/> or event emit.
-        /// </summary>
-        /// <remarks>
-        /// Omitting <c>dispatch</c> left the controller on its <c>action => action()</c> default,
-        /// which is not what the App does: <c>TerminalPane</c> passes a dispatch that posts to the
-        /// pane thread, so in production <c>ApplyRefreshOutcome</c> and every selection read are the
-        /// same thread and cannot interleave. Inline meant the publish ran on the pass's threadpool
-        /// thread while the test thread read the results - a race the harness invented rather than
-        /// modelled.
-        ///
-        /// It bit as a rare CI failure in <c>AcceptReplacesTypedQuery_IsTrueOnlyForExplicitHistorySearch</c>,
-        /// whose <c>Suggestions.Count > 0</c> wait is satisfied by the rows already on screen from
-        /// the preceding <c>ToggleAssist</c>: the test walked on into the accept while a Search pass
-        /// was mid-publish, and <c>ApplyRefreshOutcome</c> clears the list before it refills it, so
-        /// an accept landing between the two saw no rows and refused. Under stress the same window
-        /// throws outright, from the check-then-index in <c>GetSelectedSuggestion</c>.
-        ///
-        /// Fixed here rather than by lengthening that one wait, because the race was available to
-        /// every test in this file and a sleep only makes it rarer. Keep the reads on the test
-        /// thread: anything that adds a new await point should drain here too.
-        /// </remarks>
-        private sealed class TestDispatcher
-        {
-            private readonly object _gate = new();
-            private readonly Queue<Action> _pending = new();
-
-            public void Post(Action action)
-            {
-                lock (_gate)
-                {
-                    _pending.Enqueue(action);
-                }
-            }
-
-            /// <summary>Runs everything queued so far on the calling thread.</summary>
-            public void Drain()
-            {
-                while (true)
-                {
-                    Action next;
-                    lock (_gate)
-                    {
-                        if (_pending.Count == 0)
-                        {
-                            return;
-                        }
-
-                        next = _pending.Dequeue();
-                    }
-
-                    next();
-                }
             }
         }
     }
