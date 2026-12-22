@@ -93,16 +93,42 @@ clear, source commit or host decode. It stages private placement facts and
 pre-admitted owners from the destination's existing budget; old retired/pinned
 owners retain their charges. A source-only placement keeps its encoded source
 and native layout across restore without reserving decoded raster storage.
-Other placements require admission for both their source and raster work.
-If the complete set does not fit its respective limits, import refuses before
-changing the destination. Direct native buffer import
+Other placements require admission for both their source and raster work,
+except a placement whose image the destination already shows: it keeps that
+image's owner and source and reserves and decodes nothing. That is what lets
+a buffer showing more than half the budget restore a snapshot of the images
+it shows, since its own owners stay charged until they are disposed after
+the import. An owner is kept only when one placement shows it, its source is still
+retained, live (not retired) and held by that placement alone, neither the
+owner nor its source is held by a retained Kitty image (directly or through
+a wrapper), the owner is not queued for or handed to disposal and no handle
+that is or wraps its source ever was, it belongs to this buffer's
+budget and has neither failed nor been disposed, it is an owner this
+import would itself create (a headless source owner for an import without
+a host decoder; with one, an owner that decoder confirms it would make now,
+`AcceptsExistingNativeSixel`, asked outside VT locks and inside a snapshot
+session, so an owner retired meanwhile is not disposed before the last
+answer), the snapshot has the
+destination's geometry, and what the buffer can check still holds at the
+commit, after the host's decoder has run; an owner
+that no longer qualifies then is not kept, and its placement is restored
+with its source and layout and no raster. Kept sources are made newest
+before any new source is committed, so a new one never evicts them, and all
+sources end in the snapshot's order for eviction. These checks cover what
+VT holds at the commit. A host decoder that afterwards hands a shown
+image's source to another image's handle, and releases it with that handle,
+breaks source ownership for any placement, kept or newly decoded; VT cannot
+see that and does not guard against it.
+If the rest of the set does not fit its respective limits, import refuses
+before changing the destination. Direct native buffer import
 requires matching geometry; whole Restore stages first, then resizes.
 
 A host decoder is a synchronous precommit yield. After the last callback,
 Restore revalidates the full buffer/parser envelope and canonical agreement,
 refreshes decoded validated cell bytes, and checks every staged native fact.
 Invalid Modes/Rows/Parser and changed placement/crop/source/pair cannot be mixed
-with prior owners. Ordinary concurrent mutation of caller-owned DTOs remains
+with prior owners, and a snapshot whose geometry changed while owners were
+kept for it is refused. Ordinary concurrent mutation of caller-owned DTOs remains
 outside the existing DTO ownership contract.
 
 Rollback disposes known provisional owners outside VT locks. Failed disposal
