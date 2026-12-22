@@ -500,7 +500,11 @@ namespace Ntilde.Shell
                 };
                 TerminalRenderSnapshot renderSnapshot = _buffer.CaptureRenderSnapshot(snapshotRequest, out long readLockMs);
                 RendererStatistics.RecordBufferReadLockTimeMs(readLockMs);
-                if (renderSnapshot.IsSynchronizedOutput) _reportSynchronizedOutput?.Invoke();
+                if (renderSnapshot.IsSynchronizedOutput && _reportSynchronizedOutput is { } reportSynchronizedOutput)
+                {
+                    reportSynchronizedOutput(); // the caller will not use this picture, so it is not drawn
+                    return renderSnapshot;
+                }
 
                 int bufferRows = renderSnapshot.ViewportRows;
                 int bufferCols = renderSnapshot.ViewportCols;

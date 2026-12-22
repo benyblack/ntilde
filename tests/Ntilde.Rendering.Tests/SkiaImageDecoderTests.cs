@@ -45,6 +45,43 @@ public class SkiaImageDecoderTests
     }
 
     [Fact]
+    public async Task A_deferred_image_without_a_decode_budget_does_not_wait_for_an_inflight_decode()
+    {
+        Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
+        using var image = new DeferredSixelImage(new SixelSourceBudget().Retain("q#1;2;100;0;0#1!30~"), 4096);
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        object gate = typeof(DeferredSixelImage).GetField("_gate", Private)!.GetValue(image)!;
+        var decoding = typeof(DeferredSixelImage).GetField("_decoding", Private)!;
+        Task<(SKBitmap? Bitmap, bool Pending)> look;
+        bool answeredDuringDecode;
+        Monitor.Enter(gate); // what GetBitmap holds while the decoder runs
+        try
+        {
+            decoding.SetValue(image, true);
+            look = Task.Factory.StartNew(() =>
+            {
+                int budget = 0;
+                return (image.GetBitmap(ref budget, out bool pending), pending);
+            }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(3));
+        }
+        finally
+        {
+            decoding.SetValue(image, false);
+            Monitor.Exit(gate);
+        }
+
+        var seen = await look;
+        Assert.True(answeredDuringDecode, "It waited for the decode.");
+        Assert.Null(seen.Bitmap);
+        Assert.True(seen.Pending);
+        var decoded = Assert.IsType<SKBitmap>(image.GetBitmap());
+        int none = 0;
+        Assert.Same(decoded, image.GetBitmap(ref none, out bool stillPending));
+        Assert.False(stillPending);
+    }
+
+    [Fact]
     public void A_captured_undecoded_source_survives_replacement_and_releases_with_its_session()
     {
         var buffer = new TerminalBuffer(10, 6) { SixelSources = new SixelSourceBudget(1024, 4) };

@@ -293,6 +293,11 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Dispatcher.UIThread.RunJobs();
         var closing = window.AllPanesForTest()[^1];
         Assert.Equal(!updateFinished, closing.Buffer!.IsSynchronizedOutput);
+        using (var target = new RenderTargetBitmap(PixelSize.FromSize(closing.Bounds.Size, 1)))
+        {
+            Assert.Equal(updateFinished, closing.RenderClosingFrame(target));
+            Assert.Equal(updateFinished, closing.TermView.LastOffscreenGlyphEntriesForTest > 0); // a picture nobody uses is not drawn
+        }
         window.ShouldReduceMotion = static () => false;
 
         Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", closing, true)!);

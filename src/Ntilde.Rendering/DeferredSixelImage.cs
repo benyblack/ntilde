@@ -11,6 +11,7 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
 {
     private readonly object _gate = new();
     private bool _decodeAttempted;
+    private bool _decoding;
     private SKBitmap? _bitmap;
     private bool _disposed;
 
@@ -28,8 +29,16 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
     }
 
     /// <summary>Consumes one decode from the frame budget; already decoded images are free.</summary>
+    /// <remarks>With no budget left it never waits for a decode another thread is running.</remarks>
     public SKBitmap? GetBitmap(ref int remainingDecodes, out bool pending)
     {
+        // In this order: a decode sets _decoding before the flag NeedsSource reads, so one that starts here is seen.
+        if (remainingDecodes <= 0 && ((NeedsSource && source.DecodeData is not null) || Volatile.Read(ref _decoding)))
+        {
+            pending = true;
+            return null;
+        }
+
         lock (_gate)
         {
             pending = false;
@@ -37,9 +46,11 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
             if (_decodeAttempted || source.DecodeData is not { } data) return _bitmap;
             if (remainingDecodes <= 0) { pending = true; return null; }
             remainingDecodes--;
-            _decodeAttempted = true;
+            Volatile.Write(ref _decoding, true);
+            Volatile.Write(ref _decodeAttempted, true);
             try { _bitmap = new SixelDecoder { MaxPixelDimension = maxPixelDimension }.Decode(data); }
             catch (Exception ex) { TerminalLogger.Debug($"[SIXEL] Deferred decode failed: {ex.Message}"); }
+            finally { Volatile.Write(ref _decoding, false); }
             return _bitmap;
         }
     }
