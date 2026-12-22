@@ -55,7 +55,7 @@ public partial class MainWindow
     // no bound: it takes the terminal's lock, and can decode images and shape a screen of new glyphs.
     private ClosingSplitFrame? GetClosingSplitFrame(TerminalPane pane, TabItem tab)
     {
-        if (!IsSelectedTab(tab) || !pane.IsEffectivelyVisible || pane.Clip != null ||
+        if (!IsSelectedTab(tab) || !pane.IsEffectivelyVisible || pane.Clip != null || pane.RenderTransform != null ||
             pane.Parent is not Grid { Children.Count: 3 } split ||
             split.Children.OfType<GridSplitter>().FirstOrDefault() is not { } divider ||
             !pane.IsArrangeValid || !split.IsArrangeValid || // just moved by another close: its bounds are from its old place

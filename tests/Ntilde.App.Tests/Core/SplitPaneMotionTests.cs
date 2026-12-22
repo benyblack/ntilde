@@ -329,6 +329,21 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Assert.NotNull(WindowTestSupport.Invoke(window, "GetClosingSplitFrame", right, tab));
     }
 
+    /// <summary>Leaving zoom and moving a pane animate it with a transform, away from where it was laid out.</summary>
+    [AvaloniaFact]
+    public void A_pane_that_is_still_moving_has_no_closing_frame()
+    {
+        var (window, _, right) = OpenSplit();
+        var tab = window.FindControl<TabControl>("Tabs")!.SelectedItem!;
+        window.ShouldReduceMotion = static () => false;
+
+        right.RenderTransform = new TranslateTransform(-100, 0);
+        Assert.Null(WindowTestSupport.Invoke(window, "GetClosingSplitFrame", right, tab));
+
+        right.RenderTransform = null;
+        Assert.NotNull(WindowTestSupport.Invoke(window, "GetClosingSplitFrame", right, tab));
+    }
+
     private static SKColor ClosingFrameColor(MainWindow window)
     {
         var overlay = Assert.Single(window.FindControl<Canvas>("PaneCloseLayer")!.Children);
