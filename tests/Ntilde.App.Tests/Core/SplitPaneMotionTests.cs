@@ -248,7 +248,7 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
     public async Task The_closing_frame_is_a_plain_block_in_the_background_the_pane_shows(bool reverseVideo)
     {
         var (window, _, right) = OpenSplit();
-        var magenta = TermColor.FromRgb(255, 0, 255);
+        var magenta = TermColor.FromArgb(64, 255, 0, 255); // the terminal draws a theme background without its alpha
         right.Buffer!.Theme = reverseVideo ? new TerminalTheme { Foreground = magenta } : new TerminalTheme { Background = magenta };
         right.Buffer.SetReverseVideo(reverseVideo);
         Assert.True(right.IsActivePane);
@@ -264,13 +264,13 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
     {
         var (window, left, right) = OpenSplit();
         left.Buffer!.Theme = new TerminalTheme { Background = TermColor.White };
+        left.Resources[ThemeKeys.PaneDim] = new SolidColorBrush(Color.FromArgb(128, 0, 0, 0)); // a profile theme has its own
         Assert.True(right.IsActivePane);
         window.ShouldReduceMotion = static () => false;
 
         Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", left, true)!);
 
-        var veil = Assert.IsAssignableFrom<ISolidColorBrush>(window.FindResource(ThemeKeys.PaneDim)).Color;
-        Assert.InRange(ClosingFrameColor(window).Red, 255 - veil.A - 1, 255 - veil.A + 1); // black at that alpha, over white
+        Assert.InRange(ClosingFrameColor(window).Red, 126, 128); // half black over white
     }
 
     /// <summary>The screen does not show a color from an update the program has not finished (<c>CSI ? 2026 h</c>).</summary>
@@ -289,15 +289,44 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Dispatcher.UIThread.RunJobs();
         window.PressShortcut("split_vertical", "Ctrl+Shift+D");
         Dispatcher.UIThread.RunJobs();
-        session.EmitOutput("\u001b[?2026h\u001b]11;#ff00ff\u0007" + (updateFinished ? "\u001b[?2026l" : ""));
-        Dispatcher.UIThread.RunJobs();
         var closing = window.AllPanesForTest()[^1];
-        Assert.Equal(!updateFinished, closing.Buffer!.IsSynchronizedOutput);
         window.ShouldReduceMotion = static () => false;
+        // No dispatcher work from here to the close: it could run the timer that ends an abandoned update.
+        session.EmitOutput("\u001b[?2026h\u001b]11;#ff00ff\u0007" + (updateFinished ? "\u001b[?2026l" : ""));
+        Assert.Equal(!updateFinished, closing.Buffer!.IsSynchronizedOutput);
+        Assert.Equal(TermColor.Magenta, closing.Buffer.PresentedDefaultBackground);
 
         Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", closing, true)!);
 
         Assert.Equal(updateFinished ? 1 : 0, window.FindControl<Canvas>("PaneCloseLayer")!.Children.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task A_closing_frame_does_not_wait_for_a_busy_terminal()
+    {
+        var (window, _, right) = OpenSplit();
+        var tab = window.FindControl<TabControl>("Tabs")!.SelectedItem!;
+        window.ShouldReduceMotion = static () => false;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = Task.Run(() =>
+        {
+            right.Buffer!.Lock.EnterWriteLock();
+            try
+            {
+                held.Set();
+                return release.Wait(TimeSpan.FromSeconds(30));
+            }
+            finally { right.Buffer.Lock.ExitWriteLock(); }
+        });
+        Assert.True(held.Wait(TimeSpan.FromSeconds(30)));
+
+        object? whileBusy = WindowTestSupport.Invoke(window, "GetClosingSplitFrame", right, tab);
+        release.Set();
+
+        Assert.True(await writer); // the frame came back while the writer still held the terminal
+        Assert.Null(whileBusy);
+        Assert.NotNull(WindowTestSupport.Invoke(window, "GetClosingSplitFrame", right, tab));
     }
 
     private static SKColor ClosingFrameColor(MainWindow window)

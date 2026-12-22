@@ -62,18 +62,30 @@ public partial class MainWindow
             pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
             pane.TranslatePoint(default, PaneCloseLayer) is not Point paneOrigin ||
             divider.TranslatePoint(default, PaneCloseLayer) is not Point dividerOrigin ||
-            pane.Buffer is { IsSynchronizedOutput: true } || // its colors can be from an update the screen does not show yet
-            ShouldReduceMotion())
+            ShouldReduceMotion() ||
+            PresentedBackground(pane) is not { } background)
         {
             return null;
         }
 
-        IBrush background = pane.Buffer is { } buffer
-            ? new SolidColorBrush(buffer.PresentedDefaultBackground.ToAvaloniaColor())
-            : ThemeBrush(ThemeKeys.WindowBg);
-        IBrush? dim = pane.InactiveOverlay.IsVisible ? ThemeBrush(ThemeKeys.PaneDim) : null;
+        IBrush? dim = pane.InactiveOverlay.IsVisible ? pane.InactiveOverlay.Background : null;
         return new ClosingSplitFrame(split, background, dim, new Rect(paneOrigin, pane.Bounds.Size),
             new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
+    }
+
+    // The background the pane shows, or null when that cannot be told at once: another thread is writing to the
+    // terminal, or its program is inside a synchronized update, whose colors the screen does not show yet.
+    // Always opaque, also in a translucent window: the pane that takes over the space is already drawn underneath.
+    private IBrush? PresentedBackground(TerminalPane pane)
+    {
+        if (pane.Buffer is not { } buffer) return ThemeBrush(ThemeKeys.WindowBg);
+        if (!buffer.Lock.TryEnterReadLock(0)) return null;
+        try
+        {
+            var color = buffer.PresentedDefaultBackground;
+            return buffer.IsSynchronizedOutput ? null : new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
+        }
+        finally { buffer.Lock.ExitReadLock(); }
     }
 
     private async Task AnimateClosingSplitAsync(ClosingSplitFrame frame, TabItem tab, Control survivor)
