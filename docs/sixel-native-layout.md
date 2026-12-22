@@ -114,7 +114,11 @@ commit, after the host's decoder has run; an owner
 that no longer qualifies then is not kept, and its placement is restored
 with its source and layout and no raster. Kept sources are made newest
 before any new source is committed, so a new one never evicts them, and all
-sources end in the snapshot's order for eviction.
+sources end in the snapshot's order for eviction. These checks cover what
+VT holds at the commit. A host decoder that afterwards hands a shown
+image's source to another image's handle, and releases it with that handle,
+breaks source ownership for any placement, kept or newly decoded; VT cannot
+see that and does not guard against it.
 If the rest of the set does not fit its respective limits, import refuses
 before changing the destination. Direct native buffer import
 requires matching geometry; whole Restore stages first, then resizes.

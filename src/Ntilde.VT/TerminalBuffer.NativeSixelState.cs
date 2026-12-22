@@ -259,7 +259,8 @@ public partial class TerminalBuffer
         return native is not null && source is not null && data is not null &&
             holders.ShownBy.GetValueOrDefault(native) == 1 && holders.SourceUsedBy.GetValueOrDefault(source) == 1 &&
             ReferenceEquals(native.Source, source) && SixelSources.IsLive(source) &&
-            !holders.Elsewhere.Contains(native) && !holders.Elsewhere.Contains(source) && !source.ReleaseStarted &&
+            !holders.Elsewhere.Contains(native) && !holders.Elsewhere.Contains(source) &&
+            !source.ReleaseStarted && !IsOnItsWayToDisposal(native) &&
             ReferenceEquals(native.Allocation.Owner, NativeSixelBudget) && native.Allocation.Owner.IsActive(native.Allocation) &&
             native.DecodeState is not (NativeSixelDecodeState.Failed or NativeSixelDecodeState.Disposed);
     }
@@ -267,8 +268,8 @@ public partial class TerminalBuffer
     /// <summary>
     /// Who holds the buffer's image objects, by reference, counted in one pass over the placements:
     /// how many placements show each handle, how many hold each SIXEL source, and what is held
-    /// <see cref="Elsewhere"/>: every handle a retained Kitty image holds, with the SIXEL source it is or wraps, and
-    /// every handle that is queued for disposal or was handed to its disposer. A host decoder may hand out
+    /// <see cref="Elsewhere"/>: every handle a retained Kitty image holds, with the SIXEL source it is or wraps.
+    /// A host decoder may hand out
     /// one object, or one source under several wrappers, for more than one image; whichever of them is released
     /// disposes the source, and a kept owner would be left without its text.
     /// </summary>
@@ -279,7 +280,7 @@ public partial class TerminalBuffer
         internal HashSet<object> Elsewhere { get; } = new(ReferenceEqualityComparer.Instance);
     }
 
-    /// <summary>A VT lock held. One pass over the placements, the retained Kitty images and the handle lifetimes.</summary>
+    /// <summary>A VT lock held. One pass over the placements and the retained Kitty images.</summary>
     private ImageHolders CountImageHoldersNoLock()
     {
         var holders = new ImageHolders();
@@ -296,15 +297,18 @@ public partial class TerminalBuffer
             foreach (object handle in animation.Frames.Select(static frame => frame.Handle)) AddHeldElsewhere(holders.Elsewhere, handle, HandleSixelSource(handle));
         }
 
-        lock (_imageHandleGate)
-        {
-            // Only the handles: one that was handed off may have been disposed and is not asked for its source, which
-            // was marked when the handle was queued (SixelSource.ReleaseStarted).
-            foreach (KeyValuePair<object, ImageHandleLifetime> entry in _imageHandleLifetimes)
-                if (entry.Value.Pending || entry.Value.HandedOff) AddHeldElsewhere(holders.Elsewhere, entry.Key, source: null);
-        }
-
         return holders;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="handle"/> is queued for disposal or was handed to its disposer. One lookup under the
+    /// lifetime gate: the handles that ever went that way are not walked, however many are still reachable, and the
+    /// sources they held are known by <see cref="SixelSource.ReleaseStarted"/>.
+    /// </summary>
+    private bool IsOnItsWayToDisposal(object handle)
+    {
+        lock (_imageHandleGate)
+            return _imageHandleLifetimes.TryGetValue(handle, out ImageHandleLifetime? lifetime) && (lifetime.Pending || lifetime.HandedOff);
     }
 
     private static void AddHeldElsewhere(HashSet<object> elsewhere, object? handle, SixelSource? source)
