@@ -241,11 +241,15 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Assert.Empty(layer.Children);
     }
 
-    [AvaloniaFact]
-    public async Task The_closing_frame_is_a_plain_block_in_the_pane_theme()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_closing_frame_is_a_plain_block_in_the_background_the_pane_shows(bool reverseVideo)
     {
         var (window, _, right) = OpenSplit();
-        right.Buffer!.Theme = new TerminalTheme { Background = TermColor.FromRgb(255, 0, 255) };
+        var magenta = TermColor.FromRgb(255, 0, 255);
+        right.Buffer!.Theme = reverseVideo ? new TerminalTheme { Foreground = magenta } : new TerminalTheme { Background = magenta };
+        right.Buffer.SetReverseVideo(reverseVideo);
         window.ShouldReduceMotion = static () => false;
 
         Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", right, true)!);
@@ -270,11 +274,16 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         window.PressShortcut("split_vertical", "Ctrl+Shift+D");
         Dispatcher.UIThread.RunJobs();
         var right = Assert.Single(window.AllPanesForTest(), pane => pane != left && pane != middle);
+        var layer = window.FindControl<Canvas>("PaneCloseLayer")!;
+        double leftPaneEnd = left.TranslatePoint(new Point(left.Bounds.Width, 0), layer)!.Value.X;
         window.ShouldReduceMotion = static () => false;
 
         var first = (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", right, true)!;
+        Assert.Single(layer.Children);
         var second = (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", middle, true)!;
 
+        // The first close moved the middle pane, and nothing has laid it out there yet: no frame over the pane that stays.
+        Assert.All(layer.Children, frame => Assert.True(Canvas.GetLeft(frame) >= leftPaneEnd));
         Assert.True(await first);
         Assert.True(await second);
         Assert.Same(left, Assert.Single(window.AllPanesForTest()));

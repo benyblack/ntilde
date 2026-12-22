@@ -58,6 +58,7 @@ public partial class MainWindow
         if (!IsSelectedTab(tab) || !pane.IsEffectivelyVisible || pane.Clip != null ||
             pane.Parent is not Grid { Children.Count: 3 } split ||
             split.Children.OfType<GridSplitter>().FirstOrDefault() is not { } divider ||
+            !pane.IsArrangeValid || !split.IsArrangeValid || // just moved by another close: its bounds are from its old place
             pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
             pane.TranslatePoint(default, PaneCloseLayer) is not Point paneOrigin ||
             divider.TranslatePoint(default, PaneCloseLayer) is not Point dividerOrigin ||
@@ -67,7 +68,7 @@ public partial class MainWindow
         }
 
         IBrush background = pane.Buffer is { } buffer
-            ? new SolidColorBrush(buffer.Theme.Background.ToAvaloniaColor())
+            ? new SolidColorBrush(buffer.PresentedDefaultBackground.ToAvaloniaColor())
             : ThemeBrush(ThemeKeys.WindowBg);
         return new ClosingSplitFrame(split, background, new Rect(paneOrigin, pane.Bounds.Size),
             new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
