@@ -65,7 +65,10 @@ public class SkiaImageDecoderTests
         await evict;
         Assert.True(prunedDuringDecode, "Pruning waited for the decode while holding the VT write lock.");
         Assert.True(keptDuringDecode, "An image being decoded must survive pruning.");
-        parser.Process("\x1b[5;1H\x1bPq~\x1b\\"); // that decode ended without pixels
+        // That decode ended without pixels. Only the remembered retry can find it: nothing is evicted from here on.
+        long evictions = buffer.SixelSources.EvictionVersion;
+        buffer.PruneBeforeNativeSixelAdmission();
+        Assert.Equal(evictions, buffer.SixelSources.EvictionVersion);
         Assert.DoesNotContain(first, buffer.Images);
     }
 
