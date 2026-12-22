@@ -127,7 +127,8 @@ A host decoder is a synchronous precommit yield. After the last callback,
 Restore revalidates the full buffer/parser envelope and canonical agreement,
 refreshes decoded validated cell bytes, and checks every staged native fact.
 Invalid Modes/Rows/Parser and changed placement/crop/source/pair cannot be mixed
-with prior owners. Ordinary concurrent mutation of caller-owned DTOs remains
+with prior owners, and a snapshot whose geometry changed while owners were
+kept for it is refused. Ordinary concurrent mutation of caller-owned DTOs remains
 outside the existing DTO ownership contract.
 
 Rollback disposes known provisional owners outside VT locks. Failed disposal

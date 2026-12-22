@@ -625,6 +625,36 @@ public sealed class NativeSixelRestoreOverImagesTests
     }
 
     [Fact]
+    public void A_snapshot_whose_geometry_changes_while_the_decoder_is_asked_is_refused()
+    {
+        // Owners are kept for a snapshot of the destination's own geometry. If a host callback turns the snapshot into
+        // a valid one of another size, the restore would resize the destination over the owner it kept.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.Process(Image(1) + "\r\n");
+        TerminalImage held = Assert.Single(buffer.Images);
+        object owner = held.ImageHandle;
+        TerminalStateSnapshot snapshot = SnapshotOf(1);
+        TerminalStateSnapshot narrower = SnapshotOf(12, [1]);
+        decoder!.DuringAccept = _ =>
+        {
+            foreach (System.Reflection.PropertyInfo property in typeof(TerminalStateSnapshot).GetProperties().Where(property => property.CanWrite))
+                property.SetValue(snapshot, property.GetValue(narrower));
+        };
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => TerminalStateTransfer.Restore(buffer, parser, snapshot));
+        Assert.Contains("geometry", refusal.Message, StringComparison.Ordinal);
+
+        Assert.Equal(12, snapshot.Cols); // the callback did change it
+        Assert.Equal(20, buffer.Cols);
+        Assert.Same(held, Assert.Single(buffer.Images));
+        Assert.Same(owner, held.ImageHandle);
+        Assert.NotNull(held.SixelSource!.Data);
+        Assert.Equal(1, decoder.Calls);
+        buffer.ClearImages();
+    }
+
+    [Fact]
     public void A_headless_destination_keeps_its_owner_too()
     {
         var budget = new NativeSixelBudget(maxPlacements: 1);

@@ -115,6 +115,7 @@ public partial class TerminalBuffer
             // decodes nothing. Matched in placement order: of several placements of one image, the oldest takes the
             // oldest owner. An image the destination does not show is reserved as before, and refused as before when
             // the owners still charged leave it no credit.
+            (int Cols, int Rows) stagedGeometry = (snapshot.Cols, snapshot.Rows);
             adoptable = StageAdoptableNativeSixels(snapshot, states, decoder);
             for (int i = 0; i < states.Count; i++)
             {
@@ -136,6 +137,7 @@ public partial class TerminalBuffer
             prepared.Validated = ValidateStateForImport(snapshot);
             if (parser is not null) ValidateParserForImport(parser, snapshot);
             RequireUnchangedStagedNativeFacts(snapshot, prepared.NativeMetrics, images, states, adoptions);
+            RequireUnchangedAdoptionGeometry(snapshot, stagedGeometry, adoptions);
             return prepared;
         }
         catch
@@ -483,6 +485,17 @@ public partial class TerminalBuffer
                 !string.Equals(state.Source, adoptions[i] is { } adoption ? adoption.Data : image.SixelSource?.Data, StringComparison.Ordinal))
                 throw StateTransferValidation.Reject(NativeSixelImportContext, "decoder callback changed staged placement facts or source availability");
         }
+    }
+
+    /// <summary>
+    /// Owners are kept only for a snapshot of the destination's own geometry, read before the host's decoder ran. A
+    /// snapshot whose geometry changed under a callback, even to another valid one, would have the destination
+    /// resized over the owners it kept, so it is refused like any other changed staged fact.
+    /// </summary>
+    private static void RequireUnchangedAdoptionGeometry(TerminalStateSnapshot snapshot, (int Cols, int Rows) staged, NativeSixelAdoption?[] adoptions)
+    {
+        if ((snapshot.Cols, snapshot.Rows) != staged && Array.Exists(adoptions, static adoption => adoption is not null))
+            throw StateTransferValidation.Reject(NativeSixelImportContext, "decoder callback changed the geometry owners were kept for");
     }
 
     private static SixelCellSize? ParserCellMetrics(AnsiParserState state) =>
