@@ -16,6 +16,7 @@ public sealed class NativeSixelImage : INativeSixelImage
     private NativeSixelDecodeState DecodeState => (NativeSixelDecodeState)Volatile.Read(ref _state);
     public bool NeedsSource => DecodeState == NativeSixelDecodeState.Pending;
     public bool IsMaterialized => DecodeState == NativeSixelDecodeState.Materialized;
+    public bool IsDecoding => DecodeState == NativeSixelDecodeState.Decoding;
 
     internal NativeSixelImage(SixelSource source, NativeSixelAllocation allocation)
     {

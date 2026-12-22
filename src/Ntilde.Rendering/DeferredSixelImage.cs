@@ -17,7 +17,8 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
 
     public SixelSource Source => source;
     public bool NeedsSource => !Volatile.Read(ref _decodeAttempted) && !Volatile.Read(ref _disposed);
-    public bool IsMaterialized { get { lock (_gate) return _bitmap is not null; } }
+    public bool IsMaterialized => Volatile.Read(ref _bitmap) is not null;
+    public bool IsDecoding => Volatile.Read(ref _decoding);
     internal bool IsDecoded => IsMaterialized;
 
     /// <summary>Decodes once on demand; a disposed or undecodable handle returns null.</summary>
@@ -33,7 +34,7 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
     public SKBitmap? GetBitmap(ref int remainingDecodes, out bool pending)
     {
         // In this order: a decode sets _decoding before the flag NeedsSource reads, so one that starts here is seen.
-        if (remainingDecodes <= 0 && ((NeedsSource && source.DecodeData is not null) || Volatile.Read(ref _decoding)))
+        if (remainingDecodes <= 0 && ((NeedsSource && source.DecodeData is not null) || IsDecoding))
         {
             pending = true;
             return null;

@@ -148,6 +148,7 @@ namespace Ntilde.Shell
         /// Draws <paramref name="root"/>, an ancestor of this view, as the picture a closing pane leaves behind: like
         /// <see cref="RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap)"/>, but it is decoration and must not
         /// hold the close up, so it decodes no image. One the live view had not decoded yet stays blank, as it was there.
+        /// It reads the buffer under its read lock, as <see cref="Render"/> does for every live frame on this thread.
         /// </summary>
         /// <returns>False when the rows were taken inside a synchronized update, which the live view was not showing.</returns>
         internal bool RenderClosingFrame(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual root)

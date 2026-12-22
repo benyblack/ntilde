@@ -49,26 +49,17 @@ public class SkiaImageDecoderTests
     {
         Assert.SkipUnless(SkiaAvailable, "SkiaSharp native library not available on this platform.");
         using var image = new DeferredSixelImage(new SixelSourceBudget().Retain("q#1;2;100;0;0#1!30~"), 4096);
-        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        object gate = typeof(DeferredSixelImage).GetField("_gate", Private)!.GetValue(image)!;
-        var decoding = typeof(DeferredSixelImage).GetField("_decoding", Private)!;
         Task<(SKBitmap? Bitmap, bool Pending)> look;
         bool answeredDuringDecode;
-        Monitor.Enter(gate); // what GetBitmap holds while the decoder runs
-        try
+        using (var decode = new HeldDecode(image))
         {
-            decoding.SetValue(image, true);
             look = Task.Factory.StartNew(() =>
             {
                 int budget = 0;
                 return (image.GetBitmap(ref budget, out bool pending), pending);
             }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(3));
-        }
-        finally
-        {
-            decoding.SetValue(image, false);
-            Monitor.Exit(gate);
+            decode.StartAfresh();
         }
 
         var seen = await look;
@@ -79,6 +70,59 @@ public class SkiaImageDecoderTests
         int none = 0;
         Assert.Same(decoded, image.GetBitmap(ref none, out bool stillPending));
         Assert.False(stillPending);
+    }
+
+    /// <summary>Pruning runs under the buffer's write lock, which every frame's snapshot waits for.</summary>
+    [Fact]
+    public async Task Source_pruning_does_not_wait_for_a_deferred_decode_and_retries_a_failed_one()
+    {
+        var buffer = new TerminalBuffer(10, 6) { SixelSources = new SixelSourceBudget(1024, 1) };
+        var parser = new AnsiParser(buffer) { RetainSixelSources = true, ImageDecoder = new SkiaImageDecoder { DeferSixelDecoding = true } };
+        parser.Process("\x1bPq~\x1b\\");
+        var first = Assert.Single(buffer.Images);
+        Task evict;
+        bool prunedDuringDecode, keptDuringDecode;
+        using (new HeldDecode(Assert.IsType<DeferredSixelImage>(first.ImageHandle)))
+        {
+            evict = Task.Factory.StartNew(() => parser.Process("\x1b[3;1H\x1bPq~\x1b\\"),
+                TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            prunedDuringDecode = SpinWait.SpinUntil(() => evict.IsCompleted, TimeSpan.FromSeconds(3));
+            keptDuringDecode = prunedDuringDecode && buffer.Images.Contains(first);
+        }
+
+        await evict;
+        Assert.True(prunedDuringDecode, "Pruning waited for the decode while holding the VT write lock.");
+        Assert.True(keptDuringDecode, "An image being decoded must survive pruning.");
+        parser.Process("\x1b[5;1H\x1bPq~\x1b\\"); // that decode ended without pixels
+        Assert.DoesNotContain(first, buffer.Images);
+    }
+
+    /// <summary>Puts an image in the state another thread's running decode leaves it in, until disposed.</summary>
+    private sealed class HeldDecode : IDisposable
+    {
+        private readonly DeferredSixelImage _image;
+        private readonly object _gate;
+
+        public HeldDecode(DeferredSixelImage image)
+        {
+            _image = image;
+            _gate = Field("_gate").GetValue(image)!;
+            Monitor.Enter(_gate);
+            Field("_decoding").SetValue(image, true);
+            Field("_decodeAttempted").SetValue(image, true);
+        }
+
+        /// <summary>Lets the image be decoded for real afterwards.</summary>
+        public void StartAfresh() => Field("_decodeAttempted").SetValue(_image, false);
+
+        public void Dispose()
+        {
+            Field("_decoding").SetValue(_image, false);
+            Monitor.Exit(_gate);
+        }
+
+        private static System.Reflection.FieldInfo Field(string name) => typeof(DeferredSixelImage)
+            .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
     }
 
     [Fact]

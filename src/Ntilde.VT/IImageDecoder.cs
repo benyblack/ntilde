@@ -3,7 +3,10 @@ namespace Ntilde.VT
     /// <summary>Lets buffer retention retire an expired source without discarding materialized pixels.</summary>
     public interface IDeferredSixelImage
     {
+        /// <summary>The pixels are there; reads must not wait for decoding, as the buffer reads this under its write lock.</summary>
         bool IsMaterialized { get; }
+        /// <summary>A decode is running, so <see cref="IsMaterialized"/> may still turn true.</summary>
+        bool IsDecoding => false;
         /// <summary>False once decoding has captured its input; reads must not wait for decoding.</summary>
         bool NeedsSource { get; }
         SixelSource Source { get; }
