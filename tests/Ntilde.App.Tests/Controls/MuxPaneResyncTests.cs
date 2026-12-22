@@ -392,9 +392,11 @@ public sealed class MuxPaneResyncTests : IDisposable
 
         TerminalStateSnapshot snapshot = OffThread(() => m.InvokeAsync(() => m.CaptureSnapshot(1000)));
         Assert.Equal(count, snapshot.Sixels!.Count);
+        long epoch = buffer.ContentEpoch;
         _pane.HandleMuxSnapshot(s, snapshot); // what a resync delivers
         Dispatcher.UIThread.RunJobs();
 
+        Assert.True(buffer.ContentEpoch > epoch, "the snapshot was restored, not skipped: same owners alone would not show it");
         Assert.True(s.IsAttached);
         Assert.DoesNotContain(TerminalPane.MuxDisconnectedBanner, MuxTestText.VisibleText(buffer));
         Assert.Equal(owners, buffer.Images.Select(image => image.ImageHandle).ToArray()); // each image kept its decoded owner
