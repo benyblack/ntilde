@@ -491,6 +491,32 @@ public sealed class NativeSixelRestoreOverImagesTests
     }
 
     [Fact]
+    public void A_handle_disposed_after_its_handoff_is_not_asked_for_its_source()
+    {
+        // Once a handle is handed to its disposer it is the host's, and may refuse to be read. Which source it held
+        // was noted when it was queued, so an unrelated disposed wrapper neither fails the restore nor stops the keep.
+        var budget = new NativeSixelBudget(maxPlacements: 2);
+        (TerminalBuffer buffer, AnsiParser parser, ProbeDecoder? decoder) = NewTarget(budget, presenter: true);
+        parser.AllowNonSixelImages = true;
+        parser.AllowNativeKittyGraphics = true;
+        parser.Process(Image(1) + "\r\n");
+        object shown = Assert.Single(buffer.Images).ImageHandle;
+        var unrelated = new SourceWrapper(buffer.SixelSources.CreateProvisional(Source(9)));
+        decoder!.KittyHandle = unrelated;
+        parser.Process("\x1b_Ga=t,i=7,f=24,s=1,v=1;AAAA\x1b\\");
+        parser.Process("\x1b_Ga=d,d=I,i=7\x1b\\");
+        Assert.Equal(1, DisposeRetired(buffer));
+        Assert.Throws<ObjectDisposedException>(() => unrelated.Source);
+
+        TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
+
+        Assert.Same(shown, Assert.Single(buffer.Images).ImageHandle);
+        Assert.Equal(1, decoder.Calls);
+        GC.KeepAlive(unrelated); // reachable throughout, so its lifetime record was there to be read
+        buffer.ClearImages();
+    }
+
+    [Fact]
     public void A_headless_destination_keeps_its_owner_too()
     {
         var budget = new NativeSixelBudget(maxPlacements: 1);
@@ -538,10 +564,15 @@ public sealed class NativeSixelRestoreOverImagesTests
     /// <summary>A handle that wraps a source it does not own alone, and releases it when disposed.</summary>
     private sealed class SourceWrapper(SixelSource source) : IDeferredSixelImage, IDisposable
     {
+        private bool _disposed;
         public bool IsMaterialized => false;
         public bool NeedsSource => true;
-        public SixelSource Source { get; } = source;
-        public void Dispose() => Source.Dispose();
+        public SixelSource Source => _disposed ? throw new ObjectDisposedException(nameof(SourceWrapper)) : source;
+        public void Dispose()
+        {
+            _disposed = true;
+            source.Dispose();
+        }
     }
 
     /// <summary>A host decoder without the native contract: an import that needs a raster from it is refused.</summary>
