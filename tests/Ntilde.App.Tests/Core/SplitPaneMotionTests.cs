@@ -8,7 +8,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Ntilde.Controls;
-using Ntilde.Rendering;
 using Ntilde.Shell;
 using Ntilde.Tests.Controls;
 using Ntilde.Tests.Infra;
@@ -243,23 +242,13 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
     }
 
     [AvaloniaFact]
-    public async Task The_closing_frame_shows_what_the_terminal_showed()
+    public async Task The_closing_frame_is_a_plain_block_in_the_pane_theme()
     {
-        var session = new FakeTerminalSession();
-        var window = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
-        {
-            SessionFactory = new RecordingSessionFactory(session),
-        });
-        window.ShouldReduceMotion = static () => true;
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        window.PressShortcut("split_vertical", "Ctrl+Shift+D");
-        Dispatcher.UIThread.RunJobs();
-        session.EmitOutput("\u001b[H\u001b[48;2;255;0;255m" + new string(' ', 200)); // wraps over the first rows, whatever the width
-        Dispatcher.UIThread.RunJobs();
+        var (window, _, right) = OpenSplit();
+        right.Buffer!.Theme = new TerminalTheme { Background = TermColor.FromRgb(255, 0, 255) };
         window.ShouldReduceMotion = static () => false;
 
-        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", window.AllPanesForTest()[^1], true)!);
+        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", right, true)!);
 
         var overlay = Assert.Single(window.FindControl<Canvas>("PaneCloseLayer")!.Children);
         var size = new Size(overlay.Width, overlay.Height);
@@ -270,94 +259,7 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         using var stream = new MemoryStream();
         target.Save(stream, PngBitmapEncoderOptions.Default);
         using var pixels = SKBitmap.Decode(stream.ToArray());
-        Assert.Contains(SKColors.Magenta, pixels.Pixels);
-    }
-
-    /// <summary>The live view holds an update the program has not finished (<c>CSI ? 2026 h</c>); the closing frame must not show it.</summary>
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_pane_closed_during_synchronized_output_has_no_closing_frame(bool updateFinished)
-    {
-        var session = new FakeTerminalSession();
-        var window = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
-        {
-            SessionFactory = new RecordingSessionFactory(session),
-        });
-        window.ShouldReduceMotion = static () => true;
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        window.PressShortcut("split_vertical", "Ctrl+Shift+D");
-        Dispatcher.UIThread.RunJobs();
-        session.EmitOutput("\u001b[?2026hhalf an update" + (updateFinished ? "\u001b[?2026l" : ""));
-        Dispatcher.UIThread.RunJobs();
-        var closing = window.AllPanesForTest()[^1];
-        Assert.Equal(!updateFinished, closing.Buffer!.IsSynchronizedOutput);
-        using (var target = new RenderTargetBitmap(PixelSize.FromSize(closing.Bounds.Size, 1)))
-        {
-            Assert.Equal(updateFinished, closing.RenderClosingFrame(target));
-            Assert.Equal(updateFinished, closing.TermView.LastOffscreenGlyphEntriesForTest > 0); // a picture nobody uses is not drawn
-        }
-        window.ShouldReduceMotion = static () => false;
-
-        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", closing, true)!);
-
-        Assert.Equal(updateFinished ? 1 : 0, window.FindControl<Canvas>("PaneCloseLayer")!.Children.Count);
-        Assert.Single(window.AllPanesForTest());
-    }
-
-    /// <summary>The parser holds the buffer while it works, and that can include decoding an inline image.</summary>
-    [AvaloniaFact]
-    public async Task A_closing_frame_gives_up_on_a_busy_buffer()
-    {
-        var (window, _, pane) = OpenSplit();
-        using var target = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
-        var gate = pane.Buffer!.Lock;
-        using var held = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        var writer = Task.Factory.StartNew(() =>
-        {
-            gate.EnterWriteLock();
-            try
-            {
-                held.Set();
-                return release.Wait(TimeSpan.FromSeconds(30)); // lets go by itself, so a draw that waits fails and does not hang
-            }
-            finally { gate.ExitWriteLock(); }
-        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        Assert.True(held.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-
-        bool drawn = pane.RenderClosingFrame(target);
-        release.Set();
-
-        Assert.True(await writer, "The closing frame waited for the writer.");
-        Assert.False(drawn);
-        Assert.True(pane.RenderClosingFrame(target)); // and the next one, on an idle buffer, is drawn
-        GC.KeepAlive(window);
-    }
-
-    /// <summary>Decoding is unbounded work on the UI thread, and the closing frame is only decoration.</summary>
-    [AvaloniaFact]
-    public void The_closing_frame_decodes_no_images()
-    {
-        var (window, _, pane) = OpenSplit();
-        var parser = new AnsiParser(pane.Buffer!)
-        {
-            ImageDecoder = new SkiaImageDecoder { DeferSixelDecoding = true },
-            CellWidth = 10,
-            CellHeight = 20,
-        };
-        parser.Process("\u001b[H\u001bPq#1;2;100;0;0#1!30~\u001b\\\u001b[5;1H\u001bPq#1;2;0;0;100#1!30~\u001b\\");
-        var images = pane.Buffer!.Images.Select(image => Assert.IsType<NativeSixelImage>(image.ImageHandle)).ToArray();
-        Assert.Equal(2, images.Length);
-        using var target = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
-
-        Assert.True(pane.RenderClosingFrame(target));
-        Assert.All(images, image => Assert.False(image.IsMaterialized));
-
-        pane.TermView.RenderOffscreen(target); // an export still decodes every image it shows
-        Assert.All(images, image => Assert.True(image.IsMaterialized));
-        GC.KeepAlive(window);
+        Assert.Equal(SKColors.Magenta, pixels.GetPixel(pixels.Width / 2, pixels.Height / 2));
     }
 
     /// <summary>Two shells exiting together, or an agent closing two panes: a close in flight refuses the next one.</summary>

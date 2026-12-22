@@ -3,7 +3,6 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Ntilde.Controls;
@@ -48,11 +47,13 @@ public partial class MainWindow
         });
     }
 
-    private sealed record ClosingSplitFrame(Grid Split, Bitmap Bitmap, Rect PaneBounds, Rect DividerBounds, bool ByColumns);
+    private sealed record ClosingSplitFrame(Grid Split, IBrush Background, Rect PaneBounds, Rect DividerBounds, bool ByColumns);
 
-    // Synchronous, so that the close is too. While a close waits, the next one is refused, and the window can go away
-    // with the closed pane's shell still running: decoration must not open that gap.
-    private ClosingSplitFrame? CaptureClosingSplit(TerminalPane pane, TabItem tab)
+    // Where the closing pane was, and its color: the space it gives up shrinks as a plain block. Not a picture of its
+    // text, because decoration must not hold up the close. Waiting for one from the compositor left a gap in which the
+    // next close was refused and the window could go away with the pane's shell still running, and drawing one here has
+    // no bound: it takes the terminal's lock, and can decode images and shape a screen of new glyphs.
+    private ClosingSplitFrame? GetClosingSplitFrame(TerminalPane pane, TabItem tab)
     {
         if (!IsSelectedTab(tab) || !pane.IsEffectivelyVisible || pane.Clip != null ||
             pane.Parent is not Grid { Children.Count: 3 } split ||
@@ -65,30 +66,15 @@ public partial class MainWindow
             return null;
         }
 
-        RenderTargetBitmap? bitmap = null;
-        try
-        {
-            bitmap = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
-            if (!pane.RenderClosingFrame(bitmap))
-            {
-                bitmap.Dispose();
-                return null;
-            }
-
-            return new ClosingSplitFrame(split, bitmap, new Rect(paneOrigin, pane.Bounds.Size),
-                new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
-        }
-        catch (Exception ex)
-        {
-            bitmap?.Dispose();
-            AppLogger.Log($"Split close snapshot failed: {ex.Message}");
-            return null;
-        }
+        IBrush background = pane.Buffer is { } buffer
+            ? new SolidColorBrush(buffer.Theme.Background.ToAvaloniaColor())
+            : ThemeBrush(ThemeKeys.WindowBg);
+        return new ClosingSplitFrame(split, background, new Rect(paneOrigin, pane.Bounds.Size),
+            new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
     }
 
     private async Task AnimateClosingSplitAsync(ClosingSplitFrame frame, TabItem tab, Control survivor)
     {
-        using Bitmap bitmap = frame.Bitmap;
         var tabs = this.FindControl<TabControl>("Tabs");
         if (tabs == null || !PaneCloseLayer.IsAttachedToVisualTree()) return;
 
@@ -97,8 +83,8 @@ public partial class MainWindow
         bool leading = frame.ByColumns
             ? frame.PaneBounds.X < frame.DividerBounds.X
             : frame.PaneBounds.Y < frame.DividerBounds.Y;
-        var overlay = new ClosingSplitOverlay(bitmap, pane, frame.ByColumns, leading,
-            ThemeBrush(ThemeKeys.WindowBg), ThemeBrush(ThemeKeys.Fg3))
+        var overlay = new ClosingSplitOverlay(pane, frame.ByColumns, leading,
+            frame.Background, ThemeBrush(ThemeKeys.Fg3))
         {
             Width = area.Width,
             Height = area.Height,
@@ -156,7 +142,7 @@ public partial class MainWindow
         }
     }
 
-    private sealed class ClosingSplitOverlay(Bitmap bitmap, Rect pane, bool byColumns, bool leading,
+    private sealed class ClosingSplitOverlay(Rect pane, bool byColumns, bool leading,
         IBrush background, IBrush divider) : Control
     {
         internal static readonly StyledProperty<double> ProgressProperty =
@@ -184,12 +170,7 @@ public partial class MainWindow
                 movingDivider = new Rect(pane.X, leading ? visible.Bottom : visible.Y - thickness, pane.Width, thickness);
             }
 
-            using (context.PushClip(visible))
-            {
-                context.DrawRectangle(background, null, pane);
-                context.DrawImage(bitmap, new Rect(bitmap.Size), pane);
-            }
-
+            context.DrawRectangle(background, null, visible);
             context.DrawRectangle(divider, null, movingDivider);
         }
     }

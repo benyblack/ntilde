@@ -96,7 +96,7 @@ public partial class TerminalBuffer
     private static bool CanDiscardSixelHandle(object? handle) => CanDiscardSixelHandle(handle, out _);
 
     /// <summary>
-    /// Reads decode state without the decode lock; in-flight and materialized owners must survive pruning.
+    /// Reads native decode state once without its decode lock; in-flight and materialized owners must survive pruning.
     /// </summary>
     private static bool CanDiscardSixelHandle(object? handle, out bool decoding)
     {
@@ -107,12 +107,7 @@ public partial class TerminalBuffer
             decoding = state == NativeSixelDecodeState.Decoding;
             return state is NativeSixelDecodeState.Pending or NativeSixelDecodeState.Failed or NativeSixelDecodeState.Disposed;
         }
-        if (handle is IDeferredSixelImage deferred)
-        {
-            decoding = deferred.IsDecoding; // before IsMaterialized: a decode publishes its pixels, then its end
-            return !decoding && !deferred.IsMaterialized;
-        }
-        return handle is SixelSource;
+        return handle is SixelSource || handle is IDeferredSixelImage { IsMaterialized: false };
     }
 
     /// <summary>Failed skipped owners must progress even when their outstanding charge refuses the next reservation.</summary>

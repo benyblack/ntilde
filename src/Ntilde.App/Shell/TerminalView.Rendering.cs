@@ -116,9 +116,7 @@ namespace Ntilde.Shell
         /// disposed by a live frame before it is drawn. Agent captures do the same (AgentSessionRegistration).
         /// The atlas is built the same way, so the pixels are the same; it lives only for this call.
         /// </remarks>
-        internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target) => RenderOffscreen(target, this);
-
-        private void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual root)
+        internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target)
         {
             ArgumentNullException.ThrowIfNull(target);
             Dispatcher.UIThread.VerifyAccess();
@@ -127,7 +125,7 @@ namespace Ntilde.Shell
             _offscreenGlyphCache ??= new GlyphCache();
             try
             {
-                target.Render(root); // runs the draw operation synchronously, so the atlas can go after it
+                target.Render(this); // runs the draw operation synchronously, so the atlas can go after it
             }
             finally
             {
@@ -137,35 +135,6 @@ namespace Ntilde.Shell
                     _offscreenGlyphCache.Dispose();
                     _offscreenGlyphCache = null;
                 }
-            }
-        }
-
-        // Set while RenderClosingFrame draws, and by that draw. UI thread only.
-        private bool _drawingClosingFrame;
-        private bool _closingFrameRefused;
-
-        /// <summary>
-        /// Draws <paramref name="root"/>, an ancestor of this view, as the picture a closing pane leaves behind: like
-        /// <see cref="RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap)"/>, but it is decoration and must not
-        /// hold the close up, so it decodes no image. One the live view had not decoded yet stays blank, as it was there.
-        /// </summary>
-        /// <returns>
-        /// False when there is no picture to use: the buffer was being written to for longer than
-        /// <see cref="TerminalDrawOperation.ClosingFrameLockWaitMs"/>, or it was inside a synchronized update, whose
-        /// unfinished rows the live view was not showing.
-        /// </returns>
-        internal bool RenderClosingFrame(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual root)
-        {
-            _drawingClosingFrame = true;
-            _closingFrameRefused = false;
-            try
-            {
-                RenderOffscreen(target, root);
-                return !_closingFrameRefused;
-            }
-            finally
-            {
-                _drawingClosingFrame = false;
             }
         }
 
@@ -237,7 +206,7 @@ namespace Ntilde.Shell
             }
 
             DisposeRetiredImageBitmaps();
-            if (!_drawingClosingFrame) AdvanceKittyAnimations(buffer, schedule: _offscreenRenderDepth == 0);
+            AdvanceKittyAnimations(buffer, schedule: _offscreenRenderDepth == 0);
 
             // Failsafe: Ensure we have fonts, but even if we don't, we should draw a background
             // to avoid "white panes"
@@ -257,12 +226,7 @@ namespace Ntilde.Shell
             int snapshotRows, snapshotCols, totalLines, cursorRow, cursorCol;
             bool cursorVisibleMode, cursorBlinkMode, cursorSuppressedTemporarily;
             long cursorSuppressedUntil;
-            if (!buffer.Lock.TryEnterReadLock(_drawingClosingFrame ? TerminalDrawOperation.ClosingFrameLockWaitMs : Timeout.Infinite))
-            {
-                _closingFrameRefused = true;
-                return;
-            }
-
+            buffer.Lock.EnterReadLock();
             try
             {
                 snapshotRows = this.Rows; // Use visual capacity, not buffer size
@@ -351,8 +315,7 @@ namespace Ntilde.Shell
                 textBlinkVisible: _textBlink.ForegroundVisible,
                 reportTextBlinkCells: offscreen ? null : _reportTextBlinkCells,
                 nativePresenterDevicePixelsPerDip: NativeRasterPresenter?.DevicePixelsPerDip,
-                enableAutomaticBidi: _enableAutomaticBidi,
-                refuseClosingFrame: _drawingClosingFrame ? () => _closingFrameRefused = true : null
+                enableAutomaticBidi: _enableAutomaticBidi
             ));
 
             if (_hoveredLink != null)

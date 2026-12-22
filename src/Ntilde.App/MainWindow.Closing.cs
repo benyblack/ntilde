@@ -183,7 +183,6 @@ namespace Ntilde
         {
             if (_closePaneInProgress || pane == null) return false;
             _closePaneInProgress = true;
-            ClosingSplitFrame? closingFrame = null;
 
             try
             {
@@ -247,7 +246,7 @@ namespace Ntilde
                     return false;
                 }
 
-                closingFrame = CaptureClosingSplit(paneToClose, paneTab);
+                ClosingSplitFrame? closingFrame = GetClosingSplitFrame(paneToClose, paneTab);
 
                 // Check if we are in a split (Parent is Grid with multiple children/splitter)
                 if (paneToClose.Parent is Grid parentGrid && parentGrid.Children.Count >= 2)
@@ -316,7 +315,6 @@ namespace Ntilde
                         PublishPaneEvent(paneTab, paneToClose, PaneAuditEventKind.Close);
                         if (closingFrame is { } frame && frame.Split == parentGrid && IsSelectedTab(paneTab))
                         {
-                            closingFrame = null;
                             _ = AnimateClosingSplitAsync(frame, paneTab, sibling);
                         }
                         return true;
@@ -329,7 +327,6 @@ namespace Ntilde
             }
             finally
             {
-                closingFrame?.Bitmap.Dispose();
                 _closePaneInProgress = false;
             }
         }

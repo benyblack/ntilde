@@ -16,7 +16,6 @@ public sealed class NativeSixelImage : INativeSixelImage
     private NativeSixelDecodeState DecodeState => (NativeSixelDecodeState)Volatile.Read(ref _state);
     public bool NeedsSource => DecodeState == NativeSixelDecodeState.Pending;
     public bool IsMaterialized => DecodeState == NativeSixelDecodeState.Materialized;
-    public bool IsDecoding => DecodeState == NativeSixelDecodeState.Decoding;
 
     internal NativeSixelImage(SixelSource source, NativeSixelAllocation allocation)
     {
@@ -25,21 +24,15 @@ public sealed class NativeSixelImage : INativeSixelImage
     }
 
     /// <summary>Materializes once within the frame decode allowance; callers hold the owning buffer's snapshot session.</summary>
-    /// <remarks>With no allowance left it never waits, neither for its own decode nor for one another thread is running.</remarks>
     public SKBitmap? GetBitmap(ref int remainingDecodes, out bool pending)
     {
         SKBitmap? result;
         Exception? failure = null;
-        if (remainingDecodes <= 0 && DecodeState is (NativeSixelDecodeState.Pending or NativeSixelDecodeState.Decoding))
-        {
-            pending = true;
-            return null;
-        }
-
         lock (_gate)
         {
             pending = false;
             if (DecodeState != NativeSixelDecodeState.Pending) return _bitmap;
+            if (remainingDecodes <= 0) { pending = true; return null; }
             remainingDecodes--;
             // Capture the immutable input before publishing in-flight state. Retention
             // eviction cannot invalidate this local reference or an existing snapshot pin.

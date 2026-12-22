@@ -155,47 +155,6 @@ public sealed class NativeSixelImageTests
         Assert.Equal((0, 0L), budget.Usage);
     }
 
-    /// <summary>A frame with no decode allowance must not stall behind the render thread's decode.</summary>
-    [Fact]
-    public async Task A_caller_without_a_decode_allowance_does_not_wait_for_an_inflight_decode()
-    {
-        const string data = "q#2~";
-        var budget = new NativeSixelBudget();
-        var allocation = Assert.IsType<NativeSixelAllocation>(budget.TryReserve(1, 6, data.Length));
-        using var image = Assert.IsType<NativeSixelImage>(((INativeSixelDecoder)new SkiaImageDecoder())
-            .DecodeNativeSixel(new SixelSourceBudget().Retain(data), allocation));
-        object accountingGate = typeof(NativeSixelBudget).GetField("_gate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(budget)!;
-        Task<SKBitmap?> decode;
-        Task<(SKBitmap? Bitmap, bool Pending)> look;
-        bool answeredDuringDecode;
-        Monitor.Enter(accountingGate); // the decode publishes its accounting under this, so it stays in flight
-        try
-        {
-            decode = Task.Factory.StartNew(() =>
-            {
-                int work = 1;
-                return image.GetBitmap(ref work, out _);
-            }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            Assert.True(SpinWait.SpinUntil(() => DecodeStarted(image), TimeSpan.FromSeconds(10)));
-            look = Task.Factory.StartNew(() =>
-            {
-                int work = 0;
-                return (image.GetBitmap(ref work, out bool pending), pending);
-            }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(30));
-        }
-        finally { Monitor.Exit(accountingGate); }
-
-        var decoded = await decode;
-        var seen = await look;
-        Assert.True(answeredDuringDecode, "It waited for the decode.");
-        Assert.Null(seen.Bitmap);
-        Assert.True(seen.Pending);
-        int none = 0;
-        Assert.Same(decoded, image.GetBitmap(ref none, out bool stillPending));
-        Assert.False(stillPending);
-    }
-
     /// <summary>
     /// Blocks real decoding at accounting publication and independently runs source pruning to expose lock-order regressions.
     /// The failed-input branch fills the cap and pins the first disposal frame, proving later attempts recover without another eviction.
