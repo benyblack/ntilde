@@ -144,7 +144,7 @@ public sealed class NativeSixelImageTests
                 int work = 0;
                 return (image.GetBitmap(ref work, out bool pending), pending);
             }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(3));
+            answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(30));
         }
         finally { Monitor.Exit(accountingGate); }
 

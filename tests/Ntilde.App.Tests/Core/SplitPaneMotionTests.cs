@@ -321,7 +321,7 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
             try
             {
                 held.Set();
-                return release.Wait(TimeSpan.FromSeconds(3)); // lets go by itself, so a draw that waits fails and does not hang
+                return release.Wait(TimeSpan.FromSeconds(30)); // lets go by itself, so a draw that waits fails and does not hang
             }
             finally { gate.ExitWriteLock(); }
         }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);

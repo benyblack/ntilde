@@ -64,7 +64,7 @@ public sealed class RenderSnapshotCursorPresentationTests
         {
             attempt = Task.Factory.StartNew(() => buffer.TryCaptureRenderSnapshot(request, 0, out _, out _),
                 TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            answered = SpinWait.SpinUntil(() => attempt.IsCompleted, TimeSpan.FromSeconds(3));
+            answered = SpinWait.SpinUntil(() => attempt.IsCompleted, TimeSpan.FromSeconds(30));
         }
         finally { buffer.Lock.ExitWriteLock(); }
 

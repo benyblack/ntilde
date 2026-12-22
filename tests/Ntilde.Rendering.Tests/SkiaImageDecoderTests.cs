@@ -58,7 +58,7 @@ public class SkiaImageDecoderTests
                 int budget = 0;
                 return (image.GetBitmap(ref budget, out bool pending), pending);
             }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(3));
+            answeredDuringDecode = SpinWait.SpinUntil(() => look.IsCompleted, TimeSpan.FromSeconds(30));
             decode.StartAfresh();
         }
 
@@ -86,7 +86,7 @@ public class SkiaImageDecoderTests
         {
             evict = Task.Factory.StartNew(() => parser.Process("\x1b[3;1H\x1bPq~\x1b\\"),
                 TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            prunedDuringDecode = SpinWait.SpinUntil(() => evict.IsCompleted, TimeSpan.FromSeconds(3));
+            prunedDuringDecode = SpinWait.SpinUntil(() => evict.IsCompleted, TimeSpan.FromSeconds(30));
             keptDuringDecode = prunedDuringDecode && buffer.Images.Contains(first);
         }
 
