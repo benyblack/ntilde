@@ -142,23 +142,26 @@ namespace Ntilde.Shell
 
         // Set while RenderClosingFrame draws, and by that draw. UI thread only.
         private bool _drawingClosingFrame;
-        private bool _closingFrameCutAnUpdate;
+        private bool _closingFrameRefused;
 
         /// <summary>
         /// Draws <paramref name="root"/>, an ancestor of this view, as the picture a closing pane leaves behind: like
         /// <see cref="RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap)"/>, but it is decoration and must not
         /// hold the close up, so it decodes no image. One the live view had not decoded yet stays blank, as it was there.
-        /// It reads the buffer under its read lock, as <see cref="Render"/> does for every live frame on this thread.
         /// </summary>
-        /// <returns>False when the rows were taken inside a synchronized update, which the live view was not showing.</returns>
+        /// <returns>
+        /// False when there is no picture to use: the buffer was being written to for longer than
+        /// <see cref="TerminalDrawOperation.ClosingFrameLockWaitMs"/>, or it was inside a synchronized update, whose
+        /// unfinished rows the live view was not showing.
+        /// </returns>
         internal bool RenderClosingFrame(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual root)
         {
             _drawingClosingFrame = true;
-            _closingFrameCutAnUpdate = false;
+            _closingFrameRefused = false;
             try
             {
                 RenderOffscreen(target, root);
-                return !_closingFrameCutAnUpdate;
+                return !_closingFrameRefused;
             }
             finally
             {
@@ -234,7 +237,7 @@ namespace Ntilde.Shell
             }
 
             DisposeRetiredImageBitmaps();
-            AdvanceKittyAnimations(buffer, schedule: _offscreenRenderDepth == 0);
+            if (!_drawingClosingFrame) AdvanceKittyAnimations(buffer, schedule: _offscreenRenderDepth == 0);
 
             // Failsafe: Ensure we have fonts, but even if we don't, we should draw a background
             // to avoid "white panes"
@@ -254,7 +257,12 @@ namespace Ntilde.Shell
             int snapshotRows, snapshotCols, totalLines, cursorRow, cursorCol;
             bool cursorVisibleMode, cursorBlinkMode, cursorSuppressedTemporarily;
             long cursorSuppressedUntil;
-            buffer.Lock.EnterReadLock();
+            if (!buffer.Lock.TryEnterReadLock(_drawingClosingFrame ? TerminalDrawOperation.ClosingFrameLockWaitMs : Timeout.Infinite))
+            {
+                _closingFrameRefused = true;
+                return;
+            }
+
             try
             {
                 snapshotRows = this.Rows; // Use visual capacity, not buffer size
@@ -344,8 +352,7 @@ namespace Ntilde.Shell
                 reportTextBlinkCells: offscreen ? null : _reportTextBlinkCells,
                 nativePresenterDevicePixelsPerDip: NativeRasterPresenter?.DevicePixelsPerDip,
                 enableAutomaticBidi: _enableAutomaticBidi,
-                imageDecodeLimit: _drawingClosingFrame ? 0 : null,
-                reportSynchronizedOutput: _drawingClosingFrame ? () => _closingFrameCutAnUpdate = true : null
+                refuseClosingFrame: _drawingClosingFrame ? () => _closingFrameRefused = true : null
             ));
 
             if (_hoveredLink != null)

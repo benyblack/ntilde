@@ -44,12 +44,19 @@ public sealed class DeferredSixelImage(SixelSource source, int maxPixelDimension
         {
             pending = false;
             if (_disposed) return null;
-            if (_decodeAttempted || source.DecodeData is not { } data) return _bitmap;
-            if (remainingDecodes <= 0) { pending = true; return null; }
-            remainingDecodes--;
+            if (_decodeAttempted) return _bitmap;
+            if (remainingDecodes <= 0) { pending = source.DecodeData is not null; return null; }
             Volatile.Write(ref _decoding, true);
-            Volatile.Write(ref _decodeAttempted, true);
-            try { _bitmap = new SixelDecoder { MaxPixelDimension = maxPixelDimension }.Decode(data); }
+            // Seen before the input is read: pruning that finds the source evicted then also finds this decode, and
+            // keeps the image. The barrier orders that write before the read.
+            Interlocked.MemoryBarrier();
+            try
+            {
+                if (source.DecodeData is not { } data) return null;
+                remainingDecodes--;
+                Volatile.Write(ref _decodeAttempted, true);
+                _bitmap = new SixelDecoder { MaxPixelDimension = maxPixelDimension }.Decode(data);
+            }
             catch (Exception ex) { TerminalLogger.Debug($"[SIXEL] Deferred decode failed: {ex.Message}"); }
             finally { Volatile.Write(ref _decoding, false); }
             return _bitmap;

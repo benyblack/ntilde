@@ -306,6 +306,36 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         Assert.Single(window.AllPanesForTest());
     }
 
+    /// <summary>The parser holds the buffer while it works, and that can include decoding an inline image.</summary>
+    [AvaloniaFact]
+    public async Task A_closing_frame_gives_up_on_a_busy_buffer()
+    {
+        var (window, _, pane) = OpenSplit();
+        using var target = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
+        var gate = pane.Buffer!.Lock;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = Task.Factory.StartNew(() =>
+        {
+            gate.EnterWriteLock();
+            try
+            {
+                held.Set();
+                return release.Wait(TimeSpan.FromSeconds(3)); // lets go by itself, so a draw that waits fails and does not hang
+            }
+            finally { gate.ExitWriteLock(); }
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Assert.True(held.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        bool drawn = pane.RenderClosingFrame(target);
+        release.Set();
+
+        Assert.True(await writer, "The closing frame waited for the writer.");
+        Assert.False(drawn);
+        Assert.True(pane.RenderClosingFrame(target)); // and the next one, on an idle buffer, is drawn
+        GC.KeepAlive(window);
+    }
+
     /// <summary>Decoding is unbounded work on the UI thread, and the closing frame is only decoration.</summary>
     [AvaloniaFact]
     public void The_closing_frame_decodes_no_images()

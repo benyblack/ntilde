@@ -341,6 +341,16 @@ namespace Ntilde.VT
         /// </summary>
         public TerminalRenderSnapshot CaptureRenderSnapshot(RenderSnapshotRequest req, out long readLockMs)
         {
+            TryCaptureRenderSnapshot(req, Timeout.Infinite, out TerminalRenderSnapshot snapshot, out readLockMs);
+            return snapshot;
+        }
+
+        /// <summary>
+        /// <see cref="CaptureRenderSnapshot"/> for a caller that would rather have no picture than wait: false, with
+        /// nothing to dispose, when a writer still holds the buffer after <paramref name="lockWaitMs"/>.
+        /// </summary>
+        public bool TryCaptureRenderSnapshot(RenderSnapshotRequest req, int lockWaitMs, out TerminalRenderSnapshot snapshot, out long readLockMs)
+        {
             int viewportRows = Math.Max(0, req.ViewportRows);
             int viewportCols = Math.Max(0, req.ViewportCols);
             int totalLines = 0;
@@ -365,7 +375,14 @@ namespace Ntilde.VT
             try
             {
                 var lockSw = Stopwatch.StartNew();
-                Lock.EnterReadLock();
+                if (!Lock.TryEnterReadLock(lockWaitMs))
+                {
+                    rowsData.Dispose();
+                    readLockMs = lockSw.ElapsedMilliseconds;
+                    snapshot = default;
+                    return false;
+                }
+
                 try
                 {
                     rowsEpoch = ContentEpoch; // of the rows captured below: an import needs the write lock
@@ -422,7 +439,7 @@ namespace Ntilde.VT
                 selectionRows = BuildSelectionRows(selection, absDisplayStart, viewportRows, viewportCols, rowsData.Array, req.SelectionRelativeToViewport);
                 searchHighlights = BuildSearchHighlights(req.SearchMatches, req.ActiveSearchIndex, absDisplayStart, viewportRows, viewportCols, rowsData.Array);
 
-                return new TerminalRenderSnapshot
+                snapshot = new TerminalRenderSnapshot
                 {
                     ViewportRows = viewportRows,
                     ViewportCols = viewportCols,
@@ -446,6 +463,7 @@ namespace Ntilde.VT
                     SelectionRows = selectionRows,
                     SearchHighlights = searchHighlights
                 };
+                return true;
             }
             catch
             {

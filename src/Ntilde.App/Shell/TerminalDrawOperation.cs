@@ -84,8 +84,11 @@ namespace Ntilde.Shell
         /// </summary>
         private readonly bool _isolatedSnapshot;
         private readonly Action? _requestImageFrame;
-        private readonly int? _imageDecodeLimit;
-        private readonly Action? _reportSynchronizedOutput;
+        /// <summary>How long a closing frame waits for a buffer that is being written to, each time it reads it.</summary>
+        internal const int ClosingFrameLockWaitMs = 10;
+        // Set for the picture a closing pane leaves behind; called when there must be none. That picture is decoration, so
+        // it starts no image decode, waits for the buffer only briefly, and never shows a half-done update.
+        private readonly Action? _refuseClosingFrame;
         private bool _wasAltScreenLastFrame;
 
         private static readonly bool GlyphDiagnosticsEnabled = IsEnvFlagEnabled("NTILDE_DIAG_GLYPH");
@@ -288,8 +291,7 @@ namespace Ntilde.Shell
             Action? afterSnapshotForTest = null,
             double? nativePresenterDevicePixelsPerDip = null,
             bool enableAutomaticBidi = false,
-            int? imageDecodeLimit = null,
-            Action? reportSynchronizedOutput = null)
+            Action? refuseClosingFrame = null)
         {
             if (buffer.SixelRasterPolicyVersion != 0 && (!double.IsFinite(renderScaling) ||
                 !float.IsFinite((float)renderScaling) || (float)renderScaling <= 0))
@@ -339,8 +341,7 @@ namespace Ntilde.Shell
             _showRenderHud = showRenderHud;
             _isolatedSnapshot = isolatedSnapshot;
             _requestImageFrame = requestImageFrame;
-            _imageDecodeLimit = imageDecodeLimit;
-            _reportSynchronizedOutput = reportSynchronizedOutput;
+            _refuseClosingFrame = refuseClosingFrame;
             _pixelGrid = CreatePixelGrid(_metrics, _renderScaling);
             if (_nativeRasterPresenter is { } presenter)
                 _nativeSixelProjection = new(_pixelGrid.CellWidthPx * presenter.DevicePixelsPerDip / _renderScaling,
@@ -498,11 +499,13 @@ namespace Ntilde.Shell
                     SnapshotSessionId = snapshotSession,
                     NativeSixelProjection = _nativeSixelProjection,
                 };
-                TerminalRenderSnapshot renderSnapshot = _buffer.CaptureRenderSnapshot(snapshotRequest, out long readLockMs);
+                bool captured = _buffer.TryCaptureRenderSnapshot(snapshotRequest,
+                    _refuseClosingFrame is null ? Timeout.Infinite : ClosingFrameLockWaitMs,
+                    out TerminalRenderSnapshot renderSnapshot, out long readLockMs);
                 RendererStatistics.RecordBufferReadLockTimeMs(readLockMs);
-                if (renderSnapshot.IsSynchronizedOutput && _reportSynchronizedOutput is { } reportSynchronizedOutput)
+                if (_refuseClosingFrame is not null && (!captured || renderSnapshot.IsSynchronizedOutput))
                 {
-                    reportSynchronizedOutput(); // the caller will not use this picture, so it is not drawn
+                    _refuseClosingFrame();
                     return renderSnapshot;
                 }
 
@@ -905,15 +908,15 @@ namespace Ntilde.Shell
                     }
                 }
 
-                if (_fallbackRunCapture is { } fallback && RenderedFrame is { } captured)
+                if (_fallbackRunCapture is { } fallback && RenderedFrame is { } rendering)
                 {
-                    RenderedFrame = captured with { Fallback = fallback.Finish() };
+                    RenderedFrame = rendering with { Fallback = fallback.Finish() };
                     _fallbackRunCapture = null;
                 }
 
                 // Bound first-frame work for live panes; exports still materialize every image, and a closing frame none.
-                int remainingImageDecodes = _imageDecodeLimit ??
-                    (_requestImageFrame is null || _isolatedSnapshot ? int.MaxValue : 1);
+                int remainingImageDecodes = _refuseClosingFrame is not null ? 0
+                    : _requestImageFrame is null || _isolatedSnapshot ? int.MaxValue : 1;
                 bool pendingImageDecode = false;
                 // Metadata borrows the exact leased placements and bitmap used below, never a later buffer read.
                 var imageFacts = _collectImageDetails ? RenderedImageFrame.From(frame.Images, absDisplayStart) : null;

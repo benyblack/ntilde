@@ -52,6 +52,28 @@ public sealed class RenderSnapshotCursorPresentationTests
         Assert.True(reset.CursorStyleIsDefault);
     }
 
+    [Fact]
+    public async Task TryCapture_GivesUpWhileAWriterHoldsTheBuffer()
+    {
+        var buffer = new TerminalBuffer(20, 3);
+        var request = new RenderSnapshotRequest { ViewportCols = 20, ViewportRows = 3, Isolated = true };
+        buffer.Lock.EnterWriteLock();
+        Task<bool> attempt;
+        bool answered;
+        try
+        {
+            attempt = Task.Factory.StartNew(() => buffer.TryCaptureRenderSnapshot(request, 0, out _, out _),
+                TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            answered = SpinWait.SpinUntil(() => attempt.IsCompleted, TimeSpan.FromSeconds(3));
+        }
+        finally { buffer.Lock.ExitWriteLock(); }
+
+        Assert.True(answered, "It waited for the writer.");
+        Assert.False(await attempt);
+        Assert.True(buffer.TryCaptureRenderSnapshot(request, 0, out var snapshot, out _));
+        using (snapshot) Assert.Equal(3, snapshot.RowsData.Length);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
