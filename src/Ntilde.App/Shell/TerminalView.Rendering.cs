@@ -116,7 +116,8 @@ namespace Ntilde.Shell
         /// disposed by a live frame before it is drawn. Agent captures do the same (AgentSessionRegistration).
         /// The atlas is built the same way, so the pixels are the same; it lives only for this call.
         /// </remarks>
-        internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target)
+        /// <param name="root">What to draw: this view when null, or an ancestor to draw it with everything around it.</param>
+        internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual? root = null)
         {
             ArgumentNullException.ThrowIfNull(target);
             Dispatcher.UIThread.VerifyAccess();
@@ -125,7 +126,7 @@ namespace Ntilde.Shell
             _offscreenGlyphCache ??= new GlyphCache();
             try
             {
-                target.Render(this); // runs the draw operation synchronously, so the atlas can go after it
+                target.Render(root ?? this); // runs the draw operation synchronously, so the atlas can go after it
             }
             finally
             {

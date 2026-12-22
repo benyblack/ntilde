@@ -4,7 +4,6 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Ntilde.Controls;
@@ -51,7 +50,9 @@ public partial class MainWindow
 
     private sealed record ClosingSplitFrame(Grid Split, Bitmap Bitmap, Rect PaneBounds, Rect DividerBounds, bool ByColumns);
 
-    private async ValueTask<ClosingSplitFrame?> CaptureClosingSplitAsync(TerminalPane pane, TabItem tab)
+    // Synchronous, so that the close is too. While a close waits, the next one is refused, and the window can go away
+    // with the closed pane's shell still running: decoration must not open that gap.
+    private ClosingSplitFrame? CaptureClosingSplit(TerminalPane pane, TabItem tab)
     {
         if (!IsSelectedTab(tab) || !pane.IsEffectivelyVisible || pane.Clip != null ||
             pane.Parent is not Grid { Children.Count: 3 } split ||
@@ -59,49 +60,24 @@ public partial class MainWindow
             pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
             pane.TranslatePoint(default, PaneCloseLayer) is not Point paneOrigin ||
             divider.TranslatePoint(default, PaneCloseLayer) is not Point dividerOrigin ||
-            ElementComposition.GetElementVisual(pane) is not { } visual ||
             ShouldReduceMotion())
         {
             return null;
         }
 
-        var paneBounds = new Rect(paneOrigin, pane.Bounds.Size);
-        var dividerBounds = new Rect(dividerOrigin, divider.Bounds.Size);
-        Task<Bitmap> capture = visual.Compositor.CreateCompositionVisualSnapshot(visual, 1);
+        RenderTargetBitmap? bitmap = null;
         try
         {
-            // A busy or unavailable compositor must not hold up the close.
-            Bitmap bitmap = await capture.WaitAsync(TimeSpan.FromMilliseconds(80));
-            if (IsSelectedTab(tab) && pane.Parent == split && pane.Bounds.Size == paneBounds.Size &&
-                pane.TranslatePoint(default, PaneCloseLayer) == paneOrigin)
-            {
-                return new ClosingSplitFrame(split, bitmap, paneBounds, dividerBounds,
-                    divider.ResizeDirection == GridResizeDirection.Columns);
-            }
-
-            bitmap.Dispose();
-        }
-        catch (TimeoutException)
-        {
-            _ = DisposeLateSplitCaptureAsync(capture);
+            bitmap = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
+            pane.RenderOffscreen(bitmap);
+            return new ClosingSplitFrame(split, bitmap, new Rect(paneOrigin, pane.Bounds.Size),
+                new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
         }
         catch (Exception ex)
         {
+            bitmap?.Dispose();
             AppLogger.Log($"Split close snapshot failed: {ex.Message}");
-        }
-
-        return null;
-    }
-
-    private static async Task DisposeLateSplitCaptureAsync(Task<Bitmap> capture)
-    {
-        try
-        {
-            using Bitmap bitmap = await capture.ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log($"Split close snapshot failed: {ex.Message}");
+            return null;
         }
     }
 

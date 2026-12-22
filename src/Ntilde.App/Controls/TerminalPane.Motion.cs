@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Ntilde.Shell;
@@ -17,6 +18,9 @@ public partial class TerminalPane
     private static readonly StyledProperty<double> PaneBoundsProgressProperty =
         AvaloniaProperty.Register<TerminalPane, double>("PaneBoundsProgress", 1);
     private Action? _stopPaneBoundsMotion;
+
+    /// <summary>Draws the whole pane into <paramref name="target"/>; its terminal takes the off-screen path. UI thread only.</summary>
+    internal void RenderOffscreen(RenderTargetBitmap target) => TermView.RenderOffscreen(target, this);
 
     internal void StopPaneBoundsMotion() => _stopPaneBoundsMotion?.Invoke();
 

@@ -5,9 +5,13 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Ntilde.Controls;
+using Ntilde.Shell;
+using Ntilde.Tests.Controls;
 using Ntilde.Tests.Infra;
+using SkiaSharp;
 using Xunit;
 
 namespace Ntilde.Tests.Core;
@@ -220,7 +224,7 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         window.ShouldReduceMotion = static () => false;
 
         var close = (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", closing, true)!;
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Assert.True(close.IsCompletedSuccessfully); // the frame is decoration: the close never waits for it
         Assert.True(await close);
         var overlay = Assert.Single(layer.Children);
         Assert.False(overlay.IsHitTestVisible);
@@ -234,6 +238,57 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
 
         await animationComplete.Task.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Empty(layer.Children);
+    }
+
+    [AvaloniaFact]
+    public async Task The_closing_frame_shows_what_the_terminal_showed()
+    {
+        var session = new FakeTerminalSession();
+        var window = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
+        {
+            SessionFactory = new RecordingSessionFactory(session),
+        });
+        window.ShouldReduceMotion = static () => true;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.PressShortcut("split_vertical", "Ctrl+Shift+D");
+        Dispatcher.UIThread.RunJobs();
+        session.EmitOutput("\u001b[H\u001b[48;2;255;0;255m" + new string(' ', 200)); // wraps over the first rows, whatever the width
+        Dispatcher.UIThread.RunJobs();
+        window.ShouldReduceMotion = static () => false;
+
+        Assert.True(await (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", window.AllPanesForTest()[^1], true)!);
+
+        var overlay = Assert.Single(window.FindControl<Canvas>("PaneCloseLayer")!.Children);
+        var size = new Size(overlay.Width, overlay.Height);
+        overlay.Measure(size);
+        overlay.Arrange(new Rect(size));
+        using var target = new RenderTargetBitmap(PixelSize.FromSize(size, 1));
+        target.Render(overlay);
+        using var stream = new MemoryStream();
+        target.Save(stream, PngBitmapEncoderOptions.Default);
+        using var pixels = SKBitmap.Decode(stream.ToArray());
+        Assert.Contains(SKColors.Magenta, pixels.Pixels);
+    }
+
+    /// <summary>Two shells exiting together, or an agent closing two panes: a close in flight refuses the next one.</summary>
+    [AvaloniaFact]
+    public async Task Panes_of_a_split_can_close_back_to_back_with_motion()
+    {
+        var (window, left, middle) = OpenSplit();
+        window.PressShortcut("split_vertical", "Ctrl+Shift+D");
+        Dispatcher.UIThread.RunJobs();
+        var right = Assert.Single(window.AllPanesForTest(), pane => pane != left && pane != middle);
+        window.ShouldReduceMotion = static () => false;
+
+        var first = (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", right, true)!;
+        var second = (Task<bool>)WindowTestSupport.Invoke(window, "ClosePaneAsync", middle, true)!;
+
+        Assert.True(await first);
+        Assert.True(await second);
+        Assert.Same(left, Assert.Single(window.AllPanesForTest()));
+        Assert.Null(right.Session);
+        Assert.Null(middle.Session);
     }
 
     [AvaloniaFact]

@@ -62,6 +62,8 @@ public sealed class MainWindowMuxSharingTests : IClassFixture<TestAppDataRoot>, 
             CommandAssist = TestCommandAssistServices.Instance,
             SessionFactory = factory,
         });
+        // Set, not left to this machine's preference: with motion on, a close also captures and animates what it closes.
+        window.ShouldReduceMotion = static () => false;
         window.Show();
         PumpUntil(() => AllPanes(window).Any(p => p.Session is MuxClientSession { IsAttached: true }), "the first pane attached");
         return window;

@@ -106,6 +106,30 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         Assert.Null(neighbor.RenderTransform);
     }
 
+    /// <summary>
+    /// Avalonia completes an animation when its control leaves the tree, so stopping a running exit by taking its header
+    /// out ran the exit's own cleanup inside the stop. The stop threw, and the next close left a dead tab behind.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Closing_another_tab_interrupts_a_running_close_animation()
+    {
+        var (window, tabs, layer) = OpenWindow(vertical: false);
+        var original = Assert.IsType<TabItem>(tabs.SelectedItem);
+        window.PressShortcut("new_tab", "Ctrl+Shift+T");
+        var second = Assert.IsType<TabItem>(tabs.SelectedItem);
+        window.PressShortcut("new_tab", "Ctrl+Shift+T");
+        var third = Assert.IsType<TabItem>(tabs.SelectedItem);
+        Dispatcher.UIThread.RunJobs();
+        window.ShouldReduceMotion = static () => false;
+
+        Assert.True(await CloseTabAsync(window, third));
+        var interrupted = RunUntilExitAnimates(layer);
+        Assert.True(await CloseTabAsync(window, second));
+
+        Assert.Same(original, Assert.Single(tabs.Items));
+        Assert.DoesNotContain(interrupted, layer.Children);
+    }
+
     [AvaloniaFact]
     public async Task Closing_header_preserves_the_size_and_position_of_artwork_at_double_scale()
     {
@@ -288,6 +312,21 @@ public sealed class TabMotionTests : IDisposable, IClassFixture<TestAppDataRoot>
         var tabs = window.FindControl<TabControl>("Tabs")!;
         var layer = Assert.Single(tabs.GetVisualDescendants().OfType<Canvas>(), c => c.Name == "PART_TabMotionLayer");
         return (window, tabs, layer);
+    }
+
+    /// <summary>Runs the window until the closing header's animation has drawn a frame, and returns that header.</summary>
+    private static Control RunUntilExitAnimates(Canvas layer)
+    {
+        var header = Assert.Single(layer.Children);
+        bool animating = false;
+        header.PropertyChanged += (_, e) => animating |= e.Property.Name == "TabMotionProgress";
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            return animating;
+        }, TimeSpan.FromSeconds(15)), "the close animation started");
+        return header;
     }
 
     private static Task<bool> CloseTabAsync(MainWindow window, TabItem tab) =>

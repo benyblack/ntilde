@@ -220,8 +220,10 @@ public partial class MainWindow
 
         void Stop()
         {
-            ClearMotion();
+            // Cancel first. ClearMotion takes the header out of the tree, and Avalonia completes an animation whose
+            // control left it: this method then runs to its end inside that call and disposes the cancellation source.
             cancellation.Cancel();
+            ClearMotion();
         }
 
         void ClearMotion()
