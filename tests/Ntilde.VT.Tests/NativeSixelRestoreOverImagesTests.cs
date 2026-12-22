@@ -577,8 +577,10 @@ public sealed class NativeSixelRestoreOverImagesTests
         Assert.Equal(1, budget.Usage.Placements); // what is left is the failed decode's, kept because what it owns is unknown
     }
 
-    [Fact]
-    public void An_owner_whose_source_a_rejected_handle_is_releasing_is_not_kept()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the wrapper itself is gone by the restore: what it started is known by the source, not by it
+    public void An_owner_whose_source_a_rejected_handle_is_releasing_is_not_kept(bool wrapperCollected)
     {
         // A decoded Kitty image of another size than its header is released at once, not at a drain. If the decoder
         // made it a wrapper around a shown SIXEL image's source, that source goes when the release completes.
@@ -588,23 +590,38 @@ public sealed class NativeSixelRestoreOverImagesTests
         parser.AllowNativeKittyGraphics = true;
         parser.Process(Image(1) + "\r\n");
         TerminalImage shown = Assert.Single(buffer.Images);
-        var rejected = new SourceWrapper(shown.SixelSource!) { HoldRelease = true };
-        decoder!.KittyHandle = rejected;
-        decoder.KittySizeOffset = 1;
-        parser.Process("\x1b_Ga=T,i=7,f=24,s=1,v=1;AAAA\x1b\\");
-        Assert.True(rejected.Disposed);            // handed to its disposer, which has not finished
-        Assert.NotNull(shown.SixelSource!.Data);
-        decoder.KittyHandle = null;
+        SixelSource shared = shown.SixelSource!;
+        RejectAWrapperAround(shared, parser, decoder!);
+        Assert.NotNull(shared.Data);
+        if (wrapperCollected)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
 
         TerminalStateTransfer.Restore(buffer, parser, SnapshotOf(1));
 
         TerminalImage image = Assert.Single(buffer.Images, candidate => candidate.IsSixelImage);
         Assert.NotSame(shown.ImageHandle, image.ImageHandle);
-        Assert.NotSame(shown.SixelSource, image.SixelSource);
-        rejected.Release();
+        Assert.NotSame(shared, image.SixelSource);
+        shared.Dispose(); // the release the wrapper started completes
         DisposeRetired(buffer);
         Assert.Single(buffer.ExportState(1000).Sixels!); // and it still exports once the release has completed
         buffer.ClearImages();
+    }
+
+    /// <summary>Kept out of the caller's frame, so that nothing there keeps the wrapper reachable.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void RejectAWrapperAround(SixelSource shared, AnsiParser parser, ProbeDecoder decoder)
+    {
+        var rejected = new SourceWrapper(shared) { HoldRelease = true };
+        decoder.KittyHandle = rejected;
+        decoder.KittySizeOffset = 1;
+        parser.Process("\x1b_Ga=T,i=7,f=24,s=1,v=1;AAAA\x1b\\");
+        Assert.True(rejected.Disposed); // handed to its disposer, which has not finished
+        decoder.KittyHandle = null;
+        decoder.KittySizeOffset = 0;
     }
 
     [Fact]
@@ -663,7 +680,7 @@ public sealed class NativeSixelRestoreOverImagesTests
     private sealed class SourceWrapper(SixelSource source) : IDeferredSixelImage, IDisposable
     {
         private bool _disposed;
-        /// <summary>Dispose only starts the release; <see cref="Release"/> completes it, as a host's own queue would.</summary>
+        /// <summary>Dispose only starts the release; the test completes it on the source, as a host's own queue would.</summary>
         internal bool HoldRelease { get; init; }
         internal bool Disposed => _disposed;
         public bool IsMaterialized => false;
@@ -674,8 +691,6 @@ public sealed class NativeSixelRestoreOverImagesTests
             _disposed = true;
             if (!HoldRelease) source.Dispose();
         }
-
-        internal void Release() => source.Dispose();
     }
 
     /// <summary>A host decoder without the native contract: an import that needs a raster from it is refused.</summary>

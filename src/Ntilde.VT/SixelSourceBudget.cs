@@ -202,6 +202,12 @@ public sealed class SixelSource : IDisposable
     internal SixelSource(SixelSourceBudget owner) => _owner = owner;
     public string? Data { get => Volatile.Read(ref _data); internal set => Volatile.Write(ref _data, value); }
     internal LinkedListNode<SixelSource>? Node { get; set; }
+    private volatile bool _releaseStarted;
+    /// <summary>
+    /// Set once a handle that is or wraps this source was queued for disposal or handed to its disposer, and never
+    /// cleared: the source may be released at any time from then on, whether or not that handle is still reachable.
+    /// </summary>
+    internal bool ReleaseStarted { get => _releaseStarted; set => _releaseStarted = value; }
     internal void Retire() => _owner.Retire(this);
     public void Dispose() => _owner.Release(this);
 }

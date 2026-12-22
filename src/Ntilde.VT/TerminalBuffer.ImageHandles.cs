@@ -15,11 +15,6 @@ public partial class TerminalBuffer
         internal bool HandedOff;
         internal bool Admitted;
         internal bool MayBeShared;
-        /// <summary>
-        /// The SIXEL source the handle is or wraps, read when it was queued for disposal. A handle that was handed
-        /// off may have been disposed, and is not asked again.
-        /// </summary>
-        internal SixelSource? RetiredSource;
     }
     private readonly ConditionalWeakTable<object, ImageHandleLifetime> _imageHandleLifetimes = new();
     private readonly object _imageHandleGate = new();
@@ -116,7 +111,11 @@ public partial class TerminalBuffer
         lock (_imageHandleGate)
         {
             seen = _imageHandleLifetimes.TryGetValue(handle, out _);
-            if (!seen) _imageHandleLifetimes.Add(handle, new ImageHandleLifetime { HandedOff = true, RetiredSource = TryHandleSixelSource(handle) });
+            if (!seen)
+            {
+                MarkSourceReleaseStarted(handle);
+                _imageHandleLifetimes.Add(handle, new ImageHandleLifetime { HandedOff = true });
+            }
         }
         if (seen) RetireUnstoredKittyHandle(handle);
         else (handle as IDisposable)?.Dispose();
@@ -143,7 +142,7 @@ public partial class TerminalBuffer
     /// </summary>
     private void EnqueueImageRetirement(object handle, ImageHandleLifetime lifetime, bool disposeImmediately)
     {
-        if (!lifetime.HandedOff) lifetime.RetiredSource = TryHandleSixelSource(handle); // still VT's to read: a retry's handle is not
+        if (!lifetime.HandedOff) MarkSourceReleaseStarted(handle); // still VT's to read: a retry's handle is not
         lifetime.Pending = true;
         lifetime.RetirementToken = unchecked(lifetime.RetirementToken + 1);
         if (lifetime.RetirementToken == 0) lifetime.RetirementToken++;

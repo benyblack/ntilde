@@ -245,7 +245,8 @@ public partial class TerminalBuffer
     /// used by this one placement only: another placement that holds the same source lets go of it when the import
     /// clears it, and the kept owner would be left without its text. Neither the owner nor its source may be held
     /// elsewhere (<see cref="ImageHolders.Elsewhere"/>): by a retained Kitty image, which the import releases and so
-    /// queues for disposal, or by a handle already on its way to disposal.
+    /// queues for disposal, or by a handle already on its way to disposal, and no handle that is or wraps the source
+    /// may ever have been sent that way (<see cref="SixelSource.ReleaseStarted"/>).
     /// </summary>
     private bool IsAdoptableNativeSixel(TerminalImage image, ImageHolders holders,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out INativeSixelImage? native,
@@ -258,7 +259,7 @@ public partial class TerminalBuffer
         return native is not null && source is not null && data is not null &&
             holders.ShownBy.GetValueOrDefault(native) == 1 && holders.SourceUsedBy.GetValueOrDefault(source) == 1 &&
             ReferenceEquals(native.Source, source) && SixelSources.IsLive(source) &&
-            !holders.Elsewhere.Contains(native) && !holders.Elsewhere.Contains(source) &&
+            !holders.Elsewhere.Contains(native) && !holders.Elsewhere.Contains(source) && !source.ReleaseStarted &&
             ReferenceEquals(native.Allocation.Owner, NativeSixelBudget) && native.Allocation.Owner.IsActive(native.Allocation) &&
             native.DecodeState is not (NativeSixelDecodeState.Failed or NativeSixelDecodeState.Disposed);
     }
@@ -266,8 +267,8 @@ public partial class TerminalBuffer
     /// <summary>
     /// Who holds the buffer's image objects, by reference, counted in one pass over the placements:
     /// how many placements show each handle, how many hold each SIXEL source, and what is held
-    /// <see cref="Elsewhere"/>: every handle a retained Kitty image holds and every handle that is queued for
-    /// disposal or was handed to its disposer, each with the SIXEL source it is or wraps. A host decoder may hand out
+    /// <see cref="Elsewhere"/>: every handle a retained Kitty image holds, with the SIXEL source it is or wraps, and
+    /// every handle that is queued for disposal or was handed to its disposer. A host decoder may hand out
     /// one object, or one source under several wrappers, for more than one image; whichever of them is released
     /// disposes the source, and a kept owner would be left without its text.
     /// </summary>
@@ -292,14 +293,15 @@ public partial class TerminalBuffer
         {
             AddHeldElsewhere(holders.Elsewhere, asset.Handle, HandleSixelSource(asset.Handle));
             if (asset.Animation is not { } animation) continue;
-            foreach (KittyFrame frame in animation.Frames) AddHeldElsewhere(holders.Elsewhere, frame.Handle, HandleSixelSource(frame.Handle));
+            foreach (object handle in animation.Frames.Select(static frame => frame.Handle)) AddHeldElsewhere(holders.Elsewhere, handle, HandleSixelSource(handle));
         }
 
         lock (_imageHandleGate)
         {
-            // A handle that was handed off may have been disposed: its source is the one read when it was queued.
+            // Only the handles: one that was handed off may have been disposed and is not asked for its source, which
+            // was marked when the handle was queued (SixelSource.ReleaseStarted).
             foreach (KeyValuePair<object, ImageHandleLifetime> entry in _imageHandleLifetimes)
-                if (entry.Value.Pending || entry.Value.HandedOff) AddHeldElsewhere(holders.Elsewhere, entry.Key, entry.Value.RetiredSource);
+                if (entry.Value.Pending || entry.Value.HandedOff) AddHeldElsewhere(holders.Elsewhere, entry.Key, source: null);
         }
 
         return holders;
@@ -316,17 +318,19 @@ public partial class TerminalBuffer
         handle as SixelSource ?? (handle as IDeferredSixelImage)?.Source ?? (handle as INativeSixelImage)?.Source;
 
     /// <summary>
-    /// <see cref="HandleSixelSource"/> for a handle on its way out, which must be queued whatever it answers: one whose
-    /// own disposal failed part-way may refuse the read, and that must neither replace the failure being reported
-    /// nor keep the handle out of the retry queue.
+    /// Marks the source a handle on its way out is or wraps (<see cref="SixelSource.ReleaseStarted"/>). The handle
+    /// must be queued whatever it answers: one whose own disposal failed part-way may refuse the read, and that must
+    /// neither replace the failure being reported nor keep the handle out of the retry queue.
     /// </summary>
-    private static SixelSource? TryHandleSixelSource(object handle)
+    private static void MarkSourceReleaseStarted(object handle)
     {
-        try { return HandleSixelSource(handle); }
+        try
+        {
+            if (HandleSixelSource(handle) is { } source) source.ReleaseStarted = true;
+        }
         catch (Exception ex)
         {
             TerminalLogger.Debug($"[SIXEL] A retiring image handle did not give its source: {ex.GetType().Name}.");
-            return null;
         }
     }
 
