@@ -887,6 +887,13 @@ public sealed class MuxClient : IDisposable
         return snapshot;
     }
 
+    /// <summary>
+    /// Test seam: runs on the thread that ended the connection, after every pending request (an attach included) has
+    /// failed and before any session hears <see cref="MuxClientSession.Disconnected"/> - a failed attach's caller can
+    /// run in between, while <see cref="MuxClientSession.IsAttached"/> may still be true.
+    /// </summary>
+    internal Action? BeforeSessionsToldForTest { get; set; }
+
     private void OnDisconnected(string? reason)
     {
         if (Interlocked.Exchange(ref _disconnected, 1) != 0) return;
@@ -904,6 +911,7 @@ public sealed class MuxClient : IDisposable
 
         IOException closed = Closed();
         foreach (TaskCompletionSource<MuxResponse> tcs in _pending.Values) tcs.TrySetException(closed);
+        BeforeSessionsToldForTest?.Invoke();
 
         // Host code, raised from whichever thread ended the connection: the reader, the sender (a
         // failed write) or the Dispose caller. Each handler is isolated, so one that throws neither

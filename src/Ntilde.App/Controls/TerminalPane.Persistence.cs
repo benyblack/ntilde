@@ -795,8 +795,9 @@ namespace Ntilde.Controls
             _muxReattachShared = reattach && _muxSessionIsShare;
             // Input must not reach a daemon session this pane is not showing (after a failed attach
             // the connection is still up, and SendInput would deliver it). With no session the view
-            // leaves keys unhandled, so Enter reaches OnKeyDown's reconnect.
-            if (!source.IsAttached) TermView.SetSession(null);
+            // leaves keys unhandled, so Enter reaches OnKeyDown's reconnect. A dropped connection fails a pending attach
+            // before it tells the session, so the session can still say it is attached here: ask the connection too.
+            if (!source.IsAttached || !source.IsConnected) TermView.SetSession(null);
             TerminalLogger.Log($"[TerminalPane] multiplexer connection lost for session {source.Id}");
             WriteBanner($"\r\n\x1b[90m{banner}\x1b[0m\r\n");
             // Deliberately NOT ProcessExited: MainWindow would apply ShellExitPolicy and may close the pane.
@@ -848,6 +849,9 @@ namespace Ntilde.Controls
                 this.Dispatcher.Post(() =>
                 {
                     if (remote) HandleRemoteAttachFailed(mux, ex);
+                    // A connection that dropped during the attach is a drop, whichever of this and Disconnected runs
+                    // first: the pane shows only the first one's banner. The log above keeps the reason.
+                    else if (!mux.IsConnected) HandleMuxConnectionLost(mux, MuxDisconnectedBanner);
                     else HandleMuxConnectionLost(mux, $"[Multiplexer attach failed: {SanitizeBannerValue(ex.Message)}] [Press Enter to reconnect]");
                 });
             }
