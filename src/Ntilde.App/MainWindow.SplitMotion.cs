@@ -60,7 +60,6 @@ public partial class MainWindow
             pane.Bounds.Width <= 0 || pane.Bounds.Height <= 0 ||
             pane.TranslatePoint(default, PaneCloseLayer) is not Point paneOrigin ||
             divider.TranslatePoint(default, PaneCloseLayer) is not Point dividerOrigin ||
-            pane.Buffer?.IsSynchronizedOutput == true || // the frame would show an update the program has not finished
             ShouldReduceMotion())
         {
             return null;
@@ -70,7 +69,12 @@ public partial class MainWindow
         try
         {
             bitmap = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
-            pane.RenderOffscreen(bitmap);
+            if (!pane.RenderClosingFrame(bitmap))
+            {
+                bitmap.Dispose();
+                return null;
+            }
+
             return new ClosingSplitFrame(split, bitmap, new Rect(paneOrigin, pane.Bounds.Size),
                 new Rect(dividerOrigin, divider.Bounds.Size), divider.ResizeDirection == GridResizeDirection.Columns);
         }

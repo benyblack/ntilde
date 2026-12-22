@@ -84,6 +84,8 @@ namespace Ntilde.Shell
         /// </summary>
         private readonly bool _isolatedSnapshot;
         private readonly Action? _requestImageFrame;
+        private readonly int? _imageDecodeLimit;
+        private readonly Action? _reportSynchronizedOutput;
         private bool _wasAltScreenLastFrame;
 
         private static readonly bool GlyphDiagnosticsEnabled = IsEnvFlagEnabled("NTILDE_DIAG_GLYPH");
@@ -285,7 +287,9 @@ namespace Ntilde.Shell
             bool collectImageDetails = false,
             Action? afterSnapshotForTest = null,
             double? nativePresenterDevicePixelsPerDip = null,
-            bool enableAutomaticBidi = false)
+            bool enableAutomaticBidi = false,
+            int? imageDecodeLimit = null,
+            Action? reportSynchronizedOutput = null)
         {
             if (buffer.SixelRasterPolicyVersion != 0 && (!double.IsFinite(renderScaling) ||
                 !float.IsFinite((float)renderScaling) || (float)renderScaling <= 0))
@@ -335,6 +339,8 @@ namespace Ntilde.Shell
             _showRenderHud = showRenderHud;
             _isolatedSnapshot = isolatedSnapshot;
             _requestImageFrame = requestImageFrame;
+            _imageDecodeLimit = imageDecodeLimit;
+            _reportSynchronizedOutput = reportSynchronizedOutput;
             _pixelGrid = CreatePixelGrid(_metrics, _renderScaling);
             if (_nativeRasterPresenter is { } presenter)
                 _nativeSixelProjection = new(_pixelGrid.CellWidthPx * presenter.DevicePixelsPerDip / _renderScaling,
@@ -494,6 +500,7 @@ namespace Ntilde.Shell
                 };
                 TerminalRenderSnapshot renderSnapshot = _buffer.CaptureRenderSnapshot(snapshotRequest, out long readLockMs);
                 RendererStatistics.RecordBufferReadLockTimeMs(readLockMs);
+                if (renderSnapshot.IsSynchronizedOutput) _reportSynchronizedOutput?.Invoke();
 
                 int bufferRows = renderSnapshot.ViewportRows;
                 int bufferCols = renderSnapshot.ViewportCols;
@@ -900,8 +907,9 @@ namespace Ntilde.Shell
                     _fallbackRunCapture = null;
                 }
 
-                // Bound first-frame work for live panes; exports still materialize every image.
-                int remainingImageDecodes = _requestImageFrame is null || _isolatedSnapshot ? int.MaxValue : 1;
+                // Bound first-frame work for live panes; exports still materialize every image, and a closing frame none.
+                int remainingImageDecodes = _imageDecodeLimit ??
+                    (_requestImageFrame is null || _isolatedSnapshot ? int.MaxValue : 1);
                 bool pendingImageDecode = false;
                 // Metadata borrows the exact leased placements and bitmap used below, never a later buffer read.
                 var imageFacts = _collectImageDetails ? RenderedImageFrame.From(frame.Images, absDisplayStart) : null;

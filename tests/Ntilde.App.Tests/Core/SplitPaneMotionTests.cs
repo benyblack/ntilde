@@ -8,9 +8,11 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Ntilde.Controls;
+using Ntilde.Rendering;
 using Ntilde.Shell;
 using Ntilde.Tests.Controls;
 using Ntilde.Tests.Infra;
+using Ntilde.VT;
 using SkiaSharp;
 using Xunit;
 
@@ -297,6 +299,30 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
 
         Assert.Equal(updateFinished ? 1 : 0, window.FindControl<Canvas>("PaneCloseLayer")!.Children.Count);
         Assert.Single(window.AllPanesForTest());
+    }
+
+    /// <summary>Decoding is unbounded work on the UI thread, and the closing frame is only decoration.</summary>
+    [AvaloniaFact]
+    public void The_closing_frame_decodes_no_images()
+    {
+        var (window, _, pane) = OpenSplit();
+        var parser = new AnsiParser(pane.Buffer!)
+        {
+            ImageDecoder = new SkiaImageDecoder { DeferSixelDecoding = true },
+            CellWidth = 10,
+            CellHeight = 20,
+        };
+        parser.Process("\u001b[H\u001bPq#1;2;100;0;0#1!30~\u001b\\\u001b[5;1H\u001bPq#1;2;0;0;100#1!30~\u001b\\");
+        var images = pane.Buffer!.Images.Select(image => Assert.IsType<NativeSixelImage>(image.ImageHandle)).ToArray();
+        Assert.Equal(2, images.Length);
+        using var target = new RenderTargetBitmap(PixelSize.FromSize(pane.Bounds.Size, 1));
+
+        Assert.True(pane.RenderClosingFrame(target));
+        Assert.All(images, image => Assert.False(image.IsMaterialized));
+
+        pane.TermView.RenderOffscreen(target); // an export still decodes every image it shows
+        Assert.All(images, image => Assert.True(image.IsMaterialized));
+        GC.KeepAlive(window);
     }
 
     /// <summary>Two shells exiting together, or an agent closing two panes: a close in flight refuses the next one.</summary>

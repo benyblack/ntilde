@@ -51,4 +51,20 @@ public sealed class RenderSnapshotCursorPresentationTests
         Assert.True(reset.CursorVisible);
         Assert.True(reset.CursorStyleIsDefault);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SynchronizedOutput_IsCapturedWithTheRowsItCovers(bool isolated)
+    {
+        var buffer = new TerminalBuffer(20, 3);
+        var parser = new AnsiParser(buffer);
+        var request = new RenderSnapshotRequest { ViewportCols = 20, ViewportRows = 3, Isolated = isolated };
+        parser.Process("\x1b[?2026hhalf");
+        using var during = buffer.CaptureRenderSnapshot(request, out _);
+        parser.Process("\x1b[?2026l");
+        using var after = buffer.CaptureRenderSnapshot(request, out _);
+        Assert.True(during.IsSynchronizedOutput);
+        Assert.False(after.IsSynchronizedOutput);
+    }
 }

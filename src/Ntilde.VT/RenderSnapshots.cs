@@ -142,6 +142,8 @@ namespace Ntilde.VT
         public bool CursorStyleIsDefault { get; init; }
         public bool CursorVisible { get; init; }
         public bool CursorBlinkEnabled { get; init; }
+        /// <summary>The rows were copied inside a synchronized update (<c>CSI ? 2026 h</c>), so they may show it half done.</summary>
+        public bool IsSynchronizedOutput { get; init; }
         public RenderThemeSnapshot Theme { get; init; }
         public PooledArray<DirtySpan> DirtySpans { get; init; }
         public PooledArray<RenderRowSnapshot> RowsData { get; init; }

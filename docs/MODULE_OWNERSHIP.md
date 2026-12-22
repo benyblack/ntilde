@@ -760,7 +760,7 @@ invariant changes.
   Initial spawn metrics are validated before starting a child and forwarded through both local and
   remote factories; absent legacy metrics retain 10x20 defaults. Initial cell metrics travel in the
   attach snapshot. GUI panes retain bounded SIXEL source and materialize at most one fresh bitmap per
-  live frame. One shared per-pane/session source budget caps retention at 256 sources and 2 Mi UTF-16
+  live frame, and none for the picture a closing pane leaves behind. One shared per-pane/session source budget caps retention at 256 sources and 2 Mi UTF-16
   characters (about 4 MiB); retired sources are evicted before oldest live sources, and oversized sources are omitted.
   Expired undecoded placements retire through the snapshot-session gate; materialized pixels remain intact.
   Copied undecoded sources are pinned through the final draw; overlapping captures share references. Pins

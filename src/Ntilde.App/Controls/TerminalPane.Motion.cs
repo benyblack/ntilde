@@ -19,8 +19,11 @@ public partial class TerminalPane
         AvaloniaProperty.Register<TerminalPane, double>("PaneBoundsProgress", 1);
     private Action? _stopPaneBoundsMotion;
 
-    /// <summary>Draws the whole pane into <paramref name="target"/>; its terminal takes the off-screen path. UI thread only.</summary>
-    internal void RenderOffscreen(RenderTargetBitmap target) => TermView.RenderOffscreen(target, this);
+    /// <summary>
+    /// Draws the whole pane into <paramref name="target"/> for its closing animation. UI thread only. False when the
+    /// picture must not be used (<see cref="TerminalView.RenderClosingFrame"/>).
+    /// </summary>
+    internal bool RenderClosingFrame(RenderTargetBitmap target) => TermView.RenderClosingFrame(target, this);
 
     internal void StopPaneBoundsMotion() => _stopPaneBoundsMotion?.Invoke();
 

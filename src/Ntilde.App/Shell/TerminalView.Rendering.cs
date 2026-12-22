@@ -116,8 +116,9 @@ namespace Ntilde.Shell
         /// disposed by a live frame before it is drawn. Agent captures do the same (AgentSessionRegistration).
         /// The atlas is built the same way, so the pixels are the same; it lives only for this call.
         /// </remarks>
-        /// <param name="root">What to draw: this view when null, or an ancestor to draw it with everything around it.</param>
-        internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual? root = null)
+        internal void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target) => RenderOffscreen(target, this);
+
+        private void RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual root)
         {
             ArgumentNullException.ThrowIfNull(target);
             Dispatcher.UIThread.VerifyAccess();
@@ -126,7 +127,7 @@ namespace Ntilde.Shell
             _offscreenGlyphCache ??= new GlyphCache();
             try
             {
-                target.Render(root ?? this); // runs the draw operation synchronously, so the atlas can go after it
+                target.Render(root); // runs the draw operation synchronously, so the atlas can go after it
             }
             finally
             {
@@ -136,6 +137,31 @@ namespace Ntilde.Shell
                     _offscreenGlyphCache.Dispose();
                     _offscreenGlyphCache = null;
                 }
+            }
+        }
+
+        // Set while RenderClosingFrame draws, and by that draw. UI thread only.
+        private bool _drawingClosingFrame;
+        private bool _closingFrameCutAnUpdate;
+
+        /// <summary>
+        /// Draws <paramref name="root"/>, an ancestor of this view, as the picture a closing pane leaves behind: like
+        /// <see cref="RenderOffscreen(Avalonia.Media.Imaging.RenderTargetBitmap)"/>, but it is decoration and must not
+        /// hold the close up, so it decodes no image. One the live view had not decoded yet stays blank, as it was there.
+        /// </summary>
+        /// <returns>False when the rows were taken inside a synchronized update, which the live view was not showing.</returns>
+        internal bool RenderClosingFrame(Avalonia.Media.Imaging.RenderTargetBitmap target, Visual root)
+        {
+            _drawingClosingFrame = true;
+            _closingFrameCutAnUpdate = false;
+            try
+            {
+                RenderOffscreen(target, root);
+                return !_closingFrameCutAnUpdate;
+            }
+            finally
+            {
+                _drawingClosingFrame = false;
             }
         }
 
@@ -316,7 +342,9 @@ namespace Ntilde.Shell
                 textBlinkVisible: _textBlink.ForegroundVisible,
                 reportTextBlinkCells: offscreen ? null : _reportTextBlinkCells,
                 nativePresenterDevicePixelsPerDip: NativeRasterPresenter?.DevicePixelsPerDip,
-                enableAutomaticBidi: _enableAutomaticBidi
+                enableAutomaticBidi: _enableAutomaticBidi,
+                imageDecodeLimit: _drawingClosingFrame ? 0 : null,
+                reportSynchronizedOutput: _drawingClosingFrame ? () => _closingFrameCutAnUpdate = true : null
             ));
 
             if (_hoveredLink != null)

@@ -352,6 +352,7 @@ namespace Ntilde.VT
             bool cursorStyleIsDefault;
             bool cursorVisible;
             bool cursorBlinkEnabled;
+            bool synchronizedOutput;
             RenderThemeSnapshot theme = default;
             var rowsData = viewportRows > 0 ? new PooledArray<RenderRowSnapshot>(System.Buffers.ArrayPool<RenderRowSnapshot>.Shared.Rent(viewportRows), viewportRows) : PooledArray<RenderRowSnapshot>.Empty;
             PooledArray<RenderImageSnapshot> images = PooledArray<RenderImageSnapshot>.Empty;
@@ -378,6 +379,7 @@ namespace Ntilde.VT
                     cursorStyleIsDefault = Modes.CursorStyleIsDefault;
                     cursorVisible = Modes.IsCursorVisible;
                     cursorBlinkEnabled = Modes.IsCursorBlinkEnabled;
+                    synchronizedOutput = _isSynchronizedOutput;
 
                     var visibleImages = GetVisibleImagesSnapshot(absDisplayStart, viewportRows,
                         req.NativeSixelProjection, req.OmitImages, viewportCols);
@@ -435,6 +437,7 @@ namespace Ntilde.VT
                     CursorStyleIsDefault = cursorStyleIsDefault,
                     CursorVisible = cursorVisible,
                     CursorBlinkEnabled = cursorBlinkEnabled,
+                    IsSynchronizedOutput = synchronizedOutput,
                     Theme = theme,
                     DirtySpans = dirtySpans,
                     RowsData = rowsData,
