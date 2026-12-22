@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Ntilde.Controls;
+using Ntilde.Pty;
 using Ntilde.Shell;
 using Ntilde.Shell.Theming;
 using Ntilde.Tests.Controls;
@@ -415,9 +416,18 @@ public sealed class SplitPaneMotionTests : IDisposable, IClassFixture<TestAppDat
         return (window, left, right);
     }
 
+    /// <summary>Not real shells: their startup output keeps a terminal busy at times, and a closing frame does not wait.</summary>
+    private sealed class QuietSessionFactory : ITerminalSessionFactory
+    {
+        public ITerminalSession Create(TerminalSessionRequest request) => new FakeTerminalSession();
+    }
+
     private static (MainWindow Window, TabItem Tab, TerminalPane Pane) OpenWindow()
     {
-        var window = TestMainWindowFactory.Create();
+        var window = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
+        {
+            SessionFactory = new QuietSessionFactory(),
+        });
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
