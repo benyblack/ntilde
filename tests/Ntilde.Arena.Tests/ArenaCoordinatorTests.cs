@@ -73,16 +73,117 @@ public sealed class ArenaCoordinatorTests
     }
 
     [Fact]
+    public async Task Hidden_referee_tests_use_the_preflight_snapshot_only_in_the_referee_column()
+    {
+        await using var repo = await TestRepository.CreateAsync();
+        const string relativePath = "referee/private-axis";
+        const string evidence = "private referee evidence";
+        const string originalSuite = "XY\n" + evidence + "\n";
+        const string replacementSuite = "Y\nchanged after agents started\n";
+        var refereeDirectory = repo.Original + "-referee";
+        var refereeFile = Path.Combine(refereeDirectory, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(refereeFile)!);
+        await File.WriteAllTextAsync(refereeFile, originalSuite, repo.Token);
+        var refereeBlob = (await repo.GitAsync(repo.Original, "hash-object", "--no-filters", "--", refereeFile)).Trim();
+
+        var runner = new Proposals((agent, directory) =>
+        {
+            Assert.Empty(Directory.EnumerateFiles(directory, "private-axis", SearchOption.AllDirectories));
+            if (agent == ArenaAgent.OpenCode)
+                File.WriteAllText(refereeFile, replacementSuite);
+        });
+        var testCommand = OperatingSystem.IsWindows()
+            ? """
+              if (!(Test-Path candidate-tests/existing.txt)) { exit 2 }
+              if ((Get-Content candidate-tests/existing.txt -Raw).Trim() -ne 'base test') { exit 2 }
+              $nestedTest = Get-ChildItem 'candidate-tests/*/*' -File -ErrorAction SilentlyContinue
+              if ($nestedTest) {
+                  if (Test-Path candidate-tests/axis) { exit 3 }
+                  $checks = Get-Content $nestedTest.FullName
+                  Write-Output $checks
+                  if (!(Get-Content source.txt -Raw).StartsWith("$($checks[0]) ")) { exit 1 }
+              }
+              """
+            : """
+              test "$(cat candidate-tests/existing.txt)" = 'base test' || exit 2
+              set -- candidate-tests/*/*
+              if test -f "$1"; then
+                  test ! -f candidate-tests/axis || exit 3
+                  cat "$1"
+                  grep -F -q "$(head -n 1 "$1") " source.txt || exit 1
+              fi
+              """;
+        var request = Request(repo);
+        request = request with
+        {
+            RefereeDirectory = refereeDirectory,
+            TestCommand = testCommand.ReplaceLineEndings("\n") + "\n" + request.TestCommand
+        };
+        var progress = new Events();
+        var review = await new ArenaCoordinator(runner).RunAsync(request, progress, repo.Token);
+
+        Assert.All(runner.Prompts, prompt =>
+        {
+            Assert.DoesNotContain(refereeDirectory, prompt, StringComparison.Ordinal);
+            Assert.DoesNotContain("private-axis", prompt, StringComparison.Ordinal);
+            Assert.DoesNotContain(evidence, prompt, StringComparison.Ordinal);
+        });
+        Assert.DoesNotContain(progress.Items, item => item.Status.Contains(evidence, StringComparison.Ordinal));
+        Assert.True(review.IsBlind);
+        Assert.Equal(20, review.Checks.Count);
+        Assert.All(review.Checks.GroupBy(check => check.Target),
+            row => Assert.Equal("Referee", row.Last().Suite));
+        var refereeChecks = review.Checks.Where(check => check.Suite == "Referee").ToArray();
+        Assert.Equal(4, refereeChecks.Length);
+        Assert.All(refereeChecks, check => Assert.DoesNotContain(evidence, check.Details, StringComparison.Ordinal));
+        Assert.Equal("Fail", Assert.Single(refereeChecks, check => check.Target == "Base").Outcome);
+        var winner = Assert.Single(refereeChecks, check => check.Outcome == "Pass").Target;
+
+        review.Reveal(winner);
+        Assert.Equal(ArenaAgent.OpenCode, Assert.Single(review.Candidates, candidate => candidate.Label == winner).Agent);
+        Assert.All(review.Checks.Where(check => check.Suite == "Referee"), check =>
+        {
+            Assert.Contains(evidence, check.Details, StringComparison.Ordinal);
+            Assert.Equal(check.Target == winner ? "Pass" : "Fail", check.Outcome);
+        });
+        Assert.All(review.Checks.Where(check => check.Suite != "Referee"), check =>
+        {
+            Assert.DoesNotContain(evidence, check.Details, StringComparison.Ordinal);
+            Assert.Contains("private logs", check.Details, StringComparison.Ordinal);
+        });
+        Assert.All(review.Checks.Where(check => check.Suite == "Original"), check => Assert.Equal("Pass", check.Outcome));
+        Assert.All(review.Candidates, candidate =>
+            Assert.DoesNotContain(relativePath, candidate.Diff, StringComparison.Ordinal));
+        Assert.Equal(repo.Head, await GitWorkspace.GetCleanHeadAsync(repo.Original, repo.Token));
+        Assert.Equal(replacementSuite, await File.ReadAllTextAsync(refereeFile, repo.Token));
+        var objects = await repo.GitAsync(repo.Original, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)");
+        Assert.DoesNotContain(refereeBlob, objects, StringComparison.Ordinal);
+
+        await review.ApplyAsync(winner, repo.Token);
+        Assert.Equal("XY\n", await File.ReadAllTextAsync(Path.Combine(repo.Original, "candidate-tests", "axis"), repo.Token));
+        Assert.False(File.Exists(Path.Combine(repo.Original, "candidate-tests", relativePath)));
+    }
+
+    [Fact]
     public async Task A_failed_agent_or_a_missing_test_is_not_a_pass()
     {
         await using var repo = await TestRepository.CreateAsync();
-        var request = Request(repo) with { Agents = [ArenaAgent.Codex, ArenaAgent.ClaudeCode], Blind = false };
+        var refereeDirectory = Directory.CreateDirectory(repo.Original + "-referee").FullName;
+        await File.WriteAllTextAsync(Path.Combine(refereeDirectory, "private.txt"), "referee\n", repo.Token);
+        var request = Request(repo) with
+        {
+            Agents = [ArenaAgent.Codex, ArenaAgent.ClaudeCode],
+            Blind = false,
+            RefereeDirectory = refereeDirectory
+        };
         var review = await new ArenaCoordinator(new PartialRunner()).RunAsync(request, null, repo.Token);
         Assert.Equal("Codex unavailable", review.Candidates[0].Error);
         Assert.False(review.Candidates[0].CanApply);
         Assert.True(review.Candidates[1].CanApply);
         Assert.NotNull(review.Candidates[1].Error);
-        Assert.All(review.Checks.Where(c => c.Target == "A" || c.Suite != "Original"), c => Assert.Equal("N/A", c.Outcome));
+        Assert.All(review.Checks.Where(c => c.Target == "A" || c.Suite is "A" or "B"),
+            c => Assert.Equal("N/A", c.Outcome));
+        Assert.Equal("Pass", review.Checks.Single(c => c.Target == "B" && c.Suite == "Referee").Outcome);
         Assert.Equal("Pass", review.Checks.Single(c => c.Target == "B" && c.Suite == "Original").Outcome);
     }
 
@@ -136,6 +237,8 @@ public sealed class ArenaCoordinatorTests
             await Assert.ThrowsAsync<ArenaSetupException>(() =>
                 coordinator.RunAsync(Request(repo) with { TestDirectory = path }, null, repo.Token));
         }
+        await Assert.ThrowsAsync<ArenaSetupException>(() =>
+            coordinator.RunAsync(Request(repo) with { RefereeDirectory = repo.Original + "-missing-referee" }, null, repo.Token));
         await File.WriteAllTextAsync(Path.Combine(repo.Original, "source.txt"), "unsaved", repo.Token);
         await Assert.ThrowsAsync<ArenaSetupException>(() => coordinator.RunAsync(Request(repo), null, repo.Token));
         Assert.Empty(runner.Directories);
@@ -147,7 +250,7 @@ public sealed class ArenaCoordinatorTests
         public void Report(ArenaProgress value) => Items.Add(value);
     }
 
-    private sealed class Proposals : IArenaAgentRunner
+    private sealed class Proposals(Action<ArenaAgent, string>? inspect = null) : IArenaAgentRunner
     {
         private readonly TaskCompletionSource _allStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public ConcurrentBag<string> Directories { get; } = [];
@@ -159,6 +262,7 @@ public sealed class ArenaCoordinatorTests
             Prompts.Add(prompt);
             if (Directories.Count == 3) _allStarted.TrySetResult();
             await _allStarted.Task.WaitAsync(cancellationToken);
+            inspect?.Invoke(agent, directory);
             var axis = agent switch { ArenaAgent.ClaudeCode => "X", ArenaAgent.Codex => "Y", _ => "XY" };
             await File.WriteAllTextAsync(Path.Combine(directory, "source.txt"), $"{axis} {agent}\n", cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(directory, "candidate-tests/axis"), axis + "\n", cancellationToken);

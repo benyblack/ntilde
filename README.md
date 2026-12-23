@@ -252,7 +252,7 @@ For build steps, jump to [Build & test](#build--test) below.
 
 - Tabs and split panes, reorderable by drag or by `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown`
 - Vertical tab sidebar (`Ctrl+Shift+L`) with per-tab status, agent-activity chips, and a live output preview
-- [Agent Arena](docs/user/agents.md#agent-arena) — compare Claude Code, Codex and OpenCode patches in separate Git worktrees, run each agent's tests against every fix and choose blind
+- [Agent Arena](docs/user/agents.md#agent-arena) — compare Claude Code, Codex and OpenCode patches in separate Git worktrees, cross-test every fix, add hidden referee tests and choose blind
 - Agent Output panel — renders a command's output as markdown beside the pane, streaming as it arrives
 - Command palette
 - Search overlay

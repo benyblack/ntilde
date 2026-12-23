@@ -30,6 +30,12 @@ public sealed class ArenaCoordinator
             throw new ArenaSetupException("Choose a clean local Git repository root with a commit. Check that Git is on PATH.", ex);
         }
 
+        // Freeze the referee before any agent can run. Neither its path nor its contents
+        // belongs in the shared prompt, participant worktrees or Git object database.
+        var referee = string.IsNullOrWhiteSpace(request.RefereeDirectory) ? null
+            : await RefereeSuite.LoadAsync(request.RefereeDirectory, request.Repository, request.TestDirectory,
+                cancellationToken).ConfigureAwait(false);
+
         var root = Directory.CreateTempSubdirectory("ntilde-arena-");
         try
         {
@@ -49,7 +55,7 @@ public sealed class ArenaCoordinator
                 ((char)('A' + index)).ToString(), agent, prompt, cancellationToken));
             var submissions = await Task.WhenAll(tasks).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            var checks = await run.CompareAsync(submissions, cancellationToken).ConfigureAwait(false);
+            var checks = await run.CompareAsync(submissions, referee, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new ArenaReview(request.Repository, head, submissions, checks, request.Blind);
         }
@@ -126,27 +132,32 @@ public sealed class ArenaCoordinator
             }
         }
 
-        public async Task<IReadOnlyList<ArenaCheck>> CompareAsync(Submission[] submissions, CancellationToken token)
+        public async Task<IReadOnlyList<ArenaCheck>> CompareAsync(Submission[] submissions, RefereeSuite? referee,
+            CancellationToken token)
         {
             // No generated tests share a worktree with one another. Only the implementation
             // varies by row, only the additive test patch varies by column.
             var results = new List<ArenaCheck>();
             Submission?[] targets = [null, .. submissions];
+            var suites = new List<(string Name, Submission? Author, RefereeSuite? Referee)> { ("Original", null, null) };
+            foreach (var submission in submissions)
+                suites.Add((submission.Label, submission, null));
+            if (referee != null) suites.Add(("Referee", null, referee));
+
             foreach (var target in targets)
             {
-                foreach (var suite in targets)
+                var row = target?.Label ?? "Base";
+                foreach (var (column, author, hidden) in suites)
                 {
                     token.ThrowIfCancellationRequested();
-                    var row = target?.Label ?? "Base";
-                    var column = suite?.Label ?? "Original";
                     if ((target != null && string.IsNullOrEmpty(target.Patch?.Implementation)) ||
-                        (suite != null && string.IsNullOrEmpty(suite.Patch?.Tests)))
+                        (author != null && string.IsNullOrEmpty(author.Patch?.Tests)))
                     {
                         results.Add(new(row, column, "N/A", "Missing implementation or test patch."));
                         continue;
                     }
                     progress?.Report(new("Arena", $"Checking {row} with {column} tests"));
-                    results.Add(await CheckAsync(row, column, target?.Patch?.Implementation, suite?.Patch?.Tests, token)
+                    results.Add(await CheckAsync(row, column, target?.Patch?.Implementation, author?.Patch?.Tests, hidden, token)
                         .ConfigureAwait(false));
                 }
             }
@@ -154,7 +165,7 @@ public sealed class ArenaCoordinator
         }
 
         private async Task<ArenaCheck> CheckAsync(string row, string column, string? implementation, string? tests,
-            CancellationToken token)
+            RefereeSuite? referee, CancellationToken token)
         {
             try
             {
@@ -164,6 +175,9 @@ public sealed class ArenaCoordinator
                         await GitWorkspace.ApplyAsync(directory, implementation, ct).ConfigureAwait(false);
                     if (tests != null)
                         await GitWorkspace.ApplyAsync(directory, tests, ct).ConfigureAwait(false);
+
+                    if (referee != null)
+                        await referee.InstallAsync(directory, request.TestDirectory, ct).ConfigureAwait(false);
 
                     // Only the user's verification command is shell code. Task text, labels and
                     // worktree paths never become part of it.

@@ -9,7 +9,8 @@ public sealed record ArenaRequest(
     string TestDirectory,
     string TestCommand,
     TimeSpan Timeout,
-    bool Blind);
+    bool Blind,
+    string? RefereeDirectory = null);
 
 public sealed record ArenaProgress(string Label, string Status);
 public sealed record ArenaCandidate(string Label, ArenaAgent? Agent, string Diff, string? Error, bool CanApply);

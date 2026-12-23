@@ -1095,9 +1095,10 @@ requires public test classes.
 
 The coordinator owns CLI subprocesses, detached worktrees, patch separation, cross-testing,
 blind review and explicit patch adoption. Each cell starts at the same commit and receives
-at most one implementation and one set of new tests. The original working tree must be clean
-and still on the same commit before adoption. Masked previews are never applied. Worktrees
-share Git metadata and do not provide a security boundary.
+at most one implementation and one set of new tests. Optional referee files are snapshotted
+before proposals, installed only in referee checks and excluded from adoption and Git patches.
+The original working tree must be clean and still on the same commit before adoption. Masked
+previews are never applied. Worktrees share Git metadata and do not provide a security boundary.
 
 The App owns the palette command and Avalonia window in `Ntilde.Views.Arena`. The test suites
 are `tests/Ntilde.Arena.Tests` and `tests/Ntilde.App.Tests/Core/AgentArenaWindowTests.cs`.

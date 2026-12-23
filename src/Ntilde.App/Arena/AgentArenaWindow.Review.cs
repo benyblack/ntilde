@@ -31,31 +31,38 @@ internal sealed partial class AgentArenaWindow
             .Where(check => check.Target == "Base" && check.Suite != "Original" && check.Outcome == "Pass")
             .Select(check => check.Suite)
             .ToArray();
-        BaselineHint.IsVisible = testsPassingOnBaseline.Length != 0;
-        BaselineHint.Text = testsPassingOnBaseline.Length == 1
-            ? $"The baseline passed with tests from Patch {testsPassingOnBaseline[0]}."
-            : $"The baseline passed with tests from patches {string.Join(", ", testsPassingOnBaseline)}.";
+        string[] patchTestsPassingOnBaseline = testsPassingOnBaseline.Where(suite => suite != "Referee").ToArray();
+        var baselineHints = new List<string>(2);
+        if (testsPassingOnBaseline.Contains("Referee"))
+            baselineHints.Add("The baseline passed the referee tests.");
+        if (patchTestsPassingOnBaseline.Length == 1)
+            baselineHints.Add($"The baseline passed with tests from Patch {patchTestsPassingOnBaseline[0]}.");
+        else if (patchTestsPassingOnBaseline.Length > 1)
+            baselineHints.Add($"The baseline passed with tests from patches {string.Join(", ", patchTestsPassingOnBaseline)}.");
+        BaselineHint.IsVisible = baselineHints.Count != 0;
+        BaselineHint.Text = string.Join(" ", baselineHints);
 
         Matrix.Children.Clear();
         Matrix.ColumnDefinitions.Clear();
         Matrix.RowDefinitions.Clear();
 
         string[] targets = ["Base", .. candidates.Select(candidate => candidate.Label)];
-        string[] suites = ["Original", .. candidates.Select(candidate => candidate.Label)];
-        Matrix.ColumnDefinitions.Add(new ColumnDefinition(100, GridUnitType.Pixel));
-        for (int column = 0; column < suites.Length; column++)
-            Matrix.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star) { MinWidth = 94 });
+        List<string> suites = ["Original", .. candidates.Select(candidate => candidate.Label)];
+        if (review.Checks.Any(check => check.Suite == "Referee")) suites.Add("Referee");
+        Matrix.ColumnDefinitions.Add(new ColumnDefinition(90, GridUnitType.Pixel));
+        for (int column = 0; column < suites.Count; column++)
+            Matrix.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star) { MinWidth = 80 });
         for (int row = 0; row <= targets.Length; row++)
             Matrix.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
         AddCell(MatrixLabel("Code"), 0, 0);
-        for (int column = 0; column < suites.Length; column++)
+        for (int column = 0; column < suites.Count; column++)
             AddCell(MatrixLabel(SuiteTitle(suites[column])), 0, column + 1);
         for (int row = 0; row < targets.Length; row++)
         {
             string target = targets[row];
             AddCell(MatrixLabel(TargetTitle(target)), row + 1, 0);
-            for (int column = 0; column < suites.Length; column++)
+            for (int column = 0; column < suites.Count; column++)
             {
                 string suite = suites[column];
                 ArenaCheck? check = review.Checks.FirstOrDefault(entry => entry.Target == target && entry.Suite == suite);
@@ -230,5 +237,10 @@ internal sealed partial class AgentArenaWindow
 
     private static string TargetTitle(string target) => target == "Base" ? "Baseline" : $"Patch {target}";
 
-    private static string SuiteTitle(string suite) => suite == "Original" ? "Original tests" : $"With {suite} tests";
+    private static string SuiteTitle(string suite) => suite switch
+    {
+        "Original" => "Original tests",
+        "Referee" => "Referee",
+        _ => $"With {suite} tests",
+    };
 }

@@ -79,6 +79,17 @@
                             </StackPanel>
                         </Grid>
                         <TextBlock Name="TestCommandHint" Classes="caption" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Referee tests (optional)" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox Name="RefereeFolderBox" PlaceholderText="Path to a folder outside the repository"
+                                         AutomationProperties.Name="Referee test folder" />
+                                <Button Grid.Column="1" Name="BrowseRefereeButton" Content="Browse…"
+                                        AutomationProperties.Name="Browse for referee test folder" />
+                            </Grid>
+                            <TextBlock Classes="caption"
+                                       Text="Use new files laid out relative to the test folder. The test command must discover them. The arena adds the files during evaluation and keeps them out of contestant prompts and worktrees. Agents still have your account’s local file access." />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <CheckBox Name="BlindBox" Content="Keep agent identities hidden until I choose a patch" IsChecked="True" />

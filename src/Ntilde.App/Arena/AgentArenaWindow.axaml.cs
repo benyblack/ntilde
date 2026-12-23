@@ -35,7 +35,10 @@ internal sealed partial class AgentArenaWindow : Window
             _closed = true;
             _operation?.Cancel();
         };
-        BrowseButton.Click += async (_, _) => await BrowseRepositoryAsync();
+        BrowseButton.Click += async (_, _) =>
+            await BrowseFolderAsync(RepositoryBox, "Select a local Git repository");
+        BrowseRefereeButton.Click += async (_, _) =>
+            await BrowseFolderAsync(RefereeFolderBox, "Select a folder containing referee tests");
         StartButton.Click += async (_, _) => await StartAsync();
         CancelRunButton.Click += (_, _) => CancelRun();
         CandidateList.SelectionChanged += (_, _) => ShowSelectedPatch();
@@ -82,23 +85,23 @@ internal sealed partial class AgentArenaWindow : Window
         return null;
     }
 
-    private async Task BrowseRepositoryAsync()
+    private async Task BrowseFolderAsync(TextBox destination, string title)
     {
         try
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Select a local Git repository",
+                Title = title,
                 AllowMultiple = false,
             });
             if (!_closed && _operation is null && SetupPane.IsVisible && folders.Count != 0 &&
                 folders[0].TryGetLocalPath() is { } path)
-                RepositoryBox.Text = path;
+                destination.Text = path;
         }
         catch (Exception ex)
         {
             AppLogger.Log($"[Agent Arena] Folder picker failed: {ex.GetType().Name}");
-            if (!_closed) ShowMessage("The folder picker could not open. Enter the repository path directly.");
+            if (!_closed) ShowMessage("The folder picker could not open. Enter the folder path directly.");
         }
     }
 
@@ -183,6 +186,7 @@ internal sealed partial class AgentArenaWindow : Window
         string task = TaskBox.Text?.Trim() ?? string.Empty;
         string testFolder = TestFolderBox.Text?.Trim() ?? string.Empty;
         string testCommand = TestCommandBox.Text?.Trim() ?? string.Empty;
+        string? refereeDirectory = RefereeFolderBox.Text?.Trim();
         var agents = new List<ArenaAgent>(3);
         if (ClaudeBox.IsChecked == true) agents.Add(ArenaAgent.ClaudeCode);
         if (CodexBox.IsChecked == true) agents.Add(ArenaAgent.Codex);
@@ -197,8 +201,12 @@ internal sealed partial class AgentArenaWindow : Window
         if (TimeoutBox.Value is not { } minutes || minutes < 1 || minutes > 120)
             return Invalid(TimeoutBox, "Enter a timeout between 1 and 120 minutes.");
 
+        if (!string.IsNullOrEmpty(refereeDirectory) && !Path.IsPathFullyQualified(refereeDirectory))
+            return Invalid(RefereeFolderBox, "Enter an absolute path to the referee test folder.");
+
         return new ArenaRequest(repository, task, agents, testFolder, testCommand,
-            TimeSpan.FromMinutes((double)minutes), BlindBox.IsChecked == true);
+            TimeSpan.FromMinutes((double)minutes), BlindBox.IsChecked == true,
+            RefereeDirectory: string.IsNullOrEmpty(refereeDirectory) ? null : refereeDirectory);
 
         ArenaRequest? Invalid(Control field, string message)
         {

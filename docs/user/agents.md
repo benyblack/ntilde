@@ -19,7 +19,12 @@ Choose **New Agent Arena…**. You can keep using the terminal while the compari
    project this might be `python3 -m unittest discover -s tests`. Include any required setup.
    Ignored files such as installed dependencies do not carry over. Commands run in `/bin/sh`
    on macOS and Linux or Windows PowerShell on Windows.
-5. Leave blind review on to randomize the labels and hide identities. Choose **Start arena**.
+5. Optionally select a **referee folder** outside the repository. Put only your extra test
+   files and their fixtures here. Arena copies them relative to the test folder you chose in
+   step 3. For example, with `tests` as the test folder, a referee file `test_permissions.py`
+   becomes `tests/test_permissions.py` during referee checks. Use new file names and make sure
+   the same command discovers them. Leave the field empty to skip this step.
+6. Leave blind review on to randomize the labels and hide identities. Choose **Start arena**.
 
 **Use trusted projects only.** Git worktrees separate the files but share Git metadata.
 Agents, proposed code and tests run locally with access to your account. The selected providers
@@ -28,13 +33,27 @@ Each CLI runs noninteractively, so a tool that needs approval may fail. Arena lo
 `claude`, `codex` and `opencode` on the application PATH, including common desktop install
 locations. On Windows use native executables. OpenCode needs the standalone mode available in v2.
 
+### Hidden referee tests
+
+Arena snapshots the folder before starting the agents. It keeps both the path and the files
+out of the prompts and participant worktrees. After the agents finish, the **Referee** column
+runs your tests against the baseline and each implementation separately. A referee failure on
+the baseline can confirm the bug. After revealing, check the test names and counts in the logs
+to verify discovery. Arena never includes referee files in the patch you apply.
+
+Use a dedicated folder of trusted tests with up to 256 files, 16 MiB total and 1,024 entries
+including subdirectories. Avoid symbolic links, Git metadata and files that already exist under
+the test folder. Worktrees share local machine access. An agent could search elsewhere on disk,
+and the proposed code can read the tests during verification. Keep secrets out of the folder.
+
 ### Reading the comparison
 
 Each row starts with the same commit, either unchanged (**Baseline**) or with one implementation.
 The **Original tests** column runs your command without added tests. Each other column adds
-just one participant's test files, including on the baseline. Each cell runs in a fresh worktree.
-Three participants can mean 16 runs of your command. The timeout applies separately to each
-participant and each check. **Cancel run** stops the comparison and discards temporary work.
+just one participant's tests or the referee suite. Each cell runs in a fresh worktree.
+Three participants can mean 16 runs of your command, or 20 with referee tests. The timeout
+applies separately to each participant and each check. **Cancel run** stops the comparison
+and discards temporary work.
 
 A pass means the command exited successfully. A test that passes on the baseline may have missed
 the bug or may not have run. A failure can also be a compile error or a missing dependency.

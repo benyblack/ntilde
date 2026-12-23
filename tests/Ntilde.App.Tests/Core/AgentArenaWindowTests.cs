@@ -59,6 +59,7 @@ public sealed class AgentArenaWindowTests
 
             var (request, token) = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(request.Blind);
+            Assert.Null(request.RefereeDirectory);
             Assert.Equal([ArenaAgent.ClaudeCode, ArenaAgent.Codex], request.Agents);
             Assert.Equal(TimeSpan.FromMinutes(10), request.Timeout);
             Assert.False(setup.IsVisible);
@@ -83,18 +84,29 @@ public sealed class AgentArenaWindowTests
     public async Task BlindReviewShowsOutcomesBeforeIdentityAndRequiresConfirmationToApply()
     {
         const string output = "test output with provider and worktree path";
+        const string refereeOutput = "referee output with a hidden test name";
         const string error = "raw participant failure";
         string repository = Path.GetTempPath();
         var review = new ArenaReview(repository, "test-revision",
             [
                 new Submission("A", ArenaAgent.Codex, new GitPatch("+ Codex change\n", "+ regression test\n"), null),
                 new Submission("B", ArenaAgent.ClaudeCode, null, error),
+                new Submission("C", ArenaAgent.OpenCode, null, null),
             ],
             [
                 new ArenaCheck("Base", "A", "Pass", "baseline output"),
                 new ArenaCheck("A", "Original", "Fail", output),
+                new ArenaCheck("Base", "Referee", "Pass", "baseline referee output"),
+                new ArenaCheck("A", "Referee", "Fail", refereeOutput),
+                new ArenaCheck("B", "Referee", "Skipped", string.Empty),
+                new ArenaCheck("C", "Referee", "Skipped", string.Empty),
             ], blind: true);
-        var arena = new AgentArenaWindow(null, (_, _, _) => Task.FromResult(review));
+        ArenaRequest? submitted = null;
+        var arena = new AgentArenaWindow(null, (request, _, _) =>
+        {
+            submitted = request;
+            return Task.FromResult(review);
+        });
         var reviewPane = arena.FindControl<Grid>("ReviewPane")!;
         var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         reviewPane.PropertyChanged += (_, e) =>
@@ -105,15 +117,35 @@ public sealed class AgentArenaWindowTests
         {
             arena.Show();
             FillSetup(arena);
-            Click(arena.FindControl<Button>("StartButton")!);
+            arena.FindControl<CheckBox>("OpenCodeBox")!.IsChecked = true;
+            var refereeFolder = arena.FindControl<TextBox>("RefereeFolderBox")!;
+            var start = arena.FindControl<Button>("StartButton")!;
+            refereeFolder.Text = "relative/referee";
+            Click(start);
+            Assert.Equal("Enter an absolute path to the referee test folder.",
+                arena.FindControl<TextBlock>("MessageText")!.Text);
+            Assert.Null(submitted);
+
+            string refereeDirectory = Path.Combine(Path.GetTempPath(), "arena-referee");
+            refereeFolder.Text = $" {refereeDirectory} ";
+            Click(start);
             await shown.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(refereeDirectory, Assert.IsType<ArenaRequest>(submitted).RefereeDirectory);
 
             var candidates = arena.FindControl<ListBox>("CandidateList")!;
             var detail = arena.FindControl<TextBox>("DetailBox")!;
             var choose = arena.FindControl<Button>("ChooseButton")!;
             var apply = arena.FindControl<Button>("ApplyButton")!;
-            Assert.Equal(["Patch A", "Patch B"], candidates.Items.Cast<string>());
-            Assert.True(arena.FindControl<TextBlock>("BaselineHint")!.IsVisible);
+            Assert.Equal(["Patch A", "Patch B", "Patch C"], candidates.Items.Cast<string>());
+            var baselineHint = arena.FindControl<TextBlock>("BaselineHint")!;
+            Assert.True(baselineHint.IsVisible);
+            Assert.Contains("The baseline passed the referee tests.", baselineHint.Text!, StringComparison.Ordinal);
+            Assert.Contains("The baseline passed with tests from Patch A.", baselineHint.Text!, StringComparison.Ordinal);
+            var matrix = arena.FindControl<Grid>("Matrix")!;
+            Assert.Equal(6, matrix.ColumnDefinitions.Count);
+            var refereeHeader = Assert.Single(matrix.Children.OfType<TextBlock>(), label => label.Text == "Referee");
+            int refereeColumn = Grid.GetColumn(refereeHeader);
+            Assert.Equal(4, matrix.Children.OfType<Button>().Count(button => Grid.GetColumn(button) == refereeColumn));
 
             candidates.SelectedIndex = 1;
             Assert.False(choose.IsVisible);
@@ -121,23 +153,30 @@ public sealed class AgentArenaWindowTests
             candidates.SelectedIndex = 0;
             Assert.Contains("[hidden] change", detail.Text!, StringComparison.Ordinal);
             Assert.DoesNotContain("Codex", detail.Text!, StringComparison.Ordinal);
-            Click(FindFailedCheck(arena));
+            Click(FindCheck(arena, "Patch A, Original tests: Fail"));
             Assert.Contains("Fail", detail.Text!, StringComparison.Ordinal);
             Assert.DoesNotContain(output, detail.Text!, StringComparison.Ordinal);
+            Click(FindCheck(arena, "Patch A, Referee: Fail"));
+            Assert.Contains("Fail", detail.Text!, StringComparison.Ordinal);
+            Assert.DoesNotContain(refereeOutput, detail.Text!, StringComparison.Ordinal);
             Assert.False(apply.IsVisible);
 
             Click(choose);
             Assert.Equal("A", review.Choice);
-            Assert.Equal(["Patch A · Codex", "Patch B · Claude Code"], candidates.Items.Cast<string>());
+            Assert.Equal(["Patch A · Codex", "Patch B · Claude Code", "Patch C · OpenCode"],
+                candidates.Items.Cast<string>());
             Assert.Contains("Codex change", detail.Text!, StringComparison.Ordinal);
-            Click(FindFailedCheck(arena));
+            Click(FindCheck(arena, "Patch A, Original tests: Fail"));
             Assert.Contains(output, detail.Text!, StringComparison.Ordinal);
+            Click(FindCheck(arena, "Patch A, Referee: Fail"));
+            Assert.Contains(refereeOutput, detail.Text!, StringComparison.Ordinal);
 
             Click(apply);
             Assert.True(arena.FindControl<Border>("ConfirmationPane")!.IsVisible);
             string confirmation = arena.FindControl<TextBlock>("ConfirmationText")!.Text!;
             Assert.Contains(repository.Trim(), confirmation, StringComparison.Ordinal);
             Assert.Contains("Original tests: Fail", confirmation, StringComparison.Ordinal);
+            Assert.Contains("Referee: Fail", confirmation, StringComparison.Ordinal);
             Click(arena.FindControl<Button>("DismissConfirmationButton")!);
             Assert.False(arena.FindControl<Border>("ConfirmationPane")!.IsVisible);
             Assert.True(apply.IsEnabled);
@@ -158,9 +197,9 @@ public sealed class AgentArenaWindowTests
         arena.FindControl<CheckBox>("OpenCodeBox")!.IsChecked = false;
     }
 
-    private static Button FindFailedCheck(AgentArenaWindow arena) =>
+    private static Button FindCheck(AgentArenaWindow arena, string name) =>
         Assert.Single(arena.FindControl<Grid>("Matrix")!.Children.OfType<Button>(),
-            button => AutomationProperties.GetName(button) == "Patch A, Original tests: Fail");
+            button => AutomationProperties.GetName(button) == name);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 }
