@@ -240,7 +240,7 @@ internal static class GitWorkspace
         CancellationToken token)
     {
         await GitAsync(directory,
-            ["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
+            ["diff", "--cached", "--binary", "--unified=3", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
                 "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", $"--output={output}",
                 head, "--", pathspec], token, environment).ConfigureAwait(false);
 
