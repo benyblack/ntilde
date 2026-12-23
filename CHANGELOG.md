@@ -3,10 +3,20 @@
 User-facing changes, newest release first. This file starts with 0.12.0: the notes for earlier
 releases are on [GitHub Releases](https://github.com/benyblack/ntilde/releases).
 
-## 0.16.2
+## 0.17.0
 
-0.16.2 fixes closing tabs and panes while animations are on, reconnecting after the multiplexer
-connection drops, and two problems with Sixel images.
+0.17.0 adds Agent Arena and fixes tab and pane closing, multiplexer reconnects, and Sixel images.
+The fixes first appeared in 0.16.2-rc.1.
+
+### Agent Arena
+
+- Open **New Agent Arena…** from the command palette to give the same task to two or three of
+  **Claude Code**, **Codex** and **OpenCode**. Each agent proposes a patch and tests in its own
+  Git worktree.
+- Compare each patch against the original tests and the agents' tests. You can also add your own
+  hidden referee tests and run them against the baseline and every patch.
+- Review diffs and test results blind. Choose a patch to reveal the agents’ names, then confirm
+  before applying the patch and its tests as unstaged changes. See [Agent Arena](docs/user/agents.md#agent-arena).
 
 ### Fixes
 
