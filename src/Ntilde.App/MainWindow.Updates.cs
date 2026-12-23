@@ -281,6 +281,21 @@ namespace Ntilde
                     return;
                 }
 
+                if (_agentArenaWindow?.CompleteOperationBeforeClosing() is { } arenaOperation)
+                {
+                    // Preparation may already have saved the session and stopped the mux.
+                    // A concurrent close waiting on this same operation must yield to the installer.
+                    _updateWaitingForArena = true;
+                    try
+                    {
+                        await arenaOperation;
+                    }
+                    finally
+                    {
+                        _updateWaitingForArena = false;
+                    }
+                }
+
                 // The session was saved before the daemon was shut down: this teardown must not save over it.
                 _sessionSavedBeforeUpdate = prepared == MuxUpdatePreparation.ApplySessionSaved;
                 try

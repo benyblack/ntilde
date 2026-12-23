@@ -570,7 +570,7 @@ jobs:
         run: |
           set -e
           filter="Category!=Replay&Category!=RenderMetrics&Category!=PtySmoke&Category!=Stress&Category!=GoldenSharedPng"
-          for proj in VT Rendering Architecture Platform McpServer; do
+          for proj in VT Rendering Architecture Arena Platform McpServer; do
             echo "::group::Ntilde.$proj.Tests"
             dotnet test "tests/Ntilde.$proj.Tests" -c "$CONFIGURATION" --no-build --no-restore \
               --filter "$filter" --logger "trx;LogFileName=release_${proj}.trx"

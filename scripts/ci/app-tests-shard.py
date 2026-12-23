@@ -122,6 +122,7 @@ NON_HEADLESS = {
     "VT": REST,
     "Rendering": REST,
     "Architecture": "assist",
+    "Arena": "assist",
     "Platform": REST,
     "McpServer": "core",
     "Mux": "mux",

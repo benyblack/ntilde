@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Ntilde.Arena;
 using Ntilde.Mux;
 using Ntilde.Mux.Contracts;
 using Ntilde.Mux.Tests.Support;
@@ -10,6 +11,7 @@ using Ntilde.Shell.Mux;
 using Ntilde.Tests.Controls; // FakeTerminalSession, RecordingSessionFactory
 using Ntilde.Tests.Core; // TestMainWindowFactory, TestAppDataRoot
 using Ntilde.Update;
+using Ntilde.Views.Arena;
 
 namespace Ntilde.Tests.Update;
 
@@ -152,6 +154,33 @@ public sealed class UpdateClosesMuxTests : IClassFixture<TestAppDataRoot>, IDisp
         public Task<UpdateAvailability> CheckAndDownloadAsync(CancellationToken ct) =>
             Task.FromResult(new UpdateAvailability(true, "99.0.0"));
         public void ApplyAndRestart() => ApplyCount++;
+    }
+
+    [AvaloniaFact]
+    public async Task Prepared_update_still_applies_when_close_is_also_waiting_for_arena()
+    {
+        MainWindow window = CreateWindow();
+        window.MuxProbeForUpdate = _ => Task.FromResult<MuxClient?>(null);
+        var service = StageUpdate(window);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cleanup = new TaskCompletionSource<ArenaReview>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arena = new AgentArenaWindow(null, (_, _, _) =>
+        {
+            started.SetResult();
+            return cleanup.Task;
+        });
+        window.ShowOwnedAgentArena(arena);
+        AgentArenaWindowTests.FillSetup(arena);
+        arena.FindControl<Button>("StartButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        window.Close();
+        Task update = window.ApplyStagedUpdateAsync();
+        Assert.False(update.IsCompleted);
+        Assert.Equal(0, service.ApplyCount);
+        cleanup.SetCanceled();
+        await update.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, service.ApplyCount);
     }
 
     /// <summary>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ntilde.Arena.Tests" />
+    <InternalsVisibleTo Include="Ntilde.App.Tests" />
+  </ItemGroup>
+</Project>

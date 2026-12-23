@@ -40,7 +40,7 @@ echo "=== BUILD RELEASE ==="
 # out and the testhost hang (see the PlatformBoot comment in ci.yml).
 echo "=== TEST ==="
 filter="Category!=Replay&Category!=RenderMetrics&Category!=PtySmoke&Category!=Stress&Category!=GoldenSharedPng"
-for proj in VT Rendering Architecture Platform McpServer Mux; do
+for proj in VT Rendering Architecture Arena Platform McpServer Mux; do
     "$BUILD" test "$SCRIPT_DIR/../tests/Ntilde.$proj.Tests" -c Release --no-build --filter "$filter"
 done
 "$BUILD" test "$SCRIPT_DIR/../tests/Ntilde.App.Tests" -c Release --no-build --blame-hang-timeout 5m --filter "$filter&Lane!=PlatformBoot"

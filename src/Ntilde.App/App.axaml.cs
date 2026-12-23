@@ -48,14 +48,15 @@ public partial class App : Application
 
             // Release hardening item 2: macOS Cmd+Q asks the first-close question, as closing the window does. The request
             // is cancelled while the window settles its close (asked, or a remembered answer applied); a close that went
-            // through quits for real. macOS only: Windows and X11 raise this for the OS session ending, which is never held
-            // (R19), and so is a macOS logout, restart or shutdown, told apart by its quit Apple event.
+            // through quits for real. An active Agent Arena also gets time to finish its cleanup. macOS only: Windows and
+            // X11 raise this for the OS session ending, which is never held (R19), and so is a macOS logout, restart or
+            // shutdown, told apart by its quit Apple event.
             if (OperatingSystem.IsMacOS())
             {
                 desktop.ShutdownRequested += (_, e) =>
                 {
                     if (desktop.MainWindow is MainWindow main
-                        && main.HoldShutdownForFirstClose(isOSShutdown: MacQuitReason.IsSessionEnding(), () => desktop.Shutdown()))
+                        && HoldShutdownForWindow(main, MacQuitReason.IsSessionEnding(), () => desktop.Shutdown()))
                     {
                         e.Cancel = true;
                     }
@@ -70,6 +71,9 @@ public partial class App : Application
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    internal static bool HoldShutdownForWindow(MainWindow main, bool isOSShutdown, Action shutdown) =>
+        !isOSShutdown && (main.HoldShutdownForFirstClose(isOSShutdown, shutdown) || main.HoldCloseForArena(shutdown));
 
     /// <summary>
     /// Without an explicit application menu, Avalonia's macOS default reads "About Avalonia"

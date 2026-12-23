@@ -1,0 +1,174 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ntilde.Views.Arena.AgentArenaWindow"
+        Title="Agent Arena" Width="870" Height="744" MinWidth="580" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="25" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.caption">
+            <Setter Property="Foreground" Value="{DynamicResource NtFg2}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.field">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource NtPanel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource NtHairline}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Padding="24,18" Background="{DynamicResource NtChromeBg}"
+                BorderBrush="{DynamicResource NtHairline}" BorderThickness="0,0,0,1">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="heading" Text="Agent Arena" />
+                <TextBlock Name="StageDescription" Classes="caption"
+                           Text="Run the same task in separate Git worktrees and compare the patches against shared tests." />
+            </StackPanel>
+        </Border>
+        <ScrollViewer Grid.Row="1" Name="SetupPane" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,16" Spacing="14" MaxWidth="850">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="field" Text="Local Git repository" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Name="RepositoryBox" PlaceholderText="Path to a clean Git repository"
+                                 AutomationProperties.Name="Local Git repository" />
+                        <Button Grid.Column="1" Name="BrowseButton" Content="Browse…" />
+                    </Grid>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="field" Text="Task" />
+                    <TextBox Name="TaskBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="86" MaxHeight="180"
+                             PlaceholderText="Describe the change and how to tell when it works."
+                             AutomationProperties.Name="Task" />
+                </StackPanel>
+                <StackPanel Spacing="3">
+                    <TextBlock Classes="field" Text="Agents" />
+                    <WrapPanel Orientation="Horizontal">
+                        <CheckBox Name="ClaudeBox" Content="Claude Code" IsChecked="True" Margin="0,0,16,0" />
+                        <CheckBox Name="CodexBox" Content="Codex" IsChecked="True" Margin="0,0,16,0" />
+                        <CheckBox Name="OpenCodeBox" Content="OpenCode" IsChecked="True" />
+                    </WrapPanel>
+                </StackPanel>
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="field" Text="Test configuration" />
+                        <TextBlock Classes="caption"
+                                   Text="Agents may only add new files in the test folder. Each outcome is based on the test command’s exit code." />
+                        <Grid ColumnDefinitions="*,*,160" ColumnSpacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Test folder" />
+                                <TextBox Name="TestFolderBox" PlaceholderText="e.g. tests"
+                                         AutomationProperties.Name="Test folder relative to repository" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="Test command" />
+                                <TextBox Name="TestCommandBox" PlaceholderText="e.g. npm test"
+                                         AutomationProperties.Name="Test command" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4">
+                                <TextBlock Text="Timeout (minutes)" />
+                                <NumericUpDown Name="TimeoutBox" Minimum="1" Maximum="120" Value="10"
+                                               FormatString="0" AutomationProperties.Name="Timeout in minutes per agent or check" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Name="TestCommandHint" Classes="caption" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Referee tests (optional)" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox Name="RefereeFolderBox" PlaceholderText="Path to a folder outside the repository"
+                                         AutomationProperties.Name="Referee test folder" />
+                                <Button Grid.Column="1" Name="BrowseRefereeButton" Content="Browse…"
+                                        AutomationProperties.Name="Browse for referee test folder" />
+                            </Grid>
+                            <TextBlock Classes="caption"
+                                       Text="Use new files laid out relative to the test folder. The test command must discover them. The arena adds the files during evaluation and keeps them out of contestant prompts and worktrees. Agents still have your account’s local file access." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <CheckBox Name="BlindBox" Content="Keep agent identities hidden until I choose a patch" IsChecked="True" />
+                <Border Padding="12,9" Background="{DynamicResource NtWarningDim}" CornerRadius="6"
+                        BorderBrush="{DynamicResource NtWarningBorder}" BorderThickness="1">
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Run only code you trust. Agent CLIs and generated tests execute locally with your account’s access. Your configured providers may receive task and repository data and charge for usage." />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer Grid.Row="1" Name="RunPane" IsVisible="False">
+            <StackPanel Margin="24,16" Spacing="12">
+                <ProgressBar Height="4" IsIndeterminate="True" />
+                <TextBlock Name="RunStatus" Classes="field" Text="Preparing the run…" />
+                <StackPanel Name="LiveParticipants" Spacing="8" />
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Name="ReviewPane" IsVisible="False" Margin="24,14"
+              RowDefinitions="Auto,*" RowSpacing="12">
+            <Border Name="ComparisonCard" Classes="card">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="field" Text="Test comparison" />
+                        <TextBlock Classes="caption" Text="Select an outcome to inspect that test run." />
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <Grid Name="Matrix" RowSpacing="4" ColumnSpacing="8" />
+                        </ScrollViewer>
+                        <TextBlock Name="BaselineHint" Classes="caption" Foreground="{DynamicResource NtWarning}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+            <Grid Grid.Row="1" ColumnDefinitions="190,*" ColumnSpacing="12">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="field" Text="Patches" />
+                    <ListBox Name="CandidateList" AutomationProperties.Name="Patches"
+                             Background="{DynamicResource NtPanel}" />
+                </StackPanel>
+                <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Name="DetailTitle" Classes="field" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Name="ShowPatchButton" Content="View selected patch" IsVisible="False" />
+                    </Grid>
+                    <TextBox Grid.Row="1" Name="DetailBox" IsReadOnly="True" AcceptsReturn="True"
+                             FontFamily="monospace" FontSize="12"
+                             Background="{DynamicResource NtPanel}" BorderBrush="{DynamicResource NtHairline}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Patch or test output" />
+                </Grid>
+            </Grid>
+        </Grid>
+        <Border Grid.Row="2" Padding="24,10" Background="{DynamicResource NtChromeBg}"
+                BorderBrush="{DynamicResource NtHairline}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="8">
+                <TextBlock Name="MessageText" IsVisible="False" TextWrapping="Wrap" />
+                <Grid Name="ActionBar" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Name="FooterHint" Classes="caption" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button Name="EditButton" Content="New run…" IsVisible="False" />
+                        <Button Name="CancelRunButton" Content="Cancel run" IsVisible="False" />
+                        <Button Name="ChooseButton" IsVisible="False" />
+                        <Button Name="ApplyButton" Content="Apply selected patch…" IsVisible="False" />
+                        <Button Name="StartButton" Content="Start arena" />
+                    </StackPanel>
+                </Grid>
+                <Border Name="ConfirmationPane" IsVisible="False" Padding="12" CornerRadius="6"
+                        Background="{DynamicResource NtWarningDim}" BorderBrush="{DynamicResource NtWarningBorder}"
+                        BorderThickness="1">
+                    <StackPanel Spacing="7">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="88">
+                            <TextBlock Name="ConfirmationText" TextWrapping="Wrap" />
+                        </ScrollViewer>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Name="ConfirmButton" />
+                            <Button Name="DismissConfirmationButton" Content="Back" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -731,6 +731,7 @@ jobs:
           path: |
             tests/Ntilde.App.Tests/bin/${{ env.CONFIGURATION }}
             tests/Ntilde.Platform.Tests/bin/${{ env.CONFIGURATION }}
+            tests/Ntilde.Arena.Tests/bin/${{ env.CONFIGURATION }}
             tests/Ntilde.Architecture.Tests/bin/${{ env.CONFIGURATION }}
             tests/Ntilde.VT.Tests/bin/${{ env.CONFIGURATION }}
             tests/Ntilde.Rendering.Tests/bin/${{ env.CONFIGURATION }}

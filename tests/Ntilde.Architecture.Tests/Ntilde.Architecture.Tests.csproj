@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Ntilde.Rendering\Ntilde.Rendering.csproj" />
     <ProjectReference Include="..\..\src\Ntilde.Pty\Ntilde.Pty.csproj" />
     <ProjectReference Include="..\..\src\Ntilde.Platform\Ntilde.Platform.csproj" />
+    <ProjectReference Include="..\..\src\Ntilde.Arena\Ntilde.Arena.csproj" />
     <ProjectReference Include="..\..\src\Ntilde.CommandAssist\Ntilde.CommandAssist.csproj" />
     <ProjectReference Include="..\..\src\Ntilde.App\Ntilde.App.csproj" />
     <ProjectReference Include="..\..\src\Ntilde.Cli\Ntilde.Cli.csproj" />

@@ -543,6 +543,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ntilde.Arena\Ntilde.Arena.csproj" />
     <ProjectReference Include="..\Ntilde.CommandAssist\Ntilde.CommandAssist.csproj" />
     <ProjectReference Include="..\Ntilde.Platform\Ntilde.Platform.csproj" />
     <ProjectReference Include="..\Ntilde.Backup\Ntilde.Backup.csproj" />

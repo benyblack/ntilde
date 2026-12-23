@@ -1,8 +1,83 @@
 # Agents
 
-Two features help when you run AI coding agents: the **Agent Output panel**, which renders an
-agent's markdown properly beside the pane, and **Agent Access**, which lets an agent read, and if
-you allow it, drive your terminal sessions over the Model Context Protocol (MCP).
+Use **Agent Arena** to compare independent fixes, **Agent Output** to view Markdown beside a
+pane, and **Agent Access** to let tools interact with terminal sessions over MCP.
+
+## Agent Arena
+
+Open the command palette with `Cmd+Shift+P` on macOS or `Ctrl+Shift+P` on Windows and Linux.
+Choose **New Agent Arena…**. You can keep using the terminal while the comparison runs.
+
+1. Select the root of a clean local Git repository with at least one commit. Arena starts from
+   the active local pane's project when it can find it. Save and commit your work first.
+2. Describe one task. Choose two or three installed, signed-in CLIs from **Claude Code**,
+   **Codex** and **OpenCode**. Each uses its own configured model and credentials.
+3. Give a tracked test folder relative to the repository root, for example `tests`. Arena
+   asks for new tests there and rejects patches that edit or delete existing files in that folder.
+   Everything outside it is part of the implementation.
+4. Enter a command that discovers the new tests and can run in a fresh checkout. For a Python
+   project this might be `python3 -m unittest discover -s tests`. Include any required setup.
+   Ignored files such as installed dependencies do not carry over. Commands run in `/bin/sh`
+   on macOS and Linux or Windows PowerShell on Windows.
+5. Optionally select a **referee folder** outside the repository. Put only your extra test
+   files and their fixtures here. Arena copies them relative to the test folder you chose in
+   step 3. For example, with `tests` as the test folder, a referee file `test_permissions.py`
+   becomes `tests/test_permissions.py` during referee checks. Use new file names and make sure
+   the same command discovers them. Leave the field empty to skip this step.
+6. Leave blind review on to randomize the labels and hide identities. Choose **Start arena**.
+
+**Use trusted projects only.** Git worktrees separate the files but share Git metadata.
+Agents, proposed code and tests run locally with access to your account. The selected providers
+can receive task and repository data and charge for usage. Arena requires no MCP access.
+Each CLI runs noninteractively, so a tool that needs approval may fail. Arena looks for
+`claude`, `codex` and `opencode` on the application PATH, including common desktop install
+locations. On Windows use native executables. OpenCode needs the standalone mode available in v2.
+
+### Hidden referee tests
+
+Arena snapshots the folder before starting the agents. It keeps both the path and the files
+out of the prompts and participant worktrees. After the agents finish, the **Referee** column
+runs your tests against the baseline and each implementation separately. A referee failure on
+the baseline can confirm the bug. After revealing, check the test names and counts in the logs
+to verify discovery. Arena never includes referee files in the patch you apply.
+
+Use a dedicated folder of trusted tests with up to 256 files, 16 MiB total and 1,024 entries
+including subdirectories. Avoid symbolic links, Git metadata and files that already exist under
+the test folder. Worktrees share local machine access. An agent could search elsewhere on disk,
+and the proposed code can read the tests during verification. Keep secrets out of the folder.
+
+### Reading the comparison
+
+Each row starts with the same commit, either unchanged (**Baseline**) or with one implementation.
+The **Original tests** column runs your command without added tests. Each other column adds
+just one participant's tests or the referee suite. Each cell runs in a fresh worktree.
+Three participants can mean 16 runs of your command, or 20 with referee tests. The timeout
+applies separately to each participant and each check. **Cancel run** stops the comparison
+and cleans up temporary worktrees. Closing Ntilde during a run requests cancellation and
+waits for cleanup. If Git has already started applying a patch, Ntilde lets it finish.
+
+Run checks in the foreground. Arena terminates remaining members of the command’s Unix
+process group or Windows job when the launcher exits, times out or is canceled. A program
+that detaches into a different Unix process group can escape that cleanup. A forced exit
+or OS shutdown can interrupt worktree removal. If Git refuses to remove a worktree, Arena
+records its path in the debug log. Run `git worktree list` in the original repository to
+inspect any remaining checkouts.
+
+A pass means the command exited successfully. A test that passes on the baseline may have missed
+the bug or may not have run. A failure can also be a compile error or a missing dependency.
+**N/A** means the required patch was missing. Check the original suite and the baseline before
+drawing conclusions.
+
+Select a patch to inspect its diff. Blind review masks common provider names in the preview and
+hides detailed output. Code style and other clues can still identify an author. Choose your
+preferred patch to reveal the names and complete diffs. Select a matrix cell to inspect the
+captured output. If nobody submitted an implementation, errors are visible immediately.
+
+**Apply selected patch…** asks for confirmation before writing the selected implementation and
+its own tests to your working tree. Arena checks the original commit and requires a clean
+checkout again. Avoid editing files or switching branches during application. Other programs
+can still change the checkout between the final check and the write. Changes remain unstaged. Arena does not commit or push them. Closing the window
+or starting another run discards the comparison. A crash can leave temporary worktrees behind.
 
 ## Agent Output panel
 
