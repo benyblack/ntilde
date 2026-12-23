@@ -252,6 +252,7 @@ For build steps, jump to [Build & test](#build--test) below.
 
 - Tabs and split panes, reorderable by drag or by `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown`
 - Vertical tab sidebar (`Ctrl+Shift+L`) with per-tab status, agent-activity chips, and a live output preview
+- [Agent Arena](docs/user/agents.md#agent-arena) — compare Claude Code, Codex and OpenCode patches in separate Git worktrees, run each agent's tests against every fix and choose blind
 - Agent Output panel — renders a command's output as markdown beside the pane, streaming as it arrives
 - Command palette
 - Search overlay
@@ -451,6 +452,7 @@ acyclic dependency graph.
 - **[`src/Ntilde.Rendering`](src/Ntilde.Rendering/)** — SkiaSharp rendering: framework-agnostic text shaping and GPU glyph caching.
 - **[`src/Ntilde.Pty`](src/Ntilde.Pty/)** — Native OS integration and PTY session management.
 - **[`src/Ntilde.Replay`](src/Ntilde.Replay/)** — Deterministic session recording and playback.
+- **[`src/Ntilde.Arena`](src/Ntilde.Arena/)** — local coding agent execution, Git worktrees, cross-testing and blind patch review.
 - **[`src/Ntilde.CommandAssist`](src/Ntilde.CommandAssist/)** — Command Assist domain, ranking, history/snippet storage, and shell integration. Avalonia-free by design; the App owns only its views.
 - **[`src/Ntilde.Backup`](src/Ntilde.Backup/)** — `.ntildebackup` export/import, automatic snapshots, and the category-to-path catalogue. A leaf, so the MCP server can reference it without reaching into the app.
 - **[`src/Ntilde.VtContract`](src/Ntilde.VtContract/)** — the machine-readable VT capability catalogue (`vt-capabilities.json`) and its schema validation, shared by the conformance tool, the parser tests, and the MCP dev tools.
@@ -476,6 +478,7 @@ graph TD
     App --> Pty[Ntilde.Pty]
     App --> Replay[Ntilde.Replay]
     App --> CommandAssist[Ntilde.CommandAssist]
+    App --> Arena[Ntilde.Arena]
     App --> Backup[Ntilde.Backup]
     App --> Contracts[Ntilde.AgentHost.Contracts]
     Platform --> Pty

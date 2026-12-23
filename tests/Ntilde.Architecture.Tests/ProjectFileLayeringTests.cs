@@ -124,6 +124,14 @@ public class ProjectFileLayeringTests
     }
 
     [Fact]
+    public void Arena_is_independent_of_the_app_and_terminal()
+    {
+        const string project = "src/Ntilde.Arena/Ntilde.Arena.csproj";
+        Assert.Empty(ProjectReferences(project));
+        Assert.Empty(PackageReferences(project));
+    }
+
+    [Fact]
     public void Vt_csproj_must_have_no_project_references()
     {
         var refs = ProjectReferences("src/Ntilde.VT/Ntilde.VT.csproj");

@@ -115,6 +115,7 @@ namespace Ntilde
             CommandRegistry.Register("Workspace: Save Current", "Workspace", () => _ = SaveWorkspaceInteractiveAsync(), "");
             CommandRegistry.Register("Continue Work…", "Workspace", () => _ = ShowContinueWorkAsync(), "");
             CommandRegistry.Register("Agent Inbox…", "Agent", () => _ = ShowAgentInboxAsync(), "");
+            CommandRegistry.Register("New Agent Arena…", "Agent", ShowAgentArena, "", "agent_arena.new");
             CommandRegistry.Register("Workspace: Load...", "Workspace", () => _ = ExecuteUiCommandAsync(LoadWorkspaceInteractiveAsync, "Workspace: Load..."), "");
             CommandRegistry.Register("Workspace Template: Save Current", "Workspace", () => _ = SaveWorkspaceTemplateInteractiveAsync(), "");
             CommandRegistry.Register("Workspace Template: Apply...", "Workspace", () => _ = LoadWorkspaceTemplateInteractiveAsync(), "");

@@ -22,7 +22,7 @@ All architectural decisions follow from these goals.
 
 ## 2. Assembly Graph
 
-Ntilde is structured as seventeen focused .NET assemblies. The dependency graph is acyclic. Each assembly's namespace matches its assembly name (enforced by `tests/Ntilde.Architecture.Tests/NamespaceAlignmentTests`). The newest exception is pinned by the same tests: `src/Ntilde.Mux.Daemon` builds the assembly `ntilde-mux` in the namespace `Ntilde.MuxDaemon`, because `Ntilde.Mux.Daemon` is the namespace of `Ntilde.Mux`'s own `Daemon/` folder.
+Ntilde is structured as eighteen focused .NET assemblies. The dependency graph is acyclic. Each assembly's namespace matches its assembly name (enforced by `tests/Ntilde.Architecture.Tests/NamespaceAlignmentTests`). The newest exception is pinned by the same tests: `src/Ntilde.Mux.Daemon` builds the assembly `ntilde-mux` in the namespace `Ntilde.MuxDaemon`, because `Ntilde.Mux.Daemon` is the namespace of `Ntilde.Mux`'s own `Daemon/` folder.
 
 ```
 Cli ──► App ──► Platform ──► Pty ──► Replay ──► VT
@@ -32,6 +32,7 @@ Cli ──► App ──► Platform ──► Pty ──► Replay ──► VT
             ├─► Replay
             ├─► Mux ──► Mux.Contracts  (leaf)
             ├─► Mux.Contracts          (leaf)
+            ├─► Arena                  (leaf)
             ├─► CommandAssist          (leaf)
             ├─► Backup                 (leaf)
             └─► AgentHost.Contracts    (leaf)
@@ -49,8 +50,8 @@ Mux.Daemon (ntilde-mux) ──► Mux        (and nothing else)
 Launcher   (ntilde.com)                 (no references at all)
 ```
 
-Five of those seventeen are **leaves with no project references at all**:
-`CommandAssist`, `Backup`, `VtContract`, `AgentHost.Contracts`, `Mux.Contracts`. The empty
+These assemblies have **no project references**:
+`Arena`, `CommandAssist`, `Backup`, `VtContract`, `AgentHost.Contracts`, `Mux.Contracts`. The empty
 reference list is the point — it is what lets `McpServer` share real code with
 the app without acquiring a transitive path into `App`, `VT`, `Pty` or
 `Rendering`. An earlier attempt routed the MCP backup tools through
@@ -69,6 +70,7 @@ Concretely, from the `.csproj` graph:
 | `Ntilde.Rendering` | VT, SkiaSharp | Skia glyph atlas/cache, pixel grid, sixel decoder |
 | `Ntilde.Pty` | Replay | PTY transport: rust-PTY adapter, session contracts, session factory contract, UTF-8 chunk decoding. **Does not depend on VT** — see arch test `Pty_must_not_depend_on_Vt` |
 | `Ntilde.Platform` | Pty | Platform-utilities: input routing, path mapping, SSH transport/sessions, SSH exec channels (`Ssh/Exec/`, section 8.2), credential vault |
+| `Ntilde.Arena` | (leaf) | Runs local coding CLIs in detached Git worktrees. Cross-tests additive test patches against a fixed base and the competing implementations. Owns blind review and guarded application of a selected patch. |
 | `Ntilde.CommandAssist` | (leaf) | Command Assist domain, models, storage, shell integration, view-models and application core. **No Avalonia** — see arch test `CommandAssist_must_not_depend_on_Avalonia_or_the_App` |
 | `Ntilde.Backup` | (leaf) | `.ntildebackup` bundle format, export/import/restore, the category-to-path catalogue, the debounced snapshot scheduler. Never reads secret storage |
 | `Ntilde.VtContract` | (leaf) | The machine-readable VT capability catalogue (`vt-capabilities.json`) and its strict schema validation |
@@ -77,7 +79,7 @@ Concretely, from the `.csproj` graph:
 | `Ntilde.Mux` | Pty, VT, Replay, Mux.Contracts | Multiplexer core: headless authoritative sessions (one parse thread each), server, client + `MuxClientSession : ITerminalSession`, in-memory, local (named pipe / Unix socket) and stdio-proxy (`StdioMuxTransport`) transports, the daemon host (`MuxDaemonHost`), the daemon process around it (`Daemon/`: serve, launch-or-spawn, paths, log, the remote daemon's shell factory), every `mux` verb (`Cli/`: `MuxCli`, including `proxy --stdio` and `--version`), and the `ntilde mux attach` text client (`TextClient/`, section 8.1). **Must not reference Platform, App, Avalonia or SkiaSharp** |
 | `Ntilde.Mux.Daemon` | Mux | `ntilde-mux`: the remote daemon, its stdio proxy and its CLI, one NativeAOT file per RID (linux-x64, linux-arm64, osx-arm64) with `rusty_pty` linked statically. Its `Program` only hosts `Ntilde.Mux.Cli`. Runs on libc alone: nothing it runs may load OpenSSL (section 8.2) |
 | `Ntilde.Launcher` | *(none)* | `ntilde.com`: the Windows console launcher for `Ntilde.exe` (kernel32 P/Invokes only, NativeAOT, section 8.3) |
-| `Ntilde.App` | Platform, VT, Rendering, Pty, Replay, CommandAssist, Backup, AgentHost.Contracts, Mux, Mux.Contracts | Avalonia UI shell: windows, controls, command palette, settings, themes, command-assist views, Agent Output panel. Also the `ntilde mux` CLI adapter over `Ntilde.Mux.Cli`, the GUI's mux connections, local and remote (`Shell/Mux/`, `Shell/Mux/Remote/`, sections 8.1 and 8.2), and the launcher release and user-PATH registration on Windows (section 8.3) |
+| `Ntilde.App` | Platform, VT, Rendering, Pty, Replay, Arena, CommandAssist, Backup, AgentHost.Contracts, Mux, Mux.Contracts | Avalonia UI shell: windows, controls, command palette, settings, themes, command-assist views, Agent Output panel. Also the `ntilde mux` CLI adapter over `Ntilde.Mux.Cli`, the GUI's mux connections, local and remote (`Shell/Mux/`, `Shell/Mux/Remote/`, sections 8.1 and 8.2), and the launcher release and user-PATH registration on Windows (section 8.3) |
 | `Ntilde.McpServer` | AgentHost.Contracts, Backup, VtContract | stdio MCP server: repo/dev-companion tools, config validators, and the opt-in observe/act channel into live sessions. **Must not reference App, VT, Pty or Rendering** |
 | `Ntilde.Cli` | App | Headless CLI shim (`vt-report`, `--replay`, askpass, `backup` verbs) |
 | `Ntilde.Conformance` | VtContract | VT conformance matrix tool used by tests and CI |
@@ -1520,7 +1522,7 @@ Allowed differences: window chrome, hotkeys, blur/transparency, credential stora
 - `No_production_assembly_references_test_assemblies`
 
 **`NamespaceAlignmentTests`**
-- `Leaf_assembly_types_reside_in_its_own_namespace` (Theory: VT, Replay, Rendering, Pty, Platform, AgentHost.Contracts, CommandAssist, Mux.Contracts, Mux, Launcher)
+- `Leaf_assembly_types_reside_in_its_own_namespace` (Theory: VT, Replay, Rendering, Pty, Platform, AgentHost.Contracts, Arena, CommandAssist, Mux.Contracts, Mux, Launcher)
 - `No_two_assemblies_share_a_namespace_prefix`
 - `App_may_only_use_the_CommandAssist_prefix_for_Views`
 - `Mux_does_not_use_the_MuxContracts_namespace`

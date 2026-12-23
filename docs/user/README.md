@@ -25,7 +25,7 @@ Shortcuts in this guide are the Windows and Linux defaults. On macOS most use `C
   keys, port forwards and SFTP.
 - [Command Assist](command-assist.md): suggestions, history search, fixes and snippets.
 - [Shell integration](shell-integration.md): what it gives you, and installing it on remote hosts.
-- [Agents](agents.md): the Agent Output panel, and letting AI agents read or drive your sessions
+- [Agents](agents.md): Agent Arena, the Agent Output panel, and letting AI agents read or drive your sessions
   over MCP.
 
 ## Making it yours

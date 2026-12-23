@@ -41,7 +41,7 @@ Write-Host "=== BUILD RELEASE ==="
 Write-Host "=== TEST ==="
 $filter = "Category!=Replay&Category!=RenderMetrics&Category!=PtySmoke&Category!=Stress&Category!=GoldenSharedPng"
 $tests = Join-Path $PSScriptRoot "..\tests"
-foreach ($proj in "VT", "Rendering", "Architecture", "Platform", "McpServer", "Mux") {
+foreach ($proj in "VT", "Rendering", "Architecture", "Arena", "Platform", "McpServer", "Mux") {
     & $build test (Join-Path $tests "Ntilde.$proj.Tests") -c Release --no-build --filter $filter
 }
 & $build test (Join-Path $tests "Ntilde.App.Tests") -c Release --no-build --blame-hang-timeout 5m --filter "$filter&Lane!=PlatformBoot"

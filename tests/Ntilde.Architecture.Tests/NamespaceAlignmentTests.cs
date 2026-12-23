@@ -18,11 +18,12 @@ public class NamespaceAlignmentTests
     // Leaf assemblies, each owning exactly "Ntilde.<Name>.*". Ntilde.Launcher is ntilde.com (Phase 4
     // spec §11), which references nothing at all.
     private static readonly string[] LeafAssemblies =
-        { "Ntilde.VT", "Ntilde.Replay", "Ntilde.Rendering",
+        { "Ntilde.Arena", "Ntilde.VT", "Ntilde.Replay", "Ntilde.Rendering",
           "Ntilde.Pty", "Ntilde.Platform", "Ntilde.AgentHost.Contracts", "Ntilde.Mux.Contracts",
           "Ntilde.Mux", "Ntilde.Launcher" };
 
     [Theory]
+    [InlineData("Ntilde.Arena")]
     [InlineData("Ntilde.VT")]
     [InlineData("Ntilde.Replay")]
     [InlineData("Ntilde.Rendering")]
