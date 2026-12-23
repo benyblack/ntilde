@@ -184,9 +184,9 @@ internal sealed partial class AgentArenaWindow : Window
     // Closing the owner or quitting discards the comparison without an extra confirmation.
     // The operation completes only after the coordinator removes its temporary worktrees, or
     // after Git finishes an adoption that has already started changing the working tree.
-    internal Task? CompleteOperationBeforeClosing()
+    internal Task CompleteOperationBeforeClosing()
     {
-        if (_operation is null) return null;
+        if (_operation is null) return Task.CompletedTask;
         if (_closeCompletion is { } pending) return pending.Task;
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

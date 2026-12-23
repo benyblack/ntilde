@@ -114,7 +114,8 @@ internal sealed class UnixArenaProcess : IArenaProcess
         StandardError.Dispose();
     }
 
-    private static int Spawn(ProcessStartInfo info, params AnonymousPipeServerStream[] pipes)
+    private static int Spawn(ProcessStartInfo info, AnonymousPipeServerStream input,
+        AnonymousPipeServerStream output, AnonymousPipeServerStream error)
     {
         // Darwin uses pointers for both opaque spawn types. glibc and musl store the
         // structs inline. Reserve aligned storage well above either ABI's size.
@@ -133,17 +134,17 @@ internal sealed class UnixArenaProcess : IArenaProcess
             try
             {
                 Check(AddChdir(actions, native.String(info.WorkingDirectory)));
-                for (int i = 0; i < pipes.Length; i++)
-                {
-                    int fd = pipes[i].ClientSafePipeHandle.DangerousGetHandle().ToInt32();
-                    Check(AddDup(actions, fd, i));
-                }
+                using var stdin = new ArenaHandleLease(input.ClientSafePipeHandle);
+                using var stdout = new ArenaHandleLease(output.ClientSafePipeHandle);
+                using var stderr = new ArenaHandleLease(error.ClientSafePipeHandle);
+                Check(AddDup(actions, stdin.Value.ToInt32(), 0));
+                Check(AddDup(actions, stdout.Value.ToInt32(), 1));
+                Check(AddDup(actions, stderr.Value.ToInt32(), 2));
 
                 var argv = native.Vector(info.ArgumentList.Prepend(info.FileName));
                 var env = native.Vector(info.Environment.Where(pair => pair.Value != null)
                     .Select(pair => pair.Key + "=" + pair.Value));
                 Check(PosixSpawn(out int pid, native.String(info.FileName), actions, attributes, argv, env));
-                GC.KeepAlive(pipes);
                 return pid;
             }
             finally

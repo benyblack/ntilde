@@ -66,8 +66,11 @@ namespace Ntilde.Arena
                 error = CreatePipe(PipeDirection.In, out var childError);
                 using var errorEndpoint = childError;
 
-                process = Launch(startInfo, job.DangerousGetHandle(), inputEndpoint.SafePipeHandle.DangerousGetHandle(),
-                    outputEndpoint.SafePipeHandle.DangerousGetHandle(), errorEndpoint.SafePipeHandle.DangerousGetHandle());
+                using var jobHandle = new ArenaHandleLease(job);
+                using var stdin = new ArenaHandleLease(inputEndpoint.SafePipeHandle);
+                using var stdout = new ArenaHandleLease(outputEndpoint.SafePipeHandle);
+                using var stderr = new ArenaHandleLease(errorEndpoint.SafePipeHandle);
+                process = Launch(startInfo, jobHandle.Value, stdin.Value, stdout.Value, stderr.Value);
                 return new WindowsArenaProcess(job, process, input, output, error, startInfo);
             }
             catch

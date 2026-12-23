@@ -40,7 +40,7 @@ public partial class MainWindow
             return true;
         }
 
-        if (_agentArenaWindow?.CompleteOperationBeforeClosing() is not { } operation) return false;
+        if (_agentArenaWindow?.CompleteOperationBeforeClosing() is not { IsCompleted: false } operation) return false;
         _shutdownAfterArenaCloses = shutdown;
         _arenaCloseSettled = ResumeCloseAfterArenaAsync(operation);
         return true;

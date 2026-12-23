@@ -1,59 +1,64 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using Xunit;
 
-namespace Ntilde.Arena.Tests
+namespace Ntilde.Arena.Tests;
+
+public sealed class WindowsArenaProcessTests
 {
-    public sealed class WindowsArenaProcessTests
+    public static bool IsWindows => OperatingSystem.IsWindows();
+
+    private static string PowerShell => Path.Combine(Environment.SystemDirectory,
+        "WindowsPowerShell", "v1.0", "powershell.exe");
+
+    [Fact(SkipUnless = nameof(IsWindows), Skip = "Requires Windows PowerShell.")]
+    public async Task PassesStandardInputAndSignalsEndOfFile()
     {
-        public static bool IsWindows => OperatingSystem.IsWindows();
+        const string input = "arena input";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var result = await ProcessRunner.RunAsync(PowerShell,
+            ["-NoProfile", "-NonInteractive", "-Command", "[Console]::Out.Write([Console]::In.ReadToEnd())"],
+            Path.GetTempPath(), timeout.Token, input);
+        Assert.True(result.ExitCode == 0, result.Error);
+        Assert.Equal(input, result.Output);
+    }
 
-        [Fact(SkipUnless = nameof(IsWindows), Skip = "Requires Windows Job Objects.")]
-        public async Task TerminatesHelperThatKeepsPipesOpenAfterRootExits()
+    [Fact(SkipUnless = nameof(IsWindows), Skip = "Requires Windows Job Objects.")]
+    public async Task TerminatesHelperThatKeepsPipesOpenAfterRootExits()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var marker = Path.GetTempFileName();
+        try
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                return;
-            }
-
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-                WorkingDirectory = Path.GetTempPath(),
-            };
-            const string childScript = "[Console]::WriteLine($PID); Start-Sleep -Seconds 60";
-            const string input = "arena input";
-            var rootScript = $$"""
+            var startInfo = new ProcessStartInfo { FileName = PowerShell, WorkingDirectory = Path.GetTempPath() };
+            // Use an independent startup signal. Neither pipe should have any output
+            // or reach EOF while the helper is alive and its launcher has exited.
+            startInfo.Environment["ARENA_HELPER_PID"] = marker;
+            const string script = """
                 $ErrorActionPreference = 'Stop'
-                if ([Console]::In.ReadToEnd() -cne '{{input}}') { throw 'Incorrect standard input' }
                 $start = New-Object System.Diagnostics.ProcessStartInfo
                 $start.FileName = Join-Path $PSHOME 'powershell.exe'
-                $start.Arguments = '-NoProfile -NonInteractive -EncodedCommand {{Encode(childScript)}}'
+                $start.Arguments = '-NoProfile -NonInteractive -Command Start-Sleep -Seconds 60'
                 $start.UseShellExecute = $false
                 $start.CreateNoWindow = $true
                 $start.RedirectStandardInput = $true
                 $child = [System.Diagnostics.Process]::Start($start)
                 $child.StandardInput.Close()
+                [IO.File]::WriteAllText($env:ARENA_HELPER_PID, $child.Id.ToString())
                 exit 23
                 """;
-            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-EncodedCommand", Encode(rootScript) })
+            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", script })
             {
                 startInfo.ArgumentList.Add(argument);
             }
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             using var process = WindowsArenaProcess.Start(startInfo);
-            using (var stdin = process.StandardInput)
-            {
-                await stdin.WriteAsync(Encoding.UTF8.GetBytes(input), timeout.Token);
-            }
-            var started = await process.StandardOutput.ReadLineAsync(timeout.Token);
-            Assert.True(int.TryParse(started, CultureInfo.InvariantCulture, out var helperPid));
-            using var helper = Process.GetProcessById(helperPid);
-
+            process.StandardInput.Dispose();
             await process.WaitForExitAsync(timeout.Token);
             Assert.Equal(23, process.ExitCode);
+            var id = await File.ReadAllTextAsync(marker, timeout.Token);
+            using var helper = Process.GetProcessById(int.Parse(id, CultureInfo.InvariantCulture));
             Assert.False(helper.HasExited);
 
             using var cancelRead = new CancellationTokenSource();
@@ -68,7 +73,9 @@ namespace Ntilde.Arena.Tests
             await helper.WaitForExitAsync(timeout.Token);
             Assert.Empty(await output);
         }
-
-        private static string Encode(string script) => Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        finally
+        {
+            File.Delete(marker);
+        }
     }
 }
