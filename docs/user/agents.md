@@ -12,7 +12,7 @@ Choose **New Agent Arena…**. You can keep using the terminal while the compari
    the active local pane's project when it can find it. Save and commit your work first.
 2. Describe one task. Choose two or three installed, signed-in CLIs from **Claude Code**,
    **Codex** and **OpenCode**. Each uses its own configured model and credentials.
-3. Give the existing test folder relative to the repository root, for example `tests`. Arena
+3. Give a tracked test folder relative to the repository root, for example `tests`. Arena
    asks for new tests there and rejects patches that edit or delete existing files in that folder.
    Everything outside it is part of the implementation.
 4. Enter a command that discovers the new tests and can run in a fresh checkout. For a Python
@@ -53,7 +53,11 @@ The **Original tests** column runs your command without added tests. Each other 
 just one participant's tests or the referee suite. Each cell runs in a fresh worktree.
 Three participants can mean 16 runs of your command, or 20 with referee tests. The timeout
 applies separately to each participant and each check. **Cancel run** stops the comparison
-and discards temporary work.
+and cleans up temporary worktrees. Let cancellation finish before quitting Ntilde.
+
+Run checks in the foreground and make sure they wait for their own helpers. If a command
+exits while a background helper is still running, that helper can survive cancellation or
+a timeout. Quitting the whole application during a run can interrupt cleanup.
 
 A pass means the command exited successfully. A test that passes on the baseline may have missed
 the bug or may not have run. A failure can also be a compile error or a missing dependency.

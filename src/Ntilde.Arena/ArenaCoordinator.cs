@@ -24,6 +24,9 @@ public sealed class ArenaCoordinator
         try
         {
             head = await GitWorkspace.GetCleanHeadAsync(request.Repository, cancellationToken).ConfigureAwait(false);
+            if (!await GitWorkspace.HasTestTreeAsync(request.Repository, head, request.TestDirectory, cancellationToken)
+                .ConfigureAwait(false))
+                throw new ArenaSetupException("Choose a test folder tracked in the current Git commit.");
         }
         catch (Exception ex) when (IsRunError(ex))
         {
@@ -183,7 +186,9 @@ public sealed class ArenaCoordinator
                     // worktree paths never become part of it.
                     return OperatingSystem.IsWindows()
                         ? await ProcessRunner.RunAsync("powershell.exe",
-                            ["-NoProfile", "-NonInteractive", "-Command", request.TestCommand], directory, ct).ConfigureAwait(false)
+                            ["-NoProfile", "-NonInteractive", "-Command",
+                             "$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n" +
+                             request.TestCommand], directory, ct).ConfigureAwait(false)
                         : await ProcessRunner.RunAsync("/bin/sh", ["-c", request.TestCommand], directory, ct).ConfigureAwait(false);
                 }, token).ConfigureAwait(false);
                 var note = result.Truncated ? " (output truncated)" : string.Empty;

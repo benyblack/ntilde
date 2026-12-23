@@ -94,6 +94,7 @@ public sealed class ArenaCoordinatorTests
         });
         var testCommand = OperatingSystem.IsWindows()
             ? """
+              Write-Output 'résultat ✓'
               if (!(Test-Path candidate-tests/existing.txt)) { exit 2 }
               if ((Get-Content candidate-tests/existing.txt -Raw).Trim() -ne 'base test') { exit 2 }
               $nestedTest = Get-ChildItem 'candidate-tests/*/*' -File -ErrorAction SilentlyContinue
@@ -105,6 +106,7 @@ public sealed class ArenaCoordinatorTests
               }
               """
             : """
+              echo 'résultat ✓'
               test "$(cat candidate-tests/existing.txt)" = 'base test' || exit 2
               set -- candidate-tests/*/*
               if test -f "$1"; then
@@ -140,6 +142,7 @@ public sealed class ArenaCoordinatorTests
         var winner = Assert.Single(refereeChecks, check => check.Outcome == "Pass").Target;
 
         review.Reveal(winner);
+        Assert.All(review.Checks, check => Assert.Contains("résultat ✓", check.Details, StringComparison.Ordinal));
         Assert.Equal(ArenaAgent.OpenCode, Assert.Single(review.Candidates, candidate => candidate.Label == winner).Agent);
         Assert.All(review.Checks.Where(check => check.Suite == "Referee"), check =>
         {
@@ -239,6 +242,10 @@ public sealed class ArenaCoordinatorTests
         }
         await Assert.ThrowsAsync<ArenaSetupException>(() =>
             coordinator.RunAsync(Request(repo) with { RefereeDirectory = repo.Original + "-missing-referee" }, null, repo.Token));
+        Directory.CreateDirectory(Path.Combine(repo.Original, "empty-tests"));
+        var missing = await Assert.ThrowsAsync<ArenaSetupException>(() =>
+            coordinator.RunAsync(Request(repo) with { TestDirectory = "empty-tests" }, null, repo.Token));
+        Assert.Contains("tracked", missing.Message, StringComparison.Ordinal);
         await File.WriteAllTextAsync(Path.Combine(repo.Original, "source.txt"), "unsaved", repo.Token);
         await Assert.ThrowsAsync<ArenaSetupException>(() => coordinator.RunAsync(Request(repo), null, repo.Token));
         Assert.Empty(runner.Directories);

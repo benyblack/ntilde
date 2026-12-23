@@ -14,6 +14,7 @@ internal sealed partial class AgentArenaWindow : Window
     private ArenaReview? _review;
     private Func<Task>? _confirmAction;
     private bool _canClose;
+    private bool _closeAfterRun;
     private bool _closed;
     private bool _applied;
 
@@ -174,8 +175,16 @@ internal sealed partial class AgentArenaWindow : Window
             _operation = null;
             if (!_closed)
             {
-                ClearConfirmation();
-                RefreshReviewActions();
+                if (_closeAfterRun)
+                {
+                    _canClose = true;
+                    Close();
+                }
+                else
+                {
+                    ClearConfirmation();
+                    RefreshReviewActions();
+                }
             }
         }
     }
@@ -308,15 +317,23 @@ internal sealed partial class AgentArenaWindow : Window
         if (_canClose || e.CloseReason != WindowCloseReason.WindowClosing ||
             (_operation is null && (_review is null || _applied))) return;
         e.Cancel = true;
-        if (_operation is not null && !RunPane.IsVisible) return;
+        if (_closeAfterRun || (_operation is not null && !RunPane.IsVisible)) return;
 
         string message = _operation is null
             ? "Close the arena and discard this comparison?"
             : "Close the arena and cancel the current run?";
         AskForConfirmation(message, _operation is null ? "Discard and close" : "Cancel and close", () =>
         {
-            _canClose = true;
-            Close();
+            if (_operation is not null)
+            {
+                _closeAfterRun = true;
+                CancelRun();
+            }
+            else
+            {
+                _canClose = true;
+                Close();
+            }
             return Task.CompletedTask;
         });
     }

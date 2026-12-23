@@ -81,6 +81,55 @@ public sealed class AgentArenaWindowTests
     }
 
     [AvaloniaFact]
+    public async Task ClosingAnActiveRunWaitsForCleanup()
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cleanup = new TaskCompletionSource<ArenaReview>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arena = new AgentArenaWindow(null, (_, _, token) =>
+        {
+            started.SetResult(token);
+            return cleanup.Task;
+        });
+        arena.Closed += (_, _) => closed.SetResult();
+        var confirmation = arena.FindControl<Border>("ConfirmationPane")!;
+        var confirm = arena.FindControl<Button>("ConfirmButton")!;
+        try
+        {
+            arena.Show();
+            FillSetup(arena);
+            Click(arena.FindControl<Button>("StartButton")!);
+            var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            arena.Close();
+            Assert.True(confirmation.IsVisible);
+            Assert.False(token.IsCancellationRequested);
+            Click(confirm);
+
+            Assert.True(token.IsCancellationRequested);
+            Assert.True(arena.IsVisible);
+            Assert.False(closed.Task.IsCompleted);
+            arena.Close();
+            Assert.False(confirmation.IsVisible);
+            Assert.True(arena.IsVisible);
+
+            cleanup.SetCanceled(token);
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(arena.IsVisible);
+        }
+        finally
+        {
+            cleanup.TrySetCanceled();
+            if (arena.IsVisible)
+            {
+                arena.Close();
+                if (confirmation.IsVisible) Click(confirm);
+                await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task BlindReviewShowsOutcomesBeforeIdentityAndRequiresConfirmationToApply()
     {
         const string output = "test output with provider and worktree path";

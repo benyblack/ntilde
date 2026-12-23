@@ -30,6 +30,28 @@ public sealed class RefereeSuiteTests
     }
 
     [Fact]
+    public async Task Install_preserves_snapshotted_execute_bits_and_uses_default_read_write_permissions()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        using var fixture = new Fixture();
+        var source = Path.Combine(fixture.Source, "check.sh");
+        var defaultModeFile = Path.Combine(fixture.WorktreeTests, "default-mode.txt");
+        await File.WriteAllTextAsync(source, "#!/bin/sh\nexit 0\n", fixture.Token);
+        await File.WriteAllTextAsync(defaultModeFile, "", fixture.Token);
+        File.SetUnixFileMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite);
+
+        var suite = await fixture.LoadAsync();
+        File.SetUnixFileMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        await suite.InstallAsync(fixture.Worktree, Fixture.TestDirectory, fixture.Token);
+
+        var installedMode = File.GetUnixFileMode(Path.Combine(fixture.WorktreeTests, "check.sh"));
+        Assert.Equal(File.GetUnixFileMode(defaultModeFile) | UnixFileMode.UserExecute, installedMode);
+    }
+
+    [Fact]
     public async Task Load_rejects_an_empty_suite_and_existing_destination()
     {
         using var fixture = new Fixture();

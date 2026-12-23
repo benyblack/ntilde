@@ -27,6 +27,15 @@ internal static class GitWorkspace
         return head;
     }
 
+    public static async Task<bool> HasTestTreeAsync(
+        string repository, string head, string testDirectory, CancellationToken token)
+    {
+        RequireObjectId(head);
+        var entry = await GitAsync(repository, ["ls-tree", "-z", "--full-tree", head, "--", testDirectory], token)
+            .ConfigureAwait(false);
+        return entry.StartsWith("040000 tree ", StringComparison.Ordinal);
+    }
+
     public static async Task AddAsync(string repository, string head, string directory, CancellationToken token)
     {
         RequireObjectId(head);

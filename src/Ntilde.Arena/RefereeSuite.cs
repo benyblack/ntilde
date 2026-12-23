@@ -8,6 +8,9 @@ internal sealed class RefereeSuite
     private const int FileLimit = 256;
     private const int EntryLimit = 1024;
     private const int ByteLimit = 16 * 1024 * 1024;
+    private const UnixFileMode ExecuteBits = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+    private const UnixFileMode DefaultFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+        | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherRead | UnixFileMode.OtherWrite;
     private readonly RefereeFile[] _files;
 
     private RefereeSuite(List<RefereeFile> files) => _files = files.ToArray();
@@ -76,7 +79,10 @@ internal sealed class RefereeSuite
                     if (await input.ReadAsync(eofProbe, token).ConfigureAwait(false) != 0)
                         throw new InvalidOperationException("A referee file changed while loading the suite.");
                     bytesLeft -= contents.Length;
-                    files.Add(new(relativePath, contents));
+                    var executeMode = OperatingSystem.IsWindows()
+                        ? UnixFileMode.None
+                        : File.GetUnixFileMode(input.SafeFileHandle) & ExecuteBits;
+                    files.Add(new(relativePath, contents, executeMode));
                 }
             }
 
@@ -111,8 +117,17 @@ internal sealed class RefereeSuite
                 token.ThrowIfCancellationRequested();
                 var destination = GetNewFilePath(testRoot, file.RelativePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    bufferSize: 4096, useAsync: true);
+                var options = new FileStreamOptions
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    Share = FileShare.None,
+                    Options = FileOptions.Asynchronous,
+                };
+                // Creation applies the process umask to both the default permissions and the saved execute bits.
+                if (!OperatingSystem.IsWindows())
+                    options.UnixCreateMode = DefaultFileMode | file.ExecuteMode;
+                using var output = new FileStream(destination, options);
                 await output.WriteAsync(file.Contents, token).ConfigureAwait(false);
             }
         }
@@ -231,5 +246,5 @@ internal sealed class RefereeSuite
                 && (char.IsAsciiDigit(stem[3]) || stem[3] is '¹' or '²' or '³'));
     }
 
-    private sealed record RefereeFile(string RelativePath, byte[] Contents);
+    private sealed record RefereeFile(string RelativePath, byte[] Contents, UnixFileMode ExecuteMode);
 }
