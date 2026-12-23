@@ -224,7 +224,7 @@ public sealed class GitWorkspaceTests
 
         public string Head { get; private set; } = "";
 
-        public static async Task<TestRepository> CreateAsync()
+        public static async Task<TestRepository> CreateAsync(string source = "base\n")
         {
             var scratch = Directory.CreateTempSubdirectory("ntilde-arena-git-tests-");
             var repo = new TestRepository(scratch, TestContext.Current.CancellationToken);
@@ -235,9 +235,11 @@ public sealed class GitWorkspaceTests
                 await repo.GitAsync(repo.Original, "config", "user.name", "Arena Tests");
                 await repo.GitAsync(repo.Original, "config", "user.email", "arena-tests@example.invalid");
                 await repo.GitAsync(repo.Original, "config", "core.autocrlf", "false");
+                // Personal ignore rules must not hide untracked fixture files from patch capture.
+                await repo.GitAsync(repo.Original, "config", "core.excludesFile", Path.Combine(scratch.FullName, "no-excludes"));
                 await repo.GitAsync(repo.Original, "config", "commit.gpgsign", "false");
                 Directory.CreateDirectory(Path.Combine(repo.Original, "candidate-tests"));
-                await File.WriteAllTextAsync(Path.Combine(repo.Original, "source.txt"), "base\n", repo.Token);
+                await File.WriteAllTextAsync(Path.Combine(repo.Original, "source.txt"), source, repo.Token);
                 await File.WriteAllTextAsync(Path.Combine(repo.Original, "obsolete.txt"), "old\n", repo.Token);
                 await File.WriteAllTextAsync(Path.Combine(repo.Original, "candidate-tests", "existing.txt"), "base test\n", repo.Token);
                 await repo.GitAsync(repo.Original, "add", ".");
