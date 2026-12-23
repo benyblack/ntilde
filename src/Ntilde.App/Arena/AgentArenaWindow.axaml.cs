@@ -9,23 +9,27 @@ namespace Ntilde.Views.Arena;
 internal sealed partial class AgentArenaWindow : Window
 {
     private readonly Func<ArenaRequest, IProgress<ArenaProgress>?, CancellationToken, Task<ArenaReview>> _run;
+    private readonly Func<ArenaReview, string, CancellationToken, Task> _apply;
     private readonly Dictionary<string, TextBlock> _liveStatus = new(StringComparer.Ordinal);
     private CancellationTokenSource? _operation;
+    private TaskCompletionSource? _closeCompletion;
     private ArenaReview? _review;
     private Func<Task>? _confirmAction;
     private bool _canClose;
-    private bool _closeAfterRun;
+    private bool _closeAfterOperation;
     private bool _closed;
     private bool _applied;
 
     internal AgentArenaWindow(
         string? initialWorkingDirectory,
-        Func<ArenaRequest, IProgress<ArenaProgress>?, CancellationToken, Task<ArenaReview>>? run = null)
+        Func<ArenaRequest, IProgress<ArenaProgress>?, CancellationToken, Task<ArenaReview>>? run = null,
+        Func<ArenaReview, string, CancellationToken, Task>? apply = null)
     {
         InitializeComponent();
         ThemedWindowChrome.Apply(this);
         UiScale.FitWindow(this);
         _run = run ?? new ArenaCoordinator().RunAsync;
+        _apply = apply ?? ((review, label, token) => review.ApplyAsync(label, token));
         string shell = OperatingSystem.IsWindows() ? "Windows PowerShell" : "/bin/sh";
         TestCommandHint.Text = $"Runs in {shell} from the repository root. The timeout applies to each agent and each test run.";
 
@@ -61,7 +65,8 @@ internal sealed partial class AgentArenaWindow : Window
     private async Task LoadInitialRepositoryAsync(string? directory)
     {
         if (directory is null) return;
-        string? repository = await Task.Run(() => FindRepositoryRoot(directory));
+        // This lookup runs when the window opens, independently of any later competition.
+        string? repository = await Task.Run(() => FindRepositoryRoot(directory), CancellationToken.None);
         if (!_closed && _operation is null && string.IsNullOrEmpty(RepositoryBox.Text))
             RepositoryBox.Text = repository;
     }
@@ -172,20 +177,48 @@ internal sealed partial class AgentArenaWindow : Window
         }
         finally
         {
-            _operation = null;
-            if (!_closed)
+            FinishOperation();
+        }
+    }
+
+    // Closing the owner or quitting discards the comparison without an extra confirmation.
+    // The operation completes only after the coordinator removes its temporary worktrees, or
+    // after Git finishes an adoption that has already started changing the working tree.
+    internal Task? CompleteOperationBeforeClosing()
+    {
+        if (_operation is null) return null;
+        if (_closeCompletion is { } pending) return pending.Task;
+
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _closeCompletion = completion;
+        _closeAfterOperation = true;
+        ClearConfirmation();
+        if (RunPane.IsVisible) CancelRun();
+        else _operation.Cancel();
+        return completion.Task;
+    }
+
+    private void FinishOperation()
+    {
+        _operation = null;
+        try
+        {
+            if (_closed) return;
+            if (_closeAfterOperation)
             {
-                if (_closeAfterRun)
-                {
-                    _canClose = true;
-                    Close();
-                }
-                else
-                {
-                    ClearConfirmation();
-                    RefreshReviewActions();
-                }
+                _canClose = true;
+                Close();
             }
+            else
+            {
+                ClearConfirmation();
+                RefreshReviewActions();
+            }
+        }
+        finally
+        {
+            _closeCompletion?.TrySetResult();
+            _closeCompletion = null;
         }
     }
 
@@ -317,7 +350,7 @@ internal sealed partial class AgentArenaWindow : Window
         if (_canClose || e.CloseReason != WindowCloseReason.WindowClosing ||
             (_operation is null && (_review is null || _applied))) return;
         e.Cancel = true;
-        if (_closeAfterRun || (_operation is not null && !RunPane.IsVisible)) return;
+        if (_closeAfterOperation || (_operation is not null && !RunPane.IsVisible)) return;
 
         string message = _operation is null
             ? "Close the arena and discard this comparison?"
@@ -326,7 +359,7 @@ internal sealed partial class AgentArenaWindow : Window
         {
             if (_operation is not null)
             {
-                _closeAfterRun = true;
+                _closeAfterOperation = true;
                 CancelRun();
             }
             else

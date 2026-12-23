@@ -203,7 +203,7 @@ internal sealed partial class AgentArenaWindow
         ShowMessage($"Applying Patch {label}…");
         try
         {
-            await Task.Run(() => review.ApplyAsync(label, operation.Token), operation.Token);
+            await Task.Run(() => _apply(review, label, operation.Token), operation.Token);
             _applied = true;
             if (!_closed) ShowMessage($"Patch {label} applied. Review the uncommitted changes in your terminal.");
         }
@@ -217,8 +217,7 @@ internal sealed partial class AgentArenaWindow
         }
         finally
         {
-            _operation = null;
-            if (!_closed) RefreshReviewActions();
+            FinishOperation();
         }
     }
 

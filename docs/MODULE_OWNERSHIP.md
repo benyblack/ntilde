@@ -1091,7 +1091,7 @@ requires public test classes.
 
 ## Ntilde.Arena (`src/Ntilde.Arena/`)
 
-**Namespace** `Ntilde.Arena` · **Dependencies** BCL and Unix libc for executable lookup
+**Namespace** `Ntilde.Arena` · **Dependencies** BCL, Unix libc and Windows kernel32 for process management
 
 The coordinator owns CLI subprocesses, detached worktrees, patch separation, cross-testing,
 blind review and explicit patch adoption. Each cell starts at the same commit and receives

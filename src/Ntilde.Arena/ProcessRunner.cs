@@ -120,21 +120,32 @@ namespace Ntilde.Arena
             // Tools such as OpenCode consult PWD even when the OS starts them in the right directory.
             startInfo.Environment["PWD"] = startInfo.WorkingDirectory;
 
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException($"Could not start {executable}.");
-            using var outputReader = process.StandardOutput;
-            using var errorReader = process.StandardError;
-            var output = ReadTailAsync(outputReader, outputLimit, cancellationToken);
-            var error = ReadTailAsync(errorReader, outputLimit, cancellationToken);
-            var writeInput = WriteInputAsync(process.StandardInput.BaseStream, input, cancellationToken);
-            var exit = process.WaitForExitAsync(cancellationToken);
+            using IArenaProcess process = OperatingSystem.IsWindows()
+                ? WindowsArenaProcess.Start(startInfo)
+                : UnixArenaProcess.Start(startInfo);
+            var output = ReadTailAsync(process.StandardOutput, outputLimit, cancellationToken);
+            var error = ReadTailAsync(process.StandardError, outputLimit, cancellationToken);
+            var writeInput = WriteInputAsync(process.StandardInput, input, cancellationToken);
             try
             {
-                await Task.WhenAll(output, error, writeInput, exit).WaitAsync(cancellationToken).ConfigureAwait(false);
+                // A background helper may keep a pipe open long after the launcher
+                // exits. Close the group before waiting for EOF, including on success.
+                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+                process.Terminate();
+                await Task.WhenAll(output, error, writeInput).WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch
             {
-                await TryKillAsync(process).ConfigureAwait(false);
+                process.Terminate();
+                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try
+                {
+                    await process.WaitForExitAsync(cleanup.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cleanup.IsCancellationRequested)
+                {
+                    // Cleanup must remain bounded if the command is stuck in the kernel.
+                }
                 cancellationToken.ThrowIfCancellationRequested();
                 throw;
             }
@@ -203,28 +214,6 @@ namespace Ntilde.Arena
             {
                 ArrayPool<char>.Shared.Return(buffer, clearArray: true);
                 ArrayPool<char>.Shared.Return(tail, clearArray: true);
-            }
-        }
-
-        private static async Task TryKillAsync(Process process)
-        {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
-            {
-                // It may already have exited or a descendant may have exited during enumeration.
-            }
-
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            try
-            {
-                await process.WaitForExitAsync(cleanup.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cleanup.IsCancellationRequested)
-            {
-                // Bound cleanup time if the OS could not terminate the process.
             }
         }
     }

@@ -86,6 +86,56 @@ namespace Ntilde.Arena.Tests
             }
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task ReapsBackgroundHelperEvenWhenLauncherExitsFirst(bool cancel)
+        {
+            Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses Unix process groups.");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+            var directory = Directory.CreateTempSubdirectory();
+            Process? child = null;
+            try
+            {
+                // Capture a live handle before releasing the parent. The helper keeps
+                // both output pipes open, so waiting for EOF before cleanup deadlocks.
+                const string script = "sleep 60 & echo $! > pid; mv pid ready; " +
+                    "while [ ! -f release ]; do sleep 0.02; done; printf done; exit 23";
+                var run = ProcessRunner.RunAsync("/bin/sh", ["-c", script], directory.FullName, stop.Token);
+                var ready = Path.Combine(directory.FullName, "ready");
+                while (!File.Exists(ready))
+                {
+                    if (run.IsCompleted) await run;
+                    await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+                }
+
+                var pid = int.Parse(await File.ReadAllTextAsync(ready, timeout.Token), CultureInfo.InvariantCulture);
+                child = Process.GetProcessById(pid);
+                Assert.False(child.HasExited);
+                if (cancel)
+                {
+                    stop.Cancel();
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+                }
+                else
+                {
+                    await File.WriteAllTextAsync(Path.Combine(directory.FullName, "release"), "", timeout.Token);
+                    var result = await run;
+                    Assert.Equal(23, result.ExitCode);
+                    Assert.Equal("done", result.Output);
+                }
+                await child.WaitForExitAsync(timeout.Token);
+            }
+            finally
+            {
+                stop.Cancel();
+                if (child is { HasExited: false }) child.Kill();
+                child?.Dispose();
+                directory.Delete(recursive: true);
+            }
+        }
+
         [Fact]
         public async Task CancelsRunningProcessBeforeReturning()
         {

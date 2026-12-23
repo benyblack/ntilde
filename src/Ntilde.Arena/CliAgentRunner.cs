@@ -17,10 +17,10 @@ namespace Ntilde.Arena
                     directory, cancellationToken, input: prompt, outputLimit: 512 * 1024)
                     .ConfigureAwait(false);
             }
-            catch (Win32Exception)
+            catch (Win32Exception ex)
             {
                 throw new InvalidOperationException(
-                    $"Could not start {executable}. Verify that the CLI is installed and available on Ntilde's PATH.");
+                    $"Could not start {executable}. Verify that the CLI is installed and available on Ntilde's PATH.", ex);
             }
 
             VerifyResult(agent, result);

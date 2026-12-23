@@ -53,11 +53,13 @@ The **Original tests** column runs your command without added tests. Each other 
 just one participant's tests or the referee suite. Each cell runs in a fresh worktree.
 Three participants can mean 16 runs of your command, or 20 with referee tests. The timeout
 applies separately to each participant and each check. **Cancel run** stops the comparison
-and cleans up temporary worktrees. Let cancellation finish before quitting Ntilde.
+and cleans up temporary worktrees. Closing Ntilde during a run requests cancellation and
+waits for cleanup. If Git has already started applying a patch, Ntilde lets it finish.
 
-Run checks in the foreground and make sure they wait for their own helpers. If a command
-exits while a background helper is still running, that helper can survive cancellation or
-a timeout. Quitting the whole application during a run can interrupt cleanup.
+Run checks in the foreground. Arena terminates remaining members of the command’s Unix
+process group or Windows job when the launcher exits, times out or is canceled. A program
+that detaches into a different Unix process group can escape that cleanup. A forced exit
+or OS shutdown can interrupt worktree removal.
 
 A pass means the command exited successfully. A test that passes on the baseline may have missed
 the bug or may not have run. A failure can also be a compile error or a missing dependency.

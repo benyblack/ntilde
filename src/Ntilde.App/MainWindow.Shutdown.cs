@@ -289,6 +289,7 @@ namespace Ntilde
             {
                 Close();
                 await _heldCloseSettled;
+                if (_arenaCloseSettled is { } arenaCloseSettled) await arenaCloseSettled;
                 if (_teardownDone) shutdown();
             }
             catch (Exception ex)
@@ -319,6 +320,7 @@ namespace Ntilde
         private bool ProceedWithClose(WindowCloseReason reason)
         {
             if (HoldCloseForFirstCloseQuestion(reason)) return false;
+            if (reason == WindowCloseReason.WindowClosing && HoldCloseForArena()) return false;
             PerformAppTeardown();
             return true;
         }

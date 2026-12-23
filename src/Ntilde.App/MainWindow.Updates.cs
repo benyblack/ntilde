@@ -281,6 +281,12 @@ namespace Ntilde
                     return;
                 }
 
+                if (_agentArenaWindow?.CompleteOperationBeforeClosing() is { } arenaOperation)
+                {
+                    await arenaOperation;
+                    if (_teardownDone) return;
+                }
+
                 // The session was saved before the daemon was shut down: this teardown must not save over it.
                 _sessionSavedBeforeUpdate = prepared == MuxUpdatePreparation.ApplySessionSaved;
                 try

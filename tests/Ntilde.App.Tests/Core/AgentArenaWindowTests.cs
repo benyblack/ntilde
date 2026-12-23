@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Ntilde.Arena;
+using Ntilde.Shell;
+using Ntilde.Tests.Controls;
 using Ntilde.Views.Arena;
 using Xunit;
 
@@ -126,6 +128,96 @@ public sealed class AgentArenaWindowTests
                 if (confirmation.IsVisible) Click(confirm);
                 await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task OwnerCloseAndAppQuitWaitForArenaOperation(bool quitApplication, bool applying)
+    {
+        using var appData = new TestAppDataRoot();
+        var owner = TestMainWindowFactory.Create(AppServices.BuildForDesigner() with
+        {
+            SessionFactory = new RecordingSessionFactory(new FakeTerminalSession()),
+        });
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var review = new ArenaReview(Path.GetTempPath(), "test-revision",
+            [new Submission("A", ArenaAgent.Codex, new GitPatch("+ change\n", ""), null)], [], blind: false);
+        var arena = new AgentArenaWindow(null, async (_, _, token) =>
+        {
+            if (!applying)
+            {
+                started.SetResult(token);
+                await finish.Task;
+                token.ThrowIfCancellationRequested();
+            }
+            return review;
+        }, (_, _, token) =>
+        {
+            started.SetResult(token);
+            return finish.Task; // Simulates a Git write that must finish after cancellation.
+        });
+
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        owner.Closed += (_, _) => closed.SetResult();
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reviewPane = arena.FindControl<Grid>("ReviewPane")!;
+        reviewPane.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Control.IsVisibleProperty && reviewPane.IsVisible) shown.TrySetResult();
+        };
+        int quitCalls = 0;
+        try
+        {
+            owner.Show();
+            owner.ShowOwnedAgentArena(arena);
+            FillSetup(arena);
+            Click(arena.FindControl<Button>("StartButton")!);
+            if (applying)
+            {
+                await shown.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                arena.FindControl<ListBox>("CandidateList")!.SelectedIndex = 0;
+                Click(arena.FindControl<Button>("ChooseButton")!);
+                Click(arena.FindControl<Button>("ApplyButton")!);
+                Click(arena.FindControl<Button>("ConfirmButton")!);
+            }
+            CancellationToken token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.False(App.HoldShutdownForWindow(owner, isOSShutdown: true, Quit));
+            Assert.False(token.IsCancellationRequested);
+            RequestClose();
+            RequestClose();
+            Assert.True(token.IsCancellationRequested);
+            Assert.True(owner.IsVisible);
+            Assert.True(arena.IsVisible);
+            Assert.False(arena.FindControl<Border>("ConfirmationPane")!.IsVisible);
+            Assert.Equal(0, quitCalls);
+
+            finish.SetResult();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(arena.IsVisible);
+            Assert.Equal(quitApplication ? 1 : 0, quitCalls);
+        }
+        finally
+        {
+            finish.TrySetResult();
+            TestMainWindowFactory.DisposeCreatedWindows();
+        }
+
+        void RequestClose()
+        {
+            if (quitApplication) Assert.True(App.HoldShutdownForWindow(owner, isOSShutdown: false, Quit));
+            else owner.Close();
+        }
+
+        void Quit()
+        {
+            quitCalls++;
+            owner.Close();
         }
     }
 

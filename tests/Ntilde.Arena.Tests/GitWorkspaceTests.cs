@@ -254,6 +254,21 @@ public sealed class GitWorkspaceTests
             }
             finally
             {
+                // Git for Windows marks loose objects read-only. Only clear attributes
+                // inside the disposable repository, never follow a test-created link.
+                if (OperatingSystem.IsWindows())
+                {
+                    var options = new EnumerationOptions
+                    {
+                        RecurseSubdirectories = true,
+                        AttributesToSkip = FileAttributes.ReparsePoint,
+                    };
+                    foreach (var file in scratch.EnumerateFiles("*", options))
+                    {
+                        if ((file.Attributes & FileAttributes.ReadOnly) != 0)
+                            file.Attributes &= ~FileAttributes.ReadOnly;
+                    }
+                }
                 scratch.Delete(recursive: true);
             }
         }
