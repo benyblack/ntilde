@@ -3,6 +3,79 @@
 User-facing changes, newest release first. This file starts with 0.12.0: the notes for earlier
 releases are on [GitHub Releases](https://github.com/benyblack/ntilde/releases).
 
+## 0.16.2
+
+0.16.2 fixes closing tabs and panes while animations are on, reconnecting after the multiplexer
+connection drops, and two problems with Sixel images.
+
+### Fixes
+
+- **Closing tabs and panes in quick succession works again.** With animations on, closing a tab
+  while the previous one was still animating could leave a dead tab behind, or keep the window
+  open after its last tab. Closing a second pane right after the first could be refused, and
+  closing the window at that moment could leave the pane's shell running. A closing split pane
+  now shrinks as a plain block instead of showing its last content.
+- **Enter reconnects after a drop during attach.** If the multiplexer connection dropped while a
+  pane was still attaching, the pane could show "Multiplexer attach failed" and ignore Enter. It
+  now shows the disconnected message, and Enter reconnects.
+- **Panes with many Sixel images stay attached.** In a persistent session, a pane showing more
+  than 128 Sixel images could disconnect when it had to catch up with heavy output. It now keeps
+  the images it already shows.
+- **No pause while an older session decodes a Sixel image.** In a persistent session that still
+  uses the older Sixel layout, dropping old images could hold up output and drawing until a
+  running decode finished.
+
+## 0.16.1
+
+0.16.1 fixes Persian text in programs that send characters with explicit cell widths (OSC 66),
+such as OpenCode.
+
+### Fixes
+
+- **Persian joins and reads right to left in OSC 66 text**, and emoji and wide characters keep
+  their cell widths. Turn on **Automatic right-to-left layout** under **Settings → Terminal**. If
+  you set `OPENTUI_FORCE_EXPLICIT_WIDTH=0` as a workaround, you no longer need it.
+
+## 0.16.0
+
+0.16.0 adds Persian and bidirectional text, brings back saved SSH workspaces after the remote
+multiplexer restarts, and adds one-line installers for macOS, Linux and Windows.
+
+### Text
+
+- **Persian and bidirectional text.** Text with Unicode direction markers is laid out right to
+  left where it should be. For programs that leave the markers out, turn on **Automatic
+  right-to-left layout** under **Settings → Terminal**.
+
+### Sessions
+
+- **Continue Work** reopens the panes of a saved SSH workspace and reports what it recovered. See
+  [Persistent sessions](docs/user/persistent-sessions.md#continue-work-on-an-ssh-project).
+- **Standalone multiplexers bring their terminals back after a restart**, each with a fresh shell in
+  its last folder. Supported programs can resume too, with a [rule you add](docs/PROGRAM_RESUME.md).
+- **Terminal Sessions…** in the **Tab List** and **+** menus lists local and persistent SSH sessions.
+- **Agent Inbox** can reopen a pending Pi question in its resumed session.
+- **A pane that falls behind heavy output catches up** from a snapshot instead of being
+  disconnected.
+
+### Tabs and panes
+
+- **Animations for tabs, panes and other parts of the window**, which follow the system's Reduce
+  Motion setting.
+- **Move a pane** with the new **Pane: Move Left**, **Right**, **Up** and **Down** palette commands.
+- **macOS: Ctrl+Tab and Ctrl+Shift+Tab** switch tabs in the order of the tab strip.
+
+### Terminal output and shells
+
+- **Less work for high-volume output**, and faster terminal reads on macOS.
+- **Shells are cleaned up when their session closes** instead of staying behind as zombie
+  processes.
+
+### Installing
+
+- **One-line installers** for macOS, Linux and Windows. See
+  [Install](docs/user/install.md).
+
 ## 0.15.2
 
 0.15.2 lets the Arch package start on systems where `openssl` is 4.x, and publishes the Linux x64
