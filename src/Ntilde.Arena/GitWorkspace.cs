@@ -240,8 +240,9 @@ internal static class GitWorkspace
         CancellationToken token)
     {
         await GitAsync(directory,
-            ["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
-                "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", $"--output={output}",
+            ["diff", "--cached", "--binary", "--unified=3", "--inter-hunk-context=0", "--full-index",
+                "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--no-relative",
+                "--src-prefix=a/", "--dst-prefix=b/", $"--output={output}",
                 head, "--", pathspec], token, environment).ConfigureAwait(false);
 
         if (new FileInfo(output).Length > PatchLimit)
