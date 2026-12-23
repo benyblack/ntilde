@@ -23,6 +23,13 @@ public sealed class ArenaSetupException : Exception
     public ArenaSetupException(string message, Exception innerException) : base(message, innerException) { }
 }
 
+public sealed class ArenaCleanupException : Exception
+{
+    public ArenaCleanupException() { }
+    public ArenaCleanupException(string message) : base(message) { }
+    public ArenaCleanupException(string message, Exception innerException) : base(message, innerException) { }
+}
+
 internal interface IArenaAgentRunner
 {
     Task RunAsync(ArenaAgent agent, string directory, string prompt, CancellationToken cancellationToken);

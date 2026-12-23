@@ -158,6 +158,17 @@ internal sealed partial class AgentArenaWindow : Window
                 ShowMessage("Arena canceled.");
             }
         }
+        catch (ArenaCleanupException ex)
+        {
+            // Owner close and update can dismiss the window, so keep recovery details in the log.
+            AppLogger.Log($"[Agent Arena] {ex.Message}");
+            if (!_closed)
+            {
+                if (_closeCompletion is null) _closeAfterOperation = false;
+                SetStage("setup");
+                ShowMessage(ex.Message);
+            }
+        }
         catch (ArenaSetupException ex)
         {
             if (!_closed)
@@ -350,7 +361,13 @@ internal sealed partial class AgentArenaWindow : Window
         if (_canClose || e.CloseReason != WindowCloseReason.WindowClosing ||
             (_operation is null && (_review is null || _applied))) return;
         e.Cancel = true;
-        if (_closeAfterOperation || (_operation is not null && !RunPane.IsVisible)) return;
+        if (_closeAfterOperation) return;
+        if (_operation is not null && !RunPane.IsVisible)
+        {
+            // Let the confirmed write finish. Keep the comparison open if it fails.
+            _closeAfterOperation = true;
+            return;
+        }
 
         string message = _operation is null
             ? "Close the arena and discard this comparison?"

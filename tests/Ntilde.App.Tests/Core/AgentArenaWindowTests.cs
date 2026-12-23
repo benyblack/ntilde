@@ -243,11 +243,19 @@ public sealed class AgentArenaWindowTests
                 new ArenaCheck("C", "Referee", "Skipped", string.Empty),
             ], blind: true);
         ArenaRequest? submitted = null;
+        var applying = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var arena = new AgentArenaWindow(null, (request, _, _) =>
         {
             submitted = request;
             return Task.FromResult(review);
+        }, (_, _, token) =>
+        {
+            applying.SetResult(token);
+            return finish.Task;
         });
+        arena.Closed += (_, _) => closed.SetResult();
         var reviewPane = arena.FindControl<Grid>("ReviewPane")!;
         var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         reviewPane.PropertyChanged += (_, e) =>
@@ -321,15 +329,26 @@ public sealed class AgentArenaWindowTests
             Click(arena.FindControl<Button>("DismissConfirmationButton")!);
             Assert.False(arena.FindControl<Border>("ConfirmationPane")!.IsVisible);
             Assert.True(apply.IsEnabled);
+
+            Click(apply);
+            Click(arena.FindControl<Button>("ConfirmButton")!);
+            var token = await applying.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            arena.Close();
+            Assert.True(arena.IsVisible);
+            Assert.False(token.IsCancellationRequested);
+            finish.SetResult();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(arena.IsVisible);
         }
         finally
         {
-            arena.Close();
+            finish.TrySetResult();
+            if (arena.IsVisible) arena.Close();
             if (arena.IsVisible) Click(arena.FindControl<Button>("ConfirmButton")!);
         }
     }
 
-    private static void FillSetup(AgentArenaWindow arena)
+    internal static void FillSetup(AgentArenaWindow arena)
     {
         arena.FindControl<TextBox>("RepositoryBox")!.Text = Path.GetTempPath();
         arena.FindControl<TextBox>("TaskBox")!.Text = "Fix empty results";

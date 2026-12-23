@@ -219,7 +219,7 @@ public sealed class ArenaCoordinator
             {
                 // A cancelled or timed-out participant still owns a worktree.
                 using var cleanup = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-                await GitWorkspace.RemoveAsync(request.Repository, directory, cleanup.Token).ConfigureAwait(false);
+                await GitWorkspace.CleanupAsync(request.Repository, directory, cleanup.Token).ConfigureAwait(false);
             }
         }
     }

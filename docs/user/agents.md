@@ -59,7 +59,9 @@ waits for cleanup. If Git has already started applying a patch, Ntilde lets it f
 Run checks in the foreground. Arena terminates remaining members of the command’s Unix
 process group or Windows job when the launcher exits, times out or is canceled. A program
 that detaches into a different Unix process group can escape that cleanup. A forced exit
-or OS shutdown can interrupt worktree removal.
+or OS shutdown can interrupt worktree removal. If Git refuses to remove a worktree, Arena
+records its path in the debug log. Run `git worktree list` in the original repository to
+inspect any remaining checkouts.
 
 A pass means the command exited successfully. A test that passes on the baseline may have missed
 the bug or may not have run. A failure can also be a compile error or a missing dependency.
@@ -73,7 +75,8 @@ captured output. If nobody submitted an implementation, errors are visible immed
 
 **Apply selected patch…** asks for confirmation before writing the selected implementation and
 its own tests to your working tree. Arena checks the original commit and requires a clean
-checkout again. Changes remain unstaged. Arena does not commit or push them. Closing the window
+checkout again. Avoid editing files or switching branches during application. Other programs
+can still change the checkout between the final check and the write. Changes remain unstaged. Arena does not commit or push them. Closing the window
 or starting another run discards the comparison. A crash can leave temporary worktrees behind.
 
 ## Agent Output panel

@@ -60,8 +60,23 @@ internal static class GitWorkspace
         {
             // Cancellation can arrive after Git has made the directory or registered the worktree.
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await RemoveAsync(repository, directory, cleanup.Token).ConfigureAwait(false);
+            await CleanupAsync(repository, directory, cleanup.Token).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    // Cleanup failures must reach the UI even when the agent or test itself was canceled.
+    public static async Task CleanupAsync(string repository, string directory, CancellationToken token)
+    {
+        try
+        {
+            await RemoveAsync(repository, directory, token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException
+            or System.ComponentModel.Win32Exception or OperationCanceledException)
+        {
+            throw new ArenaCleanupException(
+                $"Could not remove the Arena worktree at {directory}. Check git worktree list in the original repository.", ex);
         }
     }
 
@@ -137,7 +152,7 @@ internal static class GitWorkspace
     {
         await RequireRootAsync(directory, token).ConfigureAwait(false);
         if (patch.Length > 0)
-            await ApplyPatchAsync(directory, patch, checkIndex: false, token).ConfigureAwait(false);
+            await ApplyPatchAsync(directory, patch, frozenHead: null, token).ConfigureAwait(false);
     }
 
     public static async Task AdoptAsync(string repository, string head, string patch, CancellationToken token)
@@ -145,13 +160,7 @@ internal static class GitWorkspace
         RequireObjectId(head);
         await RequireFrozenHeadAsync(repository, head, token).ConfigureAwait(false);
         if (patch.Length > 0)
-        {
-            await ApplyPatchAsync(repository, patch, checkIndex: true, token).ConfigureAwait(false);
-            await RequireFrozenHeadAsync(repository, head, token).ConfigureAwait(false);
-            // Once the user's working tree starts changing, finish the operation even on window close.
-            token.ThrowIfCancellationRequested();
-            await ApplyPatchAsync(repository, patch, checkIndex: false, CancellationToken.None).ConfigureAwait(false);
-        }
+            await ApplyPatchAsync(repository, patch, head, token).ConfigureAwait(false);
     }
 
     private static async Task RequireFrozenHeadAsync(string repository, string head, CancellationToken token)
@@ -248,7 +257,7 @@ internal static class GitWorkspace
         }
     }
 
-    private static async Task ApplyPatchAsync(string directory, string patch, bool checkIndex, CancellationToken token)
+    private static async Task ApplyPatchAsync(string directory, string patch, string? frozenHead, CancellationToken token)
     {
         // Use a file so the patch bytes do not depend on the caller's console encoding.
         var scratch = Directory.CreateTempSubdirectory("ntilde-arena-patch-");
@@ -256,10 +265,17 @@ internal static class GitWorkspace
         {
             var path = Path.Combine(scratch.FullName, "patch");
             await File.WriteAllTextAsync(path, patch, PatchEncoding, token).ConfigureAwait(false);
-            string[] arguments = checkIndex
-                ? ["apply", "--check", "--index", "--whitespace=nowarn", "--", path]
-                : ["apply", "--whitespace=nowarn", "--", path];
-            await GitAsync(directory, arguments, token).ConfigureAwait(false);
+            if (frozenHead is not null)
+            {
+                await GitAsync(directory, ["apply", "--check", "--index", "--whitespace=nowarn", "--", path], token)
+                    .ConfigureAwait(false);
+                // Recheck immediately before the write, using the exact bytes that passed the dry run.
+                await RequireFrozenHeadAsync(directory, frozenHead, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                // Once the user's working tree starts changing, finish even on window close.
+                token = CancellationToken.None;
+            }
+            await GitAsync(directory, ["apply", "--whitespace=nowarn", "--", path], token).ConfigureAwait(false);
         }
         finally
         {
@@ -310,14 +326,26 @@ internal static class GitWorkspace
 
     private static string ResolveDirectoryAliases(string path)
     {
+        int remainingLinks = 40;
+        return ResolveDirectoryAliases(path, ref remainingLinks);
+    }
+
+    private static string ResolveDirectoryAliases(string path, ref int remainingLinks)
+    {
         // Git reports physical paths, including when a system temp directory is behind a link.
         var root = Path.GetPathRoot(path)!;
         var current = root;
         foreach (var component in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
             current = Path.Combine(current, component);
-            if (GetAttributes(current) is { } attributes && attributes.HasFlag(FileAttributes.ReparsePoint))
-                current = Directory.ResolveLinkTarget(current, returnFinalTarget: true)?.FullName ?? current;
+            if (GetAttributes(current) is { } attributes && attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                Directory.ResolveLinkTarget(current, returnFinalTarget: false) is { } target)
+            {
+                // A link may point through another alias in its target's parent directory.
+                if (remainingLinks == 0) throw new IOException("Too many directory links in the Arena path.");
+                remainingLinks--;
+                current = ResolveDirectoryAliases(target.FullName, ref remainingLinks);
+            }
         }
 
         return current;

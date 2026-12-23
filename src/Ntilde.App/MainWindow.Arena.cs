@@ -7,11 +7,12 @@ public partial class MainWindow
 {
     private AgentArenaWindow? _agentArenaWindow;
     private Task? _arenaCloseSettled;
+    private bool _updateWaitingForArena;
     private Action? _shutdownAfterArenaCloses;
 
     private void ShowAgentArena()
     {
-        if (_teardownDone || _arenaCloseSettled is not null) return;
+        if (_teardownDone || _updateWaitingForArena || _arenaCloseSettled is not null) return;
         if (_agentArenaWindow is { } existing)
         {
             existing.Activate();
@@ -34,6 +35,7 @@ public partial class MainWindow
     internal bool HoldCloseForArena(Action? shutdown = null)
     {
         if (_teardownDone) return false;
+        if (_updateWaitingForArena) return true;
         if (_arenaCloseSettled is not null)
         {
             _shutdownAfterArenaCloses ??= shutdown;
@@ -54,7 +56,7 @@ public partial class MainWindow
             Action? shutdown = _shutdownAfterArenaCloses;
             _shutdownAfterArenaCloses = null;
             _arenaCloseSettled = null;
-            if (_teardownDone) return;
+            if (_teardownDone || _updateWaitingForArena) return;
 
             if (shutdown is null) Close();
             else shutdown();

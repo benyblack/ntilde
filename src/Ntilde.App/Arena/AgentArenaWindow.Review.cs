@@ -217,6 +217,7 @@ internal sealed partial class AgentArenaWindow
         }
         finally
         {
+            if (!_applied && _closeCompletion is null) _closeAfterOperation = false;
             FinishOperation();
         }
     }

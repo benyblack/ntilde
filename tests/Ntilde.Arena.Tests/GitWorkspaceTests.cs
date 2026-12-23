@@ -124,6 +124,26 @@ public sealed class GitWorkspaceTests
     }
 
     [Fact]
+    public async Task Removal_unregisters_a_worktree_when_a_link_target_has_a_linked_parent()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        await using var repo = await TestRepository.CreateAsync();
+        string root = Path.GetDirectoryName(repo.Original)!;
+        Directory.CreateDirectory(Path.Combine(root, "actual", "tmp"));
+        string alias = Path.Combine(root, "alias");
+        Directory.CreateSymbolicLink(alias, Path.Combine(root, "actual"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "outer"), Path.Combine(alias, "tmp"));
+        var path = await repo.AddWorktreeAsync(Path.Combine("outer", "arena"));
+
+        await GitWorkspace.RemoveAsync(repo.Original, path, repo.Token);
+
+        Assert.False(Directory.Exists(path));
+        Assert.Single((await repo.GitAsync(repo.Original, "worktree", "list", "--porcelain"))
+            .Split('\n'), line => line.StartsWith("worktree ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Removal_only_removes_worktrees_created_by_arena()
     {
         await using var repo = await TestRepository.CreateAsync();
@@ -180,6 +200,9 @@ public sealed class GitWorkspaceTests
                 GitWorkspace.RemoveAsync(repo.Original, arena, repo.Token));
 
             Assert.Contains("Git worktree failed", error.Message, StringComparison.Ordinal);
+            var cleanup = await Assert.ThrowsAsync<ArenaCleanupException>(() =>
+                GitWorkspace.CleanupAsync(repo.Original, arena, repo.Token));
+            Assert.Contains(arena, cleanup.Message, StringComparison.Ordinal);
             Assert.True(Directory.Exists(arena));
         }
         finally
