@@ -73,8 +73,7 @@ multiplexer restarts, and adds one-line installers for macOS, Linux and Windows.
 
 ### Installing
 
-- **One-line installers** for macOS, Linux and Windows. See
-  [Install](docs/user/install.md).
+- **One-line installers** for macOS, Linux and Windows. See [Install](README.md#install).
 
 ## 0.15.2
 
