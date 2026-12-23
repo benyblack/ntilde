@@ -9,13 +9,15 @@ public sealed class GitWorkspaceRefereeTests
     private static readonly string[] BaseLines = Enumerable.Range(1, 44).Select(SourceLine).ToArray();
 
     [Theory]
-    [InlineData("0")]
-    [InlineData("24")]
-    public async Task Capture_uses_three_context_lines_for_each_interior_edit(string configuredContext)
+    [InlineData("0", "0")]
+    [InlineData("24", "0")]
+    [InlineData("3", "24")]
+    public async Task Capture_uses_three_context_lines_for_each_interior_edit(
+        string configuredContext, string interHunkContext)
     {
         await using var repo = await TestRepository.CreateAsync(AsFile(BaseLines));
         await repo.GitAsync(repo.Original, "config", "--local", "diff.context", configuredContext);
-        await repo.GitAsync(repo.Original, "config", "--local", "diff.interHunkContext", "0");
+        await repo.GitAsync(repo.Original, "config", "--local", "diff.interHunkContext", interHunkContext);
         var participant = await repo.AddWorktreeAsync("participant");
         var edited = (string[])BaseLines.Clone();
         edited[7] = "first edit";
@@ -37,6 +39,7 @@ public sealed class GitWorkspaceRefereeTests
             lines[firstHunk..]);
         Assert.Empty(patch.Tests);
         Assert.Equal(configuredContext, (await repo.GitAsync(repo.Original, "config", "--local", "--get", "diff.context")).Trim());
+        Assert.Equal(interHunkContext, (await repo.GitAsync(repo.Original, "config", "--local", "--get", "diff.interHunkContext")).Trim());
     }
 
     [Fact]
