@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Ntilde.Arena
@@ -47,14 +48,29 @@ namespace Ntilde.Arena
         {
             if (Path.IsPathFullyQualified(name)) return name;
             var file = OperatingSystem.IsWindows() && !Path.HasExtension(name) ? name + ".exe" : name;
+            string? unusable = null;
             foreach (var directory in path.Split(Path.PathSeparator))
             {
                 if (!Path.IsPathFullyQualified(directory)) continue;
                 var candidate = Path.Combine(directory, file);
-                if (File.Exists(candidate)) return candidate;
+                if (!File.Exists(candidate)) continue;
+                if (OperatingSystem.IsWindows() || CanExecute(candidate)) return candidate;
+                unusable ??= candidate;
             }
-            throw new InvalidOperationException($"Could not find {file} on Ntilde's PATH.");
+            throw new InvalidOperationException(unusable is null
+                ? $"Could not find {file} on Ntilde's PATH."
+                : $"Could not find an executable {file} on Ntilde's PATH. {unusable} exists but is not executable.");
         }
+
+        // Ask the OS rather than testing mode bits: which bits apply depends on the user, groups and ACLs.
+        private static bool CanExecute(string file)
+        {
+            const int executeAccess = 1; // X_OK
+            return Access(Encoding.UTF8.GetBytes(file + '\0'), executeAccess) == 0;
+        }
+
+        [DllImport("libc", EntryPoint = "access")]
+        private static extern int Access(byte[] path, int mode);
 
         public static async Task<ProcessResult> RunAsync(
             string executable,
