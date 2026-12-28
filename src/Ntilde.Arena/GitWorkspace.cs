@@ -350,6 +350,8 @@ internal static class GitWorkspace
         environment["GIT_TERMINAL_PROMPT"] = "0";
         environment["GIT_NO_LAZY_FETCH"] = "1";
         environment["GIT_NO_REPLACE_OBJECTS"] = "1";
+        // Git lets this variable override --unified, so an inherited value would change captured patches.
+        environment["GIT_DIFF_OPTS"] = "";
         environment["GIT_LITERAL_PATHSPECS"] = "0";
         environment["GIT_GLOB_PATHSPECS"] = "0";
         environment["GIT_NOGLOB_PATHSPECS"] = "0";
