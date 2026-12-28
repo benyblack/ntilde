@@ -16,12 +16,14 @@ internal static class GitWorkspace
     // Git reads the metadata of every worktree when it adds, lists or removes one, and fails on an
     // entry that another process has only partly written or deleted. One gate serves all repositories:
     // linked worktrees, renames, case and Unicode forms give the same metadata many paths, so a gate
-    // per path could be split. It covers only these short commands, not checkouts or agents.
+    // per path could be split. It covers only these short commands, not checkouts or agents. An add
+    // cannot be killed safely, so one that never finishes holds up every Arena: waiting adds can still
+    // be canceled, and cleanups give up and report their worktree.
     internal static readonly SemaphoreSlim RegistrationGate = new(1, 1);
 
-    // Long enough for the other agents' removals to finish first, but a stuck Git process must
-    // not keep the Arena window from closing.
-    private static readonly TimeSpan CleanupGateTimeout = TimeSpan.FromMinutes(2);
+    // Two other agents' removals can go first, each with a minute to run and seconds to stop Git, but
+    // a stuck Git process must not keep the Arena window from closing.
+    private static readonly TimeSpan CleanupGateTimeout = TimeSpan.FromMinutes(3);
 
     public static async Task<string> GetCleanHeadAsync(string repository, CancellationToken token)
     {
