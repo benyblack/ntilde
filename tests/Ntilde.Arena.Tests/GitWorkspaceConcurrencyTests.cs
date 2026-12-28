@@ -5,7 +5,7 @@ namespace Ntilde.Arena.Tests;
 public sealed class GitWorkspaceConcurrencyTests
 {
     [Fact]
-    public async Task Only_one_worktree_registers_at_a_time_per_repository()
+    public async Task Only_one_worktree_registers_at_a_time()
     {
         // This samples real Git processes, so it can miss an overlap but never reports a false one.
         // The tests that hold the gate themselves do not depend on that timing.
@@ -38,35 +38,10 @@ public sealed class GitWorkspaceConcurrencyTests
     }
 
     [Fact]
-    public async Task Every_path_to_a_repository_shares_one_gate()
-    {
-        await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
-        await using var other = await GitWorkspaceTests.TestRepository.CreateAsync();
-        var linked = await repo.AddWorktreeAsync("linked");
-        var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
-
-        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(linked, repo.Token));
-        Assert.NotSame(gate, await GitWorkspace.RegistrationGateAsync(other.Original, repo.Token));
-
-        var respelled = Path.Combine(Path.GetDirectoryName(repo.Original)!, "ORIGINAL");
-        if (!Directory.Exists(respelled)) return;
-        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(respelled, repo.Token));
-
-        // Windows can refuse to move a directory right after Git used it.
-        if (OperatingSystem.IsWindows()) return;
-        // The linked worktree still points to the old spelling after a case-only rename.
-        Directory.Move(repo.Original, respelled + "-moving");
-        Directory.Move(respelled + "-moving", respelled);
-        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(respelled, repo.Token));
-        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(linked, repo.Token));
-    }
-
-    [Fact]
     public async Task An_add_does_not_start_while_the_gate_is_held_and_can_be_canceled()
     {
         await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
-        var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
-        await gate.WaitAsync(repo.Token);
+        await GitWorkspace.RegistrationGate.WaitAsync(repo.Token);
         try
         {
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(repo.Token);
@@ -81,7 +56,7 @@ public sealed class GitWorkspaceConcurrencyTests
         }
         finally
         {
-            gate.Release();
+            GitWorkspace.RegistrationGate.Release();
         }
 
         // The canceled add gave up its reservation of the path.
@@ -94,18 +69,18 @@ public sealed class GitWorkspaceConcurrencyTests
     {
         await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
         var arena = await repo.AddWorktreeAsync("arena");
-        var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
-        await gate.WaitAsync(repo.Token);
+        await GitWorkspace.RegistrationGate.WaitAsync(repo.Token);
         try
         {
             var error = await Assert.ThrowsAsync<ArenaCleanupException>(() => GitWorkspace.CleanupAsync(
-                repo.Original, arena, TimeSpan.FromMinutes(1), gateTimeout: TimeSpan.FromMilliseconds(50)));
+                repo.Original, arena, TimeSpan.FromMinutes(1), gateTimeout: TimeSpan.FromMilliseconds(50))
+                .WaitAsync(TimeSpan.FromSeconds(30), repo.Token));
             Assert.Contains(arena, error.Message, StringComparison.Ordinal);
             Assert.True(Directory.Exists(arena));
         }
         finally
         {
-            gate.Release();
+            GitWorkspace.RegistrationGate.Release();
         }
 
         await GitWorkspace.CleanupAsync(repo.Original, arena, TimeSpan.FromMinutes(1));

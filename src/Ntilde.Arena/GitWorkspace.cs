@@ -11,17 +11,17 @@ internal static class GitWorkspace
     private static readonly UTF8Encoding PatchEncoding = new(false, true);
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-    private static readonly ConcurrentDictionary<string, OwnedWorktree> OwnedWorktrees = new(PathComparer);
-    // A linked worktree keeps the old spelling after a case-only rename of its main repository. Where
-    // case matters, two repositories that differ only in case merely take turns.
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> RegistrationGates =
-        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, string> OwnedWorktrees = new(PathComparer);
+
+    // Git reads the metadata of every worktree when it adds, lists or removes one, and fails on an
+    // entry that another process has only partly written or deleted. One gate serves all repositories:
+    // linked worktrees, renames, case and Unicode forms give the same metadata many paths, so a gate
+    // per path could be split. It covers only these short commands, not checkouts or agents.
+    internal static readonly SemaphoreSlim RegistrationGate = new(1, 1);
 
     // Long enough for the other agents' removals to finish first, but a stuck Git process must
     // not keep the Arena window from closing.
     private static readonly TimeSpan CleanupGateTimeout = TimeSpan.FromMinutes(2);
-
-    private sealed record OwnedWorktree(string Repository, SemaphoreSlim Gate);
 
     public static async Task<string> GetCleanHeadAsync(string repository, CancellationToken token)
     {
@@ -52,14 +52,13 @@ internal static class GitWorkspace
         await RequireRootAsync(repository, token).ConfigureAwait(false);
         repository = ResolveDirectoryAliases(FullPath(repository));
         directory = WorktreePath(directory);
-        var gate = await RegistrationGateAsync(repository, token).ConfigureAwait(false);
 
-        if (GetAttributes(directory) is not null || !OwnedWorktrees.TryAdd(directory, new(repository, gate)))
+        if (GetAttributes(directory) is not null || !OwnedWorktrees.TryAdd(directory, repository))
             throw new InvalidOperationException($"Arena worktree path already exists: {directory}");
 
         try
         {
-            await gate.WaitAsync(token).ConfigureAwait(false);
+            await RegistrationGate.WaitAsync(token).ConfigureAwait(false);
         }
         catch
         {
@@ -79,7 +78,7 @@ internal static class GitWorkspace
             }
             finally
             {
-                gate.Release();
+                RegistrationGate.Release();
             }
             await GitAsync(directory, ["restore", "--source", head, "--staged", "--worktree", "--", "."], token)
                 .ConfigureAwait(false);
@@ -117,11 +116,11 @@ internal static class GitWorkspace
     {
         repository = ResolveDirectoryAliases(FullPath(repository));
         directory = WorktreePath(directory);
-        if (!OwnedWorktrees.TryGetValue(directory, out var owned) || !PathComparer.Equals(repository, owned.Repository))
+        if (!OwnedWorktrees.TryGetValue(directory, out var owner) || !PathComparer.Equals(repository, owner))
             return;
 
-        if (!await owned.Gate.WaitAsync(gateTimeout, token).ConfigureAwait(false))
-            throw new InvalidOperationException("Another Arena worktree operation in this repository did not finish.");
+        if (!await RegistrationGate.WaitAsync(gateTimeout, token).ConfigureAwait(false))
+            throw new InvalidOperationException("Another Arena worktree operation did not finish.");
         try
         {
             // Start the clock after the wait: removing another agent's large worktree must not
@@ -132,19 +131,8 @@ internal static class GitWorkspace
         }
         finally
         {
-            owned.Gate.Release();
+            RegistrationGate.Release();
         }
-    }
-
-    // Git reads the metadata of every worktree when it adds, lists or removes one, and fails on an
-    // entry that another process has only partly written or deleted. Linked worktrees share that
-    // metadata with their main repository, so the common directory identifies the gate.
-    internal static async Task<SemaphoreSlim> RegistrationGateAsync(string repository, CancellationToken token)
-    {
-        var common = (await GitAsync(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"], token)
-            .ConfigureAwait(false)).TrimEnd('\r', '\n');
-        common = ResolveDirectoryAliases(FullPath(common));
-        return RegistrationGates.GetOrAdd(common, _ => new SemaphoreSlim(1, 1));
     }
 
     private static async Task RemoveOwnedAsync(string repository, string directory, CancellationToken token)
