@@ -36,6 +36,71 @@ public sealed class GitWorkspaceConcurrencyTests
     }
 
     [Fact]
+    public async Task Every_path_to_a_repository_shares_one_gate()
+    {
+        await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
+        await using var other = await GitWorkspaceTests.TestRepository.CreateAsync();
+        var linked = await repo.AddWorktreeAsync("linked");
+        var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
+
+        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(linked, repo.Token));
+        Assert.NotSame(gate, await GitWorkspace.RegistrationGateAsync(other.Original, repo.Token));
+
+        var respelled = Path.Combine(Path.GetDirectoryName(repo.Original)!, "ORIGINAL");
+        if (Directory.Exists(respelled))
+            Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(respelled, repo.Token));
+    }
+
+    [Fact]
+    public async Task Canceling_a_queued_add_does_not_wait_for_the_running_operation()
+    {
+        await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
+        var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
+        await gate.WaitAsync(repo.Token);
+        try
+        {
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(repo.Token);
+            cancel.CancelAfter(TimeSpan.FromMilliseconds(500));
+            var adding = GitWorkspace.AddAsync(repo.Original, repo.Head, repo.Original + "-queued", cancel.Token);
+
+            // The gate is still held here, so waiting for it in the cleanup would hit this limit.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                adding.WaitAsync(TimeSpan.FromSeconds(30), repo.Token));
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        // The canceled add gave up its reservation of the path.
+        await GitWorkspace.AddAsync(repo.Original, repo.Head, repo.Original + "-queued", repo.Token);
+        await GitWorkspace.RemoveAsync(repo.Original, repo.Original + "-queued", repo.Token);
+    }
+
+    [Fact]
+    public async Task Cleanup_reports_the_worktree_if_another_operation_never_finishes()
+    {
+        await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
+        var arena = await repo.AddWorktreeAsync("arena");
+        var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
+        await gate.WaitAsync(repo.Token);
+        try
+        {
+            var error = await Assert.ThrowsAsync<ArenaCleanupException>(() => GitWorkspace.CleanupAsync(
+                repo.Original, arena, TimeSpan.FromMinutes(1), gateTimeout: TimeSpan.FromMilliseconds(50)));
+            Assert.Contains(arena, error.Message, StringComparison.Ordinal);
+            Assert.True(Directory.Exists(arena));
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        await GitWorkspace.CleanupAsync(repo.Original, arena, TimeSpan.FromMinutes(1));
+        Assert.False(Directory.Exists(arena));
+    }
+
+    [Fact]
     public async Task Overlapping_adds_and_removals_leave_only_complete_worktrees()
     {
         await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
