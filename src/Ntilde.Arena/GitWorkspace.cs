@@ -61,6 +61,12 @@ internal static class GitWorkspace
         try
         {
             await RegistrationGate.WaitAsync(token).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
+            {
+                // The gate can be granted just before the cancellation.
+                RegistrationGate.Release();
+                token.ThrowIfCancellationRequested();
+            }
         }
         catch
         {
