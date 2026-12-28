@@ -201,7 +201,7 @@ public sealed class GitWorkspaceTests
 
             Assert.Contains("Git worktree failed", error.Message, StringComparison.Ordinal);
             var cleanup = await Assert.ThrowsAsync<ArenaCleanupException>(() =>
-                GitWorkspace.CleanupAsync(repo.Original, arena, repo.Token));
+                GitWorkspace.CleanupAsync(repo.Original, arena, TimeSpan.FromMinutes(1)));
             Assert.Contains(arena, cleanup.Message, StringComparison.Ordinal);
             Assert.True(Directory.Exists(arena));
         }

@@ -13,6 +13,18 @@ internal static class GitWorkspace
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private static readonly ConcurrentDictionary<string, string> OwnedWorktrees = new(PathComparer);
 
+    // Git reads the metadata of every worktree when it adds, lists or removes one, and fails on an
+    // entry that another process has only partly written or deleted. One gate serves all repositories:
+    // linked worktrees, renames, case and Unicode forms give the same metadata many paths, so a gate
+    // per path could be split. It covers only these short commands, not checkouts or agents. An add
+    // cannot be killed safely, so one that never finishes holds up every Arena: waiting adds can still
+    // be canceled, and cleanups give up and report their worktree.
+    internal static readonly SemaphoreSlim RegistrationGate = new(1, 1);
+
+    // Two other agents' removals can go first, each with a minute to run and seconds to stop Git, but
+    // a stuck Git process must not keep the Arena window from closing.
+    private static readonly TimeSpan CleanupGateTimeout = TimeSpan.FromMinutes(3);
+
     public static async Task<string> GetCleanHeadAsync(string repository, CancellationToken token)
     {
         await RequireRootAsync(repository, token).ConfigureAwait(false);
@@ -48,29 +60,53 @@ internal static class GitWorkspace
 
         try
         {
-            // Killing Git during registration can strand a worktree locked as "initializing".
-            // Let the metadata operation finish, then materialize files in a cancellable step.
-            token.ThrowIfCancellationRequested();
-            await GitAsync(repository, ["worktree", "add", "--detach", "--no-checkout", "--", directory, head],
-                CancellationToken.None).ConfigureAwait(false);
+            await RegistrationGate.WaitAsync(token).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
+            {
+                // The gate can be granted just before the cancellation.
+                RegistrationGate.Release();
+                token.ThrowIfCancellationRequested();
+            }
+        }
+        catch
+        {
+            // Git never started, so there is nothing to clean up but the reservation.
+            OwnedWorktrees.TryRemove(directory, out _);
+            throw;
+        }
+
+        try
+        {
+            try
+            {
+                // Killing Git during registration can strand a worktree locked as "initializing".
+                // Let the metadata operation finish, then materialize files in a cancellable step.
+                await GitAsync(repository, ["worktree", "add", "--detach", "--no-checkout", "--", directory, head],
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                RegistrationGate.Release();
+            }
             await GitAsync(directory, ["restore", "--source", head, "--staged", "--worktree", "--", "."], token)
                 .ConfigureAwait(false);
         }
         catch
         {
             // Cancellation can arrive after Git has made the directory or registered the worktree.
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await CleanupAsync(repository, directory, cleanup.Token).ConfigureAwait(false);
+            await CleanupAsync(repository, directory, TimeSpan.FromSeconds(15)).ConfigureAwait(false);
             throw;
         }
     }
 
     // Cleanup failures must reach the UI even when the agent or test itself was canceled.
-    public static async Task CleanupAsync(string repository, string directory, CancellationToken token)
+    public static async Task CleanupAsync(
+        string repository, string directory, TimeSpan timeout, TimeSpan? gateTimeout = null)
     {
         try
         {
-            await RemoveAsync(repository, directory, token).ConfigureAwait(false);
+            await RemoveAsync(repository, directory, gateTimeout ?? CleanupGateTimeout, timeout, CancellationToken.None)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException
             or System.ComponentModel.Win32Exception or OperationCanceledException)
@@ -80,13 +116,35 @@ internal static class GitWorkspace
         }
     }
 
-    public static async Task RemoveAsync(string repository, string directory, CancellationToken token)
+    public static Task RemoveAsync(string repository, string directory, CancellationToken token) =>
+        RemoveAsync(repository, directory, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan, token);
+
+    private static async Task RemoveAsync(
+        string repository, string directory, TimeSpan gateTimeout, TimeSpan timeout, CancellationToken token)
     {
         repository = ResolveDirectoryAliases(FullPath(repository));
         directory = WorktreePath(directory);
         if (!OwnedWorktrees.TryGetValue(directory, out var owner) || !PathComparer.Equals(repository, owner))
             return;
 
+        if (!await RegistrationGate.WaitAsync(gateTimeout, token).ConfigureAwait(false))
+            throw new InvalidOperationException("Another Arena worktree operation did not finish.");
+        try
+        {
+            // Start the clock after the wait: removing another agent's large worktree must not
+            // use up this one's time and leave it behind.
+            using var limited = CancellationTokenSource.CreateLinkedTokenSource(token);
+            limited.CancelAfter(timeout);
+            await RemoveOwnedAsync(repository, directory, limited.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            RegistrationGate.Release();
+        }
+    }
+
+    private static async Task RemoveOwnedAsync(string repository, string directory, CancellationToken token)
+    {
         var attributes = GetAttributes(directory);
         if (attributes is { } existing &&
             (existing.HasFlag(FileAttributes.ReparsePoint) || !existing.HasFlag(FileAttributes.Directory)))
