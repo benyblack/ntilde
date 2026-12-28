@@ -12,7 +12,10 @@ internal static class GitWorkspace
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private static readonly ConcurrentDictionary<string, OwnedWorktree> OwnedWorktrees = new(PathComparer);
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> RegistrationGates = new(PathComparer);
+    // A linked worktree keeps the old spelling after a case-only rename of its main repository. Where
+    // case matters, two repositories that differ only in case merely take turns.
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> RegistrationGates =
+        new(StringComparer.OrdinalIgnoreCase);
 
     // Long enough for the other agents' removals to finish first, but a stuck Git process must
     // not keep the Arena window from closing.
@@ -138,7 +141,6 @@ internal static class GitWorkspace
     // metadata with their main repository, so the common directory identifies the gate.
     internal static async Task<SemaphoreSlim> RegistrationGateAsync(string repository, CancellationToken token)
     {
-        // The absolute form also has the spelling on disk when a case-insensitive volume accepts another.
         var common = (await GitAsync(repository, ["rev-parse", "--path-format=absolute", "--git-common-dir"], token)
             .ConfigureAwait(false)).TrimEnd('\r', '\n');
         common = ResolveDirectoryAliases(FullPath(common));

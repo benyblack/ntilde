@@ -7,6 +7,8 @@ public sealed class GitWorkspaceConcurrencyTests
     [Fact]
     public async Task Only_one_worktree_registers_at_a_time_per_repository()
     {
+        // This samples real Git processes, so it can miss an overlap but never reports a false one.
+        // The tests that hold the gate themselves do not depend on that timing.
         // Git on Windows can fail to delete a file while another process looks at it.
         if (OperatingSystem.IsWindows()) return;
 
@@ -47,12 +49,20 @@ public sealed class GitWorkspaceConcurrencyTests
         Assert.NotSame(gate, await GitWorkspace.RegistrationGateAsync(other.Original, repo.Token));
 
         var respelled = Path.Combine(Path.GetDirectoryName(repo.Original)!, "ORIGINAL");
-        if (Directory.Exists(respelled))
-            Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(respelled, repo.Token));
+        if (!Directory.Exists(respelled)) return;
+        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(respelled, repo.Token));
+
+        // Windows can refuse to move a directory right after Git used it.
+        if (OperatingSystem.IsWindows()) return;
+        // The linked worktree still points to the old spelling after a case-only rename.
+        Directory.Move(repo.Original, respelled + "-moving");
+        Directory.Move(respelled + "-moving", respelled);
+        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(respelled, repo.Token));
+        Assert.Same(gate, await GitWorkspace.RegistrationGateAsync(linked, repo.Token));
     }
 
     [Fact]
-    public async Task Canceling_a_queued_add_does_not_wait_for_the_running_operation()
+    public async Task An_add_does_not_start_while_the_gate_is_held_and_can_be_canceled()
     {
         await using var repo = await GitWorkspaceTests.TestRepository.CreateAsync();
         var gate = await GitWorkspace.RegistrationGateAsync(repo.Original, repo.Token);
@@ -66,6 +76,8 @@ public sealed class GitWorkspaceConcurrencyTests
             // The gate is still held here, so waiting for it in the cleanup would hit this limit.
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 adding.WaitAsync(TimeSpan.FromSeconds(30), repo.Token));
+            Assert.False(Directory.Exists(repo.Original + "-queued"));
+            Assert.False(Directory.Exists(Path.Combine(repo.Original, ".git", "worktrees", "original-queued")));
         }
         finally
         {
