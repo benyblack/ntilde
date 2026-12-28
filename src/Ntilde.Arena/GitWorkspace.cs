@@ -11,7 +11,10 @@ internal static class GitWorkspace
     private static readonly UTF8Encoding PatchEncoding = new(false, true);
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-    private static readonly ConcurrentDictionary<string, string> OwnedWorktrees = new(PathComparer);
+    private static readonly ConcurrentDictionary<string, OwnedWorktree> OwnedWorktrees = new(PathComparer);
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> RegistrationGates = new(PathComparer);
+
+    private sealed record OwnedWorktree(string Repository, SemaphoreSlim Gate);
 
     public static async Task<string> GetCleanHeadAsync(string repository, CancellationToken token)
     {
@@ -42,35 +45,42 @@ internal static class GitWorkspace
         await RequireRootAsync(repository, token).ConfigureAwait(false);
         repository = ResolveDirectoryAliases(FullPath(repository));
         directory = WorktreePath(directory);
+        var gate = await RegistrationGateAsync(repository, token).ConfigureAwait(false);
 
-        if (GetAttributes(directory) is not null || !OwnedWorktrees.TryAdd(directory, repository))
+        if (GetAttributes(directory) is not null || !OwnedWorktrees.TryAdd(directory, new(repository, gate)))
             throw new InvalidOperationException($"Arena worktree path already exists: {directory}");
 
         try
         {
-            // Killing Git during registration can strand a worktree locked as "initializing".
-            // Let the metadata operation finish, then materialize files in a cancellable step.
-            token.ThrowIfCancellationRequested();
-            await GitAsync(repository, ["worktree", "add", "--detach", "--no-checkout", "--", directory, head],
-                CancellationToken.None).ConfigureAwait(false);
+            await gate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                // Killing Git during registration can strand a worktree locked as "initializing".
+                // Let the metadata operation finish, then materialize files in a cancellable step.
+                await GitAsync(repository, ["worktree", "add", "--detach", "--no-checkout", "--", directory, head],
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
             await GitAsync(directory, ["restore", "--source", head, "--staged", "--worktree", "--", "."], token)
                 .ConfigureAwait(false);
         }
         catch
         {
             // Cancellation can arrive after Git has made the directory or registered the worktree.
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await CleanupAsync(repository, directory, cleanup.Token).ConfigureAwait(false);
+            await CleanupAsync(repository, directory, TimeSpan.FromSeconds(15)).ConfigureAwait(false);
             throw;
         }
     }
 
     // Cleanup failures must reach the UI even when the agent or test itself was canceled.
-    public static async Task CleanupAsync(string repository, string directory, CancellationToken token)
+    public static async Task CleanupAsync(string repository, string directory, TimeSpan timeout)
     {
         try
         {
-            await RemoveAsync(repository, directory, token).ConfigureAwait(false);
+            await RemoveAsync(repository, directory, CancellationToken.None, timeout).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException
             or System.ComponentModel.Win32Exception or OperationCanceledException)
@@ -80,13 +90,42 @@ internal static class GitWorkspace
         }
     }
 
-    public static async Task RemoveAsync(string repository, string directory, CancellationToken token)
+    public static async Task RemoveAsync(
+        string repository, string directory, CancellationToken token, TimeSpan? timeout = null)
     {
         repository = ResolveDirectoryAliases(FullPath(repository));
         directory = WorktreePath(directory);
-        if (!OwnedWorktrees.TryGetValue(directory, out var owner) || !PathComparer.Equals(repository, owner))
+        if (!OwnedWorktrees.TryGetValue(directory, out var owned) || !PathComparer.Equals(repository, owned.Repository))
             return;
 
+        await owned.Gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            // Start the clock after the wait: removing another agent's large worktree must not
+            // use up this one's time and leave it behind.
+            using var limited = CancellationTokenSource.CreateLinkedTokenSource(token);
+            if (timeout is { } limit) limited.CancelAfter(limit);
+            await RemoveOwnedAsync(repository, directory, limited.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            owned.Gate.Release();
+        }
+    }
+
+    // Git reads the metadata of every worktree when it adds, lists or removes one, and fails on an
+    // entry that another process has only partly written or deleted. Linked worktrees share that
+    // metadata with their main repository, so the common directory identifies the gate.
+    private static async Task<SemaphoreSlim> RegistrationGateAsync(string repository, CancellationToken token)
+    {
+        var common = (await GitAsync(repository, ["rev-parse", "--git-common-dir"], token).ConfigureAwait(false))
+            .TrimEnd('\r', '\n');
+        common = ResolveDirectoryAliases(FullPath(Path.Combine(repository, common)));
+        return RegistrationGates.GetOrAdd(common, _ => new SemaphoreSlim(1, 1));
+    }
+
+    private static async Task RemoveOwnedAsync(string repository, string directory, CancellationToken token)
+    {
         var attributes = GetAttributes(directory);
         if (attributes is { } existing &&
             (existing.HasFlag(FileAttributes.ReparsePoint) || !existing.HasFlag(FileAttributes.Directory)))
