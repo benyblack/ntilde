@@ -237,6 +237,8 @@ public sealed class GitWorkspaceTests
                 await repo.GitAsync(repo.Original, "config", "core.autocrlf", "false");
                 // Personal ignore rules must not hide untracked fixture files from patch capture.
                 await repo.GitAsync(repo.Original, "config", "core.excludesFile", Path.Combine(scratch.FullName, "no-excludes"));
+                // Personal attributes must not change the line endings that the tests compare.
+                await repo.GitAsync(repo.Original, "config", "core.attributesFile", Path.Combine(scratch.FullName, "no-attributes"));
                 await repo.GitAsync(repo.Original, "config", "commit.gpgsign", "false");
                 Directory.CreateDirectory(Path.Combine(repo.Original, "candidate-tests"));
                 await File.WriteAllTextAsync(Path.Combine(repo.Original, "source.txt"), source, repo.Token);
