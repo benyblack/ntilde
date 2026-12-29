@@ -298,8 +298,9 @@ internal static class GitWorkspace
         CancellationToken token)
     {
         await GitAsync(directory,
-            ["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
-                "--no-renames", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", $"--output={output}",
+            ["diff", "--cached", "--binary", "--unified=3", "--inter-hunk-context=0", "--full-index",
+                "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--no-relative",
+                "--src-prefix=a/", "--dst-prefix=b/", $"--output={output}",
                 head, "--", pathspec], token, environment).ConfigureAwait(false);
 
         if (new FileInfo(output).Length > PatchLimit)
@@ -349,6 +350,8 @@ internal static class GitWorkspace
         environment["GIT_TERMINAL_PROMPT"] = "0";
         environment["GIT_NO_LAZY_FETCH"] = "1";
         environment["GIT_NO_REPLACE_OBJECTS"] = "1";
+        // Git lets this variable override --unified, so an inherited value would change captured patches.
+        environment["GIT_DIFF_OPTS"] = "";
         environment["GIT_LITERAL_PATHSPECS"] = "0";
         environment["GIT_GLOB_PATHSPECS"] = "0";
         environment["GIT_NOGLOB_PATHSPECS"] = "0";
